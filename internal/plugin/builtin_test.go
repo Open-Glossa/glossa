@@ -45,8 +45,8 @@ func TestTheAnyPluginAsksForWhatItNeedsAndNoMore(t *testing.T) {
 	}
 	// The install screen says each in plain words, with nothing on the network but this computer.
 	words := strings.Join(DescribePerms(m.Permissions), " | ")
-	for _, s := range []string{"Read and change your notes and sermons. It can't delete anything.", "Remember which of your items match", "password store",
-		"program on this computer (port 31310)", "program on this computer (port 31009)", "at an address you type"} {
+	for _, s := range []string{"Read, add and edit your notes and sermons, but not delete them.", "linked to in the other app", "password store",
+		"program on this computer (port 31310)", "program on this computer (port 31009)", "at the address you type"} {
 		if !strings.Contains(words, s) {
 			t.Errorf("%q is not in %s", s, words)
 		}
@@ -60,7 +60,7 @@ func TestTheAnyPluginAsksForWhatItNeedsAndNoMore(t *testing.T) {
 		}
 	}
 	// It is in Settings → Plugins, not under Connections, and is offered for adding back when removed.
-	if m.Sends == "" || !strings.Contains(m.Sends, "nothing leaves this computer") {
+	if m.Sends == "" || !strings.Contains(m.Sends, "Nothing goes online") {
 		t.Fatal(m.Sends)
 	}
 }

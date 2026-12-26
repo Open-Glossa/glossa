@@ -8,8 +8,8 @@
   "apiVersion": 1,
   "kind": "sync",
   "main": "main.js",
-  "description": "Keeps Glossa's encrypted sync files in a “Glossa Sync” folder in your own Google Drive, through your own Google client. Glossa can see only the files it makes there.",
-  "sends": "Glossa talks only to Google, after you sign in on Google's own page (it never sees your Google password). It makes, reads, replaces and moves to the Drive bin Glossa's own encrypted sync files in a “Glossa Sync” folder, and nothing else in your Drive. Google never sees your notes or your sync password: the files are encrypted before they leave Glossa.",
+  "description": "Syncs Glossa through your own Google Drive.",
+  "sends": "Connects to Google once you sign in there. Glossa keeps encrypted sync files in a “Glossa Sync” folder and can't see anything else in your Drive. Google can't read the files, and Glossa never sees your Google password.",
   "permissions": ["auth:oauth", "net:www.googleapis.com", "net:oauth2.googleapis.com", "settings", "secret"],
   "oauth": {
     "provider": "Google",
@@ -27,13 +27,13 @@
         "id": "clientId",
         "type": "text",
         "label": "Your Google client ID",
-        "help": "From the Google client you make for yourself (press “Setup guide”). It ends in apps.googleusercontent.com. Use the same client on every device."
+        "help": "“Setup guide” shows how to get one. It ends in apps.googleusercontent.com. Use the same one on every device."
       },
       {
         "id": "clientSecret",
         "type": "secret",
         "label": "Your Google client secret",
-        "help": "From the same page as the client ID. Kept in this computer's password store."
+        "help": "On the same page as the client ID. It is saved in this computer's password store."
       },
       { "id": "lastError", "type": "text", "label": "What went wrong last time", "hidden": true }
     ],

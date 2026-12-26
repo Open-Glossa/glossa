@@ -1,9 +1,11 @@
 package plugin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -81,7 +83,8 @@ func (m *Manager) saveSeen(seen map[string]bool) {
 }
 
 // ensureBuiltIns installs each built-in plugin the first time it is seen on this device. It stays off until the
-// person turns it on (or a migration does, for a connection that was on).
+// person turns it on (or a migration does, for a connection that was on). One that is installed already gets the
+// files this Glossa ships, so fixes and new words reach it.
 func (m *Manager) ensureBuiltIns(ctx context.Context, env *command.Env) {
 	if m.builtin == nil {
 		return
@@ -90,6 +93,9 @@ func (m *Manager) ensureBuiltIns(ctx context.Context, env *command.Env) {
 	changed := false
 	for _, b := range m.builtins() {
 		if seen[b.ID] {
+			if err := m.refreshBuiltIn(ctx, env, b); err != nil {
+				slog.Warn("could not update a plugin that ships with Glossa", "plugin", b.ID, "error", err)
+			}
 			continue
 		}
 		seen[b.ID], changed = true, true
@@ -104,6 +110,54 @@ func (m *Manager) ensureBuiltIns(ctx context.Context, env *command.Env) {
 	if changed {
 		m.saveSeen(seen)
 	}
+}
+
+// refreshBuiltIn replaces an installed built-in plugin's files with the ones this Glossa ships, when they differ.
+// Its switch, settings, key and links stay. It leaves the plugin alone when it was removed, when the installed
+// version is newer, and when the shipped one asks for more than the person agreed to.
+func (m *Manager) refreshBuiltIn(ctx context.Context, env *command.Env, b Manifest) error {
+	cur, err := m.load(b.ID)
+	if err != nil || !cur.State.BuiltIn || CompareVersion(cur.Manifest.Version, b.Version) > 0 {
+		return nil
+	}
+	if m.sameAsShipped(b.ID) {
+		return nil
+	}
+	dir, err := os.MkdirTemp(m.dir, ".staging-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	if err := copyFS(m.builtin, b.ID, dir); err != nil {
+		return err
+	}
+	if len(m.checkStaged(dir, true).MorePerms) > 0 {
+		return nil
+	}
+	_, err = m.finishInstall(ctx, env, dir, true)
+	return err
+}
+
+// sameAsShipped says whether every file this Glossa ships for a plugin is installed as it is.
+func (m *Manager) sameAsShipped(id string) bool {
+	err := fs.WalkDir(m.builtin, id, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		want, err := fs.ReadFile(m.builtin, p)
+		if err != nil {
+			return err
+		}
+		have, err := os.ReadFile(filepath.Join(m.dir, filepath.FromSlash(p)))
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(want, have) {
+			return errors.New("differs")
+		}
+		return nil
+	})
+	return err == nil
 }
 
 // What the Go connection to Any kept, and where. Written down here because the Go code is gone: these are the names

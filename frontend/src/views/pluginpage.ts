@@ -91,19 +91,8 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
     const stopped = p.status === "stopped";
     const newer = updateFor(p.id);
     const cardEl = h("section", { class: "settings-card plugin-card", "data-plugin": p.id, "aria-label": p.name });
+    // The switch and the plugin's options. What it does, what it can do and who made it are folded under them.
     put(cardEl,
-      h("div", { class: "connection-head" }, h("span", { class: "plugin-version" }, `Version ${p.version}`),
-        badge(KIND_WORDS[p.kind], ""), p.not_reviewed ? badge("Not reviewed", "warn") : null, p.built_in ? badge("Included", "") : null,
-        stopped ? badge(p.status_text ?? "Stopped", "bad") : null),
-      h("p", { class: "hint" }, `By ${p.author}. Licence: ${p.licence}.`),
-      p.description ? h("p", {}, p.description) : null,
-      h("div", { class: "plugin-perms" }, p.permissions.length
-        ? [h("h4", {}, "It can"), h("ul", {}, p.permissions.map((x) => h("li", {}, x)))]
-        : h("p", { class: "hint" }, "It asks for no permissions.")),
-      p.commands?.length ? h("div", { class: "plugin-commands", "data-plugin-commands": p.id },
-        h("h4", {}, "Commands other apps can run"),
-        h("ul", {}, p.commands.map((c) => h("li", {}, h("span", { class: "mono" }, c.id.split(".").slice(2).join(".")), ` — ${c.description}`, c.writes ? [" ", badge("writes", "")] : null))),
-        h("p", { class: "hint" }, p.enabled ? "Other apps and AI tools can find and run these while the plugin is on." : "Other apps can run these once you turn the plugin on.")) : null,
       newer ? h("div", { class: "plugin-update row wrap" },
         h("span", {}, `Version ${newer.version} is available.`),
         button("Update", async (e) => {
@@ -115,13 +104,13 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
         }, { "data-plugin-update": p.id, "aria-label": `Update ${p.name}` })) : null,
       toggleSwitch({
         label: p.kind === "theme" ? `Offer ${p.name} in Appearance` : `Use ${p.name}`, checked: p.enabled,
-        hint: p.kind === "theme" ? "A theme only changes colours and fonts." : stopped ? "Turn it off and on again to restart it." : p.enabled ? undefined : "Off until you turn it on.",
+        hint: p.kind === "theme" ? "A theme only changes colours and fonts." : stopped ? "Turn it off and on again to restart it." : undefined,
         onChange: async (on) => { await attempt(() => run(on ? "plugin.enable" : "plugin.disable", { id: p.id })); await applyInstalledThemes(); host.changed(); void show(); },
       }));
     if (!p.enabled) {
-      cardEl.append(h("p", { class: "hint plugin-off", "data-plugin-off": p.id }, "It is off. Turn it on to use it and to see its options here."));
+      cardEl.append(h("p", { class: "hint plugin-off", "data-plugin-off": p.id }, "Turn it on to see its options."));
     } else if (allOff && p.kind !== "theme") {
-      cardEl.append(h("p", { class: "msg warn plugin-off", "data-plugin-off": "all" }, "All plugins are turned off, so this one is not running. ",
+      cardEl.append(h("p", { class: "msg warn plugin-off", "data-plugin-off": "all" }, "All plugins are turned off. ",
         button("Turn them back on", () => host.open("plugins"), { class: "link" })));
     } else if (p.kind !== "theme") {
       const settings = h("div", { class: "plugin-settings" });
@@ -129,6 +118,20 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
       void drawCard(settings, p.id, noteFor(p.id), () => void show());
       if (sync && p.can_sync) cardEl.append(syncRow(p, sync));
     }
+    put(cardEl,
+      p.commands?.length ? h("div", { class: "plugin-commands", "data-plugin-commands": p.id },
+        h("h4", {}, "Commands other apps can run"),
+        h("ul", {}, p.commands.map((c) => h("li", {}, h("span", { class: "mono" }, c.id.split(".").slice(2).join(".")), ` — ${c.description}`, c.writes ? [" ", badge("writes", "")] : null))),
+        h("p", { class: "hint" }, p.enabled ? "Other apps and AI tools can run these while the plugin is on." : "Other apps can run these once you turn the plugin on.")) : null,
+      h("details", { class: "plugin-more-about" }, h("summary", {}, "About and permissions"),
+        p.description ? h("p", {}, p.description) : null,
+      h("div", { class: "plugin-perms" }, p.permissions.length
+        ? [h("h4", {}, "It can"), h("ul", {}, p.permissions.map((x) => h("li", {}, x)))]
+        : h("p", { class: "hint" }, "It asks for no permissions.")),
+      h("div", { class: "plugin-name" }, h("span", { class: "plugin-version" }, `Version ${p.version}`),
+        badge(KIND_WORDS[p.kind], ""), p.not_reviewed ? badge("Not reviewed", "warn") : null, p.built_in ? badge("Included", "") : null,
+        stopped ? badge(p.status_text ?? "Stopped", "bad") : null),
+      h("p", { class: "hint" }, `By ${p.author}. Licence: ${p.licence}.`)));
     cardEl.append(h("div", { class: "row" }, button("Remove", () => void remove(p), { class: "danger", "data-plugin-remove": p.id, "aria-label": `Remove ${p.name}` })));
     return cardEl;
   }
@@ -137,7 +140,7 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
     const note = h("p", { class: "msg plugin-last", "aria-live": "polite", "data-plugin-last": p.id }, s.last && !s.last_at ? s.last : lastSynced(s.last_at ?? 0, Date.now()));
     const said = h("p", { class: "hint plugin-said", "data-plugin-said": p.id }, s.last ?? "");
     return h("div", { class: "plugin-sync" },
-      toggleSwitch({ label: p.sync_words?.openLabel || `Sync with ${p.name} when Glossa opens`, checked: s.on_open, hint: "Kept on this device. It never stops Glossa from opening.",
+      toggleSwitch({ label: p.sync_words?.openLabel || `Sync with ${p.name} when Glossa opens`, checked: s.on_open, hint: "This applies to this device only.",
         onChange: async (on) => { await attempt(() => run("connect.sync.set_on_open", { id: p.id, on })); } }),
       h("div", { class: "row" }, button(p.sync_words?.button || syncButton(p.name), async (e) => {
         const b = e.currentTarget as HTMLButtonElement;
@@ -170,7 +173,7 @@ export async function removePlugin(p: Info, msg: Message): Promise<boolean> {
     const answer = await new Promise<boolean | null>((resolve) => {
       const dlg = h("dialog", { class: "confirm plugin-remove", "aria-labelledby": "plugin-remove-h" });
       put(dlg, h("h2", { id: "plugin-remove-h" }, `Remove ${p.name}?`),
-        h("p", {}, "This deletes its code, its settings and its key. Notes and sermons it made stay as ordinary notes and sermons."),
+        h("p", {}, "Its settings and saved key are deleted. Notes and sermons it made stay."),
         p.links ? h("label", { class: "row" }, keep, h("span", {}, ` Keep its ${p.links} link${p.links === 1 ? "" : "s"} to items outside Glossa, so adding it back finds the same items`)) : null,
         h("div", { class: "row confirm-actions" },
           button("Cancel", () => { dlg.close(); resolve(null); }),

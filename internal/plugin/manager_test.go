@@ -122,7 +122,7 @@ func TestInstallFromAFolderAsksOnceAndStartsOff(t *testing.T) {
 	if err := g.run(t, "plugin.check_file", PathParams{Path: fixtureDir}, &chk); err != nil {
 		t.Fatal(err)
 	}
-	if !chk.OK() || !chk.NotReviewed || chk.Installed || len(chk.Permissions) != 6 || !strings.Contains(chk.Permissions[1], "can't delete anything") {
+	if !chk.OK() || !chk.NotReviewed || chk.Installed || len(chk.Permissions) != 6 || !strings.Contains(chk.Permissions[1], "but not delete them") {
 		t.Fatalf("%+v", chk)
 	}
 	// Checking installs nothing.
@@ -344,6 +344,57 @@ func TestRemoveAsksAboutLinksAndKeepsNotes(t *testing.T) {
 		if got, err := g.reg.Run(context.Background(), g.env, "note.get", json.RawMessage(`{"id":"`+id+`"}`)); err != nil || got.(core.Note).Title != "Mine" {
 			t.Fatal("the note did not stay", err)
 		}
+	}
+}
+
+func TestIncludedPluginsGetTheFilesOfTheGlossaThatRuns(t *testing.T) {
+	ship := func(change func(string) string) fstest.MapFS {
+		out := fstest.MapFS{}
+		for name, body := range fixtureFiles(t) {
+			body = strings.Replace(body, `"fixture-connection"`, `"readwise"`, 1)
+			if name == "plugin.json" {
+				body = change(body)
+			}
+			out["readwise/"+name] = &fstest.MapFile{Data: []byte(body)}
+		}
+		return out
+	}
+	words := func(s string) func(string) string {
+		return func(b string) string { return strings.Replace(b, "A small plugin the tests install.", s, 1) }
+	}
+	g := newMgr(t, ship(words("Old words.")))
+	g.run(t, "plugin.list", nil, nil)
+	if err := g.run(t, "plugin.enable", IDParams{ID: "readwise"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	next := func(files fstest.MapFS) Info {
+		t.Helper()
+		m := NewManager(g.dir, g.keys, g.reg, files)
+		m.Limits = fastLimits()
+		t.Cleanup(m.Close)
+		l, err := m.list(context.Background(), g.env, struct{}{})
+		if err != nil || len(l.Installed) != 1 {
+			t.Fatalf("%v %+v", err, l)
+		}
+		return l.Installed[0]
+	}
+	// A new Glossa brings new files for the same version, and the plugin stays on.
+	if i := next(ship(words("New words."))); !strings.HasPrefix(i.Description, "New words.") || !i.Enabled || !i.BuiltIn {
+		t.Fatalf("%+v", i)
+	}
+	// One that asks for more waits for the person, so the old files stay.
+	more := func(b string) string {
+		return strings.Replace(words("Asks for more.")(b), `"items.read"`, `"items.read", "books.add"`, 1)
+	}
+	if i := next(ship(more)); !strings.HasPrefix(i.Description, "New words.") || !i.Enabled {
+		t.Fatalf("%+v", i)
+	}
+	// An older Glossa does not put back an older version.
+	older := func(b string) string {
+		return strings.Replace(words("Older.")(b), `"version": "1.0.0"`, `"version": "0.9.0"`, 1)
+	}
+	if i := next(ship(older)); !strings.HasPrefix(i.Description, "New words.") {
+		t.Fatalf("%+v", i)
 	}
 }
 

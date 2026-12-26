@@ -67,8 +67,8 @@ function back(): boolean {
     document.querySelector<HTMLElement>(".rrail-toggle")?.click();
     return true;
   }
-  // A place's own way back: Settings' list of pages, and the passage a jump in the Reader came from.
-  const step = [...document.querySelectorAll<HTMLElement>(".settings-back, .topbar .passage-back:not([hidden])")].find((b) => !b.closest("[hidden]") && (b.matches(".passage-back") || b.checkVisibility()));
+  // A place's own way back: the store's list, Settings' list of pages, and the passage a jump in the Reader came from.
+  const step = document.querySelector<HTMLElement>(".settings:not([hidden]) .settings-section:not([hidden]) .store-back") ?? [...document.querySelectorAll<HTMLElement>(".settings-back, .topbar .passage-back:not([hidden])")].find((b) => !b.closest("[hidden]") && (b.matches(".passage-back") || b.checkVisibility()));
   if (step) {
     step.click();
     return true;

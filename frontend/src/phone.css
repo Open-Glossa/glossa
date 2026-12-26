@@ -46,9 +46,9 @@
   .module-picker > * { flex: none; }
   .module-picker > .hint { flex-basis: 100%; margin: 0; }
   /* Small words and marks keep their size and take a finger's width around them. */
-  button.tip, .lib-right .link, .plugin-back, .privacy-change, .plugin-row .row a, ol.results > li .link { position: relative; }
+  button.tip, .lib-right .link, .plugin-back, .privacy-change, ol.results > li .link { position: relative; }
   button.tip::after { content: ""; position: absolute; inset: -14px; }
-  :is(.lib-right .link, .plugin-back, .privacy-change, .plugin-row .row a, ol.results > li .link)::after { content: ""; position: absolute; inset: -12px -8px; }
+  :is(.lib-right .link, .plugin-back, .privacy-change, ol.results > li .link)::after { content: ""; position: absolute; inset: -12px -8px; }
   .view summary:not(.phone-filters > summary) { padding: var(--space-3) 0; }
   .view p.empty, .rightbar p.empty { margin: var(--space-4) 0; }
 
@@ -281,7 +281,7 @@
   .settings-section h3 { font-size: var(--text-xl); margin: var(--space-5) var(--space-1) var(--space-2); }
   .settings-section :is(.hint, .setting-text .hint, .field > label, .field-label, .connection-status) { font-size: 1rem; }
   .settings-section :is(button, select, input, output, .seg-opt > span) { font-size: 1.1rem; }
-  .settings-section :is(.key-status, .settings-card) > p:not(.hint) { margin: var(--space-4) 0; }
+  .settings-section :is(.key-status, .settings-card:not(.plugin-card)) > p:not(.hint) { margin: var(--space-4) 0; }
   .tool-row .icon-btn { width: 44px; height: 44px; }
   .tool-row { border: 0; border-radius: var(--radius-l); background: var(--panel); }
   .settings-card { border: 0; border-radius: var(--radius-l); padding: var(--space-1) var(--space-4); }
@@ -291,12 +291,9 @@
   .theme-choice .hint { flex-basis: 100%; }
   .settings-card fieldset.setting-block { border: 0; margin: 0; padding: var(--space-3) 0 0; }
   .settings-section .chip-row { gap: var(--space-2); margin-bottom: var(--space-2); }
-  .plugin-list, .plugin-included { grid-template-columns: minmax(0, 1fr); }
-  .settings-section .plugin-list { margin-top: var(--space-4); }
-  .settings-section .plugin-row { margin: 0; padding: var(--space-3) var(--space-4); }
-  .plugin-row .connection-head { position: relative; flex-wrap: wrap; gap: var(--space-1) var(--space-2); padding-right: var(--space-16); }
-  .plugin-row-switch { position: absolute; top: 0; right: 0; }
-  .plugin-row .connection-head h4 { font-size: var(--text-l); letter-spacing: 0; text-transform: none; color: var(--fg); }
+  .plugin-back:not(.store-back) { display: none; } /* the way back at the top goes to Plugins */
+  :root[data-phone] .plugin-files { display: none; } /* Android has no file choosing yet */
+  .settings-section .seg-opt > span { padding: 0 var(--space-2); }
   .settings-section .wide-only { display: none; }
   .settings-section .row { flex-wrap: wrap; }
 

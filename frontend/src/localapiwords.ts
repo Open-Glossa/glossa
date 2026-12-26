@@ -31,8 +31,8 @@ export interface ApiStatus {
 }
 
 export const SWITCH_LABEL = "Let other apps on this computer use Glossa";
-export const SWITCH_HINT = "Off unless you turn it on. Apps on this computer can then ask to open places in Glossa, read your library or change it, and you approve each app first. Nothing is sent over the internet.";
-export const PRIVACY_NOTE = "Lets apps on this computer open places in Glossa and use your library, each one only after you allow it. It never uses the internet.";
+export const SWITCH_HINT = "Each app has to ask you first. Nothing goes over the internet.";
+export const PRIVACY_NOTE = "Lets apps on this computer use your library, after you allow each one. It never goes online.";
 
 const isLevel = (x: unknown): x is Level => LEVEL_WORDS.some(([l]) => l === x);
 

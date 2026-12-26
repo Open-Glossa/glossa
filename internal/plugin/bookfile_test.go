@@ -210,7 +210,7 @@ func TestBooksFileIsRefusedForAPluginThatKeepsSyncFiles(t *testing.T) {
 
 func TestTheInstallScreenSaysWhatBooksFileDoes(t *testing.T) {
 	got := DescribePerm("books.file")
-	if !strings.HasPrefix(got, "Read your books' files, to send them somewhere.") || !strings.Contains(got, "A personal copy goes only after Glossa asks you") {
+	if !strings.HasPrefix(got, "Read your book files and send them.") || !strings.Contains(got, "Glossa asks you before it sends a personal copy") {
 		t.Fatal(got)
 	}
 }

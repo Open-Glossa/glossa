@@ -177,8 +177,6 @@
   .settings-nav a { padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); }
   .settings-nav a[aria-current="page"] { background: var(--fill-soft); color: var(--fill-soft-fg); }
   .settings-card { border: 0; border-radius: var(--radius-l); padding: var(--space-1) var(--space-5); }
-  .settings-section .plugin-row { margin: 0; padding: var(--space-3) var(--space-5); }
-  .plugin-row .connection-head h4 { font-size: var(--text-l); color: var(--fg); }
 }
 /* A condensed rail names its icons where the window is tall enough for the words; a shorter one keeps the tooltips. */
 @media (min-width: 701px) and (min-height: 700px) {

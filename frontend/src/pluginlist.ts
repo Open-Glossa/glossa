@@ -38,3 +38,14 @@ export function browseOrder<T extends Searchable & { update: boolean }>(items: T
 
 // pageId is the Settings address of a plugin's own page.
 export const pageId = (pluginId: string): string => `plugin-${pluginId}`;
+
+// SHORT says in a few words what each plugin that comes with Glossa is for. Its own page has the full description.
+const SHORT: Record<string, string> = {
+  any: "Notes and sermons", bookfusion: "Books and highlights", calibre: "Books and highlights", foldersync: "Sync through a folder",
+  googledrive: "Sync through Google Drive", obsidian: "Notes and sermons", readwise: "Highlights", zotero: "Sources to cite",
+};
+
+// shortAbout is the line under a plugin's name: the few words above, or what its maker wrote.
+export function shortAbout(p: { id: string; built_in?: boolean; description?: string }, included = !!p.built_in): string | undefined {
+  return (included && SHORT[p.id]) || p.description;
+}

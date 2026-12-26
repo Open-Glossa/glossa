@@ -191,7 +191,7 @@ func TestAPluginWithHighlightsEditChangesColourAndNoteAndBinsButNeverErases(t *t
 }
 
 func TestHighlightsEditIsShownOnTheInstallScreenFlaggedInUpdatesAndNotForSyncOrThemes(t *testing.T) {
-	want := "Change the colour and the note of your highlights, and move a highlight to the bin, where you can bring it back. It can't erase one for good."
+	want := "Edit your highlights and move them to the bin."
 	if got := DescribePerm("highlights.edit"); got != want {
 		t.Fatal(got)
 	}
