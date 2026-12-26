@@ -17,6 +17,9 @@ class GlossaApp : Application() {
     @Volatile
     var listener: ((String, String) -> Unit)? = null
 
+    /** What other apps have shared and the page has not taken yet. */
+    val inbox = Inbox()
+
     private var started: Core? = null
 
     /** Starts the core on first use. It opens the library, so never call this on the main thread. */
@@ -28,6 +31,7 @@ class GlossaApp : Application() {
         Mobile.start(
             filesDir.absolutePath,
             TimeZone.getDefault().id,
+            KeystoreKeys(this),
             object : Events {
                 override fun emit(name: String, data: String) {
                     listener?.invoke(name, data)
