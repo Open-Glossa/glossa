@@ -19,7 +19,7 @@ export function browseView(msg: Message, o: { changed(): void }): { el: HTMLElem
   const kinds = h("select", { "aria-label": "Show", "data-browse-kind": "1" }, KINDS.map(([v, l]) => h("option", { value: v }, l))) as HTMLSelectElement;
   const controls = h("div", { class: "row wrap plugin-toolbar" }, search, kinds);
   const el = h("div", { class: "plugin-browse", "data-plugin-view": "browse" },
-    h("p", { class: "hint" }, "Plugins and themes that a person at Glossa has reviewed. Opening this page fetches the list from GitHub (the store’s own page) and sends nothing about you."),
+    h("p", { class: "hint" }, "Reviewed by Glossa. The list comes from GitHub, and nothing about you is sent."),
     controls, results);
   search.addEventListener("input", () => { query = search.value; draw(); });
   kinds.addEventListener("change", () => { kind = kinds.value as KindFilter; draw(); });
@@ -79,7 +79,6 @@ export function browseView(msg: Message, o: { changed(): void }): { el: HTMLElem
       h("div", { class: "plugin-name" }, h("h4", {}, it.name), badge(KIND_WORDS[it.kind as Kind], ""),
         it.update ? badge(`Update from ${it.installed_version}`, "warn") : null),
       h("p", {}, it.description),
-      h("p", { class: "hint" }, `By ${it.author}. Version ${it.version}. Licence: ${it.licence}.`),
       it.update && it.more_permissions?.length ? h("p", { class: "msg warn" }, "This update asks for more than before. You will be asked again.") : null,
       h("div", { class: "row" }, button("Details", () => { detail = it.id; draw(); results.scrollIntoView?.({ block: "start" }); }, { "data-store-details": it.id, "aria-label": `Details of ${it.name}` }), action(it)));
   }

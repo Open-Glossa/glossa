@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { browseOrder, filterBy, matches, splitInstalled } from "./pluginlist";
+import { browseOrder, filterBy, matches, shortAbout, splitInstalled } from "./pluginlist";
 
 const p = (name: string, kind: "connection" | "tool" | "sync" | "theme" = "tool", extra: object = {}) => ({ name, kind, description: "", author: "", built_in: false, update: false, ...extra });
 
@@ -22,5 +22,13 @@ describe("the plugin list", () => {
     expect(browseOrder(items, "", "all").map((x) => x.name)).toEqual(["Beta", "alpha", "Mid", "Zeta"]);
     expect(browseOrder(items, "", "theme").map((x) => x.name)).toEqual(["Mid"]);
     expect(browseOrder(items, "et", "all").map((x) => x.name)).toEqual(["Beta", "Zeta"]);
+  });
+});
+
+describe("shortAbout", () => {
+  it("uses the few words for a plugin that comes with Glossa, and its maker's own words for any other", () => {
+    expect(shortAbout({ id: "zotero", built_in: true, description: "Long." })).toBe("Sources to cite");
+    expect(shortAbout({ id: "zotero", built_in: false, description: "Long." })).toBe("Long.");
+    expect(shortAbout({ id: "new-one", built_in: true, description: "Long." })).toBe("Long.");
   });
 });

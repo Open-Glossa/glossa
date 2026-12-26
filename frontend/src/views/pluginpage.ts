@@ -91,9 +91,8 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
     const stopped = p.status === "stopped";
     const newer = updateFor(p.id);
     const cardEl = h("section", { class: "settings-card plugin-card", "data-plugin": p.id, "aria-label": p.name });
-    // What it does and its switch come first, then its options, then what it can do and who made it.
+    // The switch and the plugin's options. What it does, what it can do and who made it are folded under them.
     put(cardEl,
-      p.description ? h("p", {}, p.description) : null,
       newer ? h("div", { class: "plugin-update row wrap" },
         h("span", {}, `Version ${newer.version} is available.`),
         button("Update", async (e) => {
@@ -105,11 +104,11 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
         }, { "data-plugin-update": p.id, "aria-label": `Update ${p.name}` })) : null,
       toggleSwitch({
         label: p.kind === "theme" ? `Offer ${p.name} in Appearance` : `Use ${p.name}`, checked: p.enabled,
-        hint: p.kind === "theme" ? "A theme only changes colours and fonts." : stopped ? "Turn it off and on again to restart it." : p.enabled ? undefined : "Off until you turn it on.",
+        hint: p.kind === "theme" ? "A theme only changes colours and fonts." : stopped ? "Turn it off and on again to restart it." : undefined,
         onChange: async (on) => { await attempt(() => run(on ? "plugin.enable" : "plugin.disable", { id: p.id })); await applyInstalledThemes(); host.changed(); void show(); },
       }));
     if (!p.enabled) {
-      cardEl.append(h("p", { class: "hint plugin-off", "data-plugin-off": p.id }, "It is off. Turn it on to use it and to see its options here."));
+      cardEl.append(h("p", { class: "hint plugin-off", "data-plugin-off": p.id }, "Turn it on to see its options."));
     } else if (allOff && p.kind !== "theme") {
       cardEl.append(h("p", { class: "msg warn plugin-off", "data-plugin-off": "all" }, "All plugins are turned off, so this one is not running. ",
         button("Turn them back on", () => host.open("plugins"), { class: "link" })));
@@ -120,17 +119,19 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
       if (sync && p.can_sync) cardEl.append(syncRow(p, sync));
     }
     put(cardEl,
-      h("div", { class: "plugin-perms" }, p.permissions.length
-        ? [h("h4", {}, "It can"), h("ul", {}, p.permissions.map((x) => h("li", {}, x)))]
-        : h("p", { class: "hint" }, "It asks for no permissions.")),
       p.commands?.length ? h("div", { class: "plugin-commands", "data-plugin-commands": p.id },
         h("h4", {}, "Commands other apps can run"),
         h("ul", {}, p.commands.map((c) => h("li", {}, h("span", { class: "mono" }, c.id.split(".").slice(2).join(".")), ` — ${c.description}`, c.writes ? [" ", badge("writes", "")] : null))),
         h("p", { class: "hint" }, p.enabled ? "Other apps and AI tools can find and run these while the plugin is on." : "Other apps can run these once you turn the plugin on.")) : null,
+      h("details", { class: "plugin-more-about" }, h("summary", {}, "About and permissions"),
+        p.description ? h("p", {}, p.description) : null,
+      h("div", { class: "plugin-perms" }, p.permissions.length
+        ? [h("h4", {}, "It can"), h("ul", {}, p.permissions.map((x) => h("li", {}, x)))]
+        : h("p", { class: "hint" }, "It asks for no permissions.")),
       h("div", { class: "plugin-name" }, h("span", { class: "plugin-version" }, `Version ${p.version}`),
         badge(KIND_WORDS[p.kind], ""), p.not_reviewed ? badge("Not reviewed", "warn") : null, p.built_in ? badge("Included", "") : null,
         stopped ? badge(p.status_text ?? "Stopped", "bad") : null),
-      h("p", { class: "hint" }, `By ${p.author}. Licence: ${p.licence}.`));
+      h("p", { class: "hint" }, `By ${p.author}. Licence: ${p.licence}.`)));
     cardEl.append(h("div", { class: "row" }, button("Remove", () => void remove(p), { class: "danger", "data-plugin-remove": p.id, "aria-label": `Remove ${p.name}` })));
     return cardEl;
   }

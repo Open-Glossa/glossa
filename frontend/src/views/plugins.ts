@@ -8,7 +8,7 @@ import { Message, pick, run } from "../api";
 import { named, switchInput, tip, toggleSwitch } from "../controls";
 import { badge, button, clear, h } from "../dom";
 import { icon } from "../icons";
-import { filterBy, matchesText, pageId, splitInstalled } from "../pluginlist";
+import { filterBy, matchesText, pageId, shortAbout, splitInstalled } from "../pluginlist";
 import { Info, PluginList, askStoreFor, forgetUpdate, updateFor } from "../pluginstate";
 import { conflictCards, connectionNames, settleConflict } from "../syncaction";
 import { applyInstalledThemes } from "../themes";
@@ -37,8 +37,8 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
   const installedView = h("div", { class: "plugin-installed", "data-plugin-view": "installed" },
     master, attention,
     h("div", { class: "settings-card row-list" },
-      more("Find new plugins", "Plugins and themes that Glossa has reviewed.", "plugins-browse", { "data-plugin": "browse" }),
-      more("Other apps", "Let other apps work with Glossa.", "apps", { "data-plugin": "apps" })),
+      more("Find new plugins", "plugins-browse", { "data-plugin": "browse" }),
+      more("Other apps", "apps", { "data-plugin": "apps" })),
     search, own, included,
     h("div", { class: "plugin-files" },
       named(h("h3", {}, "Install from file"), fileMark), fileLine,
@@ -48,10 +48,8 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
   const el = h("div", { class: "plugins" }, msg.el, installedView);
 
   // more is a row that leads to another page.
-  function more(label: string, about: string, page: string, attrs: Record<string, unknown>): HTMLElement {
-    const line = h("span", { class: "hint", id: `plugin-more-${page}` }, about);
-    return h("button", { type: "button", class: "plugin-row plugin-more", "aria-label": label, "aria-describedby": line.id, onclick: () => host.open(page), ...attrs },
-      h("span", { class: "plugin-text" }, h("span", { class: "plugin-name" }, label), line), icon("next"));
+  function more(label: string, page: string, attrs: Record<string, unknown>): HTMLElement {
+    return h("button", { type: "button", class: "plugin-row plugin-more", onclick: () => host.open(page), ...attrs }, h("span", { class: "plugin-text" }, label), icon("next"));
   }
 
   let list: PluginList = { installed: [], included: [], all_off: false };
@@ -76,7 +74,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
     const box = (title: string, rows: HTMLElement[]) => rows.length ? [h("h3", {}, title), h("div", { class: "settings-card row-list" }, rows)] : [];
     const gone = list.included.filter((p) => matchesText(`${p.name} ${p.description ?? ""}`, q)).map((p) =>
       h("section", { class: "plugin-row", "data-included": p.id, "aria-label": p.name },
-        text(p.name, p.description, [badge("Removed", "")]),
+        text(p.name, shortAbout(p, true), [badge("Removed", "")]),
         button("Add back", async () => { await attempt(() => run("plugin.add_back", { id: p.id })); void show(); }, { "aria-label": `Add back ${p.name}` })));
     clear(own, box("Installed", groups.own.map(row)), !none ? null
       : q.trim() ? [h("p", { class: "hint", "data-plugin": "none" }, "Nothing installed matches."),
@@ -113,7 +111,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
       void show();
     }, { "aria-label": p.kind === "theme" ? `Offer ${p.name} in Appearance` : `Use ${p.name}`, "data-plugin-switch": p.id });
     const about = `plugin-about-${p.id}`;
-    const words = text(p.name, p.description, [p.kind === "theme" ? badge("Theme", "") : null, p.not_reviewed ? badge("Not reviewed", "warn") : null,
+    const words = text(p.name, shortAbout(p), [p.kind === "theme" ? badge("Theme", "") : null, p.not_reviewed ? badge("Not reviewed", "warn") : null,
       newer ? badge("Update available", "warn") : null, stopped ? badge(p.status_text ?? "Stopped", "bad") : null], about);
     const actions = [
       newer ? button("Update", async (e) => {

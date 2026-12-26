@@ -867,8 +867,8 @@ function appsPage(host: ManagerHost): PageView {
   // Android keeps apps apart, so there an app reaches Glossa through Share, not through the local API below.
   if (document.documentElement.dataset.phone) return { el: underPluginsEl(host, "Other apps", null,
     h("div", { class: "settings-card" },
-      settingRow("Into Glossa", "Press Share in another app and pick Glossa. Text and links become notes. EPUB, PDF, Word and text files go in your library.", h("span", {}), undefined, true),
-      settingRow("Out of Glossa", "Select Bible or book text and press Share, or choose Share… in a note's menu.", h("span", {}), undefined, true))) };
+      settingRow("Share to Glossa", "Text becomes a note. Books go in your library.", h("span", {}), undefined, true),
+      settingRow("Share from Glossa", "Select text, or open a note's menu.", h("span", {}), undefined, true))) };
   const msg = new Message();
   const card = h("div", { class: "settings-card" });
   const list = h("div", { class: "settings-card" });
