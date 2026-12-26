@@ -35,9 +35,10 @@ size setting. Sizes are in rem, so text scaling works. Weights are 400, 600 and 
 | `--text-l` | 17 | section headings, phone rows |
 | `--text-xl` | 20 | page sub-headings |
 | `--text-2xl` | 24 | page titles |
-| `--text-3xl` | 28 | a large title on an otherwise empty page |
+| `--text-3xl` | 28 | phone page titles, and a large title on an otherwise empty page |
 
-Headings and labels are written as sentences, not in capitals.
+Headings and labels are written as sentences, not in capitals. Generated book covers are pictures and keep their
+own lettering and spacing.
 
 ## Shape
 
@@ -89,7 +90,7 @@ below it.
 
 Made by the owner on the phone, and kept even where the scale would round them: the bottom bar is 60px with
 three items; the navigation menu keeps its tighter rows, 6px gaps and 14px group corners; Settings uses larger
-text; no padding is added around Bible text.
+text (1.18rem list rows, 1.1rem page text, 1rem hints); no padding is added around Bible text.
 
 ## Sources
 
