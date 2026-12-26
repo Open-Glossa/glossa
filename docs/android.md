@@ -12,9 +12,15 @@ filter off (`scripts/check-android.sh` says why), so only a real phone tries the
 
 ## Install on a phone
 
-Open the APK on the phone and allow your browser or file app to install apps when asked. Each build is signed with
-the builder's own debug key, so to replace a build made elsewhere, uninstall the old one first. **Uninstalling
-deletes the notes and Bibles kept in the app.**
+Open the APK on the phone and allow your browser or file app to install apps when asked.
+
+CI signs with Glossa's own key, so its builds install over each other and keep the notes and Bibles in the app. The key
+is the repository secret `GLOSSA_ANDROID_KEY`: the keystore's password, a colon, and the PKCS#12 keystore in base64
+(alias `glossa`). `android/signing-cert.sha256` is its certificate's fingerprint, and the build stops if the APK has
+another. GitHub never shows a secret again, so keep a copy elsewhere: without the key, no update installs over the app.
+
+A build without the secret (a fork, or your own computer) is signed with the builder's debug key. To change between the
+two, uninstall first. **Uninstalling deletes the notes and Bibles kept in the app.**
 
 ## What works and what does not yet
 
