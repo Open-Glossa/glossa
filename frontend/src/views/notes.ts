@@ -15,6 +15,7 @@ import { deleteNote, historyDrawer, noteName, placeOf } from "../notes";
 import { NotePage, notePage } from "../notepage";
 import { closePopover, openPopover } from "../popover";
 import { openExport } from "../printexport";
+import { canShare, shareNote } from "../share";
 import { passageText, untitled } from "../sermonwords";
 import { keepFocus, sideGroup, sideHead } from "../facetside";
 import { NOTE_GROUPS, NO_NOTE_FILTER, NoteFilter, NoteGroup, NoteSources, choose, countLabel, filterCount, filterParams, isFiltered, sideOptions, withSermons } from "../noteswords";
@@ -261,6 +262,7 @@ export function notesSectionView() {
       ["Move to folder…", () => moveMenu(b, msg, item)],
       ["History", () => void drawer.open(n)],
       ["Print or save…", () => openExport({ title: noteName(n), sources: [{ kind: "note", id: n.id }] })],
+      canShare() ? ["Share…", () => void shareNote(n.id, noteName(n))] : null,
       "-",
       ["Delete", () => void deleteNote(msg, n, () => workChanged()), "danger"],
     ]),

@@ -16,6 +16,7 @@ export interface TextActions {
   highlight?(style: string): void | Promise<void>;
   note?(text: string): void;
   copy?(text: string): void | Promise<void>;
+  share?(text: string): void | Promise<void>; // on a phone: hand the text to another app, within the licence
   list?(): void; // add the selection to a list
   go?(ref: string): void; // a reference that is looked up opens here
   showWord?(w: WordInfo): void; // the Word tool, for "More in the Word tool"
@@ -66,6 +67,7 @@ function open(r: Range, x: number, y: number, a: TextActions) {
     a.note ? button("Add a note", () => a.note!(text)) : null,
     a.list ? button("Add to a list", () => a.list!()) : null,
     a.copy ? button("Copy", () => void a.copy!(text)) : null,
+    a.share ? button("Share", () => void a.share!(text)) : null,
     ...entriesFor("highlight", { msg, extra: { text } }).map(([label, fn]) => button(label, fn, { class: "plugin-entry" })),
     msg.el);
   void refreshConnections();

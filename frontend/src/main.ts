@@ -34,6 +34,7 @@ import { notesSectionView } from "./views/notes";
 import { plansView } from "./views/plans";
 import { readerView } from "./views/reader";
 import { follow, openReport, reportView } from "./views/report";
+import { receiveShared } from "./share";
 import { startLocalApi } from "./localapi";
 import { highlightsView } from "./highlightspanel";
 import { searchFor, searchView } from "./views/search";
@@ -235,6 +236,7 @@ function bootMain(app: HTMLElement) {
   shell.append(theRail.edge, theRail.reveal, theRail.el, main, side.el, rightRail(() => side.toggle()), thePhoneBar.el);
   app.replaceChildren(shell);
   setNavigator((id) => show(id));
+  receiveShared((v) => show(v, true));
   onPrefs(() => theRail.setContext(placeOf(current).id, prefs.reading.mode));
   // The sidebar's close button hands the keyboard back to the page.
   document.addEventListener("glossa:sidebar-closed", () => main.focus());

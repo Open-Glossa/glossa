@@ -23,6 +23,7 @@ export interface MarkActions {
   note?(text: string, r: Range | null): void;
   lookUp?(text: string, word: Element | null, at: DOMRect): void;
   copy?(text: string): void | Promise<void>;
+  share?(text: string): void | Promise<void>; // on a phone: hand the text to another app, within the licence
   list?(r: Range): void; // add to a list
   at?(el: Element): MarkTarget | null; // the highlight drawn at a clicked element
 }
@@ -113,6 +114,7 @@ export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
       a.lookUp?.(t, word, at);
     }));
     if (a.copy && text) kids.push(tool("Copy, with the credit line", icon("copy"), () => { close(); void a.copy?.(text); }));
+    if (a.share && text) kids.push(tool("Share to another app", h("span", { class: "mark-label" }, "Share"), () => { close(); void a.share?.(text); }));
     const listFn = mode?.kind === "custom" ? mode.run.list : a.list;
     if (listFn && mode?.kind !== "mark") kids.push(tool("Add to a list", icon("list"), () => {
       const r = mode?.kind === "selection" ? mode.range : null;

@@ -29,6 +29,13 @@ for _ in $(seq 60); do
     sleep 5 # the views' first calls
     log="$(adb logcat -d)"
     grep -q "FATAL EXCEPTION\|Fatal signal" <<<"$log" && break
+    # Another app's Share button: the text must end up saved as a note.
+    adb shell "am start -W -n io.github.perlsowisdom.glossa/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'shared-from-another-app'"
+    for _ in $(seq 30); do
+      grep -q "Glossa *: shared saved 1" <<<"$(adb logcat -d)" && break
+      sleep 2
+    done
+    if ! grep -q "Glossa *: shared saved 1" <<<"$(adb logcat -d)"; then echo "::error::shared text was not saved"; exit 1; fi
     echo "::notice::Glossa started and reached its core. Failed commands: $(grep -o 'Glossa *: command [^ ]* failed' <<<"$log" | awk '{print $(NF-1)}' | sort -u | tr '\n' ' ')"
     exit 0
   fi

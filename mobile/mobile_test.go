@@ -10,7 +10,7 @@ import (
 
 func TestStartRunClose(t *testing.T) {
 	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
-	c, err := Start(t.TempDir(), "UTC", nil)
+	c, err := Start(t.TempDir(), "UTC", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

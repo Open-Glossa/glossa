@@ -20,14 +20,22 @@ deletes the notes and Bibles kept in the app.**
 
 The interface and every command are the desktop's. Missing from the trial:
 
-- Choosing files: adding your own books, importing and exporting.
-- Keeping keys for online services: they are forgotten when the app closes (the Android keystore comes later).
+- Choosing files inside Glossa: importing and exporting. Books are added by sharing them to Glossa.
 - Folder sync, backups to a folder you choose, and printing.
 - Updates: install a newer APK by hand.
 - Listening with the phone's voice, Android Auto and voice assistants (`docs/tasks/T35-android-app.md`).
+
+## Working with other apps
+
+- **Into Glossa:** another app's Share button sends text or a link (saved as a note), or a book (EPUB, PDF, Word, HTML,
+  Markdown or text, added to the library). "Open with" works for EPUB and PDF.
+- **Out of Glossa:** "Share" on selected Bible or book text hands it to another app, with the same licence limits and
+  credit line as Copy. "Share…" on a note sends it as Markdown.
+- **Online services:** keys and sign-ins are encrypted with the Android keystore and stay on the phone.
 
 ## Where things are
 
 - `mobile/`: what the shell calls (`Start`, `Commands`, `Run`, `Close`).
 - `frontend/src/mobile.ts`: gives the page the same bindings as on the desktop.
+- `frontend/src/share.ts` and `android/.../Inbox.kt`: sharing to and from other apps.
 - `android/`: the shell.

@@ -20,10 +20,14 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val HOST = "appassets.androidplatform.net"
 private val ready = AtomicBoolean()
+
+// Android refuses to pass much more than this between apps as text.
+private const val MAX_SHARE = 100_000
 
 /** The window: the desktop's interface in a web view, with its calls passed to the Go core (ADR 0008). */
 class MainActivity : ComponentActivity() {
@@ -93,12 +97,34 @@ class MainActivity : ComponentActivity() {
             }
         })
         web.loadUrl("https://$HOST/index.html")
+        // A recreated window, or one opened again from the recent apps list, carries an intent already taken.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) receive(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receive(intent)
+    }
+
+    // Copies what another app shared, then tells the page it is waiting. A page still loading asks by itself.
+    private fun receive(intent: Intent) {
+        if (!Inbox.isShare(intent)) return
+        app.work.execute {
+            app.inbox.add(applicationContext, intent)
+            script("window.glossaMobile&&window.glossaMobile.shared&&window.glossaMobile.shared()")
+        }
     }
 
     override fun onDestroy() {
         app.listener = null
         web.destroy()
         super.onDestroy()
+    }
+
+    private fun send(text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.take(MAX_SHARE))
+        startActivity(Intent.createChooser(send, null))
     }
 
     private fun quote(s: String) = JSONObject.quote(s)
@@ -137,5 +163,31 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun openURL(url: String) = runOnUiThread { open(Uri.parse(url)) }
+
+        /** What other apps have shared since the last call, as a JSON list (frontend/src/share.ts). */
+        @JavascriptInterface
+        fun shared(): String = app.inbox.take()
+
+        /** The page has saved what was shared, so the copies can go. */
+        @JavascriptInterface
+        fun sharedDone(saved: Int) {
+            app.inbox.clean(applicationContext)
+            Log.i("Glossa", "shared saved $saved")
+        }
+
+        @JavascriptInterface
+        fun share(text: String) = runOnUiThread { send(text) }
+
+        /** Shares the text of a Markdown file Glossa has just written. False when it cannot. */
+        @JavascriptInterface
+        fun shareFile(path: String): Boolean {
+            val file = File(path).canonicalFile
+            if (!file.path.startsWith(filesDir.canonicalPath + "/") || file.extension != "md" ||
+                !file.isFile || file.length() > MAX_SHARE
+            ) return false
+            val text = file.readText()
+            runOnUiThread { send(text) }
+            return true
+        }
     }
 }

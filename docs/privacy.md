@@ -4,6 +4,9 @@ ADR 0009: Glossa sends no telemetry. Only the features below use the network, ea
 it on, with one exception: checking for updates (direct download only) is on unless you turn it off
 (ADR 0016). This page says exactly what each one sends. Other features add their sections when they are built.
 
+Where this page says "system keychain", the Android app encrypts the key or sign-in with the Android keystore and keeps
+it in its own private storage, which is not backed up. Sharing to another app happens only when you choose Share.
+
 ## Bible catalogues (T25)
 
 Off until you turn them on: the "Turn on Bible catalogues" button in Bibles → Get Bibles, or

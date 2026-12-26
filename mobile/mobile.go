@@ -16,7 +16,6 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/assistant"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/all"
-	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/store"
 	foldersync "github.com/Perlsowisdom/glossa/internal/sync"
 )
@@ -39,10 +38,9 @@ type Core struct {
 const memoryLimit = 200 << 20
 
 // Start opens the library in dataDir. timeZone is the phone's zone name, such as "America/Chicago":
-// Go on Android does not find it by itself. events may be nil.
-//
-// Keys for online services are kept in memory only, until the shell offers the Android keystore.
-func Start(dataDir, timeZone string, events Events) (*Core, error) {
+// Go on Android does not find it by itself. keys holds the keys and sign-ins of online services; without it they are
+// forgotten when the app closes. events may be nil.
+func Start(dataDir, timeZone string, keys Keys, events Events) (*Core, error) {
 	debug.SetMemoryLimit(memoryLimit)
 	if loc, err := time.LoadLocation(timeZone); err == nil && timeZone != "" {
 		time.Local = loc
@@ -51,7 +49,7 @@ func Start(dataDir, timeZone string, events Events) (*Core, error) {
 	if err != nil {
 		return nil, err
 	}
-	reg, plugins, _ := all.RegistryFull(dataDir, secrets.NewMemory())
+	reg, plugins, _ := all.RegistryFull(dataDir, secretStore(keys))
 	emit := func(name string, data any) {
 		if events == nil {
 			return

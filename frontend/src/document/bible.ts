@@ -27,6 +27,7 @@ import { installFlow } from "../views/bibles";
 import { searchFor } from "../views/search";
 import { sidebar } from "../views/sidebar";
 import { attachContextMenu, selectedIn } from "./contextmenu";
+import { canShare, shareText } from "../share";
 import { chapterGrid, contentsPopover } from "./contentspop";
 import { ILMode, KNOWN_OVERS, ListedWords, columnsOf, listedOf, modeOf, noListed, tabFor } from "../ilwords";
 import { ilPane, originalPicker } from "./ilpane";
@@ -279,6 +280,7 @@ export function bibleDoc(host: DocHost): DocView {
     },
     lookUp,
     copy: (t) => copy(t),
+    share: canShare() ? (t) => copy(t, true) : undefined,
     list: (r) => {
       const rs = selectionRuns(shown, versesIn(r));
       if (rs.length) addToList("verses", "these verses", rs.map(([a, b]) => ({ verse_start: a, verse_end: b })));
@@ -1332,7 +1334,8 @@ export function bibleDoc(host: DocHost): DocView {
     return out;
   }
 
-  async function copy(t: string) {
+  // copy puts Bible text on the clipboard, or with share hands it to another app; the licence applies to both.
+  async function copy(t: string, share = false) {
     const ids = chosen();
     const decisions = await msg.attempt(() => Promise.all(ids.map((id) => {
       const m = modules.find((x) => x.id === id);
@@ -1343,6 +1346,7 @@ export function bibleDoc(host: DocHost): DocView {
     if (refused) return msg.info(`This Bible's licence does not allow copying${refused.reason ? `: ${refused.reason}` : "."}`);
     const credit = [...new Set(decisions.map((d) => d.attribution).filter(Boolean))].join("\n");
     const out = credit ? `${t}\n\n${credit}` : t;
+    if (share) return shareText(out);
     try {
       await navigator.clipboard.writeText(out);
       msg.ok(credit ? "Copied, with the Bible's credit line." : "Copied.");
@@ -1375,6 +1379,7 @@ export function bibleDoc(host: DocHost): DocView {
       side.newNote(rs.length ? verseRangeText(rs[0][0], rs[0][1], books) : parsed?.display ?? "");
     },
     copy: (t) => copy(t),
+    share: canShare() ? (t) => copy(t, true) : undefined,
     go: (ref) => void go(ref),
   });
 
