@@ -94,6 +94,7 @@ export default [
     async run(t) {
       const { page } = t;
       await page.evaluate(() => { location.hash = "#search"; });
+      await page.locator(".search-filters > summary").click();
       const chip = page.locator(".module-picker .chip-toggle", { hasText: TITLE });
       await chip.waitFor({ timeout: 8000 });
       t.assert.ok((await chip.textContent()).includes("book"), await chip.textContent());
