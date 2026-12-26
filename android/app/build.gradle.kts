@@ -14,6 +14,15 @@ android {
         versionCode = 1
         versionName = "trial"
     }
+    // Glossa's own key, when scripts/build-android.sh has one; otherwise the builder's debug key.
+    System.getenv("GLOSSA_ANDROID_KEYSTORE")?.let { path ->
+        signingConfigs.getByName("debug") {
+            storeFile = file(path)
+            storePassword = System.getenv("GLOSSA_ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = "glossa"
+            keyPassword = storePassword
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

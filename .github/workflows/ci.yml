@@ -147,6 +147,8 @@ jobs:
           gradle-version: 8.14.3
       - name: Build the phone APK
         run: bash ./scripts/build-android.sh
+        env:
+          GLOSSA_ANDROID_KEY: ${{ secrets.GLOSSA_ANDROID_KEY }} # empty for a fork: a debug key signs
       - uses: actions/upload-artifact@v4
         with:
           name: Glossa-android-trial
