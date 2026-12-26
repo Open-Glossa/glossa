@@ -26,8 +26,8 @@ two, uninstall first. **Uninstalling deletes the notes and Bibles kept in the ap
 
 The interface and every command are the desktop's. Missing from the trial:
 
-- Choosing files inside Glossa: importing and exporting. Books are added by sharing them to Glossa.
-- Folder sync, backups to a folder you choose, and printing.
+- Choosing a folder. Files work: adding books, importing and exporting.
+- Sync, backups to a folder you choose, and printing.
 - Updates: install a newer APK by hand.
 - Listening with the phone's voice, Android Auto and voice assistants (`docs/tasks/T35-android-app.md`).
 

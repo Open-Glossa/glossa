@@ -45,6 +45,9 @@ const SHORT: Record<string, string> = {
   googledrive: "Sync through Google Drive", obsidian: "Notes and sermons", readwise: "Highlights", zotero: "Sources to cite",
 };
 
+// worksOnPhone is false for the ones that need a folder, or another program on the same computer.
+export const worksOnPhone = (id: string): boolean => !["any", "calibre", "foldersync", "googledrive", "obsidian"].includes(id);
+
 // shortAbout is the line under a plugin's name: the few words above, or what its maker wrote.
 export function shortAbout(p: { id: string; built_in?: boolean; description?: string }, included = !!p.built_in): string | undefined {
   return (included && SHORT[p.id]) || p.description;

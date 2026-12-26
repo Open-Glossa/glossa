@@ -44,7 +44,7 @@ const SORT_KEY = "glossa.sermons.sort";
 export function sermonsView() {
   const msg = new Message();
   const sub = h("p", { class: "hint work-sub", "aria-live": "polite" });
-  const query = h("input", { type: "search", placeholder: "Search titles, passages, themes and text", "aria-label": "Search sermons", class: "work-search" });
+  const query = h("input", { type: "search", placeholder: onPhone() ? "Search sermons" : "Search titles, passages, themes and text", "aria-label": "Search sermons", class: "work-search" });
   let kindValue: DocKind | "" = "";
   const kindPills = segmented({ label: "Kind", small: true, value: kindValue, options: KINDS, onChange: (v) => { kindValue = v; void refresh(); } });
   const newBtn = h("button", { type: "button", class: "primary new-btn", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("plus"), h("span", {}, "New"));
@@ -81,8 +81,8 @@ export function sermonsView() {
       : "";
     if (rows.length === 0) {
       clear(table, filtered ? emptyState("search", "Nothing matches", "Try other words, or choose All.")
-        : emptyState("sermon", "No sermons yet", "Start one with New: give it a passage, jot down the points, then write.",
-          button("New sermon", () => void create("sermon"), { class: "primary" })));
+        : emptyState("sermon", "No sermons yet", "Give it a passage, jot down the points, then write.",
+          onPhone() ? undefined : button("New sermon", () => void create("sermon"), { class: "primary" })));
       return;
     }
     const head = h("tr", {}, COLUMNS.map(([key, label]) => {

@@ -2,7 +2,7 @@
 // of a book. Everything goes through highlight.export, highlight.import, highlight.unplaced and
 // highlight.unplaced.remove; nothing is added until the person has seen the summary and said yes.
 
-import { Message, pick, run, saveFile } from "./api";
+import { Message, pick, run, saveFile, shownPath } from "./api";
 import { ask } from "./ask";
 import { button, clear, h } from "./dom";
 import { plural } from "./helpers";
@@ -47,7 +47,7 @@ export function importSummary(r: ImportSummary, target: string): string[] {
 }
 
 export function exportSummary(r: ExportSummary): string {
-  const base = `${plural(r.count, "highlight", "highlights")} saved${r.path ? ` to ${r.path}` : ""}.`;
+  const base = `${plural(r.count, "highlight", "highlights")} saved${r.path ? ` to ${shownPath(r.path)}` : ""}.`;
   return r.quotes_left_out ? `${base} This book’s licence does not allow its words in a file, so the file holds the places only.` : base;
 }
 

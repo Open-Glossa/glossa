@@ -14,6 +14,7 @@ import {
   Book, Column, Verse, alignColumns, chapterRef, markSegments, neighbourChapters, selectionRuns, verseParts, verseRangeText,
 } from "../helpers";
 import { icon } from "../icons";
+import { emptyState } from "../work";
 import { addToList } from "../listpicker";
 import { bibleTitle, booksOf, canRemove, groupBooks, matchBooks, pickBible, toggleBible } from "../bibletabwords";
 import { renderMarkup } from "../markup";
@@ -201,9 +202,8 @@ export function bibleDoc(host: DocHost): DocView {
       scrolling = false;
       chunksEl = null;
       drawBar();
-      clear(text, h("p", { class: "empty" }, modules.length
-        ? "Choose a Bible to read this passage: click the Bible name on this tab."
-        : ["No Bibles are installed yet. ", h("a", { href: "#bibles" }, "Get Bibles")]));
+      clear(text, modules.length ? h("p", { class: "empty" }, "Choose a Bible to read this passage: click the Bible name on this tab.")
+        : emptyState("reader", "No Bibles are installed yet", "Download one to start reading.", button("Get Bibles", () => { location.hash = "#bibles"; }, { class: "primary" })));
       return;
     }
     // One Bible, whole chapters: the chapter can be read on from (continuous scrolling).

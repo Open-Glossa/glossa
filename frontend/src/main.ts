@@ -14,7 +14,7 @@ import { applyInstalledThemes } from "./themes";
 import { button, h } from "./dom";
 import { closePopover } from "./popover";
 import { flash } from "./listpicker";
-import { onPhone } from "./phone";
+import { inPhoneApp, onPhone } from "./phone";
 import { closeMarking } from "./marking";
 import { keepNativeMenuForWriting } from "./spellcheck";
 import { helpContent, rail } from "./shell/rail";
@@ -99,7 +99,7 @@ function placeNav(p: PlaceId): { el: HTMLElement; links: Map<string, HTMLElement
   let nav = placeNavs.get(p);
   if (!nav) {
     const links = new Map<string, HTMLElement>();
-    const el = h("nav", { class: "place-tabs", "aria-label": place.label }, h("ul", {}, place.views.map((v) => {
+    const el = h("nav", { class: "place-tabs", "aria-label": place.label }, h("ul", {}, place.views.filter((v) => !(inPhoneApp() && v.id === "fromlogos")).map((v) => { // Logos is on a computer
       const a = h("a", { href: `#${v.id}` }, v.label);
       a.addEventListener("click", (e) => {
         e.preventDefault();

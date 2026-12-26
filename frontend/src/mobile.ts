@@ -6,6 +6,12 @@ export interface Native {
   // call runs a command ("" lists the commands) and answers later through glossaMobile.done with the same number.
   call(n: number, id: string, params: string): void;
   openURL(url: string): void;
+  // pick opens Android's file chooser and answers through glossaMobile.done with a JSON list of paths to copies.
+  pick(n: number, many: boolean): void;
+  // savePath is where to write a file the person wants to keep; saveOut then asks them where and copies it there. It is
+  // false while the file is not written yet.
+  savePath(name: string): string;
+  saveOut(path: string): boolean;
 }
 
 export function mobileBridge(native: Native) {
@@ -17,10 +23,26 @@ export function mobileBridge(native: Native) {
       waiting.set(++next, { resolve, reject });
       native.call(next, id, params);
     });
+  const pick = (many: boolean) =>
+    new Promise<string>((resolve, reject) => {
+      waiting.set(++next, { resolve, reject });
+      native.pick(next, many);
+    }).then((s) => JSON.parse(s) as string[]);
+  const pickOne = async () => (await pick(false))[0] ?? "";
+  let saving = ""; // a file the next command writes, to hand over once it is there
   return {
     App: {
       Commands: async () => JSON.parse(await call("", "")),
-      Run: call,
+      Run: async (id: string, params: string) => {
+        const out = await call(id, params);
+        if (saving && native.saveOut(saving)) saving = "";
+        return out;
+      },
+      PickFile: pickOne,
+      PickPicture: pickOne,
+      PickDocument: pickOne,
+      PickFiles: () => pick(true),
+      SaveFile: async (_title: string, name: string) => (saving = native.savePath(name)),
       Mode: async () => "",
       OpenReportURL: async (url: string) => native.openURL(url),
     },

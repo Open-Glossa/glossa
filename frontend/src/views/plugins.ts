@@ -8,7 +8,8 @@ import { Message, pick, run } from "../api";
 import { named, switchInput, tip, toggleSwitch } from "../controls";
 import { badge, button, clear, h } from "../dom";
 import { icon } from "../icons";
-import { filterBy, matchesText, pageId, shortAbout, splitInstalled } from "../pluginlist";
+import { inPhoneApp } from "../phone";
+import { filterBy, matchesText, pageId, shortAbout, splitInstalled, worksOnPhone } from "../pluginlist";
 import { Info, PluginList, askStoreFor, forgetUpdate, updateFor } from "../pluginstate";
 import { conflictCards, connectionNames, settleConflict } from "../syncaction";
 import { applyInstalledThemes } from "../themes";
@@ -52,6 +53,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
     return h("button", { type: "button", class: "plugin-row plugin-more", onclick: () => host.open(page), ...attrs }, h("span", { class: "plugin-text" }, label), icon("next"));
   }
 
+  const worksHere = (p: { id: string }) => !inPhoneApp() || worksOnPhone(p.id);
   let list: PluginList = { installed: [], included: [], all_off: false };
   search.addEventListener("input", () => draw());
 
@@ -69,10 +71,10 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
   function draw() {
     const q = search.value;
     drawMaster();
-    const groups = splitInstalled(filterBy(list.installed, q));
+    const groups = splitInstalled(filterBy(list.installed.filter((p) => p.enabled || worksHere(p)), q));
     const none = !groups.own.length && !groups.included.length;
     const box = (title: string, rows: HTMLElement[]) => rows.length ? [h("h3", {}, title), h("div", { class: "settings-card row-list" }, rows)] : [];
-    const gone = list.included.filter((p) => matchesText(`${p.name} ${p.description ?? ""}`, q)).map((p) =>
+    const gone = list.included.filter((p) => worksHere(p) && matchesText(`${p.name} ${p.description ?? ""}`, q)).map((p) =>
       h("section", { class: "plugin-row", "data-included": p.id, "aria-label": p.name },
         text(p.name, shortAbout(p, true), [badge("Removed", "")]),
         button("Add back", async () => { await attempt(() => run("plugin.add_back", { id: p.id })); void show(); }, { "aria-label": `Add back ${p.name}` })));

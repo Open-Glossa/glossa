@@ -13,7 +13,7 @@
   .shell > .rail, .shell > .right-rail, .shell > .rail-edge, .shell > .rail-reveal, .shell.autohide::before { display: none; }
   main { grid-row: 1; grid-column: 1; margin-bottom: calc(-1 * var(--space-6)); }
   .view { padding: var(--space-4) var(--phone-side) var(--space-16); }
-  .view > h1, .work-h1, .settings > h1 { margin: var(--space-1) 0 var(--space-3); font-size: var(--text-3xl); line-height: 1.2; letter-spacing: -.01em; }
+  .view > h1, .view > .row > h1, .work-h1, .settings > h1 { margin: var(--space-1) 0 var(--space-3); font-size: var(--text-3xl); line-height: 1.2; letter-spacing: -.01em; }
   .hint { line-height: 1.45; }
 
   .phone-bar { grid-row: 2; grid-column: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); height: var(--phone-bar); padding: 0 var(--space-2); box-sizing: border-box;
@@ -36,6 +36,7 @@
   .view :is(input[type="text"], input[type="search"], input[type="url"], input[type="number"], input[type="password"], input[type="date"], input:not([type]), select) { min-height: 48px; padding: 0 var(--space-4); border-radius: var(--radius-m);
     border-color: transparent; background-color: var(--panel); font-size: var(--text-l); }
   .view textarea { border-color: transparent; border-radius: var(--radius-m); padding: var(--space-3) var(--space-4); font-size: var(--text-l); }
+  .view select { padding-right: var(--space-10); text-overflow: ellipsis; }
   .view :is(input[type="text"], input[type="search"], select):focus { border-color: var(--accent); }
   .card { border: 0; border-radius: var(--radius-l); padding: var(--space-4); }
   :is(.card, .settings-card) :is(input[type="text"], input[type="search"], input[type="url"], input[type="number"], input[type="password"], input[type="date"], input:not([type]), select) { background-color: var(--bg); }
@@ -57,6 +58,16 @@
   .view .row.wrap:has(> select ~ select) > :is(.grow, .chip-toggle, label) { grid-column: 1 / -1; min-width: 0; }
   .view .row.wrap:has(> select ~ select) :is(select, input[type="search"]) { width: 100%; }
   .tabs[role="group"] { border: 0; gap: var(--space-2); }
+  /* The parts of one page, so they do not look like the places above them. */
+  .bible-tabs[role="group"] { gap: 2px; padding: var(--space-1); border-radius: var(--radius-full); background: var(--panel); }
+  .bible-tabs button { border: 0; background: none; color: var(--muted); }
+  .bible-tabs button[aria-pressed="true"] { background: var(--well); color: var(--fg); font-weight: 600; }
+  .view > .row:has(.bible-tabs) { margin-bottom: var(--space-3); }
+  .phone-filters + .hint { margin: var(--space-4) 0 var(--space-2); }
+  .report-form .row { display: grid; }
+  .report-form .row > * { min-width: 0; }
+  .report-form .field > :is(input, select) { width: 100%; }
+  .report-form button { justify-self: start; }
 
   /* A row of places to slide along: Search's and the Library's tabs, Documents' places */
   .place-tabs { padding: var(--space-3) 0 0; border: 0; }
@@ -208,6 +219,8 @@
   .phone-filters[open] > summary::after { margin-top: var(--space-1); transform: rotate(225deg); }
   .phone-filters > summary .icon { width: 20px; height: 20px; color: var(--muted); }
   .phone-filters > :not(summary) { margin-left: var(--space-4); margin-right: var(--space-4); }
+  .phone-filters > :is(.chip-toggle, button) { margin-bottom: var(--space-2); }
+  .view .phone-filters > select { background-color: var(--bg); width: calc(100% - 2 * var(--space-4)); margin-bottom: var(--space-2); }
   .phone-filters > :last-child { padding-bottom: var(--space-4); }
   ol.results { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
   ol.results > li { margin: 0; padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-l); background: var(--panel); }
@@ -230,6 +243,9 @@
   .menu button { border: 0; background: none; }
   .work-tools { gap: var(--space-2); margin-bottom: var(--space-4); }
   .work-search { flex: 1 1 0; min-width: 0; width: 0; padding-left: var(--space-12) !important; background-position: 16px 50%; background-size: 18px; }
+  /* A search box with choices beside it takes a line of its own. */
+  .work-tools:has(> .seg), .hl-tools { flex-wrap: wrap; }
+  .work-tools:has(> .seg) > .work-search, .hl-tools > .work-search { flex: 1 1 100%; width: 100%; box-sizing: border-box; }
   .filter-btn { justify-content: center; min-width: 48px; min-height: 48px !important; border: 0; }
   .filter-btn .icon { width: 20px; height: 20px; }
   .lib-right { flex-basis: 100%; justify-content: space-between; margin: 0; }
@@ -289,11 +305,12 @@
   .settings-section .setting + .setting { border-top-color: color-mix(in srgb, var(--line) 60%, transparent); }
   .theme-choice { flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: 44px; }
   .theme-choice .hint { flex-basis: 100%; }
+  .settings-card fieldset.setting-block > legend { padding-top: var(--space-3); }
   .settings-card fieldset.setting-block { border: 0; margin: 0; padding: var(--space-3) 0 0; }
   .settings-section .chip-row { gap: var(--space-2); margin-bottom: var(--space-2); }
   .plugin-back:not(.store-back) { display: none; } /* the way back at the top goes to Plugins */
-  :root[data-phone] .plugin-files { display: none; } /* Android has no file choosing yet */
-  .settings-section .seg-opt > span { padding: 0 var(--space-2); }
+  :root[data-phone] [data-plugin="install-folder"] { display: none; } /* Android chooses files, not folders */
+  .settings-section .seg .seg-opt > span { padding: 0 var(--space-2); font-size: 1.1rem; }
   .settings-section .wide-only { display: none; }
   .settings-section .row { flex-wrap: wrap; }
 

@@ -4,7 +4,7 @@
 // can freeze it), so Print makes a PDF and opens it in the system's PDF viewer, where it is printed;
 // saving writes a file through export.make.
 
-import { Message, RunError, openFile, run, saveFile } from "./api";
+import { Message, RunError, openFile, run, saveFile, shownPath } from "./api";
 import { button, clear, h } from "./dom";
 import { segmented, segmentedValue, switchInput } from "./controls";
 import { flash } from "./listpicker";
@@ -150,7 +150,7 @@ export function openExport(req: ExportRequest) {
     if (!r) return;
     show(r);
     result.className = "msg ok";
-    result.textContent = `Saved ${formatLabel(format)}: ${r.path}${r.warnings.length ? ` — ${r.warnings.join(" ")}` : ""}`;
+    result.textContent = `Saved ${formatLabel(format)}: ${shownPath(r.path)}${r.warnings.length ? ` — ${r.warnings.join(" ")}` : ""}`;
     flash(`Saved ${formatLabel(format)}`);
   }
 

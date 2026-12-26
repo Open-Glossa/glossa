@@ -45,12 +45,28 @@ class Inbox {
         // Only what another app hands over: a file address, or one of Glossa's own, could point at private data.
         if (uri.scheme != "content" || uri.authority.orEmpty().startsWith(context.packageName)) return
         var name = "shared"
-        var copy: File? = null
         try {
             name = fileName(context, uri)
-            val dir = File(context.cacheDir, "shared/${UUID.randomUUID()}").apply { mkdirs() }
-            val to = File(dir, name)
-            copy = to
+            val to = copy(context, uri, name)
+            synchronized(this) { copies.add(to) }
+            put(JSONObject().put("kind", "file").put("name", name).put("path", to.absolutePath))
+        } catch (e: Exception) {
+            // The other app decides what reading does, so anything can come back.
+            Log.w("Glossa", "a shared file could not be read", e)
+            put(JSONObject().put("kind", "error").put("name", name))
+        }
+    }
+
+    /** Copies a file the person chose, for the core to read. The copy goes in a later [cleanOld]. */
+    fun copyChosen(context: Context, uri: Uri): File = copy(context, uri, fileName(context, uri))
+
+    /** A place in the cache for a file with this name. */
+    fun place(context: Context, name: String): File =
+        File(File(context.cacheDir, "shared/${UUID.randomUUID()}").apply { mkdirs() }, name)
+
+    private fun copy(context: Context, uri: Uri, name: String): File {
+        val to = place(context, name)
+        try {
             val input = context.contentResolver.openInputStream(uri) ?: error("nothing to read")
             input.use { from ->
                 to.outputStream().use { out ->
@@ -65,13 +81,10 @@ class Inbox {
                     }
                 }
             }
-            synchronized(this) { copies.add(to) }
-            put(JSONObject().put("kind", "file").put("name", name).put("path", to.absolutePath))
+            return to
         } catch (e: Exception) {
-            // The other app decides what reading does, so anything can come back.
-            Log.w("Glossa", "a shared file could not be read", e)
-            copy?.delete()
-            put(JSONObject().put("kind", "error").put("name", name))
+            to.parentFile?.deleteRecursively()
+            throw e
         }
     }
 
@@ -107,6 +120,10 @@ class Inbox {
     fun clean(context: Context) {
         taken.forEach { it.parentFile?.deleteRecursively() }
         taken.clear()
+        cleanOld(context)
+    }
+
+    fun cleanOld(context: Context) {
         // Old ones only: a copy being made now, or still waiting, is newer.
         val old = System.currentTimeMillis() - 3_600_000
         File(context.cacheDir, "shared").listFiles()?.filter { it.lastModified() < old }?.forEach { it.deleteRecursively() }

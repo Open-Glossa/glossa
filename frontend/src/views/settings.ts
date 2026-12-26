@@ -3,7 +3,7 @@
 // Plugins (Plugins, Find new plugins, Other apps, each plugin's own page) and Advanced (Updates, Commands, About). Pages are
 // addressed as #settings/<page>, so Help and the sidebar can link straight to one.
 
-import { onPhone } from "../phone";
+import { inPhoneApp, onPhone } from "../phone";
 import { ask } from "../ask";
 import { Message, RunError, onEvent, run } from "../api";
 import { AssistantConfig, CLIInfo, CLIStatus, LOCAL_CHOICES, ONLINE_CHOICES, SUBSCRIPTIONS, providerLine, subscriptionView } from "../assistantwords";
@@ -577,6 +577,7 @@ function updatesPage(): PageView {
 function dataPage(): PageView {
   const data = dataSection();
   const logos = logosSection();
+  if (inPhoneApp()) return { el: pageEl("Your data", null, data.el), show: data.show }; // Logos's files are on a computer
   return { el: pageEl("Your data", null, data.el, logos.el), show: () => { data.show(); logos.show(); } };
 }
 
@@ -614,7 +615,7 @@ function modelPage(): PageView {
   let tools: CLIInfo[] = []; // Claude Code and Codex, found or not
   const statuses = new Map<string, CLIStatus>(); // what each tool says about its sign-in (assistant.cli.status)
   let signingIn = ""; // the tool whose sign-in is waiting on the browser
-  const subs = h("div", { class: "subscriptions settings-card" });
+  const subs = h("div", { class: "subscriptions settings-card", hidden: inPhoneApp() }); // they need a program on this computer
 
   function toggle(open: boolean) {
     chips.hidden = !open;
@@ -865,7 +866,7 @@ function hostOf(url?: string): string {
 // here uses the internet; the API listens on this computer only.
 function appsPage(host: ManagerHost): PageView {
   // Android keeps apps apart, so there an app reaches Glossa through Share, not through the local API below.
-  if (document.documentElement.dataset.phone) return { el: underPluginsEl(host, "Other apps", null,
+  if (inPhoneApp()) return { el: underPluginsEl(host, "Other apps", null,
     h("div", { class: "settings-card" },
       settingRow("Share to Glossa", "Text becomes a note. Books go in your library.", h("span", {}), undefined, true),
       settingRow("Share from Glossa", "Select text, or open a note's menu.", h("span", {}), undefined, true))) };
