@@ -86,7 +86,7 @@ func (h *booksHost) start(svc *Services, perms []string) *booksHost {
 	  async keep(a) { const d = await glossa.net.download(a.url); globalThis.kept = d.bytes; return d.bytes.size; },
 	  async reuse(a) { return await glossa.books.add({ file: globalThis.kept, name: "again.epub" }); },
 	  async shape() { return Object.keys(glossa.books); },
-	});`, svc, fastLimits())
+	});`, svc, DefaultLimits) // these tests are not about time, and adding a book is slow on a busy computer
 	if err != nil {
 		h.t.Fatal(err)
 	}
