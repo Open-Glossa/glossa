@@ -310,6 +310,7 @@
   .settings-section .chip-row { gap: var(--space-2); margin-bottom: var(--space-2); }
   .plugin-back:not(.store-back) { display: none; } /* the way back at the top goes to Plugins */
   :root[data-phone] [data-plugin="install-folder"] { display: none; } /* Android chooses files, not folders */
+  .settings-section .seg { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; border-radius: var(--radius-xl); }
   .settings-section .seg .seg-opt > span { padding: 0 var(--space-2); font-size: 1rem; }
   .settings-section .wide-only { display: none; }
   .settings-section .row { flex-wrap: wrap; }
