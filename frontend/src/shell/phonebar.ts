@@ -32,6 +32,31 @@ function savedTabs(): number {
   return panes(restore(loadPref("glossa.grid", null))).reduce((n, p) => n + p.tabs.length, 0) || 1; // the Reader opens one when there is none
 }
 
+// tabBadge draws the number of open tabs in its box, which widens with the number. The number is placed by its drawn shape,
+// not by the space its font keeps around it: a "1" is lopsided in most fonts, and each phone brings its own.
+function tabBadge(text: string, family: string): SVGSVGElement {
+  const NS = "http://www.w3.org/2000/svg";
+  const make = (tag: string, attrs: Record<string, string | number>) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+    return e;
+  };
+  const size = 12, high = 22;
+  const ctx = document.createElement("canvas").getContext("2d");
+  let left = 0, right = 0, up = 0, down = 0;
+  if (ctx && text) {
+    ctx.font = `700 200px ${family}`; // measured large, as small sizes are rounded
+    const m = ctx.measureText(text), k = size / 200;
+    [left, right, up, down] = [-m.actualBoundingBoxLeft * k, m.actualBoundingBoxRight * k, m.actualBoundingBoxAscent * k, m.actualBoundingBoxDescent * k];
+  }
+  const wide = Math.max(high, 2 * Math.ceil((right - left) / 2 + 6));
+  const svg = make("svg", { class: "tab-box", width: wide, height: high, viewBox: `0 0 ${wide} ${high}` }) as SVGSVGElement;
+  const num = make("text", { x: wide / 2 - (left + right) / 2, y: high / 2 + (up - down) / 2, "font-size": size, "font-weight": 700, "font-family": family, fill: "currentColor", "text-rendering": "geometricPrecision" });
+  num.textContent = text;
+  svg.append(make("rect", { x: 1, y: 1, width: wide - 2, height: high - 2, rx: 6, fill: "none", stroke: "currentColor", "stroke-width": 2 }), num);
+  return svg;
+}
+
 export function phoneBar(hooks: PhoneHooks) {
   let place: PlaceId = "reader";
   let tools: RailTool[] = [];
@@ -52,7 +77,7 @@ export function phoneBar(hooks: PhoneHooks) {
 
   function paintCount() {
     const n = tabList()?.tabs().length ?? savedTabs();
-    count.replaceChildren(h("span", {}, n ? String(n) : ""));
+    count.replaceChildren(tabBadge(n ? String(n) : "", getComputedStyle(document.body).fontFamily));
     tabs.setAttribute("aria-label", n ? `Tabs, ${n} open` : "Tabs");
   }
   document.addEventListener("glossa:pane-changed", paintCount);
