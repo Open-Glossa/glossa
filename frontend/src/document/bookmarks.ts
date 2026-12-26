@@ -8,6 +8,7 @@ import { addToList } from "../listpicker";
 import { attachContextMenu } from "./contextmenu";
 import { lookUpCard } from "../lookup";
 import { attachMarking } from "../marking";
+import { canShare, shareText } from "../share";
 import { hlClasses, styleOf } from "../markingwords";
 import type { BookCtx } from "./bookctx";
 import type { Anchor, BookNote, Highlight } from "./bookinfo";
@@ -161,10 +162,11 @@ export function addExcerpt(c: BookCtx) {
   addToList("excerpts", "this text", { item_id: c.book.item_id, file_id: c.book.file_id, locator: a, text: a.text ?? r!.toString() });
 }
 
-export async function copyText(c: BookCtx, selected: string) {
+export async function copyText(c: BookCtx, selected: string, share = false) {
   if (!c.book || !selected.trim()) return;
   const res = await c.copyMsg.attempt(() => run<CopyResult>("book.copy", { item_id: c.book!.item_id, file_id: c.book!.file_id, text: selected, credit: true }));
   if (!res) return;
+  if (share && res.allowed && res.text) return shareText(res.text);
   if (res.allowed && res.text) await writeClipboard(c, res.text);
   if (res.allowed) return c.copyMsg.ok(copyMessage(res));
   c.copyMsg.info(copyMessage(res));
@@ -215,6 +217,7 @@ export function wireMarks(c: BookCtx) {
     showWord: (w) => sidebar().showWord(w),
     note: () => addNote(c),
     copy: (t) => copyText(c, t),
+    share: canShare() ? (t) => copyText(c, t, true) : undefined,
     go: (ref) => c.host.go(ref),
   });
   const onMarks = () => { if (c.alive && c.book && !c.announcing) void loadMarks(c); };
@@ -230,6 +233,7 @@ export function wireMarks(c: BookCtx) {
     note: () => addNote(c),
     lookUp: (t, word, at) => void lookUpCard(t, word, at, { showWord: (w) => sidebar().showWord(w), go: (ref) => c.host.go(ref) }),
     copy: (t) => copyText(c, t),
+    share: canShare() ? (t) => copyText(c, t, true) : undefined,
     list: () => addExcerpt(c),
     at: (target) => {
       const m = target.closest<HTMLElement>("mark[data-mark]");
