@@ -1,7 +1,8 @@
 // Your data: export and import in open formats, backups now, and the automatic backup schedule.
 
 import { ask } from "../ask";
-import { Message, pick, run } from "../api";
+import { Message, pick, run, saveFile, shownPath } from "../api";
+import { inPhoneApp } from "../phone";
 import { size } from "./bibles";
 import { chip, segmented, segmentedValue, setSegmented, settingRow, switchInput } from "../controls";
 import { button, clear, h } from "../dom";
@@ -22,6 +23,7 @@ function counts(c: Record<string, number> | undefined): string {
 
 export function dataSection(): { el: HTMLElement; show: () => void } {
   const msg = new Message();
+  const phone = inPhoneApp(); // a phone chooses files, not folders
   const boxes = TYPES.map(([value, label]) => {
     return chip({ label, value, checked: true });
   });
@@ -33,13 +35,14 @@ export function dataSection(): { el: HTMLElement; show: () => void } {
   const chosen = () => boxes.map((b) => b.querySelector("input") as HTMLInputElement).filter((b) => b.checked).map((b) => b.value);
 
   async function exportTo(kind: "folder" | "zip") {
-    const dir = await msg.attempt(() => pick("folder", kind === "zip" ? "Folder for the .zip file" : "Folder for the export"));
-    if (!dir) return;
-    const path = kind === "zip" ? `${dir}/glossa-export-${new Date().toISOString().slice(0, 10)}.zip` : dir;
+    const name = `glossa-export-${new Date().toISOString().slice(0, 10)}.zip`;
+    const chosenPath = await msg.attempt(() => phone ? saveFile("Save the export", name, "zip") : pick("folder", kind === "zip" ? "Folder for the .zip file" : "Folder for the export"));
+    if (!chosenPath) return;
+    const path = kind === "zip" && !phone ? `${chosenPath}/${name}` : chosenPath;
     msg.info("Exporting…");
     const r = await msg.attempt(() => run<{ path: string; counts: Record<string, number> }>("export.data",
       { path, types: chosen(), history: history.checked }));
-    if (r) msg.ok(`Exported ${counts(r.counts)} to ${r.path}.`);
+    if (r) msg.ok(`Exported ${counts(r.counts)} to ${shownPath(r.path)}.`);
   }
 
   async function importFrom(kind: "file" | "folder") {
@@ -89,13 +92,13 @@ export function dataSection(): { el: HTMLElement; show: () => void } {
       h("fieldset", { class: "setting-block" }, h("legend", {}, "What to export"), h("div", { class: "chip-row" }, boxes),
         h("p", { class: "hint" }, "Markdown and JSON, in open formats that other tools can read.")),
       settingRow("Include the change history", undefined, history),
-      settingRow("Export", "To a folder, or as one .zip file.",
-        h("div", { class: "row wrap" }, button("Export to a folder", () => exportTo("folder"), { class: "primary" }), button("Export as .zip", () => exportTo("zip")))),
+      settingRow("Export", phone ? "One .zip file, saved where you choose." : "To a folder, or as one .zip file.",
+        h("div", { class: "row wrap" }, phone ? null : button("Export to a folder", () => exportTo("folder"), { class: "primary" }), button("Export as .zip", () => exportTo("zip"), phone ? { class: "primary" } : {}))),
       settingRow("Import", "Merge an export into this library. Glossa asks first.",
-        h("div", { class: "row wrap" }, button("Import a .zip", () => importFrom("file")), button("Import a folder", () => importFrom("folder"))))),
+        h("div", { class: "row wrap" }, button("Import a .zip", () => importFrom("file")), phone ? null : button("Import a folder", () => importFrom("folder"))))),
     h("h3", {}, "Backups"),
     h("div", { class: "settings-card" },
-      settingRow("Back up now", "A complete copy of your library database, made safely while Glossa runs.", button("Back up now", backupNow)),
+      settingRow("Your library", "A complete copy of your library database, made safely while Glossa runs.", button("Back up now", backupNow)),
       settingRow("Automatic backups", undefined, every),
       settingRow("Copies to keep", undefined, h("div", { class: "row wrap" }, keep, button("Save schedule", saveSchedule)), "backup-keep"),
       h("div", { class: "setting-block" }, list)),

@@ -72,7 +72,7 @@ export function highlightsPanel(o: HighlightsOptions) {
   const caption = h("p", { class: "side-caption" });
   const scopeBtn = button("", () => { whole = !whole; void refresh(); }, { class: "link side-scope", hidden: true });
   // The search is the same for highlights and for the notes listed with them (a book's notes are matched on their title and words).
-  const query = h("input", { type: "search", class: "work-search", placeholder: o.page ? "Search the highlighted words and places" : "Search these highlights and notes",
+  const query = h("input", { type: "search", class: "work-search", placeholder: o.page ? "Search your highlights" : "Search these highlights and notes",
     "aria-label": o.page ? "Search highlights" : "Search highlights and notes" });
   const chips = h("div", { class: "hl-filters", role: "group", "aria-label": "Colour" });
   const list = h("ul", { class: "hl-list", "aria-live": "polite" });

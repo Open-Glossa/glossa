@@ -6,6 +6,7 @@
 
 import { ask } from "../ask";
 import { Message, checkCloud, pick, run } from "../api";
+import { inPhoneApp } from "../phone";
 import { CLOUD_GUIDE, CLOUD_GUIDE_NOTE, cloudLine } from "../cloudwords";
 import { segmented, settingRow, toggleSwitch } from "../controls";
 import { badge, button, clear, field, h } from "../dom";
@@ -45,6 +46,8 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
   async function show() {
     const s = await refreshSync();
     if (!s) return void clear(body, h("p", { class: "hint" }, "Sync is not available: no library is open."));
+    if (!s.configured && inPhoneApp()) return void clear(body, h("p", { class: "hint" }, "Sync doesn't work on Android yet. To keep a copy of your notes, use Export in Your data."),
+      button("Open Your data", () => { location.hash = "#settings/data"; }));
     if (!s.configured) return void setup(s);
     if (!s.last_sync) return void finishSetup(s);
     manage(s, await syncPlugins());

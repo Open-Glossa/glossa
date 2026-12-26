@@ -14,11 +14,14 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -33,6 +36,13 @@ private const val MAX_SHARE = 100_000
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private val app get() = application as GlossaApp
+
+    // The page's call that waits for the file chooser, and the file that waits for a place to be saved.
+    private var picking = 0
+    private var saving: File? = null
+    private val pickOne = registerForActivityResult(ActivityResultContracts.OpenDocument()) { picked(listOfNotNull(it)) }
+    private val pickMany = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked(it) }
+    private val saveAs = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { save(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -127,6 +137,42 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent.createChooser(send, null))
     }
 
+    // The core reads paths, and permission to read a chosen file is only this window's, so it gets copies.
+    private fun picked(uris: List<Uri>) {
+        val n = picking
+        picking = 0
+        if (n == 0) return // chosen for a page that is gone
+        app.work.execute {
+            app.inbox.cleanOld(applicationContext)
+            val (ok, text) = try {
+                true to JSONArray(uris.map { app.inbox.copyChosen(applicationContext, it).absolutePath }).toString()
+            } catch (e: Exception) {
+                Log.w("Glossa", "a chosen file could not be read", e)
+                false to "failed: That file could not be read. It may be larger than 200 MB."
+            }
+            script("window.glossaMobile.done($n,$ok,${quote(text)})")
+        }
+    }
+
+    private fun save(to: Uri?) {
+        val from = saving ?: return
+        saving = null
+        app.work.execute {
+            try {
+                if (to != null) {
+                    val out = contentResolver.openOutputStream(to, "wt") ?: error("nothing to write to")
+                    out.use { o -> from.inputStream().use { it.copyTo(o) } }
+                    Log.i("Glossa", "file saved")
+                }
+            } catch (e: Exception) {
+                Log.w("Glossa", "a file could not be saved", e)
+                runOnUiThread { Toast.makeText(this, "The file could not be saved.", Toast.LENGTH_LONG).show() }
+            } finally {
+                from.parentFile?.deleteRecursively()
+            }
+        }
+    }
+
     private fun quote(s: String) = JSONObject.quote(s)
 
     private fun script(js: String) = runOnUiThread {
@@ -163,6 +209,43 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun openURL(url: String) = runOnUiThread { open(Uri.parse(url)) }
+
+        /** Opens the file chooser. The answer is a JSON list of paths, empty when the person changes their mind. */
+        @JavascriptInterface
+        fun pick(n: Int, many: Boolean) = runOnUiThread {
+            if (picking != 0) script("window.glossaMobile.done($picking,true,'[]')")
+            picking = n
+            try {
+                (if (many) pickMany else pickOne).launch(arrayOf("*/*"))
+            } catch (e: ActivityNotFoundException) {
+                picking = 0
+                Log.w("Glossa", "nothing can choose files", e)
+                script("window.glossaMobile.done($n,false,'failed: This phone has no app for choosing files.')")
+            }
+        }
+
+        /** Where the core writes a file that saveOut then hands over. */
+        @JavascriptInterface
+        fun savePath(name: String): String =
+            app.inbox.place(applicationContext, name.replace(Regex("[\\x00-\\x1f/\\\\:]"), " ").trim().trimStart('.').ifEmpty { "Glossa" }).absolutePath
+
+        /** Asks where to save a file from savePath. False when it is not written yet. */
+        @JavascriptInterface
+        fun saveOut(path: String): Boolean {
+            val file = File(path).canonicalFile
+            if (!file.path.startsWith(File(cacheDir, "shared").canonicalPath + "/") || !file.isFile) return false
+            runOnUiThread {
+                saving = file
+                try {
+                    saveAs.launch(file.name)
+                } catch (e: ActivityNotFoundException) {
+                    saving = null
+                    Log.w("Glossa", "nothing can save files", e)
+                    Toast.makeText(this@MainActivity, "This phone has no app for saving files.", Toast.LENGTH_LONG).show()
+                }
+            }
+            return true
+        }
 
         /** What other apps have shared since the last call, as a JSON list (frontend/src/share.ts). */
         @JavascriptInterface

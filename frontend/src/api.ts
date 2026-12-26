@@ -1,6 +1,7 @@
 // The only way the interface does anything: the commands bound by the desktop app
 // (app/main.go). Every feature is a registered command; the interface has none of its own.
 
+import { inPhoneApp } from "./phone";
 import { CommandError, Schema, errorText, parseError } from "./helpers";
 import { h } from "./dom";
 import type { CloudCheck } from "./cloudwords";
@@ -491,6 +492,11 @@ export async function openFile(path: string): Promise<void> {
   const app = bound();
   if (!app?.OpenFile) throw new RunError({ code: "unavailable", message: "opening files needs the desktop app" });
   await app.OpenFile(path);
+}
+
+// shownPath is a saved file as the person knows it. On a phone the full path is a private one, and they choose the place themselves.
+export function shownPath(path: string): string {
+  return inPhoneApp() ? path.split("/").pop() ?? path : path;
 }
 
 // saveFile opens the native save dialog for an export; it returns "" when cancelled.

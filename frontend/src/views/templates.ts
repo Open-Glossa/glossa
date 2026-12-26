@@ -1,7 +1,7 @@
 // The Templates view of Documents: the texts a new sermon or note can start from. Opening one shows it as a page, saved as it is
 // typed; Delete can be undone.
 
-import { Message, pick, run, saveFile } from "../api";
+import { Message, pick, run, saveFile, shownPath } from "../api";
 import { offerUndo } from "../deletenotice";
 import { saveIndicator, titleBox, verseRefPopover } from "../docpage";
 import { named, tip } from "../controls";
@@ -50,7 +50,7 @@ export function templatesView() {
     const path = await msg.attempt(() => saveFile("Save the template", `${t.name.replace(/[<>:"/\\|?*]/g, "").trim() || "template"}.glossa-template`, "glossa-template"));
     if (!path) return;
     const r = await msg.attempt(() => run<{ path: string }>("template.export", { id: t.id, path }));
-    if (r) msg.ok(`Saved ${r.path}`);
+    if (r) msg.ok(`Saved ${shownPath(r.path)}`);
   }
 
   async function importFile() {

@@ -4,7 +4,7 @@
 // Clear all, a count, covers in a grid or rows in a list, and a detail pane with Read, Open in Study
 // and the licence folded away. Every action is a library.* or facet.* command.
 
-import { onPhone } from "../phone";
+import { inPhoneApp, onPhone } from "../phone";
 import { ask } from "../ask";
 import { AddResult, CollectionNode, Facet, Folder, Item, ItemSummary, Message, Vocabulary, bound, checkCloud, pick, pickFiles, run, runQuiet } from "../api";
 import { inLibraryWindow } from "../windowwords";
@@ -65,7 +65,7 @@ export function libraryView() {
     button("Choose files…", () => { closeMenu(); void chooseFiles(); }, { role: "menuitem" }),
     button("Choose a folder…", () => { closeMenu(); void chooseFolder(); }, { role: "menuitem" }));
   const addButton = h("button", { type: "button", class: "primary new-btn", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("plus"), h("span", {}, "Add books"));
-  addButton.addEventListener("click", () => (menu.hidden ? openMenu() : closeMenu()));
+  addButton.addEventListener("click", () => (inPhoneApp() ? void chooseFiles() : menu.hidden ? openMenu() : closeMenu()));
   const menuWrap = h("div", { class: "menu-wrap" }, addButton, menu);
   function openMenu() {
     menu.hidden = false;
