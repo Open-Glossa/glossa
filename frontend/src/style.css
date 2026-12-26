@@ -401,7 +401,7 @@ button.tip { flex: none; display: inline-flex; padding: 2px; border: 0; backgrou
 button.tip:hover, button.tip[aria-expanded=true] { color: var(--fg); background: none; }
 button.tip .icon { width: 15px; height: 15px; }
 .tip-text[hidden] { display: none; }
-button.plugin-back { display: block; margin-bottom: var(--space-2); }
+button.plugin-back { display: block; margin-bottom: var(--space-2); text-decoration: none; }
 label.setting-label { cursor: pointer; }
 .setting-text .hint { margin: 0; max-width: 34rem; }
 .setting-control { flex: none; display: flex; align-items: center; }
@@ -992,6 +992,9 @@ details.more summary { cursor: pointer; color: var(--accent); }
 /* A row’s control drops below its text when the two do not fit side by side. */
 .settings-section .setting { flex-wrap: wrap; gap: var(--space-2) var(--space-6); }
 .settings-section .setting-text { flex: 1 1 16rem; }
+/* A switch is always at the end of its row, never under the name. */
+.settings-section .setting:has(> .setting-control > .switch) { flex-wrap: nowrap; }
+.settings-section .setting:has(> .setting-control > .switch) > .setting-text { flex: 1 1 0; }
 .settings-section .setting.stacked .setting-text { flex: none; }
 .settings-section .setting-control { max-width: 100%; flex-wrap: wrap; }
 .settings-section .setting-control select { max-width: 100%; min-width: 0; }
@@ -2094,8 +2097,11 @@ dialog.any-dialog h3 { margin: 0 0 var(--space-1); }
 
 
 /* Plugins and themes (views/plugins.ts, plugindialog.ts, themes.ts) */
-.plugin-list, .plugin-included { display: grid; gap: var(--space-3); }
-.plugin-card .connection-head { flex-wrap: wrap; gap: var(--space-2); align-items: baseline; }
+.plugin-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.plugin-name h4, .plugin-card h4 { margin: 0; color: var(--fg); font-size: inherit; font-weight: 600; }
+.settings-card.plugin-card { display: grid; gap: var(--space-3); padding-top: var(--space-4); padding-bottom: var(--space-4); }
+.settings-section .settings-card.plugin-card > * { margin: 0; }
+.settings-section .plugin-card > .setting { padding: 0; border: 0; }
 .plugin-card .plugin-version, .plugin-row .plugin-version { color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
 .plugin-perms { margin: var(--space-1) 0; }
 .plugin-perms ul, .plugin-install ul { margin: var(--space-1) 0 var(--space-1) var(--space-4); padding: 0; }
@@ -2103,6 +2109,7 @@ dialog.any-dialog h3 { margin: 0 0 var(--space-1); }
 .plugin-status.warn { color: var(--warn); }
 .plugin-status.problem { color: var(--bad); }
 .plugin-sync, .plugin-conflicts { margin-top: var(--space-2); }
+.plugin-sync { display: grid; gap: var(--space-2); }
 .plugin-conflict { border-top: 1px solid var(--line); padding: var(--space-2) 0; }
 .plugin-dialog { max-width: min(560px, 92vw); }
 .plugin-field { display: grid; gap: var(--space-1); margin: var(--space-2) 0; }
@@ -2125,16 +2132,25 @@ dialog.sync-conflicts .plugin-conflicts { border: 0; padding: 0; }
 
 /* The plugin manager (views/plugins.ts, pluginpage.ts, pluginbrowse.ts) */
 .plugin-toolbar { gap: var(--space-2); margin: var(--space-3) 0 var(--space-1); align-items: center; }
-.plugin-search { flex: 1 1 14rem; min-width: 0; max-width: 28rem; }
-.plugin-master { margin-bottom: var(--space-3); }
-.plugin-master .setting { border-bottom: 0; padding: var(--space-2) 0; }
-.plugin-row .connection-head h4 { margin: 0; }
-.plugin-row { padding-top: var(--space-3); padding-bottom: var(--space-3); }
-.plugin-row .connection-head { padding-top: 0; }
+.plugin-search { flex: 1 1 14rem; min-width: 0; }
+.plugin-installed > .plugin-search { width: 100%; margin: var(--space-2) 0 0; }
+.plugin-master .setting { border-bottom: 0; }
+/* A list in one card: each row is a name over a line about it, then its switch or a mark that it opens. */
+.settings-card.row-list { padding: 0; overflow: hidden; }
+.plugin-row { position: relative; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+.plugin-row + .plugin-row { border-top: 1px solid var(--line); }
 .plugin-row.paused { opacity: .7; }
-.plugin-row-main { min-width: 0; flex: 1 1 auto; }
-.plugin-row-links { gap: var(--space-3); align-items: center; font-size: var(--text-m); }
-.plugin-row-switch { flex: none; margin-left: auto; align-self: center; }
+.plugin-row > .icon { flex: none; width: 20px; height: 20px; color: var(--muted); }
+.plugin-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.plugin-text .hint { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.plugin-open { position: absolute; inset: 0; }
+.plugin-open:focus-visible { outline-offset: -2px; }
+.plugin-row:has(> .plugin-open):hover, .settings-section button.plugin-more:hover { background: var(--hover); }
+.plugin-row-switch, .plugin-row-links { position: relative; flex: none; }
+.plugin-row-links { gap: var(--space-2); margin-top: var(--space-1); }
+.settings-section button.plugin-more { width: 100%; border: 0; border-radius: 0; background: none; color: var(--fg); text-align: left; white-space: normal; font: inherit; }
+.settings-section button.plugin-more + .plugin-more { border-top: 1px solid var(--line); }
+.plugin-more .plugin-name { font-weight: 600; }
 button.link.danger-link { color: var(--bad); }
 .plugin-update { margin: var(--space-2) 0; gap: var(--space-3); align-items: center; }
 .plugin-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); margin: var(--space-2) 0; }

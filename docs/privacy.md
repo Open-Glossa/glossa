@@ -585,13 +585,13 @@ A highlight you delete in Glossa is deleted in BookFusion, and one deleted in Bo
 
 ## Other apps on this computer (T66a, ADR 0019)
 
-Off until you turn it on: Settings → Advanced → Other apps, the switch "Let other apps on this computer use Glossa", or
+Off until you turn it on: Settings → Plugins → Other apps, the switch "Let other apps on this computer use Glossa", or
 `localapi.settings {"enable": true}`. Nothing listens while it is off. While it is on, Glossa listens only while it is
 open, on this computer only (`127.0.0.1` and `::1`). It never uses the internet, and nothing about you or your library
 is sent anywhere by this feature.
 
 Each app asks first. A window shows the app's name and what it wants, and you allow or deny it. Allowed apps are listed
-in Settings → Advanced → Other apps, with what each may do, and Remove stops an app's access at once. Glossa keeps only
+in Settings → Plugins → Other apps, with what each may do, and Remove stops an app's access at once. Glossa keeps only
 a hash of each app's token. How apps use the API is in `docs/local-api.md`.
 
 ## Pictures in notes and sermons (T72, ADR 0021)

@@ -9,6 +9,7 @@ describe("Settings groups", () => {
     expect(groupOf("freebooks")).toBe("books");
     expect(groupOf("model")).toBe("data");
     expect(groupOf("plugins-browse")).toBe("plugins");
+    expect(groupOf("apps")).toBe("plugins");
     expect(groupOf("plugin-any")).toBe("plugins");
     expect(groupOf("connections")).toBeUndefined();
   });

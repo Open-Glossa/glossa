@@ -10,11 +10,11 @@ Use it when you want changes to show at once in the window the person is using.
 
 ## What the person must do
 
-1. Turn it on. Go to Settings, then Advanced, then Other apps. Turn on "Let other apps on this computer use
+1. Turn it on. Go to Settings, then Plugins, then Other apps. Turn on "Let other apps on this computer use
    Glossa". It is off by default.
 2. Allow each app. The first time an app connects, Glossa shows a window. The window names the app and lists what
    it wants. The person clicks Allow or Deny.
-3. Remove an app any time. Settings, then Advanced, then Other apps, lists the allowed apps. Remove stops that
+3. Remove an app any time. Settings, then Plugins, then Other apps, lists the allowed apps. Remove stops that
    app's token at once.
 
 While the switch is off, nothing listens. Glossa listens only while it is open and the switch is on.

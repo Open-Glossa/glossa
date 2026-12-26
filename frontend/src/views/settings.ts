@@ -1,6 +1,6 @@
 // Settings: grouped pages down the left side, in five folding groups: Look and reading (Appearance, Writing,
 // Right sidebar), Books (Bibles online, Free books, Citations), Your data (Your data, Sync, Privacy, Assistant model),
-// Plugins (Plugins, Find new plugins, each plugin's own page) and Advanced (Other apps, Updates, Commands, About). Pages are
+// Plugins (Plugins, Find new plugins, Other apps, each plugin's own page) and Advanced (Updates, Commands, About). Pages are
 // addressed as #settings/<page>, so Help and the sidebar can link straight to one.
 
 import { onPhone } from "../phone";
@@ -148,7 +148,10 @@ export function settingsView() {
   }
 
   // On a phone Settings is the list of pages, then one page with the way back to the list (phone.css shows one of the two).
-  const toList = h("button", { type: "button", class: "phone-only settings-back", onclick: () => list() }, icon("prev"), h("span", {}, "Settings"));
+  // The pages under Plugins go back to it.
+  const underPlugins = () => current !== "plugins" && groupOf(current) === "plugins";
+  const backTo = h("span", {}, "Settings");
+  const toList = h("button", { type: "button", class: "phone-only settings-back", onclick: () => underPlugins() ? open("plugins", true) : list() }, icon("prev"), backTo);
   const el = h("div", { class: "view settings" }, toList, h("h1", {}, "Settings"), select, h("div", { class: "settings-body" }, nav, body));
   function list() {
     el.dataset.at = "list";
@@ -165,6 +168,7 @@ export function settingsView() {
   function open(id: string, focus = false) {
     const p = allPages().find((x) => x.id === id) ?? staticPages[0];
     current = p.id;
+    backTo.textContent = underPlugins() ? "Plugins" : "Settings";
     if (el.dataset.at === "list") el.closest("main")?.scrollTo(0, 0);
     el.dataset.at = "page";
     let page = made.get(p.id);
@@ -213,7 +217,14 @@ function pluginsPage(host: ManagerHost): PageView {
 
 function browsePage(host: ManagerHost): PageView {
   const sec = browsePageSection(host);
-  return { el: pageEl("Find new plugins", null, backToPlugins(host), sec.el), show: sec.show, focus: sec.focus };
+  return { el: underPluginsEl(host, "Find new plugins", null, sec.el), show: sec.show, focus: sec.focus };
+}
+
+// underPluginsEl is a page reached from Plugins, with the way back above its title as on a plugin's own page.
+function underPluginsEl(host: ManagerHost, title: string, intro: string | null, ...children: (Node | null)[]): HTMLElement {
+  const el = pageEl(title, intro, ...children);
+  el.prepend(backToPlugins(host));
+  return el;
 }
 
 function pageEl(title: string, intro: string | null, ...children: (Node | null)[]): HTMLElement {
@@ -852,11 +863,16 @@ function hostOf(url?: string): string {
 
 // Other apps (ADR 0019): the switch for the local API, where it listens, and the apps the person allowed. Nothing
 // here uses the internet; the API listens on this computer only.
-function appsPage(): PageView {
+function appsPage(host: ManagerHost): PageView {
+  // Android keeps apps apart, so there an app reaches Glossa through Share, not through the local API below.
+  if (document.documentElement.dataset.phone) return { el: underPluginsEl(host, "Other apps", null,
+    h("div", { class: "settings-card" },
+      settingRow("Into Glossa", "Press Share in another app and pick Glossa. Text and links become notes. EPUB, PDF, Word and text files go in your library.", h("span", {}), undefined, true),
+      settingRow("Out of Glossa", "Select Bible or book text and press Share, or choose Share… in a note's menu.", h("span", {}), undefined, true))) };
   const msg = new Message();
   const card = h("div", { class: "settings-card" });
   const list = h("div", { class: "settings-card" });
-  const el = pageEl("Other apps", "Other apps on this computer can open places in Glossa and use your library, but only the ones you allow, and only for what you allowed.", card, h("h3", {}, "Allowed apps"), list, msg.el);
+  const el = underPluginsEl(host, "Other apps", "Other apps on this computer can open places in Glossa and use your library, but only the ones you allow, and only for what you allowed.", card, h("h3", {}, "Allowed apps"), list, msg.el);
 
   async function setOn(on: boolean) {
     if ((await msg.attempt(() => run("localapi.settings", { enable: on }))) === undefined) return void show();

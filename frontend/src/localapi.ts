@@ -9,7 +9,7 @@ import { AskInfo, levelWords, parseAsk, parseOpen } from "./localapiwords";
 const open = new Map<string, HTMLDialogElement>();
 
 // startLocalApi listens for questions from apps and for places to open. Both events come only when the person
-// turned the switch on in Settings (Advanced, Other apps). go.address shows an app address, go.search a search.
+// turned the switch on in Settings (Plugins, Other apps). go.address shows an app address, go.search a search.
 export function startLocalApi(go: { address: (a: string) => void; search: (q: string) => void }) {
   onEvent("localapi:ask", (d) => {
     const a = parseAsk(d);

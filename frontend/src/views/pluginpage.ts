@@ -91,19 +91,9 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
     const stopped = p.status === "stopped";
     const newer = updateFor(p.id);
     const cardEl = h("section", { class: "settings-card plugin-card", "data-plugin": p.id, "aria-label": p.name });
+    // What it does and its switch come first, then its options, then what it can do and who made it.
     put(cardEl,
-      h("div", { class: "connection-head" }, h("span", { class: "plugin-version" }, `Version ${p.version}`),
-        badge(KIND_WORDS[p.kind], ""), p.not_reviewed ? badge("Not reviewed", "warn") : null, p.built_in ? badge("Included", "") : null,
-        stopped ? badge(p.status_text ?? "Stopped", "bad") : null),
-      h("p", { class: "hint" }, `By ${p.author}. Licence: ${p.licence}.`),
       p.description ? h("p", {}, p.description) : null,
-      h("div", { class: "plugin-perms" }, p.permissions.length
-        ? [h("h4", {}, "It can"), h("ul", {}, p.permissions.map((x) => h("li", {}, x)))]
-        : h("p", { class: "hint" }, "It asks for no permissions.")),
-      p.commands?.length ? h("div", { class: "plugin-commands", "data-plugin-commands": p.id },
-        h("h4", {}, "Commands other apps can run"),
-        h("ul", {}, p.commands.map((c) => h("li", {}, h("span", { class: "mono" }, c.id.split(".").slice(2).join(".")), ` — ${c.description}`, c.writes ? [" ", badge("writes", "")] : null))),
-        h("p", { class: "hint" }, p.enabled ? "Other apps and AI tools can find and run these while the plugin is on." : "Other apps can run these once you turn the plugin on.")) : null,
       newer ? h("div", { class: "plugin-update row wrap" },
         h("span", {}, `Version ${newer.version} is available.`),
         button("Update", async (e) => {
@@ -129,6 +119,18 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
       void drawCard(settings, p.id, noteFor(p.id), () => void show());
       if (sync && p.can_sync) cardEl.append(syncRow(p, sync));
     }
+    put(cardEl,
+      h("div", { class: "plugin-perms" }, p.permissions.length
+        ? [h("h4", {}, "It can"), h("ul", {}, p.permissions.map((x) => h("li", {}, x)))]
+        : h("p", { class: "hint" }, "It asks for no permissions.")),
+      p.commands?.length ? h("div", { class: "plugin-commands", "data-plugin-commands": p.id },
+        h("h4", {}, "Commands other apps can run"),
+        h("ul", {}, p.commands.map((c) => h("li", {}, h("span", { class: "mono" }, c.id.split(".").slice(2).join(".")), ` — ${c.description}`, c.writes ? [" ", badge("writes", "")] : null))),
+        h("p", { class: "hint" }, p.enabled ? "Other apps and AI tools can find and run these while the plugin is on." : "Other apps can run these once you turn the plugin on.")) : null,
+      h("div", { class: "plugin-name" }, h("span", { class: "plugin-version" }, `Version ${p.version}`),
+        badge(KIND_WORDS[p.kind], ""), p.not_reviewed ? badge("Not reviewed", "warn") : null, p.built_in ? badge("Included", "") : null,
+        stopped ? badge(p.status_text ?? "Stopped", "bad") : null),
+      h("p", { class: "hint" }, `By ${p.author}. Licence: ${p.licence}.`));
     cardEl.append(h("div", { class: "row" }, button("Remove", () => void remove(p), { class: "danger", "data-plugin-remove": p.id, "aria-label": `Remove ${p.name}` })));
     return cardEl;
   }
