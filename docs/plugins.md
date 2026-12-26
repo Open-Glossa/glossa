@@ -147,7 +147,7 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | `auth:oauth` | `glossa.auth` (sign in, sign out, status) to the one provider `oauth` declares, with only the scopes it lists, and `auth: true` on `net.fetch` and `net.download`. Glossa keeps the tokens; the plugin never sees them. See "Signing in to an online account". |
 | `secret` | One slot in the computer's password store. |
 | `settings` | The plugin's own settings, as declared. |
-| `sync` | Join "Sync now" and the sync when Glossa opens. |
+| `sync` | Sync when you press Sync now, and when Glossa opens. |
 | `cite` | Offer sources to the citation engine: the plugin answers a `cite` handler (a page of sources or a search, collections, one source as CSL-JSON, "did it change"). Glossa keeps the copies, draws the citations and checks every item; the plugin cannot write anything. Its id starts its sources' keys (`zotero:ABCD2345`), so Glossa's own ids (`lib`, `bible`, `manual`) are refused; for now only `zotero` can offer sources. |
 
 Updating a plugin to a version that asks for more asks the person again.
@@ -157,24 +157,24 @@ Updating a plugin to a version that asks for more asks the person again.
 
 The words the install screen shows for each permission above, and the same words in the update check that says an update asks for more.
 
-- `items.read`: Read your notes, sermons, documents and book highlights, and the titles and authors of your books.
-- `items.write`: Read and change your notes and sermons. It can't delete anything.
-- `links`: Remember which of your items match which items outside Glossa.
+- `items.read`: Read your notes, sermons, documents and highlights, and your books' titles and authors.
+- `items.write`: Read, add and edit your notes and sermons, but not delete them.
+- `links`: Remember what each note or book is linked to in the other app.
 - `net:<host>`: Talk to `<host>`.
 - `net:loopback:<port>`: Talk to a program on this computer (port N).
-- `net:loopback:ask`: Talk to one program on this computer, at an address you type in its settings.
+- `net:loopback:ask`: Talk to one program on this computer, at the address you type.
 - `folder`: Read and write files in one folder you choose.
-- `folder:read`: Read the files in one folder you choose. It can't change, delete or rename them.
-- `books.add`: Add books to your library from files it gets for you, the same way you add one yourself. It can't change or remove a book.
-- `books.file`: Read your books' files, to send them somewhere. A book whose licence lets it be shared goes as it is. A personal copy goes only after Glossa asks you, each time or once for good, and never if its licence forbids keeping a copy.
-- `text.read`: Read Bible and book text in your library, within each book's licence.
-- `folder:sync`: Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder.
-- `highlights.edit`: Change the colour and the note of your highlights, and move a highlight to the bin, where you can bring it back. It can't erase one for good.
-- `auth:oauth`: Sign you in to one online account, in your web browser, and act there only as the permissions below allow. It never sees your password or the sign-in keys, which stay in your computer's password store. Each scope it asks for follows as a line of its own (for Google Drive's `drive.file`: "Once you sign in to Google: see and change only the files in your Google Drive that it creates or that you pick for it."); a scope Glossa has no words for is shown as it is.
-- `secret`: Keep one key or password in your computer's password store.
-- `settings`: Keep its own settings.
-- `sync`: Join "Sync now" and the sync when Glossa opens.
-- `cite`: Offer sources for you to cite in your writing. It tells Glossa about them and can't change anything else.
+- `folder:read`: Read files in one folder you choose.
+- `books.add`: Add books to your library.
+- `books.file`: Read your book files and send them. Glossa asks you before it sends a personal copy, and never sends one the licence says you can't keep.
+- `text.read`: Read Bible and book text in your library, where the licence allows it.
+- `folder:sync`: Add, replace and delete Glossa's encrypted sync files in one folder you choose. It can't read what is in them.
+- `highlights.edit`: Edit your highlights and move them to the bin.
+- `auth:oauth`: Sign you in to one online account through your web browser. It never sees your password. Each scope it asks for follows as a line of its own (for Google Drive's `drive.file`: "Once you sign in to Google: see and change only the files in your Google Drive that it creates or that you pick for it."); a scope Glossa has no words for is shown as it is.
+- `secret`: Save one key or password in your device's password store.
+- `settings`: Save its own settings.
+- `sync`: Sync when you press Sync now, and when Glossa opens.
+- `cite`: Offer sources for you to cite.
 - `reading`: See and set where you are in your books, and how long you read.
 
 ## The JavaScript level

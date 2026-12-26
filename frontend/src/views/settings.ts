@@ -212,7 +212,7 @@ export function settingsView() {
 
 function pluginsPage(host: ManagerHost): PageView {
   const sec = pluginsSection(host);
-  return { el: pageEl("Plugins", "Plugins and themes add things to Glossa. Each one shows what it asks for, and stays off until you turn it on.", sec.el), show: sec.show, focus: sec.focus };
+  return { el: pageEl("Plugins", "Connect other apps to Glossa, or change how it looks.", sec.el), show: sec.show, focus: sec.focus };
 }
 
 function browsePage(host: ManagerHost): PageView {
@@ -872,11 +872,11 @@ function appsPage(host: ManagerHost): PageView {
   const msg = new Message();
   const card = h("div", { class: "settings-card" });
   const list = h("div", { class: "settings-card" });
-  const el = underPluginsEl(host, "Other apps", "Other apps on this computer can open places in Glossa and use your library, but only the ones you allow, and only for what you allowed.", card, h("h3", {}, "Allowed apps"), list, msg.el);
+  const el = underPluginsEl(host, "Other apps", "Let apps on this computer open passages in Glossa and use your library.", card, h("h3", {}, "Allowed apps"), list, msg.el);
 
   async function setOn(on: boolean) {
     if ((await msg.attempt(() => run("localapi.settings", { enable: on }))) === undefined) return void show();
-    msg.info(on ? "Other apps can now ask to connect." : "Switched off. No app can reach Glossa now; allowed apps stay in the list.");
+    msg.info(on ? "Other apps can now ask to connect." : "Off. No other app can reach Glossa. Your allowed apps stay in the list.");
     void show();
   }
   async function remove(a: AppInfo) {
@@ -892,9 +892,9 @@ function appsPage(host: ManagerHost): PageView {
     if (!st || !apps) return;
     clear(card,
       toggleSwitch({ label: SWITCH_LABEL, checked: st.enabled, hint: SWITCH_HINT, onChange: (on) => void setOn(on) }),
-      st.enabled ? settingRow("Address", "Apps find the port in a small file in Glossa's settings folder.", h("span", { class: "setting-value" }, st.address ? h("code", { id: "localapi-address" }, st.address) : "Not listening")) : null);
+      st.enabled ? settingRow("Address", "Apps look this up themselves.", h("span", { class: "setting-value" }, st.address ? h("code", { id: "localapi-address" }, st.address) : "Not listening")) : null);
     clear(list, ...(apps.length === 0
-      ? [h("p", { class: "hint" }, "No apps are allowed yet. An app asks first, and a window opens here for you to allow or deny it.")]
+      ? [h("p", { class: "hint" }, "None yet. When an app asks, you can allow or deny it.")]
       : apps.map((a) => settingRow(a.name, `Can ${levelWords(a.levels).join(", ")}. Connected ${formatTime(a.connected_at)}.`,
         button("Remove", () => void remove(a), { "aria-label": `Remove ${a.name}` })))));
   }
@@ -922,7 +922,7 @@ function aboutPage(): PageView {
     if (a) clear(info,
       settingRow("Version", undefined, text(a.version)),
       settingRow("Library schema", undefined, text(String(a.schema_version))),
-      settingRow("This device", "The name this computer goes by in sync and in history.", text(h("code", {}, a.device))),
+      settingRow("This device", "The name shown in sync and history.", text(h("code", {}, a.device))),
       settingRow("Licence", undefined, text("AGPL-3.0-only, with a plugin exception")));
     clear(problems,
       toggleSwitch({

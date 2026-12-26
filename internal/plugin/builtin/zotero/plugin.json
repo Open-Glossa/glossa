@@ -8,8 +8,8 @@
   "apiVersion": 1,
   "kind": "connection",
   "main": "main.js",
-  "description": "Cite sources from your Zotero library in your writing. Glossa asks the Zotero app on this computer, or zotero.org when you add a key.",
-  "sends": "Glossa asks the Zotero app on this computer for your sources, and if you add a key, asks zotero.org when the app is not available (sending the key and what you search for); it only reads, and sends nothing else.",
+  "description": "Lets you cite sources from your Zotero library as you write.",
+  "sends": "Glossa asks the Zotero app on this computer for your sources. If you add a key and the app isn't open, it sends the key and your search to zotero.org instead.",
   "permissions": ["cite", "secret", "settings", "net:api.zotero.org", "net:loopback:23119"],
   "settings": {
     "fields": [
@@ -17,7 +17,7 @@
         "id": "key",
         "type": "secret",
         "label": "Zotero key",
-        "help": "Only needed when the Zotero app is not on this computer. Make one at zotero.org/settings/keys with read access to your library. It is kept in your system keychain and never shown again."
+        "help": "Only needed without the Zotero app. Make one at zotero.org/settings/keys with read access to your library. It is saved in your system keychain."
       },
       { "id": "last", "type": "text", "label": "What the last check said", "hidden": true }
     ],

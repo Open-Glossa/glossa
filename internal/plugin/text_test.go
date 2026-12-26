@@ -74,7 +74,7 @@ func TestTextReadIsShownOnTheInstallScreenAndFlaggedInAnUpdate(t *testing.T) {
 	up := map[string]string{"main.js": files["main.js"], "plugin.json": strings.Replace(strings.Replace(files["plugin.json"], `"1.0.0"`, `"1.1.0"`, 1), `"sync"]`, `"sync", "text.read"]`, 1)}
 	var chk CheckOut
 	g.run(t, "plugin.check_file", PathParams{Path: zipOf(t, up)}, &chk)
-	words := "Read Bible and book text in your library, within each book's licence."
+	words := "Read Bible and book text in your library, where the licence allows it."
 	if !chk.OK() || len(chk.MorePerms) != 1 || chk.MorePerms[0] != words || !slices.Contains(chk.Permissions, words) {
 		t.Fatalf("%+v", chk)
 	}

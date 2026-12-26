@@ -872,7 +872,7 @@ func TestBookFusionReadingTimeIsOffUntilTurnedOnAndThenCountsOnlyLinkedBooksAndW
 			field = &g.card().Fields[i]
 		}
 	}
-	if field == nil || field.Type != "checkbox" || field.Value == true || !strings.Contains(field.Help, "Off until you turn it on") || !strings.Contains(field.Help, "start, end and seconds") {
+	if field == nil || field.Type != "checkbox" || field.Value == true || !strings.Contains(field.Help, "which linked books you read") || !strings.Contains(field.Help, "when, and for how long") {
 		t.Fatalf("%+v", field)
 	}
 

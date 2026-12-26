@@ -49,7 +49,7 @@ function askAbout(a: AskInfo) {
   const dlg = h("dialog", { class: "confirm localapi-dialog", "data-ask": a.id, "aria-labelledby": tid },
     h("h2", { id: tid }, `${a.name} wants to:`),
     h("ul", { class: "localapi-wants" }, levelWords(a.levels).map((w) => h("li", {}, w))),
-    h("p", {}, "Allow? You can remove it later in Settings, under Other apps."),
+    h("p", {}, "You can remove it later in Settings, under Plugins → Other apps."),
     h("div", { class: "row confirm-actions" }, deny, allow));
   dlg.addEventListener("cancel", (e) => {
     e.preventDefault();

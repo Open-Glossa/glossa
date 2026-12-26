@@ -8,8 +8,8 @@
   "apiVersion": 1,
   "kind": "sync",
   "main": "main.js",
-  "description": "Keeps Glossa's encrypted sync files in a folder that your own sync service (OneDrive, Dropbox, Google Drive, iCloud, Syncthing) already copies between your devices.",
-  "sends": "Nothing leaves this computer through Glossa: it only makes, replaces and deletes Glossa's own encrypted sync files in a “Glossa Sync” folder inside the folder you choose. Your sync service copies that folder, and it never sees your notes or your password.",
+  "description": "Syncs Glossa through a folder you already share between devices, such as OneDrive, Dropbox, iCloud or Syncthing.",
+  "sends": "Glossa puts encrypted sync files in a “Glossa Sync” folder inside the folder you choose. Your sync service copies them and can't read them.",
   "permissions": ["folder:sync"],
   "settings": {
     "fields": [
@@ -17,7 +17,7 @@
         "id": "folder",
         "type": "folder",
         "label": "Folder to sync through",
-        "help": "A folder your own sync service already copies between your devices. Glossa makes a “Glossa Sync” folder inside it and keeps its encrypted files there."
+        "help": "Pick a folder your sync service already copies. Glossa makes a “Glossa Sync” folder in it."
       }
     ]
   }

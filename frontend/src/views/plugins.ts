@@ -33,7 +33,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
   const included = h("div", { class: "plugin-list", "data-plugin-group": "included" });
   const search = h("input", { type: "search", class: "plugin-search", placeholder: "Search installed plugins and themes", "aria-label": "Search installed plugins and themes", autocomplete: "off", "data-plugin-search": "1" }) as HTMLInputElement;
 
-  const [fileMark, fileLine] = tip("For plugins and themes you wrote or were given as a folder or a .zip file. Glossa shows what it asks for first, and it starts turned off.", "Install from file");
+  const [fileMark, fileLine] = tip("Pick a folder or .zip file. You see what it asks for before it is installed.", "Install from file");
   const installedView = h("div", { class: "plugin-installed", "data-plugin-view": "installed" },
     master, attention,
     h("div", { class: "settings-card row-list" },
@@ -92,13 +92,13 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
   function drawMaster() {
     clear(master, toggleSwitch({
       label: "Use plugins and themes", checked: !list.all_off,
-      hint: "Turn this off to stop every plugin and theme at once, for example if one misbehaves. Each keeps its own switch, and turning this back on puts everything as it was.",
+      hint: "Turn this off to stop them all, for example to find out which one is causing a problem. Your choices are kept.",
       onChange: async (on) => {
         await attempt(() => run("plugin.all_off", { off: !on }));
         await applyInstalledThemes();
         void show();
       },
-    }), list.all_off ? h("p", { class: "msg warn", "data-plugin-paused": "1" }, "All plugins and themes are off. Nothing of theirs is running, and Sync through a plugin waits.") : null);
+    }), list.all_off ? h("p", { class: "msg warn", "data-plugin-paused": "1" }, "Plugins and themes are off. Syncing through a plugin is paused.") : null);
   }
 
   function row(p: Info): HTMLElement {
