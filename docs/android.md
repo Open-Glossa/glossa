@@ -38,4 +38,5 @@ The interface and every command are the desktop's. Missing from the trial:
 - `mobile/`: what the shell calls (`Start`, `Commands`, `Run`, `Close`).
 - `frontend/src/mobile.ts`: gives the page the same bindings as on the desktop.
 - `frontend/src/share.ts` and `android/.../Inbox.kt`: sharing to and from other apps.
+- `frontend/src/phone.css` and `frontend/src/shell/phonebar.ts`: the phone's layout and its bar.
 - `android/`: the shell.
