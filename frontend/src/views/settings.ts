@@ -17,7 +17,7 @@ import { loadPref, prefs, savePref, setPrefs } from "../state";
 import { FOLD_KEY, NAV_GROUPS, NavGroup, groupOf, isOpen, normalizeFold, opened, toggled } from "../settingsnav";
 import { commandsView } from "./commands";
 import { citationsSection } from "./citations";
-import { pageId } from "../pluginlist";
+import { pageId, worksOnPhone } from "../pluginlist";
 import { formatTime } from "../helpers";
 import { Info, PluginList } from "../pluginstate";
 import { ManagerHost, browsePageSection, pluginsSection } from "./plugins";
@@ -471,7 +471,7 @@ function privacyPage(host: ManagerHost): PageView {
       upd ? row("Updates", "Looks at GitHub’s releases page once a day. Nothing else is sent.", state(upd.enabled), "updates") : null,
       meaning ? row("Search by meaning", "Downloads a small model once from Glossa’s releases on GitHub. Your searches stay here.", state(meaning.level !== "off"), "search") : null,
       row("Citation styles", "Downloads styles from the Citation Style Language project. Your searches stay here.", state(styles?.enabled), "citations"),
-      ...plugins.map((p) => sendsRow(p.name, p.sends || "Open its page to see what it asks for.", state(p.enabled), p.card || p.commands?.length ? pageId(p.id) : "plugins")),
+      ...plugins.filter((p) => !inPhoneApp() || worksOnPhone(p.id)).map((p) => sendsRow(p.name, p.sends || "Open its page to see what it asks for.", state(p.enabled), p.card || p.commands?.length ? pageId(p.id) : "plugins")),
       api ? row("Other apps on this computer", PRIVACY_NOTE, state(api.enabled), "apps") : null,
       row("Assistant", !aiOn ? "Nothing is sent." : `${providerLine(ai!)}. The chat shows what is sent first.`,
         badge(!aiOn ? "Off" : ai!.local ? "On this computer" : "On", aiOn ? "ok" : ""), "model"));

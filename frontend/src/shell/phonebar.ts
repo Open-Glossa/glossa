@@ -107,7 +107,9 @@ export function phoneBar(hooks: PhoneHooks) {
 
   function menuSheet(): HTMLElement {
     // Grid presets arrange panes side by side, which a phone has no room for.
-    const mine = reading() ? tools.filter((t) => t.id !== "grid") : [];
+    // Nor on the new tab page, which has no text to set, find in or report on.
+    const blank = [...document.querySelectorAll(".view.reader .doc-newtab")].some((e) => e.getClientRects().length > 0);
+    const mine = reading() && !blank ? tools.filter((t) => t.id !== "grid") : [];
     // The pane's own ⋯ is not in the narrow top bar (phone.css), so it opens from here.
     const paneMenu = document.querySelector<HTMLElement>(".topbar .reader-controls > [aria-label='Pane menu']");
     const sync = indicator(syncNow.status);
