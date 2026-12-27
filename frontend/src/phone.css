@@ -34,8 +34,25 @@
   /* Every button answers a tap. The flash the phone would draw by itself is turned off above. */
   button:not(.phone-tab):active:not(:disabled), summary:active, a.button:active, .work-card:active, .book-tile:active { opacity: .65; }
 
-  /* The selection toolbar wraps and the notices sit above the bottom bar. */
-  .mark-bar { max-width: calc(100vw - 16px); flex-wrap: wrap; }
+  /* The selection menu is a card of three rows, colours, marks, then actions: every button a full touch target,
+     each with its name, spread evenly. */
+  .mark-bar { width: calc(100vw - 32px); max-width: 24rem; box-sizing: border-box; flex-direction: column; align-items: stretch; gap: var(--space-1);
+    padding: var(--space-2); border-radius: var(--radius-l); }
+  .mark-swatches, .mark-bar .mark-group { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .mark-bar .mark-btn { width: 100%; min-width: 0; min-height: var(--control-touch); height: auto; padding: var(--space-1) 0; border-radius: var(--radius-m); font-size: var(--text-xs); }
+  .mark-bar .mark-group .mark-btn { min-height: 56px; }
+  .mark-bar .mark-btn.on { background: var(--fill-soft); color: var(--fill-soft-fg); }
+  .mark-bar .mark-label { flex-direction: column; justify-content: center; gap: var(--space-1); }
+  .mark-bar .mark-phone { display: inline; }
+  .mark-bar .mark-btn .icon { width: 20px; height: 20px; display: block; }
+  .mark-bar .mark-look { height: 20px; min-width: 20px; box-sizing: border-box; font-size: var(--text-l); }
+  .mark-bar .mark-outline { font-size: var(--text-s); }
+  .mark-bar .mark-dot { width: 28px; height: 28px; }
+  .mark-bar .mark-sep { width: auto; height: 1px; margin: 0; }
+  .mark-bar .mark-actions .mark-sep { display: none; }
+  /* Selected words stay readable on every page colour. */
+  ::selection { background: color-mix(in srgb, var(--focus) 35%, transparent); color: var(--fg); }
+  .textLayer ::selection { color: transparent; }
   .update-banner { left: var(--space-4); right: var(--space-4); max-width: none; bottom: calc(var(--phone-bar) + var(--space-4)); }
   .tab-count { display: grid; place-items: center; height: 24px; }
 

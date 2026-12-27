@@ -15,7 +15,7 @@ import {
 } from "../helpers";
 import { icon } from "../icons";
 import { emptyState } from "../work";
-import { addToList } from "../listpicker";
+import { addToList, flash } from "../listpicker";
 import { bibleTitle, booksOf, canRemove, groupBooks, matchBooks, pickBible, toggleBible } from "../bibletabwords";
 import { renderMarkup } from "../markup";
 import { chapterOsis, chapterToggle } from "../chapterwords";
@@ -53,7 +53,7 @@ function iconButton(name: string, label: string, onclick: (e: Event) => void, at
 }
 
 export function bibleDoc(host: DocHost): DocView {
-  const msg = new Message();
+  const msg = new Message(true);
   const side = sidebar();
   const input = h("input", { type: "search", value: host.ref(), autocomplete: "off", spellcheck: "false", class: "place-input",
     placeholder: "e.g. John 3:16 or Rom 8", "aria-label": "Passage", "aria-keyshortcuts": "Control+L" });
@@ -1356,7 +1356,8 @@ export function bibleDoc(host: DocHost): DocView {
     if (share) return shareText(out);
     try {
       await navigator.clipboard.writeText(out);
-      msg.ok(credit ? "Copied, with the Bible's credit line." : "Copied.");
+      // On a phone the pane's line sits over the text being read, so it says so above the bottom bar instead.
+      (onPhone() ? flash : (s: string) => msg.ok(s))(credit ? "Copied, with the Bible's credit line." : "Copied.");
     } catch {
       msg.info("The clipboard is not available here.");
     }

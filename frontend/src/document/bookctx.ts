@@ -76,8 +76,8 @@ export function newCtx(host: DocHost): BookCtx {
   const editor = h("div", {});
   const picker = h("div", { class: "card book-picker", hidden: true });
   const byline = h("p", { class: "hint book-byline" });
-  const msg = new Message();
-  const copyMsg = new Message();
+  const msg = new Message(true);
+  const copyMsg = new Message(true);
   const reader = h("div", { class: "book-reader", hidden: true }, byline, editor, copyMsg.el, body, attribution);
   const el = h("div", { class: "doc doc-book" }, picker, msg.el, reader);
   const c = {

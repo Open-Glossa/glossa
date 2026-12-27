@@ -12,7 +12,7 @@ import { DocHost, DocView } from "./view";
 interface Commentary { module: string; name: string; attribution?: string; entries: { ref: string; markup?: string; text: string }[] }
 
 export function commentaryDoc(host: DocHost): DocView {
-  const msg = new Message();
+  const msg = new Message(true);
   const input = h("input", { type: "search", value: host.ref(), autocomplete: "off", class: "place-input", "aria-label": "Passage" });
   const placeBox = h("form", { class: "passage-box" }, input);
   placeBox.addEventListener("submit", (e) => {
