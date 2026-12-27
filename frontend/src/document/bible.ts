@@ -1409,7 +1409,7 @@ export function bibleDoc(host: DocHost): DocView {
       h("ol", { class: "results" }, hits.map((hit) => h("li", {},
         button(hit.ref, () => { closePopover(); void go(hit.ref); }, { class: "link" }),
         h("p", {}, markSegments(hit.snippet || hit.text).map((s) => (s.mark ? h("mark", {}, s.text) : s.text)))))),
-      q ? button("Search with more options…", () => { closePopover(); searchFor(q); }, { class: "link" }) : null),
+      q ? button("Search with more options…", () => { closePopover(); searchFor(q, "bibles"); }, { class: "link" }) : null),
     { label: "Matches", side: "below" });
   }
 

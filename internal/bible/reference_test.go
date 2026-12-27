@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -185,6 +186,12 @@ func TestLexiconLookup(t *testing.T) {
 	e.must("lexicon.lookup", map[string]any{"word": "aar", "prefix": true}, &es)
 	if len(es) != 1 || es[0].Key != "AARON" {
 		t.Errorf("prefix: %+v", es)
+	}
+	for _, q := range []string{"Love", "agapao"} {
+		e.must("lexicon.lookup", map[string]any{"english": q}, &es)
+		if len(es) == 0 || !slices.ContainsFunc(es, func(x LookupEntry) bool { return x.Strong == "G25" }) {
+			t.Errorf("by English %q: %+v", q, es)
+		}
 	}
 	if err := e.run("lexicon.lookup", map[string]any{"strong": "X1"}, nil); code(err) != "bad_params" {
 		t.Errorf("bad number: %v", err)
