@@ -17,6 +17,7 @@ import { closePopover, popoverOpen, togglePopover } from "../popover";
 import { bookZoom, currentLayout, setBookZoom, setLayout } from "../booklayout";
 import { ReadingPrefs, SPACINGS, TEXT_SIZES, focusing, gridButtonPlace, stepSize } from "../shellwords";
 import { navigate, onPrefs, prefs, setPrefs, state } from "../state";
+import { onPhone } from "../phone";
 import { RailTool, setRailTools } from "../shell/railtools";
 import { openReport } from "./report";
 import { sidebar } from "./sidebar";
@@ -75,7 +76,8 @@ export function readerView() {
   }
   function more(anchor: HTMLElement, onClose: () => void) {
     togglePopover(anchor, () => h("div", { class: "menu-list" },
-      button("Passage report", () => state.parsed && openReport("passage", state.parsed.osis),
+      // A phone's Menu has the report as a row of its own (shell/phonebar.ts).
+      onPhone() ? null : button("Passage report", () => state.parsed && openReport("passage", state.parsed.osis),
         { title: "Everything your library holds about this passage, in one place" }),
       button("Notes on this passage", () => side.notesHere()),
       button("Listen to a recording", () => { closePopover(); if (state.parsed) void listenTo(state.parsed.display); }),

@@ -5,6 +5,7 @@
 // "Show tagged words" is on.
 
 import { onPhone } from "../phone";
+import { onSwipe } from "../touchgestures";
 import { Highlight, ListEntry, Message, Module, Ref, ReverseOriginal, ReverseResult, SavedList, run } from "../api";
 import { biblesChanged, onBibles } from "../bibles";
 import { bibleBooks as bibleTypedBooks, bookRows, openAt } from "../biblebooks";
@@ -72,6 +73,8 @@ export function bibleDoc(host: DocHost): DocView {
   function showBack() {
     const to = trail[trail.length - 1];
     back.hidden = !to;
+    back.dataset.depth = String(trail.length);
+    document.dispatchEvent(new Event("glossa:place"));
     if (!to) return;
     back.title = `Back to ${to}`;
     back.setAttribute("aria-label", `Back to ${to}`);
@@ -1031,6 +1034,8 @@ export function bibleDoc(host: DocHost): DocView {
           h("th", { scope: "row" }, verseButton(r.base)),
           r.cells.map((v, i) => h("td", { lang: "", "data-bible": names[i] }, v ? verseText(r.base, columns[i].module, content(v)) : "")))))),
     chapterButton(),
+    // One Bible reads on into the next chapter by itself; side by side the page ends, so the way on is at the end.
+    onPhone() && neighbours.next ? button("Next chapter", () => step("next"), { class: "next-chapter" }) : null,
     columns.some((c) => c.attribution)
       ? h("footer", { class: "attribution" }, columns.filter((c) => c.attribution).map((c) => h("p", {}, `${c.module}: ${c.attribution}`)))
       : null);
@@ -1322,6 +1327,8 @@ export function bibleDoc(host: DocHost): DocView {
     if (!ref) return;
     void run<Ref>("verse.parse", { ref }).then((p) => { noTrail = p.display; return go(p.display); }).catch((e) => msg.error(e));
   }
+
+  onSwipe(text, step);
 
   el.addEventListener("keydown", (e) => {
     if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {

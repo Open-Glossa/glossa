@@ -2,6 +2,8 @@
 // (journey-steps.mjs) with the phone's own screens and gestures. android-journey.mjs runs it in the installed app.
 // `host` is the phone itself: its file chooser, closing and opening the app, screenshots, and which texts it fetches.
 
+import { sleep } from "./phone-driver.mjs";
+
 const first = ".first-run";
 const bibles = "section[aria-label='Get Bibles']";
 export const verse = (module, n, chapter = 8) => `.doc-bible .vt[data-module="${module}"][data-tb="450${String(chapter).padStart(2, "0")}${String(n).padStart(3, "0")}"]`;
@@ -86,6 +88,12 @@ export const steps = [
       const text = await page.wait(verse("bsb", 1));
       if (!/condemnation/i.test(text)) throw new Error(`Romans 8:1 reads: ${text}`);
       await host.shot("reading");
+      // None of the first Bibles has word lookup, so the Word tool offers one that does, and finds it.
+      await page.tap(".topbar .phone-study");
+      await page.tap("#rightbar [role=tab]", { text: "^Word$", exact: true });
+      await page.tap("#rightbar button", { text: "word lookup" });
+      await page.wait(`${bibles} button`, { text: "^Install .*Strongs", timeout: 240000 });
+      await host.shot("get-word-lookup");
     },
   },
   {
@@ -289,6 +297,67 @@ export const steps = [
       await page.wait(".doc-bible .hl-yellow", { text: "works" });
       await page.wait(verse(host.second, 1));
       await host.shot("after-restart");
+    },
+  },
+  {
+    name: "13. Get about as a phone user does: Back, sideways, turning chapters, pinching",
+    async run(s) {
+      const { page, host } = s;
+      const at = (ref) => page.until(ref, () => page.ev((ref) => document.querySelector(".topbar .place-input")?.value === ref, ref));
+      const heading = (name) => page.wait("main h1", { text: `^${name}$` });
+      // Back retraces the screens: a note, the notes, Documents, then the passage.
+      await page.tap(".phone-tab", { text: "^Menu$", exact: true, after: 900 });
+      await page.tap(".phone-tab", { text: "^Documents$", exact: true, after: 900 });
+      await page.tap("button, a", { text: "^Notes", after: 900 });
+      await page.tap(".notes-view *, main *:not(:has(*))", { text: "^Golden chain$", exact: true });
+      await page.wait(".rich-text", { text: "Every verb" });
+      await host.back(page);
+      await heading("Notes");
+      await host.back(page);
+      await heading("Documents");
+      await host.back(page);
+      await at("Romans 8");
+
+      // The Bibles are side by side here, so the page ends with the way on; a swipe turns back.
+      await page.tap(".next-chapter");
+      await at("Romans 9");
+      const width = await page.ev(() => innerWidth);
+      await host.swipe(page, { x: width * 0.2, y: 350 }, { x: width * 0.8, y: 350 });
+      await at("Romans 8");
+      await host.swipe(page, { x: width * 0.8, y: 350 }, { x: width * 0.2, y: 350 });
+      await at("Romans 9");
+
+      // With Android's own gestures on, a swipe from the side of the Reader is Back, not a turn of the chapter.
+      await page.tap(".phone-tab", { text: "^Menu$", exact: true });
+      await page.tap(".phone-tab", { text: "^Documents$", exact: true, after: 900 });
+      await page.tap(".phone-tab", { text: "^Reader$", exact: true, after: 900 });
+      await page.tap(".phone-tab", { text: "^Menu$", exact: true });
+      await page.tap(".phone-tab", { text: "^Search$", exact: true, after: 900 });
+      await host.back(page);
+      await at("Romans 9");
+      await host.gestures(true);
+      await host.swipe(page, { x: 0, y: 350 }, { x: width * 0.6, y: 350 });
+      await sleep(1000);
+      if (await page.ev(() => document.querySelector(".topbar .place-input")?.value === "Romans 8" && !!document.querySelector(".topbar")?.checkVisibility())) throw new Error("a swipe from the side turned the chapter");
+      await host.gestures(false);
+      await page.tap(".phone-tab", { text: "^Reader$", exact: true, after: 900 });
+      await at("Romans 9");
+
+      // Two fingers spread make the text larger.
+      const size = () => page.ev(() => parseFloat(getComputedStyle(document.querySelector(".doc-bible .vt")).fontSize));
+      const before = await size();
+      const fingers = (type, apart) => page.cdp.send("Input.dispatchTouchEvent", {
+        type, touchPoints: apart ? [{ x: width / 2 - apart, y: 350 }, { x: width / 2 + apart, y: 350 }] : [],
+      });
+      await fingers("touchStart", 40);
+      await fingers("touchMove", 70);
+      await fingers("touchEnd", 0);
+      await page.until("larger text", async () => (await size()) > before);
+
+      await host.rotate(true);
+      await page.wait(".phone-bar");
+      await host.shot("sideways");
+      await host.rotate(false);
     },
   },
 ];

@@ -131,6 +131,18 @@ const host = {
     adb("shell", "input", "keyevent", "4");
     await sleep(700);
   },
+  // swipe draws a finger across the glass, between two of the page's points.
+  async swipe(page, from, to) {
+    const a = await onScreen(page, from), b = await onScreen(page, to);
+    adb("shell", "input", "swipe", ...a, ...b, "200");
+    await sleep(1500);
+  },
+  // gestures turns Android's swipe-from-the-side Back on or off.
+  async gestures(on) {
+    adb("shell", "cmd", "overlay", on ? "enable" : "disable", "com.android.internal.systemui.navbar.gestural");
+    await sleep(3000);
+    view = null;
+  },
   async rotate(side) {
     adb("shell", "settings", "put", "system", "accelerometer_rotation", "0");
     adb("shell", "settings", "put", "system", "user_rotation", side ? "1" : "0");

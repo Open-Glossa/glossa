@@ -8,7 +8,8 @@ import { tabList } from "../gridhook";
 import { icon } from "../icons";
 import { startList } from "../onboarding";
 import { closePopover, togglePopover } from "../popover";
-import { loadPref } from "../state";
+import { loadPref, state } from "../state";
+import { openReport } from "../views/report";
 import type { PlaceId } from "../shellwords";
 import { syncNow } from "../syncstate";
 import { indicator } from "../syncwords";
@@ -117,8 +118,10 @@ export function phoneBar(hooks: PhoneHooks) {
     const order = ["aa", "find", "more"];
     const rank = (t: RailTool) => { const i = order.indexOf(t.id); return i < 0 ? order.length - 1 : i; };
     const tile = (ic: string, label: string, run: () => void) => row(icon(ic), label, run);
-    const rows = [...mine].sort((a, b) => rank(a) - rank(b)).map((t) => row(t.icon ? icon(t.id === "more" ? "report" : t.icon) : h("span", { class: "rail-aa", "aria-hidden": "true" }, t.glyph ?? ""),
-      t.id === "more" ? "Passage report" : t.id === "find" ? "Find on this page" : t.label, () => t.run(menu, () => {})));
+    const rows = [...mine].sort((a, b) => rank(a) - rank(b)).map((t) => row(t.icon ? icon(t.icon) : h("span", { class: "rail-aa", "aria-hidden": "true" }, t.glyph ?? ""),
+      t.id === "more" ? "More for this passage…" : t.id === "find" ? "Find on this page" : t.label, () => t.run(menu, () => {})));
+    const passage = state.parsed?.osis;
+    if (mine.length && passage) rows.splice(Math.max(0, mine.length - 1), 0, row(icon("report"), "Passage report", () => openReport("passage", passage)));
     if (mine.length && paneMenu) rows.push(row(icon("more"), "More for this tab…", () => paneMenu.click()));
     if (sync) rows.push(row(icon("sync"), sync.label, () => hooks.settings("sync")));
     return h("div", { class: "menu-list" },

@@ -4,7 +4,7 @@
    - one rounding for each kind of thing: sheets and cards 16, fields and rows 10, buttons and chips fully round;
    - whatever is clicked is at least 32 px high, 36 for a main action;
    - every place in the rail is named, not only drawn. */
-@media (min-width: 701px) and (min-device-width: 901px), (min-width: 701px) and (min-device-aspect-ratio: 126/100), (min-width: 701px) and (max-device-aspect-ratio: 78/100), (min-width: 701px) and (pointer: fine) {
+@media (min-width: 701px) and (min-device-width: 901px) and (min-device-height: 501px), (min-width: 701px) and (min-device-aspect-ratio: 126/100) and (min-device-height: 501px), (min-width: 701px) and (max-device-aspect-ratio: 78/100), (min-width: 701px) and (pointer: fine) {
   /* The frame and the page */
   .shell { background: var(--rail-bg); }
   .shell > main { isolation: isolate; clip-path: inset(0 round var(--radius-l)); margin: var(--space-2) 0; border-radius: var(--radius-l); background: var(--bg); box-shadow: 0 1px 3px rgb(0 0 0 / .06); }
@@ -156,7 +156,7 @@
   .settings-card { border: 0; border-radius: var(--radius-l); padding: var(--space-1) var(--space-5); }
 }
 /* A condensed rail names its icons where the window is tall enough for the words; a shorter one keeps the tooltips. */
-@media (min-width: 701px) and (min-device-width: 901px) and (min-height: 700px), (min-width: 701px) and (min-device-aspect-ratio: 126/100) and (min-height: 700px), (min-width: 701px) and (max-device-aspect-ratio: 78/100) and (min-height: 700px), (min-width: 701px) and (pointer: fine) and (min-height: 700px) {
+@media (min-width: 701px) and (min-device-width: 901px) and (min-device-height: 501px) and (min-height: 700px), (min-width: 701px) and (min-device-aspect-ratio: 126/100) and (min-device-height: 501px) and (min-height: 700px), (min-width: 701px) and (max-device-aspect-ratio: 78/100) and (min-height: 700px), (min-width: 701px) and (pointer: fine) and (min-height: 700px) {
   .shell[data-rail="condensed"] { --rail-w: 76px; }
   .shell[data-rail="condensed"] .rail-item { flex-direction: column; gap: 2px; min-height: 48px; padding: var(--space-1) 0 var(--space-1); }
   .shell[data-rail="condensed"] .rail-tool, .shell[data-rail="condensed"] .rail-bottom .rail-item { min-height: 44px; }

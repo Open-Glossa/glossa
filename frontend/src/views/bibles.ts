@@ -43,6 +43,13 @@ export function biblesView() {
   return { el, show: () => panels[current].show() };
 }
 
+// getMore opens Get Bibles on one kind of text, with a name already searched for: the way out of an empty study tool.
+let wanted: { kind: string; search: string } | null = null;
+export function getMore(kind: "bible" | "commentary" | "dictionary", search = ""): void {
+  wanted = { kind, search };
+  location.hash = "#bibles";
+}
+
 interface Available {
   items: CatalogueItem[];
   total: number;
@@ -228,7 +235,23 @@ function getBibles(changed: () => void) {
 
   const start = (it: CatalogueItem, cell: HTMLElement) => installFlow(it, cell, { msg, dialog, done: () => { changed(); void load(); }, failed: load });
 
-  return { el, show() { void loadOrder(); return load(); } };
+  function show() {
+    const asked = wanted;
+    wanted = null;
+    if (asked) {
+      what.value = asked.kind;
+      search.value = asked.search;
+    }
+    void loadOrder();
+    return asked ? load().then(fetchMissing) : load();
+  }
+
+  // The first start fetches only the first Bibles' catalogue. What a study tool asks for is in the others.
+  async function fetchMissing() {
+    const r = await run<{ enabled: boolean; sources: { refreshed_at?: number }[] }>("bible.sources", {}).catch(() => null);
+    if (r?.enabled && r.sources.some((s) => !s.refreshed_at)) await refresh();
+  }
+  return { el, show };
 }
 
 // installFlow shows the size and licence first; the download runs only after the user confirms.

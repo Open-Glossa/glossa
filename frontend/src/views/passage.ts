@@ -10,6 +10,7 @@ import { Column } from "../helpers";
 import { noteName, notesPanel } from "../notes";
 import { highlightsPanel } from "../highlightspanel";
 import { state } from "../state";
+import { getMore } from "./bibles";
 import { firstLine } from "../workwords";
 import { peekPassage, relatedPanel } from "./study";
 
@@ -56,12 +57,16 @@ export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highl
     notes.create(ref);
   }
 
-  function section(name: string, p: Part, total: number, item: Node | null, none: string): HTMLElement {
+  function section(name: string, p: Part, total: number, item: Node | null, none: string | Node): HTMLElement {
     const all = button(total ? `All ${total}` : "Open", () => show(p), { class: "link passage-all", "aria-label": total ? `All ${total}: ${name}` : `Open ${name}` });
     return h("section", { class: "passage-section", "data-part": p },
       h("div", { class: "passage-head" }, h("h3", {}, name), all),
-      item ?? h("p", { class: "hint" }, none));
+      item ?? (typeof none === "string" ? h("p", { class: "hint" }, none) : none));
   }
+
+  // missing says a study tool has nothing here, with the way to get something for it.
+  const missing = (text: string, label: string) =>
+    h("div", {}, h("p", { class: "hint" }, text), button(label, () => getMore("commentary"), { class: "link passage-get" }));
 
   function item(title: string, text: string, click: () => void): HTMLElement {
     const line = firstLine(text.replace(/<\/?u>/g, ""), 110);
@@ -97,9 +102,9 @@ export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highl
       section("Highlights", "highlights", marks.total, marks.first ? item(marks.first.where, marks.first.text, () => show("highlights")) : null,
         marks.place ? `None in ${marks.place} yet.` : "Open a Bible or a book to see these."),
       section("Commentaries", "commentaries", found?.commentaries ?? 0,
-        found?.commentary ? item(found.commentary.name, found.commentary.text, () => show("commentaries")) : null, here || "No commentary covers this passage."),
+        found?.commentary ? item(found.commentary.name, found.commentary.text, () => show("commentaries")) : null, here || missing("No commentary covers this passage.", "Get a commentary")),
       section("Cross-references", "crossrefs", found?.crossrefs ?? 0,
-        x ? item(x.to_ref, words, () => go(x.to)) : null, here || "No cross-references for this passage."),
+        x ? item(x.to_ref, words, () => go(x.to)) : null, here || missing("No cross-references for this passage.", "Get cross-references")),
       add);
   }
 

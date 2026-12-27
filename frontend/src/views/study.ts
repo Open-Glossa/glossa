@@ -2,6 +2,9 @@
 // cross-references say about the passage; and Word, a clicked word's lexicon entries and where else
 // it occurs. Each says plainly when it has nothing to show.
 
+import { installedBibles, onBibles } from "../bibles";
+import { taggedBibles } from "../interlinearwords";
+import { getMore } from "./bibles";
 import { onPhone } from "../phone";
 import { run } from "../api";
 import { button, clear, h } from "../dom";
@@ -107,9 +110,17 @@ export function wordPanel(go: (ref: string) => void) {
   const link = (ref: string, label = ref) =>
     h("a", { href: "#", class: "ref", onclick: (e: Event) => { e.preventDefault(); go(ref); } }, label);
   const handlers = { onRef: (osis: string) => go(osis) };
-  const empty = () => clear(wordBox, emptyState("search", "No word chosen",
-    `${onPhone() ? "Tap" : "Click"} a word in a Bible with Strong's numbers to look it up.`));
+  // With no Bible that has Strong's numbers there is no word to choose, so the way to get one is offered.
+  const empty = () => {
+    const state = emptyState("search", "No word chosen",
+      `${onPhone() ? "Tap" : "Click"} a word in a Bible with Strong's numbers to look it up.`);
+    clear(wordBox, state);
+    void installedBibles().then((mods) => {
+      if (!taggedBibles(mods).length) state.append(button("Get a Bible with word lookup", () => getMore("bible", "Strongs"), { class: "primary" }));
+    });
+  };
   empty();
+  onBibles(() => { if (wordBox.querySelector(".empty-state")) empty(); });
 
   // showWord looks a clicked word up in the lexicons and finds where else it occurs.
   // A word can carry several numbers ("God" is often tagged G3588 G2316, the article then the noun);
@@ -139,7 +150,8 @@ export function wordPanel(go: (ref: string) => void) {
           { title: "Keep this word, with its Strong's number, in a list" })),
       others.length ? h("p", { class: "hint" }, "Also tagged: ",
         others.map((n, i) => [i ? ", " : "", button(n, () => showWord(w, n), { class: "link" })])) : null,
-      entries.length === 0 ? h("p", { class: "hint" }, "No lexicon installed has this word. Lexicons are in Library → Get Bibles, under Dictionaries and lexicons.") :
+      entries.length === 0 ? h("div", {}, h("p", { class: "hint" }, "No lexicon installed has this word."),
+        button("Get a lexicon", () => getMore("dictionary"), { class: "primary" })) :
         entries.map((e) => h("div", { class: "lex-entry" },
           h("h4", {}, `${e.name}${e.key && e.key !== e.strong ? ` (${e.key})` : ""}`),
           paragraphs(e.markup || e.text, handlers),
