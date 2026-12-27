@@ -7,14 +7,26 @@ import { join } from "node:path";
 import { pdf } from "./fixtures.mjs";
 import { commentary } from "./journey-steps.mjs";
 import { drive, sleep, within } from "./phone-driver.mjs";
-import { student } from "./phone-student.mjs";
+import { steps, student } from "./phone-student.mjs";
 
 const APP = "io.github.perlsowisdom.glossa";
 const OUT = "build/android-journey";
 const BOOKS = ["romans-commentary.epub", "assurance-lectures.pdf"];
 mkdirSync(OUT, { recursive: true });
 
-const adb = (...args) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 60000 });
+// The emulator's connection sometimes drops for a few seconds. A command refused for that never reached it, so it
+// is sent again once the device is back.
+function adb(...args) {
+  const run = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 60000 });
+  for (let tries = 1; ; tries++) {
+    try {
+      return run(...args);
+    } catch (e) {
+      if (tries === 4 || !/device offline|device '[^']*' not found|no devices/.test(`${e.stderr} ${e.message}`)) throw e;
+      run("wait-for-device");
+    }
+  }
+}
 
 // screen lists what Android itself shows, for what is outside the app's page.
 function screen() {
@@ -142,8 +154,22 @@ const host = {
   },
 };
 
+// updated: this version has just been installed over an earlier one that had a note in it. The note is still there,
+// and the first Bible, which the earlier version could not download, now arrives.
+async function updated(page) {
+  const notes = await page.run("note.list", { limit: 20 });
+  if (!JSON.stringify(notes).includes("kept-from-the-old-version")) throw new Error(`the note from before the update is gone: ${JSON.stringify(notes)}`);
+  await steps[0].run({ host, page });
+}
+
 let page;
 try {
+  if (process.argv[2] === "updated") {
+    page = await open();
+    await within(5 * 60000, "updating", updated(page));
+    console.log("::notice::Updating over the earlier version kept its note, and the first Bible downloaded.");
+    process.exit(0);
+  }
   adb("shell", "pm", "clear", APP);
   writeFileSync(join(OUT, BOOKS[0]), commentary());
   writeFileSync(join(OUT, BOOKS[1]), pdf(["Lecture one: assurance in Romans 8.", "Lecture two: the love of God in Christ."]));
