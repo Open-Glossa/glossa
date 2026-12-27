@@ -4,6 +4,7 @@
 // chips filter the list. Everything goes through highlight.list, highlight.delete and
 // highlight.create.
 
+import { documentsBack } from "./documentkinds";
 import { Message, Ref, run } from "./api";
 import { installedBibles } from "./bibles";
 import { emptyState } from "./work";
@@ -268,7 +269,7 @@ export function highlightsPanel(o: HighlightsOptions) {
 export function highlightsView() {
   const panel = highlightsPanel({ page: true });
   const el = h("div", { class: "view work-view" },
-    h("div", { class: "work-head" }, h("div", { class: "work-heading" },
+    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" },
       h("h1", { class: "work-h1" }, "Highlights"),
       h("p", { class: "hint work-sub" }, "Every highlight in your Bibles and books, newest first. Choose one to go there."))),
     panel.el);

@@ -1,6 +1,8 @@
 // The Lists section: saved lists of verses, words and book excerpts. A list opens, can be renamed,
 // reordered and emptied, and its verses and excerpts open where they came from.
 
+import { documentsBack } from "../documentkinds";
+import { icon } from "../icons";
 import { printExportButton } from "../printexport";
 import { ListEntry, Message, Ref, SavedList, run } from "../api";
 import { button, clear, field, h, select } from "../dom";
@@ -18,9 +20,20 @@ export function listsView() {
   const msg = new Message();
   const sidebar = h("div", { class: "lists-index" });
   const detail = h("section", { class: "list-detail", "aria-label": "List" });
-  const el = h("div", { class: "view" }, h("h1", {}, "Lists"),
+  const newBtn = h("button", { type: "button", class: "primary new-btn" }, icon("plus"), h("span", {}, "New"));
+  const el = h("div", { class: "view work-view" },
+    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Lists"),
+      h("p", { class: "hint work-sub" }, "Saved verses, words and book excerpts.")), newBtn),
     msg.el, h("div", { class: "lists-layout" }, sidebar, detail));
-  let making = false; // New list was pressed while there is no list yet
+  let making = false; // the form for a new list is showing
+
+  // startNew shows the form, ready for a name.
+  async function startNew() {
+    making = true;
+    await refresh();
+    sidebar.querySelector("input")?.focus();
+  }
+  newBtn.addEventListener("click", () => void startNew());
 
   let lists: SavedList[] = [];
   let open: string | null = null;
@@ -32,40 +45,38 @@ export function listsView() {
     renderIndex();
     const none = !lists.length && !making;
     sidebar.hidden = none;
+    newBtn.hidden = making; // the form has the main button while it shows
     if (open && !lists.some((l) => l.id === open)) open = null;
     if (open) await showList(open);
-    else if (none) clear(detail, emptyState("list", "No lists yet", "Keep verses and words together.", button("New list", () => {
-      making = true;
-      void refresh().then(() => sidebar.querySelector("input")?.focus());
-    }, { class: "primary" })));
-    else clear(detail, lists.length ? h("p", { class: "empty" }, "Choose a list to see what is in it.") : null);
+    else if (none) clear(detail, emptyState("list", "No lists yet", "Select New to keep verses and words together."));
+    else clear(detail);
   }
 
   function renderIndex() {
-    const name = h("input", { type: "text", placeholder: "Name of the new list" });
+    const name = h("input", { type: "text", placeholder: "Name of the new list", required: true });
     const kind = select(KINDS.map(([k, l]) => [k, l] as [string, string]), "verses", { "aria-label": "What the list holds" });
     const form = h("form", { class: "card" }, field("New list", name), field("Holds", kind),
-      h("button", { type: "submit", class: "primary" }, "Make list"));
+      h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Make list"), button("Cancel", () => { making = false; void refresh(); })));
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const l = await msg.attempt(() => run<SavedList>("list.create", { kind: kind.value, name: name.value }));
       if (l) {
         open = l.id;
+        making = false;
         await refresh();
       }
     });
-    clear(sidebar, h("h2", {}, "Your lists"),
+    clear(sidebar, making ? form : null,
       lists.length === 0 ? null : h("ul", { class: "plain" }, lists.map((l) => h("li", {},
         h("button", { type: "button", class: "list-pick", "aria-current": l.id === open ? "true" : null, onclick: () => { open = l.id; renderIndex(); showList(l.id); } },
-          h("strong", {}, l.name), h("span", { class: "hint" }, ` ${KIND_NAME[l.kind]} · ${l.count}`))))),
-      form);
+          h("strong", {}, l.name), h("span", { class: "hint" }, `${KIND_NAME[l.kind]} · ${l.count}`))))));
   }
 
   async function showList(id: string) {
     const data = await msg.attempt(() => run<{ list: SavedList; entries: ListEntry[] }>("list.items", { id }));
     if (!data) return;
     const { list, entries } = data;
-    const titleRow = h("div", { class: "row between" });
+    const titleRow = h("div", { class: "row between wrap" });
     const rename = button("Rename", () => {
       const input = h("input", { type: "text", value: list.name, "aria-label": "Name of the list" });
       const f = h("form", { class: "row" }, input, h("button", { type: "submit", class: "primary" }, "Save"), button("Cancel", () => showList(id)));
@@ -97,7 +108,7 @@ export function listsView() {
     }
 
     clear(detail,
-      (clear(titleRow, h("h2", {}, list.name), h("div", { class: "row" }, printExportButton(() => ({ title: list.name,
+      (clear(titleRow, h("h2", {}, list.name), h("div", { class: "row wrap" }, printExportButton(() => ({ title: list.name,
         sources: [{ kind: "list", id: list.id, ...(list.kind === "verses" && state.modules[0] ? { module: state.modules[0] } : {}) }] })), rename, del)), titleRow),
       h("p", { class: "hint" }, `${KIND_NAME[list.kind]} · ${entries.length} ${entries.length === 1 ? "entry" : "entries"}`),
       entries.length === 0 ? h("p", { class: "empty" }, emptyHint(list.kind)) :
@@ -109,8 +120,11 @@ export function listsView() {
             button("Remove", () => remove(e), { class: "danger", "aria-label": `Remove ${entryName(e)}` }))))));
   }
 
+  // #lists/new, from Documents' New menu, opens the form.
   function show() {
-    return refresh();
+    if (location.hash !== "#lists/new") return refresh();
+    history.replaceState(null, "", "#lists");
+    return startNew();
   }
   return { el, show };
 }

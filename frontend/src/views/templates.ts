@@ -1,6 +1,8 @@
 // The Templates view of Documents: the texts a new sermon or note can start from. Opening one shows it as a page, saved as it is
 // typed; Delete can be undone.
 
+import { emptyState } from "../work";
+import { documentsBack } from "../documentkinds";
 import { Message, pick, run, saveFile, shownPath } from "../api";
 import { offerUndo } from "../deletenotice";
 import { saveIndicator, titleBox, verseRefPopover } from "../docpage";
@@ -17,7 +19,7 @@ export function templatesView() {
   const lists = h("div", { class: "template-lists" });
   const [mark, line] = tip("Start a sermon or note from one with New, From a template.", "templates");
   const index = h("div", {},
-    h("div", { class: "work-head" }, h("div", { class: "work-heading" }, named(h("h1", { class: "work-h1" }, "Templates"), mark), line),
+    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, named(h("h1", { class: "work-h1" }, "Templates"), mark), line),
       h("span", { class: "spacer" }), button("Import a template…", () => void importFile())),
     msg.el, lists);
   const pageHost = h("section", { class: "doc-detail work-page", "aria-label": "Template", hidden: true });
@@ -32,7 +34,8 @@ export function templatesView() {
       return h("section", { class: "template-kind", "aria-label": k.label },
         h("div", { class: "row" }, h("h2", {}, k.label), h("span", { class: "spacer" }),
           button("New template", () => void make(k.kind), { "aria-label": `New template for ${k.label.toLowerCase()}` })),
-        some.length ? h("ul", { class: "bin-list" }, some.map((t) => row(t, k.icon))) : h("p", { class: "hint" }, "No templates yet."));
+        some.length ? h("ul", { class: "bin-list" }, some.map((t) => row(t, k.icon)))
+          : emptyState(k.icon, "No templates yet", "Select New template, or save a sermon or note as one."));
     }));
   }
 
