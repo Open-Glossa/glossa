@@ -50,7 +50,7 @@
   button.tip, .lib-right .link, .plugin-back, .privacy-change, ol.results > li .link { position: relative; }
   button.tip::after { content: ""; position: absolute; inset: -14px; }
   :is(.lib-right .link, .plugin-back, .privacy-change, ol.results > li .link)::after { content: ""; position: absolute; inset: -12px -8px; }
-  .view summary:not(.phone-filters > summary) { padding: var(--space-3) 0; }
+  .view summary { padding: var(--space-3) 0; }
   .view p.empty, .rightbar p.empty { margin: var(--space-4) 0; }
 
   /* Choices in pairs, so a toolbar does not fill the screen */
@@ -63,7 +63,6 @@
   .bible-tabs button { border: 0; background: none; color: var(--muted); }
   .bible-tabs button[aria-pressed="true"] { background: var(--well); color: var(--fg); font-weight: 600; }
   .view > .row:has(.bible-tabs) { margin-bottom: var(--space-3); }
-  .phone-filters + .hint { margin: var(--space-4) 0 var(--space-2); }
   .report-form .row { display: grid; }
   .report-form .row > * { min-width: 0; }
   .report-form .field > :is(input, select) { width: 100%; }
@@ -201,28 +200,11 @@
   .chat-compose { bottom: -32px; background: var(--bg); }
 
   /* Search */
-  [id^="search-panel-"] > .hint:first-child { display: none; }
-  .search-main { display: flex; gap: var(--space-2); }
-  .search-main input { flex: 1; min-width: 0; }
-  form.card:has(> .search-main) { margin: 0 0 var(--space-3); padding: 0; background: none; }
-  form.card > .search-main input { background-color: var(--panel); }
-  .phone-filters { margin-top: var(--space-2); border-radius: var(--radius-l); background: var(--panel); }
-  .phone-filters > summary { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-4); font-weight: 400; cursor: pointer; list-style: none; }
-  .phone-filters > summary::-webkit-details-marker { display: none; }
-  .phone-filters > summary::after { content: ""; width: 8px; height: 8px; margin: calc(-1 * var(--space-1)) var(--space-1) 0 auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .phone-filters[open] > summary::after { margin-top: var(--space-1); transform: rotate(225deg); }
-  .phone-filters > summary .icon { width: 20px; height: 20px; color: var(--muted); }
-  .phone-filters > :not(summary) { margin-left: var(--space-4); margin-right: var(--space-4); }
-  .phone-filters > :is(.chip-toggle, button) { margin-bottom: var(--space-2); }
-  .view .phone-filters > select { background-color: var(--bg); width: calc(100% - 2 * var(--space-4)); margin-bottom: var(--space-2); }
-  .phone-filters > :last-child { padding-bottom: var(--space-4); }
   ol.results { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
   ol.results > li { margin: 0; padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-l); background: var(--panel); }
   ol.results > li p { margin: var(--space-1) 0 0; }
   ol.results > li .link { min-height: 32px; font-weight: 600; text-decoration: none; text-align: left; white-space: normal; }
 
-  .search-tries { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
-  .search-tries button { border: 0; background: var(--fill-soft); color: var(--fill-soft-fg); }
 
   /* The Library */
   .library-view.library-view { padding: var(--space-4) var(--phone-side) var(--space-16); }

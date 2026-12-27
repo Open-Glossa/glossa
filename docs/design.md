@@ -84,6 +84,8 @@ Tick boxes and radios may be 18px, because tapping the label works too.
 - Getting started is one line at the top of the Menu until opened, never over the text. Only new users see it.
 - Menus put what is used most first. Settings and Help stay together. Window and rail choices sit one step in.
 - A new tab offers Bible, Library, Search, Documents and New note. The Bible button shows the passage it opens at.
+- Search is one box over Bibles, books, notes and Greek and Hebrew words. Results are grouped under the same names as the chips, Bibles first.
+- The phone's bottom bar marks Reader only. Menu opens a sheet and is never marked.
 - The Library page shows search, Filter, Add books and the books. Everything else is in the Filter panel (a sheet on a phone).
 - An empty screen has an icon, a title, one line and at most one main button (`emptyState`).
 

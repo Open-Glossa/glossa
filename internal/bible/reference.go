@@ -194,6 +194,7 @@ func (c *crossRefs) list() []CrossRef {
 type LookupParams struct {
 	Strong  string   `json:"strong,omitempty" desc:"Strong's number, e.g. G26 or H7225"`
 	Word    string   `json:"word,omitempty" desc:"An original-language word or a headword; accents and vowel points are ignored"`
+	English string   `json:"english,omitempty" desc:"An English meaning, e.g. love, or a transliteration, e.g. agapao: finds the lexicons' original-language words, nearest first"`
 	Modules []string `json:"modules,omitempty" desc:"Lexicons and dictionaries to use; all installed ones when omitted"`
 	Limit   int      `json:"limit,omitempty" desc:"Most entries per module (default 20)"`
 	Prefix  bool     `json:"prefix,omitempty" desc:"With word, also find headwords that begin with it, e.g. GRACE OF GOD for grace"`
@@ -213,8 +214,8 @@ func (c cmds) lookup(ctx context.Context, _ *command.Env, p LookupParams) ([]Loo
 		if strong = normStrong(p.Strong); strong == "" {
 			return nil, command.Errorf("bad_params", "strong must look like H7225 or G26")
 		}
-	} else if strings.TrimSpace(p.Word) == "" {
-		return nil, command.Errorf("bad_params", "lexicon.lookup: strong or word is required")
+	} else if strings.TrimSpace(p.Word) == "" && strings.TrimSpace(p.English) == "" {
+		return nil, command.Errorf("bad_params", "lexicon.lookup: strong, word or english is required")
 	}
 	if p.Limit <= 0 {
 		p.Limit = 20
@@ -226,11 +227,14 @@ func (c cmds) lookup(ctx context.Context, _ *command.Env, p LookupParams) ([]Loo
 	sort.SliceStable(mods, func(i, j int) bool { return mods[i].Kind == KindLexicon && mods[j].Kind != KindLexicon })
 	out := []LookupEntry{}
 	for _, m := range mods {
-		if strong != "" && m.Kind != KindLexicon {
+		english := strong == "" && strings.TrimSpace(p.Word) == ""
+		if (strong != "" || english) && m.Kind != KindLexicon {
 			continue
 		}
 		var hs []Headword
-		if p.Prefix && strong == "" {
+		if english {
+			hs, err = m.LookupEnglish(ctx, p.English, p.Limit)
+		} else if p.Prefix && strong == "" {
 			hs, err = m.LookupPrefix(ctx, p.Word, p.Limit)
 		} else {
 			hs, err = m.Lookup(ctx, strong, p.Word, p.Limit)

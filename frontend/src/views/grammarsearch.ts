@@ -1,11 +1,17 @@
-// The Greek and Hebrew grammar tab of Search: words by dictionary form and parsing (bible.grammar). The lists follow
-// the language chosen, so only the grammar that language has is offered.
+// One Greek or Hebrew word and where it occurs, narrowed by its grammar (bible.grammar). Without a word, the grammar
+// alone is searched. The lists follow the language, so only the grammar that language has is offered.
 
 import { Message, paramEnum, run } from "../api";
-import { clear, field, h, select } from "../dom";
+import { clear, h, select } from "../dom";
 import { markSegments } from "../helpers";
+import { icon } from "../icons";
 
-type Language = "greek" | "hebrew";
+export interface Word {
+  strong: string;
+  lemma: string;
+  translit: string;
+  gloss: string;
+}
 
 interface GrammarResult {
   words: number;
@@ -14,14 +20,16 @@ interface GrammarResult {
   hits: { module: string; ref: string; text: string; snippet?: string; words: { word: string; lemma?: string; gloss?: string; parsing?: string }[] }[];
 }
 
-// The questions in the order they are asked; a language without one does not show it.
-const FIELDS: { param: string; label: string; only?: Language }[] = [
+type Language = "greek" | "hebrew";
+
+// The questions asked first, in the order they are asked; the others wait under More.
+const FIELDS: { param: string; label: string; only?: Language; first?: boolean }[] = [
+  { param: "stem", label: "Stem", only: "hebrew", first: true },
+  { param: "form", label: "Verb form", only: "hebrew", first: true },
+  { param: "tense", label: "Tense", only: "greek", first: true },
+  { param: "voice", label: "Voice", only: "greek", first: true },
+  { param: "mood", label: "Mood", only: "greek", first: true },
   { param: "pos", label: "Part of speech" },
-  { param: "stem", label: "Stem", only: "hebrew" },
-  { param: "form", label: "Verb form", only: "hebrew" },
-  { param: "tense", label: "Tense", only: "greek" },
-  { param: "voice", label: "Voice", only: "greek" },
-  { param: "mood", label: "Mood", only: "greek" },
   { param: "case", label: "Case", only: "greek" },
   { param: "person", label: "Person" },
   { param: "gender", label: "Gender" },
@@ -29,76 +37,90 @@ const FIELDS: { param: string; label: string; only?: Language }[] = [
   { param: "state", label: "State", only: "hebrew" },
 ];
 
-export function grammarPanel(open: (ref: string, module: string) => void) {
+export function wordPage(word: Word | null, back: () => void, open: (ref: string, module: string) => void) {
   const msg = new Message();
-  const language = select([["greek", "Greek"], ["hebrew", "Hebrew and Aramaic"]], "greek");
-  const word = h("input", { type: "search", autocomplete: "off", dir: "auto" });
-  const within = h("input", { type: "text", placeholder: "e.g. John, or Rom–Gal", autocomplete: "off" });
+  const language = select([["greek", "Greek"], ["hebrew", "Hebrew"]], word?.strong.startsWith("H") ? "hebrew" : "greek");
+  language.setAttribute("aria-label", "Language");
+  const within = h("input", { type: "text", placeholder: "Only in, e.g. Rom–Gal", "aria-label": "Only in this passage", autocomplete: "off" });
   const lists = FIELDS.map((f) => {
-    const list = select([["", "Any"]], "");
+    const list = select([["", f.label]], "");
+    list.setAttribute("aria-label", f.label);
     void paramEnum("bible.grammar", f.param).then((vs) => vs.forEach((v) => list.append(h("option", { value: v }, v))));
-    return { ...f, list, el: field(f.label, list) };
+    list.addEventListener("change", () => void find());
+    return { ...f, list };
   });
-  const count = h("p", { class: "hint", role: "status", "aria-live": "polite" });
   const books = h("div", { class: "row grammar-books", role: "group", "aria-label": "Matches by book" });
-  const results = h("ol", { class: "results" });
-  const form = h("form", { class: "card", role: "search", "aria-label": "Search by grammar" },
-    h("div", { class: "grid3" },
-      field("Language", language),
-      field("Word", word, "Optional: the dictionary form, or a Strong's number"),
-      field("Only in", within, "Optional reference range")),
-    h("div", { class: "grid3" }, lists.map((l) => l.el)),
-    h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Find")));
+  const rest = h("div", { class: "sq-pills", hidden: true }, within);
+  const more = h("button", { type: "button", class: "sq-more", "aria-expanded": "false" }, "More");
+  const first = h("div", { class: "sq-pills" }, word ? null : language);
+  for (const l of lists) (l.first ? first : rest).append(l.list);
+  rest.append(books);
+  first.append(more);
+  more.addEventListener("click", () => {
+    rest.hidden = !rest.hidden;
+    more.setAttribute("aria-expanded", String(!rest.hidden));
+  });
+  within.addEventListener("change", () => void find());
 
-  function show() {
-    const hebrew = language.value === "hebrew";
-    word.placeholder = hebrew ? "e.g. ברא or H1254" : "e.g. ἀγαπάω or G25";
+  const count = h("p", { class: "sq-count", role: "status", "aria-live": "polite" });
+  const results = h("ol", { class: "results" });
+
+  function follow() {
     for (const l of lists) {
-      l.el.hidden = !!l.only && l.only !== language.value;
-      if (l.el.hidden) l.list.value = "";
+      l.list.hidden = !!l.only && l.only !== language.value;
+      if (l.list.hidden) l.list.value = "";
     }
   }
-  language.addEventListener("change", show);
-  show();
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    void find();
-  });
+  language.addEventListener("change", () => { follow(); void find(); });
+  follow();
 
+  let seq = 0;
   async function find() {
+    const mine = ++seq;
     const p: Record<string, unknown> = {};
-    if (word.value.trim()) p.word = word.value.trim();
+    if (word) p.word = word.strong;
     if (within.value.trim()) p.ref = within.value.trim();
     for (const l of lists) if (l.list.value) p[l.param] = l.list.value;
     clear(books);
     clear(results);
-    if (!p.word && !lists.some((l) => l.list.value)) return void (count.textContent = "Type a word or choose some grammar.");
-    // With nothing that belongs to one language, only the chosen testament is searched.
-    if (!p.ref) p.ref = language.value === "hebrew" ? "Gen–Mal" : "Matt–Rev";
+    if (!word && !lists.some((l) => l.list.value)) return void (count.textContent = "Choose some grammar.");
+    // Grammar that both languages share would otherwise match the other testament too.
+    if (!p.ref && !word) p.ref = language.value === "hebrew" ? "Gen–Mal" : "Matt–Rev";
     count.textContent = "Searching…";
     const res = await msg.attempt(() => run<GrammarResult>("bible.grammar", p));
+    if (mine !== seq) return;
     if (!res) return void (count.textContent = "");
     count.textContent = res.words === 0 ? "No matches."
-      : `${res.words} ${res.words === 1 ? "word" : "words"} in ${res.verses} ${res.verses === 1 ? "verse" : "verses"}` +
-        (res.hits.length < res.verses ? ` (showing the first ${res.hits.length})` : "") + ".";
-    clear(books, res.books.map((b) => {
+      : `${res.words} ${res.words === 1 ? "time" : "times"} in ${res.verses} ${res.verses === 1 ? "verse" : "verses"}` +
+        (res.hits.length < res.verses ? ` (showing the first ${res.hits.length})` : "");
+    clear(books, res.books.length > 1 ? res.books.map((b) => {
       const chip = h("button", { type: "button", class: "badge", title: `Search only in ${b.name}` }, `${b.name} ${b.words}`);
       chip.addEventListener("click", () => {
         within.value = b.name;
+        rest.hidden = false;
+        more.setAttribute("aria-expanded", "true");
         void find();
       });
       return chip;
-    }));
+    }) : []);
     clear(results, res.hits.map((hit) => {
       const link = h("button", { type: "button", class: "link" }, hit.ref);
       link.addEventListener("click", () => open(hit.ref, hit.module));
       return h("li", {},
         h("div", { class: "row" }, link),
         h("p", { dir: "auto" }, markSegments(hit.snippet || hit.text).map((s) => (s.mark ? h("mark", {}, s.text) : s.text))),
-        hit.words.map((w) => h("p", { class: "hint" },
+        // With a word chosen the line above says it all; grammar alone needs to say which words matched.
+        word ? null : hit.words.map((w) => h("p", { class: "hint" },
           h("bdi", {}, w.word), " · ", h("bdi", {}, w.lemma ?? ""), w.gloss ? ` “${w.gloss}”` : "", w.parsing ? ` · ${w.parsing}` : "")));
     }));
   }
 
-  return { el: h("div", {}, h("p", { class: "hint" }, "Finds words by their grammar in the Hebrew and Greek texts you have installed (under Bibles)."), form, msg.el, count, books, results), focus: () => word.focus() };
+  const backButton = h("button", { type: "button", class: "sq-back", "aria-label": "Back to the results", onclick: back }, icon("prev"));
+  const el = h("div", {},
+    h("div", { class: "sq-word-head" }, backButton, word
+      ? [h("h2", { dir: "auto" }, word.lemma), h("span", { class: "hint" }, [word.translit, word.gloss].filter(Boolean).join(" · "))]
+      : h("h2", {}, "Search by grammar")),
+    first, rest, msg.el, count, results);
+  void find();
+  return { el, focus: () => backButton.focus() };
 }

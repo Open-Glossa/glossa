@@ -134,10 +134,9 @@ export function phoneBar(hooks: PhoneHooks) {
     el: h("nav", { class: "phone-bar", "aria-label": "Places" }, reader, tabs, menu),
     setContext(p: PlaceId) {
       place = p;
-      for (const [el, on] of [[reader, reading()], [menu, !reading()]] as [HTMLElement, boolean][]) {
-        if (on) el.setAttribute("aria-current", "page");
-        else el.removeAttribute("aria-current");
-      }
+      // Menu opens a sheet and is not a place, so on the other screens nothing is marked.
+      if (reading()) reader.setAttribute("aria-current", "page");
+      else reader.removeAttribute("aria-current");
     },
   };
 }

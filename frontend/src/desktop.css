@@ -116,22 +116,6 @@
   .rightbar:has(.tool-more-menu:not([hidden])) { overflow: visible; }
 
   /* Search: the box in the middle of the page, the rest folded or quiet */
-  .view:has(.search-main) { max-width: 52rem; margin: 0 auto; }
-  .view:has(.search-main) form.card { max-width: none; }
-  form.card:has(> .search-main) { background: none; padding: 0; margin: var(--space-2) 0 var(--space-3); }
-  .search-main { display: flex; gap: var(--space-2); margin-bottom: var(--space-2); }
-  .search-main input { flex: 1; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-full); font-size: var(--text-l); }
-  form.card > .search-main input[type=search] { background-color: var(--panel); }
-  .search-main button { padding: 0 var(--space-6); }
-  .search-filters > summary { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-full); color: var(--muted); cursor: pointer; list-style: none; }
-  .search-filters > summary::-webkit-details-marker { display: none; }
-  .search-filters > summary:hover { background: var(--panel); color: var(--fg); }
-  .search-filters[open] { border-radius: var(--radius-l); background: var(--panel); padding: var(--space-2) var(--space-4) var(--space-4); }
-  .search-filters[open] :is(input[type=text], select) { background-color: var(--bg); }
-  .search-start { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding-left: var(--space-3); }
-  .search-start .hint { margin: 0; }
-  .search-tries { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .search-tries button { background: var(--fill-soft); color: var(--fill-soft-fg); }
   ol.results { max-width: 60rem; margin: 0; padding: 0; list-style: none; }
   ol.results > li { margin: 0 -12px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); }
   ol.results > li:hover { background: var(--panel); }
