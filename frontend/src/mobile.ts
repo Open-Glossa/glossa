@@ -102,6 +102,28 @@ function back(): boolean {
   return false;
 }
 
+// keyboardUp says whether the phone's keyboard is on the screen: something is being typed into, and the page is
+// much shorter than it has been at this width. The focus test brings the bar back as soon as a field lets go.
+export function keyboardUp(full: number, height: number, typing: boolean): boolean {
+  return typing && full - height > 150;
+}
+
+// watchKeyboard marks the page while the keyboard is up, so the bottom bar and tips get out of the way (phone.css).
+function watchKeyboard(): void {
+  let width = 0, full = 0;
+  const typing = () => !!document.activeElement?.matches("textarea, [contenteditable=true], input:not([type=checkbox], [type=radio], [type=range], [type=button])");
+  const look = () => {
+    if (window.innerWidth !== width) [width, full] = [window.innerWidth, 0]; // turned
+    full = Math.max(full, window.innerHeight);
+    document.documentElement.toggleAttribute("data-keyboard", keyboardUp(full, window.innerHeight, typing()));
+  };
+  window.addEventListener("resize", look);
+  document.addEventListener("focusin", look);
+  // What takes the focus next is not there yet while it leaves.
+  document.addEventListener("focusout", () => setTimeout(look));
+  look();
+}
+
 const w = typeof window === "undefined" ? undefined : (window as unknown as Record<string, unknown>);
 if (w?.GlossaAndroid) {
   const bridge = mobileBridge(w.GlossaAndroid as Native);
@@ -109,4 +131,5 @@ if (w?.GlossaAndroid) {
   w.runtime = bridge.runtime;
   w.glossaMobile = { done: bridge.done, emit: bridge.emit, back };
   document.documentElement.dataset.phone = "android";
+  watchKeyboard();
 }
