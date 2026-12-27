@@ -4,10 +4,10 @@
 
 # Glossa
 
-**Study the Bible, write the sermon, keep your work.**
+**Read the Bible, write your sermons and keep your work.**
 
-A free, open-source Bible study app for Windows, macOS and Linux.
-It works offline, needs no account and has no subscription.
+Glossa is a free Bible study app for Windows, Mac and Linux.
+It works without the internet, and there is no account or subscription.
 
 [**Download Glossa**](https://github.com/Perlsowisdom/glossa/releases) · [Get started](#get-started) · [Privacy](docs/privacy.md) · [Write a plugin](docs/plugin-tutorial.md)
 
@@ -15,76 +15,68 @@ It works offline, needs no account and has no subscription.
 
 </div>
 
-## Why Glossa
+## Why use Glossa
 
-- **Your work is yours.** Notes, sermons and highlights stay on your computer, and you can export them in open formats whenever you like.
-- **Writing comes first.** Notes and sermons sit beside the text you are studying, not in another program.
-- **Free for good.** Glossa is licensed under the AGPL, so anyone can use it, study it and improve it.
-- **Quiet by default.** No tracking and no ads. [Every use of the internet is listed](docs/privacy.md). The AI assistant is optional and stays off until you choose a provider.
+- **You keep your work.** Your notes and sermons are saved on your own computer. You can save copies in common file types at any time.
+- **You can write as you study.** Your notes and sermons sit next to the Bible text.
+- **It is free.** The code is open, so anyone can see how it works or help improve it.
+- **It is private.** Glossa does not track you or show ads. [This page lists everything it sends over the internet](docs/privacy.md). The AI helper is optional, and it is off until you set it up.
 
 ## Write sermons and notes
 
-Outline a sermon, quote the passage and link your points to their verses. Then print it, or save it as Word, PDF, Markdown or a web page.
+Plan your sermon, add Bible verses and link each point to its passage. Then print it, or save it as a Word or PDF file.
 
 <img src="docs/images/sermon.png" alt="A sermon on Romans 8 with headings, a quoted verse and a list" width="900">
 
-## Find it again
+## Search
 
-One search covers your Bibles, books and notes.
+Search your Bibles, books and notes all at once.
 
 <img src="docs/images/search.png" alt="Searching for 'no condemnation' finds two translations and a note" width="900">
 
-## Everything else on your desk
+## What else it does
 
-- Read translations side by side, with an interlinear view for the Greek and Hebrew
-- Look up words, highlight, and have a passage read aloud
-- Add your own EPUBs and PDFs, or download free Bibles, dictionaries and commentaries
-- Keep order with folders, tags and lists, and follow a reading plan
+- Show two or more translations side by side
+- See the Greek and Hebrew words behind the English
+- Look up words, highlight text and listen to a passage read aloud
+- Add your own books and PDFs, or download free Bibles, dictionaries and commentaries
+- Sort your notes with folders, tags and lists
+- Follow a reading plan
 - Write by hand with a pen
-- Sync between your computers through a folder you choose
-- Extend it with plugins and themes
+- Keep two computers in step using a shared folder
+- Add extra features with plugins, and change the look with themes
 
-## Get started
+## How to start
 
-1. **Install** Glossa for your system from the [Releases page](https://github.com/Perlsowisdom/glossa/releases).
+1. **Download Glossa** from the [download page](https://github.com/Perlsowisdom/glossa/releases) and install it.
 
-   | System | File to download |
+   | Your computer | File to download |
    | --- | --- |
-   | Windows | `Glossa-<version>-windows-x64-setup.exe` |
-   | macOS 11 or later | `Glossa-<version>-macos-universal.dmg` |
-   | Debian, Ubuntu, Mint | `Glossa-<version>-linux-amd64.deb` |
-   | Other Linux (x86-64) | `Glossa-<version>-linux-amd64.tar.gz` |
+   | Windows | the file ending in `windows-x64-setup.exe` |
+   | Mac (macOS 11 or newer) | the file ending in `macos-universal.dmg` |
+   | Ubuntu, Debian or Mint | the file ending in `linux-amd64.deb` |
+   | Other Linux | the file ending in `linux-amd64.tar.gz` |
 
-   Glossa is not code-signed yet, so Windows and macOS warn you the first time. The [installing guide](docs/installing.md) shows what to click.
+   Your computer may warn you the first time, because Glossa is not yet signed by a company Windows or Apple knows. The [install guide](docs/installing.md) shows what to click.
 
-2. **Pick a Bible.** Glossa offers one on first start. Press **Download** and you are reading.
+2. **Choose a Bible.** Glossa asks you the first time you open it. Press **Download**.
 
-3. **Make your first note** on any passage.
+3. **Write your first note** on any passage.
 
 <div align="center">
-<img src="docs/images/first.png" alt="The first screen: pick a Bible and press Download" width="600">
+<img src="docs/images/first.png" alt="The first screen, where you choose a Bible and press Download" width="600">
 </div>
 
-**Coming from Logos?** Glossa can import your own notes, highlights, sermons, lists and reading plans. It reads a copy, changes nothing in Logos, and does not bring over the books you bought there.
+**Moving from Logos?** Glossa can copy over your own notes, highlights, sermons, lists and reading plans. It does not change anything in Logos, and it cannot copy the books you bought there.
 
-Glossa is in alpha and changing quickly, so keep a backup of work you care about. The screenshots show the development version, which may be ahead of the latest download. Found a problem or want something? [Open an issue](https://github.com/Perlsowisdom/glossa/issues).
+Glossa is still an early version, so keep a backup of anything important. These pictures show the newest version, which may look a little different from the one you download. If something goes wrong or you have an idea, [tell us](https://github.com/Perlsowisdom/glossa/issues).
 
-## For developers
+## Help build Glossa
 
-Everything Glossa does is a command, so the app, the command line and AI agents (over MCP) can all drive it. See [building and the command line](docs/building.md).
-
-## Contributing
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) first. Glossa is designed clean-room from public sources: contributions must not use or copy any commercial Bible software.
+See [how to contribute](CONTRIBUTING.md). Developers can also read about [building Glossa and using it from the command line](docs/building.md).
 
 ## Licence
 
-Glossa is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only): see [LICENSE](LICENSE). Plugins that talk to Glossa only through the documented plugin interface are not covered by the AGPL and may use any licence: see [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md).
+Glossa is free software under the [GNU Affero General Public License, version 3](LICENSE). In short, you may use, change and share it, and if you share a changed version you must share its code too.
 
-Writing a plugin? Start with [the tutorial](docs/plugin-tutorial.md).
-
-These parts are licensed under Apache-2.0, so plugin authors can copy them freely: the built-in plugins in `plugins/` ([plugins/LICENSE](plugins/LICENSE)), `docs/glossa.d.ts`, and the example plugins. [NOTICE](NOTICE) lists them, and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the software built into Glossa and its licences.
-
-Versions 0.4.0-alpha to 0.12.0-alpha were released under MIT OR Apache-2.0 and stay available under those terms. The new licence applies from the next release.
-
-Contributions need a signed contributor agreement: see [CLA.md](CLA.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+Plugins may use any licence if they only use the [plugin interface](LICENSE-EXCEPTION.md). Some files for plugin writers use the Apache 2.0 licence. [NOTICE](NOTICE) lists them, and [this page](THIRD-PARTY-NOTICES.md) lists the other software inside Glossa.
