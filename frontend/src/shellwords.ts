@@ -5,7 +5,7 @@
 export type PlaceId = "search" | "library" | "reader" | "study" | "work" | "settings";
 export type Width = "condensed" | "expanded";
 export type ReaderMode = "read" | "study";
-export type ToolId = "chat" | "related" | "notes" | "highlights" | "word" | "compare";
+export type ToolId = "passage" | "word" | "compare" | "chat";
 
 export interface Place {
   id: PlaceId;
@@ -127,16 +127,17 @@ export function gridButtonPlace(mode: ReaderMode, p: RailPrefs): "rail" | "toolb
   return p.gridOnRail ? "rail" : "toolbar";
 }
 
-// Right sidebar ------------------------------------------------------------------------------------
+// Study tools ------------------------------------------------------------------------------------
 
 export const TOOLS: { id: ToolId; label: string }[] = [
-  { id: "chat", label: "AI chat" },
-  { id: "related", label: "Related" },
-  { id: "notes", label: "Notes" },
-  { id: "highlights", label: "Highlights" },
+  { id: "passage", label: "Passage" },
   { id: "word", label: "Word" },
   { id: "compare", label: "Compare" },
+  { id: "chat", label: "AI chat" },
 ];
+
+// The tabs that Passage took the place of.
+const OLD_PASSAGE = ["related", "notes", "highlights"];
 
 export interface ToolSetting { id: ToolId; shown: boolean }
 
@@ -152,10 +153,16 @@ export function toolLabel(id: ToolId): string {
 }
 
 // normalizeTools keeps the saved order, drops unknown or repeated tools and adds any new tool, shown,
-// after the tool it follows in TOOLS (Highlights after Notes).
+// after the tool it follows in TOOLS. A list saved before Passage takes the new order; what was hidden stays
+// hidden, and Passage shows if any of the tabs it replaced did.
 export function normalizeTools(v: unknown): ToolSetting[] {
   const out: ToolSetting[] = [];
   const known = new Set<string>(TOOLS.map((t) => t.id));
+  const old = (Array.isArray(v) ? v : []).filter((x) => OLD_PASSAGE.includes((x as { id?: string } | null)?.id ?? "")) as { shown?: unknown }[];
+  if (old.length) {
+    const hidden = new Set((v as ({ id?: unknown; shown?: unknown } | null)[]).filter((x) => x?.shown === false).map((x) => x!.id));
+    return TOOLS.map((t) => ({ id: t.id, shown: t.id === "passage" ? old.some((x) => x.shown !== false) : !hidden.has(t.id) }));
+  }
   if (Array.isArray(v)) {
     for (const x of v) {
       const id = x && typeof x === "object" ? (x as { id?: unknown }).id : undefined;
@@ -174,8 +181,9 @@ export function normalizeTools(v: unknown): ToolSetting[] {
 export function normalizeSidebar(v: unknown): SidebarPrefs {
   const o = (v && typeof v === "object" ? v : {}) as Partial<Record<keyof SidebarPrefs, unknown>>;
   const tools = normalizeTools(o.tools);
-  const p: SidebarPrefs = { open: o.open === true, tool: "related", tools };
-  p.tool = activeTool(tools, typeof o.tool === "string" ? (o.tool as ToolId) : "related");
+  const p: SidebarPrefs = { open: o.open === true, tool: "passage", tools };
+  const saved = typeof o.tool === "string" && !OLD_PASSAGE.includes(o.tool) ? (o.tool as ToolId) : "passage";
+  p.tool = activeTool(tools, saved);
   return p;
 }
 
@@ -183,10 +191,10 @@ export function visibleTools(tools: ToolSetting[]): ToolId[] {
   return tools.filter((t) => t.shown).map((t) => t.id);
 }
 
-// activeTool is the wanted tool when it is shown, else the first shown one ("related" if none are).
+// activeTool is the wanted tool when it is shown, else the first shown one ("passage" if none are).
 export function activeTool(tools: ToolSetting[], wanted: ToolId): ToolId {
   const shown = visibleTools(tools);
-  return shown.includes(wanted) ? wanted : shown[0] ?? "related";
+  return shown.includes(wanted) ? wanted : shown[0] ?? "passage";
 }
 
 export function moveTool(tools: ToolSetting[], id: ToolId, by: -1 | 1): ToolSetting[] {

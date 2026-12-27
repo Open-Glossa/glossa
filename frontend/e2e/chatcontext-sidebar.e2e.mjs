@@ -16,6 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { openFromLibrary } from "./book.e2e.mjs";
 import { longEpub } from "./fixtures.mjs";
+import { studyList } from "./helpers.mjs";
 
 const fake = { server: null, url: "", reqs: [] };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -64,7 +65,8 @@ const lastUser = () => fake.reqs.at(-1).messages.at(-1).content;
 
 async function openSidebar(page, tab) {
   if (!(await page.locator("#rightbar").isVisible().catch(() => false))) await page.keyboard.press("Control+Period");
-  await page.locator("#rightbar [role=tab]", { hasText: tab }).first().click();
+  if (tab === "Notes") await studyList(page, "notes");
+  else await page.locator("#rightbar [role=tab]", { hasText: tab }).first().click();
 }
 
 async function ask(page, text) {

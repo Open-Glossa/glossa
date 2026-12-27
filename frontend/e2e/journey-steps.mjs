@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { pdf, zip } from "./fixtures.mjs";
+import { studyList } from "./helpers.mjs";
 
 export const BOOK = "A Short Commentary on Romans 8";
 export const LECTURE = "romans-lecture";
@@ -380,7 +381,7 @@ export default [
     async run(j) {
       const { page } = j;
       await rail(page, "Reader").click();
-      await sideTool(page, "Related").click();
+      await studyList(page, "commentaries");
       await page.locator("#rightbar .commentary:visible", { hasText: "Matthew Henry" }).waitFor({ timeout: 5000 });
       await j.look("commentary");
       await rail(page, "Library").click();

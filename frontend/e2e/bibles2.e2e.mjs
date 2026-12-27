@@ -4,6 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { bibleEpub } from "./fixtures.mjs";
+import { studyList } from "./helpers.mjs";
 
 const TITLE = "E2E Verse Bible";
 
@@ -77,7 +78,7 @@ export default [
       await page.waitForSelector(".doc-bible .vt[data-tb]", { timeout: 10000 });
       const opened = !(await page.locator("#rightbar").isVisible().catch(() => false));
       if (opened) await page.keyboard.press("Control+.");
-      await page.locator("#rightbar [role=tab]", { hasText: "Highlights" }).click();
+      await studyList(page, "highlights");
       const row = page.locator("#rightbar .hl-row", { hasText: TITLE }).first();
       await row.waitFor({ timeout: 8000 });
       t.assert.ok((await row.textContent()).includes("Psalms 84:3"), await row.textContent());

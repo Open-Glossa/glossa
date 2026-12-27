@@ -1,5 +1,6 @@
 // docs/editor-behaviour.md, "Highlights inside verses" (T34f), in the real app: words are chosen
 // by dragging the mouse over them in a Bible pane and coloured from the marking toolbar.
+import { studyList } from "./helpers.mjs";
 
 const ROM12 = 45012000;
 const v = (n) => ROM12 + n;
@@ -165,7 +166,7 @@ export default [
       const phrase = a.text.replace(/\s+/g, " ");
       const opened = !(await page.locator("#rightbar").isVisible().catch(() => false));
       if (opened) await page.keyboard.press("Control+.");
-      await page.locator("#rightbar [role=tab]", { hasText: "Highlights" }).click();
+      await studyList(page, "highlights");
       const row = page.locator("#rightbar .hl-row", { hasText: "Romans 12:7" }).first();
       await row.waitFor({ timeout: 8000 });
       t.assert.equal((await row.locator(".hl-text").textContent()).trim(), `“${phrase}”`);

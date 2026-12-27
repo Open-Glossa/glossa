@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { addBooks, closeBooks, openFromLibrary } from "./book.e2e.mjs";
+import { studyList } from "./helpers.mjs";
 
 const EPUB_TITLE = "E2E Test Book";
 const FIRST = "The first words of chapter 1: all things work together for good.";
@@ -39,7 +40,7 @@ export default [
       await page.locator(".doc-book:visible .book-text p", { hasText: "The first words of chapter 1" }).first().waitFor({ timeout: 15000 });
       await t.settled();
       if (!(await page.locator("#rightbar").isVisible().catch(() => false))) await page.keyboard.press("Control+.");
-      await page.locator("#rightbar [role=tab]", { hasText: "Highlights" }).click();
+      await studyList(page, "highlights");
       await page.locator("#rightbar .hl-row", { hasText: WORDS_2 }).first().waitFor({ timeout: 10000 });
 
       // Export: one file, with both highlights, each with its words, place, colour and look.
