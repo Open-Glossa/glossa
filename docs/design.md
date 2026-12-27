@@ -83,6 +83,7 @@ Tick boxes and radios may be 18px, because tapping the label works too.
 - One tip at a time, closed for good once used.
 - Getting started is one line at the top of the Menu until opened, never over the text. Only new users see it.
 - Menus put what is used most first. Settings and Help stay together. Window and rail choices sit one step in.
+- A new tab offers Bible, Library, Search, Documents and New note. The Bible button shows the passage it opens at.
 - The Library page shows search, Filter, Add books and the books. Everything else is in the Filter panel (a sheet on a phone).
 - An empty screen has an icon, a title, one line and at most one main button (`emptyState`).
 

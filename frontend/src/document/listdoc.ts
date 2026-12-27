@@ -32,6 +32,6 @@ export function listDoc(host: DocHost): DocView {
 
   const id = host.tab().target;
   if (id) void show(id);
-  else clear(body, h("p", { class: "empty" }, "No list chosen. Open one from the Documents browser."));
+  else clear(body, h("p", { class: "empty" }, "No list chosen. Open one from Documents."));
   return { el, destroy: () => { alive = false; } };
 }

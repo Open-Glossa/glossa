@@ -21,13 +21,13 @@ export default [
   },
 ];
 
-// openNothingToPrint puts the Reader in Study mode with a Library browser tab selected: a pane with nothing to print.
+// openNothingToPrint puts the Reader in Study mode with a Library tab selected: a pane with nothing to print.
 async function openNothingToPrint(t) {
   const { page } = t;
   await t.showMode("Study");
   await page.locator(".grid-pane:visible").first().waitFor();
   await page.locator(".grid-plus:visible").first().click();
-  await page.locator(".popover .menu-list button", { hasText: "Library browser" }).click();
+  await page.locator(".popover .menu-list button", { hasText: "Library" }).click();
   await page.locator(".grid-pane:visible .doc").first().waitFor();
   await t.settled();
 }

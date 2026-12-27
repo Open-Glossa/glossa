@@ -5,7 +5,8 @@
 import { showMode } from "./helpers.mjs";
 
 const tabNames = (page) => page.locator(".grid-pane:visible .grid-tab-btn").allTextContents();
-const pageLinks = (page) => page.locator(".doc-newtab:visible .newtab-link").allTextContents();
+const pageLinks = (page) => page.locator(".doc-newtab:visible .newtab-label").allTextContents();
+const link = (page, id) => newPage(page).locator(`.newtab-link[data-item=${id}]`);
 const newPage = (page) => page.locator(".grid-pane:visible .doc-newtab");
 
 // fresh forgets the saved panes and reloads on one Bible pane, in Study.
@@ -51,7 +52,6 @@ export default [
       t.assert.equal(after[after.length - 1], "New tab");
       t.assert.equal(await page.locator(".grid-pane:visible").count(), 1);
       t.assert.equal(await page.locator(".grid-pane:visible .grid-tab.on .grid-tab-btn").textContent(), "New tab");
-      t.assert.equal(await newPage(page).locator("h1").textContent(), "New tab");
       // the + menu itself, then the page: the same items in the same order
       await page.locator(".grid-pane:visible .grid-plus").click();
       const menu = page.locator(".popover[aria-label='New tab']");
@@ -62,7 +62,8 @@ export default [
       t.assert.equal(iconsInMenu, 5, "each menu item has an icon");
       await page.keyboard.press("Escape");
       await menu.waitFor({ state: "detached", timeout: 5000 });
-      t.assert.deepEqual(await pageLinks(page), fromMenu, "the page lists the + menu's items in order");
+      // the page's Bible button says which Bible and passage it opens at, after the menu's word for it
+      t.assert.deepEqual((await pageLinks(page)).map((s) => s.split(" · ")[0]), fromMenu, "the page lists the + menu's items in order");
       t.assert.equal(await newPage(page).locator(".newtab-link svg").count(), 5, "each link has an icon");
       await both(t, "newtab", async () => {});
       await t.shot("t77-page.png");
@@ -76,23 +77,23 @@ export default [
       await fresh(t);
       await ctrlT(t);
       const n = (await tabNames(page)).length;
-      await newPage(page).locator(".newtab-link", { hasText: "Library browser" }).click();
+      await link(page, "library").click();
       await page.locator(".grid-pane:visible .doc-browse").waitFor({ timeout: 8000 });
       t.assert.equal(await newPage(page).count(), 0, "the page is gone");
       t.assert.equal((await tabNames(page)).length, n, "no extra tab");
       t.assert.equal(await page.locator(".grid-pane:visible .grid-tab.on .grid-tab-btn").textContent(), "Library");
       await t.shot("t77-chosen.png");
-      // a book picker lands in this tab too
+      // Search opens in this tab too
       await ctrlT(t);
       const m = (await tabNames(page)).length;
-      await newPage(page).locator(".newtab-link", { hasText: "Book from your library" }).click();
-      await page.waitForFunction(() => !document.querySelector(".grid-pane .doc-newtab"), null, { timeout: 8000 });
-      t.assert.equal((await tabNames(page)).length, m, "no extra tab for a book either");
-      t.assert.notEqual(await page.locator(".grid-pane:visible .grid-tab.on .grid-tab-btn").textContent(), "New tab");
+      await link(page, "search").click();
+      await page.locator(".grid-pane:visible .doc-search").waitFor({ timeout: 8000 });
+      t.assert.equal((await tabNames(page)).length, m, "no extra tab for a search either");
+      t.assert.equal(await page.locator(".grid-pane:visible .grid-tab.on .grid-tab-btn").textContent(), "Search");
       // a new note
       await ctrlT(t);
       const k = (await tabNames(page)).length;
-      await newPage(page).locator(".newtab-link", { hasText: "New note" }).click();
+      await link(page, "note").click();
       await page.locator(".grid-pane:visible .doc-note").waitFor({ timeout: 8000 });
       t.assert.equal((await tabNames(page)).length, k, "no extra tab for a note");
     },
@@ -104,8 +105,8 @@ export default [
       const { page } = t;
       await fresh(t);
       await ctrlT(t);
-      const focused = () => page.evaluate(() => document.activeElement?.textContent);
-      const links = await pageLinks(page);
+      const focused = () => page.evaluate(() => document.activeElement?.dataset.item);
+      const links = await newPage(page).locator(".newtab-link").evaluateAll((all) => all.map((e) => e.dataset.item));
       t.assert.equal(await focused(), links[0], "the first link has the keyboard");
       await page.keyboard.press("ArrowDown");
       t.assert.equal(await focused(), links[1]);
@@ -118,12 +119,12 @@ export default [
       await page.keyboard.press("Tab");
       t.assert.equal(await focused(), links[1], "Tab moves on too");
       await t.shot("t77-keys.png");
-      // Enter on "Library browser"
+      // Enter on Search
       await page.keyboard.press("ArrowDown");
       t.assert.equal(await focused(), links[2]);
       const n = (await tabNames(page)).length;
       await page.keyboard.press("Enter");
-      await page.locator(".grid-pane:visible .doc-browse").waitFor({ timeout: 8000 });
+      await page.locator(".grid-pane:visible .doc-search").waitFor({ timeout: 8000 });
       t.assert.equal((await tabNames(page)).length, n);
       // Esc closes
       await ctrlT(t);

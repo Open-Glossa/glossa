@@ -123,7 +123,7 @@ export default [
       // Ctrl+T opens a New tab page (T77) in the pane, listing what the + menu offers
       await page.keyboard.press("Control+T");
       await page.locator(".grid-pane:visible .doc-newtab").waitFor({ timeout: 5000 });
-      t.assert.deepEqual(await page.locator(".doc-newtab:visible .newtab-link").allTextContents(), ["Bible", "Book from your library…", "Library browser", "Documents browser", "New note"]);
+      t.assert.deepEqual(await page.locator(".doc-newtab:visible .newtab-link").evaluateAll((all) => all.map((e) => e.dataset.item)), ["bible", "library", "search", "work", "note"]);
       await page.locator(".doc-newtab:visible .newtab-link", { hasText: "New note" }).click();
       await page.locator(".grid-pane:visible .doc-note").waitFor({ timeout: 5000 });
       t.assert.equal((await tabNames(page)).length, before.length + 1, "the page became the note, in the same tab");
