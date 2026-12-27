@@ -1024,6 +1024,7 @@ details.more summary { cursor: pointer; color: var(--accent); }
 .settings-section .setting-control select { max-width: 100%; min-width: 0; }
 .settings-nav { position: sticky; top: 0; }
 .side-scrim { display: none; }
+.hint.list-count { margin-top: var(--space-3); }
 .theme-more { display: flex; align-items: center; justify-content: space-between; min-height: var(--control-touch); color: var(--fg); text-decoration: none; }
 .theme-more .icon { width: 18px; height: 18px; color: var(--muted); }
 .settings-group { margin: 0 0 var(--space-1); }

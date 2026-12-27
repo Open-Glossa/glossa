@@ -51,7 +51,7 @@ export function timelineView() {
     clear(body, h("div", { class: "card" },
       h("p", {}, "See the Bible's events in order, with the people and places in them."),
       h("p", { class: "hint" }, `Downloads about ${kilobytes(st.download_bytes)} from GitHub. Nothing about you or your library is sent.`),
-      h("p", { class: "hint" }, st.attribution),
+      h("details", { class: "hint" }, h("summary", {}, "Sources and licences"), h("p", {}, st.attribution)),
       get));
   }
 

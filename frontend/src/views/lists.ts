@@ -110,7 +110,7 @@ export function listsView() {
     clear(detail,
       (clear(titleRow, h("h2", {}, list.name), h("div", { class: "row wrap" }, printExportButton(() => ({ title: list.name,
         sources: [{ kind: "list", id: list.id, ...(list.kind === "verses" && state.modules[0] ? { module: state.modules[0] } : {}) }] })), rename, del)), titleRow),
-      h("p", { class: "hint" }, `${KIND_NAME[list.kind]} · ${entries.length} ${entries.length === 1 ? "entry" : "entries"}`),
+      h("p", { class: "hint list-count" }, `${KIND_NAME[list.kind]} · ${entries.length} ${entries.length === 1 ? "entry" : "entries"}`),
       entries.length === 0 ? h("p", { class: "empty" }, emptyHint(list.kind)) :
         h("ol", { class: "entries" }, entries.map((e, i) => h("li", { class: "entry-row" },
           h("div", { class: "entry-main" }, entryBody(list.kind, e)),

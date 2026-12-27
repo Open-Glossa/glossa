@@ -95,6 +95,10 @@
   .view table.list td { padding: 0; border: 0; color: var(--muted); font-size: var(--text-m); }
   .view table.list td:first-child { flex: 1 0 100%; color: var(--fg); font-size: var(--text-l); }
   .view table.list td:empty { display: none; }
+  /* Cards, not a table: no frame round them and no dashes for what a sermon does not have yet. */
+  .view .sermon-table-wrap { border: 0; border-radius: 0; }
+  .view table.list td:has(> .none) { display: none; }
+  .view table.list td.row-actions { width: auto; }
   .view table.list td:last-child { margin-left: auto; }
   .card table.list tr { background: var(--bg); }
 
