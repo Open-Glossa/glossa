@@ -39,7 +39,7 @@ async function open() {
   }
   adb("forward", "tcp:9222", `localabstract:${socket}`);
   let target;
-  for (let i = 0; i < 40 && !target; i++, await sleep(500)) target = (await (await fetch("http://127.0.0.1:9222/json")).json()).find((t) => t.type === "page");
+  for (let i = 0; i < 40 && !target; i++, await sleep(500)) target = (await (await fetch("http://127.0.0.1:9222/json", { signal: AbortSignal.timeout(5000) })).json()).find((t) => t.type === "page");
   page = await drive(target.webSocketDebuggerUrl, gestures);
   await page.wait("#app", { timeout: 60000 });
   await sleep(4000);
@@ -47,23 +47,25 @@ async function open() {
 
 let mode = "";
 async function shot(name) {
-  await sleep(1200);
+  await sleep(800);
+  note(`${new Date().toISOString().slice(11, 19)} ${mode}-${name}`);
   writeFileSync(`${OUT}/${mode}-${name}.png`, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20 }));
   // What runs off the side, so it is not only the eye that has to find it.
-  const off = await page.ev(() => [...document.querySelectorAll("body *")].filter((e) => {
+  const off = await within(8000, "measuring", page.ev(() => [...document.querySelectorAll("body *")].filter((e) => {
     const r = e.getBoundingClientRect();
     if (!r.width || getComputedStyle(e).visibility === "hidden" || (r.right <= innerWidth + 1 && r.left >= -1)) return false;
     for (let p = e.parentElement; p; p = p.parentElement) if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX) && p !== document.body) return false;
     return true;
-  }).slice(0, 4).map((e) => `${e.tagName}.${e.className} "${(e.textContent || "").slice(0, 30)}"`)).catch(() => []);
+  }).slice(0, 4).map((e) => `${e.tagName}.${e.className} "${(e.textContent || "").slice(0, 30)}"`))).catch(() => []);
   if (off.length) note(`${mode}-${name}: off the side: ${off.join(" | ")}`);
 }
 async function step(name, fn) {
   try {
-    await within(90000, name, (async () => { await fn(); await shot(name); })());
+    await within(30000, name, (async () => { await fn(); await shot(name); })());
   } catch (e) {
     note(`${mode}-${name}: FAILED ${e.message}`);
     await shot(`${name}-failed`).catch(() => {});
+    await within(60000, "opening again", open()).catch((x) => note(`reopen: ${x.message}`));
   }
 }
 // fresh puts the app back on a place with nothing open over it.
@@ -89,17 +91,6 @@ const theme = async (dark) => {
   await sleep(4000);
 };
 const night = (on) => adb("shell", "cmd", "uimode", "night", on ? "yes" : "no");
-
-async function firstStarts() {
-  for (const [m, on, dark] of [["light", false, "navy"], ["navy", true, "navy"], ["ink", true, "ink"]]) {
-    mode = m;
-    night(on);
-    adb("shell", "pm", "clear", APP);
-    await open();
-    if (dark === "ink") await theme(dark);
-    await step("01-first-start", async () => { await page.wait(".first-run"); });
-  }
-}
 
 async function data() {
   mode = "setup";
@@ -157,26 +148,21 @@ async function tour() {
   }
 }
 
+// One emulator takes one look, so the four run side by side.
+const [on, dark] = { light: [false, "navy"], navy: [true, "navy"], ink: [true, "ink"], big: [true, "ink"] }[process.env.MODE];
+mode = process.env.MODE;
+setTimeout(() => { note("out of time"); process.exit(0); }, 28 * 60000);
 try {
-  await firstStarts();
-  night(false);
+  if (mode === "big") adb("shell", "settings", "put", "system", "font_scale", "1.3");
+  night(on);
   adb("shell", "pm", "clear", APP);
   await open();
+  if (dark !== "navy") await theme(dark);
+  await step("01-first-start", async () => { await page.wait(".first-run"); });
   await data();
-  for (const [m, on, dark] of [["light", false, "navy"], ["navy", true, "navy"], ["ink", true, "ink"]]) {
-    mode = m;
-    night(on);
-    await open();
-    await theme(dark);
-    view = null;
-    await tour();
-  }
-  // Large system text.
-  mode = "big";
-  adb("shell", "settings", "put", "system", "font_scale", "1.3");
-  night(true);
+  mode = process.env.MODE;
   await open();
-  await theme("ink");
+  view = null;
   await tour();
   note("done");
 } catch (e) {

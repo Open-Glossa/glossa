@@ -6,8 +6,15 @@ on:
 jobs:
   screens:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [light, navy, ink, big]
+    env:
+      MODE: ${{ matrix.mode }}
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,8 +49,19 @@ jobs:
           target: google_apis
           profile: pixel_6
           script: bash ./scripts/screens.sh build/bin/Glossa-android-trial.apk
-      - uses: actions/upload-artifact@v4
+      # The pictures go on this branch, to be looked at and then removed (the merge is squashed).
+      - name: Keep the pictures
         if: always()
-        with:
-          name: screens
-          path: build/screens
+        run: |
+          mogrify -resize 50% -quality 82 -format jpg build/screens/*.png
+          git reset -q --hard "$GITHUB_SHA"
+          mkdir -p screens
+          cp build/screens/*.jpg screens/
+          cp build/screens/log.txt "screens/log-$MODE.txt"
+          git add screens
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Temporary: emulator pictures ($MODE) [skip ci]"
+          for i in 1 2 3 4 5 6; do
+            git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
