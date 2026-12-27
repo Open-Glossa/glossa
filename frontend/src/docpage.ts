@@ -48,7 +48,10 @@ export function pageHead(o: HeadOptions): HTMLElement {
   return h("div", { class: "page-head" },
     h("nav", { class: "crumbs", "aria-label": "Where it is filed" }, crumbs),
     o.title ? [h("span", { class: "crumb-sep", "aria-hidden": "true" }, "›"), o.title] : h("span", { class: "spacer" }),
-    o.extra ?? null, o.status, more);
+    o.extra ?? null, o.status,
+    // A phone has no right rail, so the page has its own way to the study tools.
+    h("button", { type: "button", class: "icon-btn phone-only phone-study", "aria-label": "Study tools", onclick: () => document.dispatchEvent(new CustomEvent("glossa:study-tools")) }, icon("panel")),
+    more);
 }
 
 // menu draws a plain menu of actions in a popover; "-" is a line between groups.

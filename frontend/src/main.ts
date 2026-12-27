@@ -151,7 +151,7 @@ function show(target: string, focus = false) {
   for (const [vid, x] of views) x.el.hidden = vid !== key;
   // Focus (reader.ts) hides the rail and sidebar only while the Reader is shown.
   if (id !== "reader") document.querySelector(".shell")?.removeAttribute("data-focus");
-  // At phone width the study tools are a sheet over the page they were opened from, so another view puts them away.
+  // At phone width the study tools lie over the page they were opened from, so another view puts them away.
   if (onPhone() && again === false && theSide?.isOpen()) theSide.toggle();
   const nav = placeNav(place.id);
   for (const [p, n] of placeNavs) n.el.hidden = p !== place.id;
@@ -246,10 +246,12 @@ function bootMain(app: HTMLElement) {
   const side = theSide = sidebar();
   const settings = (page?: string) => show(page ? `settings/${page}` : "settings", true);
   thePhoneBar = phoneBar({ go: (p) => goPlace(p, p === "search"), // elsewhere the focus would open the keyboard
-    settings, studyTools: () => side.open(),
+    settings,
     makeReader: () => { if (!views.has("reader")) view("reader").el.hidden = true; }, help: () => helpContent({ settings }) });
   document.addEventListener("glossa:study-tools", () => side.toggle());
-  shell.append(theRail.edge, theRail.reveal, theRail.el, main, side.el, rightRail(() => side.toggle()), thePhoneBar.el);
+  // On a phone the study tools come in from the right over the page; tapping what is left of the page puts them away.
+  const scrim = h("div", { class: "side-scrim", "aria-hidden": "true", onclick: () => side.toggle() });
+  shell.append(theRail.edge, theRail.reveal, theRail.el, main, scrim, side.el, rightRail(() => side.toggle()), thePhoneBar.el);
   app.replaceChildren(shell);
   startOnboarding(shell);
   setNavigator((id) => show(id));
@@ -383,7 +385,7 @@ function bootMain(app: HTMLElement) {
       side.toggle();
       if (side.isOpen()) side.el.querySelector<HTMLElement>("[role=tab][aria-selected=true]")?.focus();
     } else if (e.key === "Escape" && side.isOpen() && side.el.contains(document.activeElement) && onPhone()) {
-      // At phone width the sidebar is a sheet over the page, so Escape closes it.
+      // At phone width the sidebar lies over the page, so Escape closes it.
       side.toggle();
       main.focus();
     }
