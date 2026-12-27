@@ -329,7 +329,7 @@ export function helpContent(hooks: Pick<RailHooks, "settings">): HTMLElement {
     ["Alt+↓ on a Bible tab", "Choose the Bible"],
     ["Alt+↑ on a Bible tab", "Choose the book and chapter"],
     ["Alt+I", "Interlinear on or off for the Bible in the selected pane"],
-    ["Ctrl+.", "Show or hide the right sidebar"],
+    ["Ctrl+.", "Show or hide study tools"],
     ["Alt+N", "New note"],
     ["Ctrl+T", "New tab page in the selected pane (the Reader goes to Study first)"],
     ["Ctrl+Shift+T", "Reopen the last closed tab (Study)"],

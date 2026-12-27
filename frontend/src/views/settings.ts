@@ -48,7 +48,7 @@ interface Page { id: string; label: string; make: (host: ManagerHost) => PageVie
 const PAGES: Page[] = [
   { id: "appearance", label: "Appearance", make: appearancePage },
   { id: "writing", label: "Writing", make: writingPage },
-  { id: "sidebar", label: "Right sidebar", make: sidebarPage },
+  { id: "sidebar", label: "Study tools", make: sidebarPage },
   { id: "search", label: "Search", make: searchPage },
   { id: "online", label: "Bibles online", make: apiBiblePage },
   { id: "freebooks", label: "Free books", make: freeBooksPage },
@@ -300,11 +300,11 @@ const TOOL_HINTS: Record<ToolId, string> = {
 function sidebarPage(): PageView {
   const list = h("ol", { class: "tool-order" });
   const toggle = button("", () => setPrefs({ sidebar: { ...prefs.sidebar, open: !prefs.sidebar.open } }));
-  const el = pageEl("Right sidebar", "Choose which tools appear in the right sidebar, and their order.", list,
+  const el = pageEl("Study tools", "Choose which study tools show, and their order.", list,
     h("div", { class: "row wrap" }, toggle));
 
   function render(focus?: { id: ToolId; which: "up" | "down" | "box" }) {
-    toggle.textContent = prefs.sidebar.open ? "Hide the sidebar now" : "Show the sidebar now";
+    toggle.textContent = prefs.sidebar.open ? "Hide study tools now" : "Show study tools now";
     const tools = prefs.sidebar.tools;
     clear(list, tools.map((t, i) => {
       const box = tick({ label: toolLabel(t.id), hint: TOOL_HINTS[t.id], checked: t.shown, attrs: { "data-tool": t.id },
