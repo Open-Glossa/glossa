@@ -30,7 +30,7 @@ const tabNames = (page) => page.locator(".grid-pane:visible .grid-tab-btn").allT
 
 export default [
   {
-    row: "T70 N1 to N3: a folder can be made from a note and files it, All notes shows every note each time, and a note taken out of a folder leaves it in every open page and after a restart",
+    row: "T70 N1 to N3: a folder can be made from a note and files it, Notes shows every note each time, and a note taken out of a folder leaves it in every open page and after a restart",
     shot: "t70-notes.png",
     async run(t) {
       const { page, app } = t;
@@ -50,14 +50,14 @@ export default [
       t.assert.equal((await app.run("note.get", { id: n1.id })).folder_id, made.id);
       t.assert.ok((await page.locator(".work-side .folder-row", { hasText: "N1 folder" }).count()) === 1, "the folders column lists it");
 
-      // N2: with a folder open, All notes shows all of them again, every time.
+      // N2: with a folder open, Notes shows all of them again, every time.
       const outside = await app.run("note.create", { title: "N2 outside", body: "x" });
       await goNotes(t, `#notes/folder/${made.id}`);
       t.assert.deepEqual(await cardTitles(page), ["N1 note"]);
       for (let i = 0; i < 3; i++) {
-        await page.locator(".work-side .work-link", { hasText: "All notes" }).click();
+        await page.locator(".work-side .work-link", { hasText: /^Notes/ }).click();
         await page.waitForFunction(() => document.querySelectorAll(".work-view:not([hidden]) .work-card").length > 1, null, { timeout: 8000 });
-        t.assert.ok((await cardTitles(page)).includes("N2 outside"), `All notes shows every note (round ${i + 1})`);
+        t.assert.ok((await cardTitles(page)).includes("N2 outside"), `Notes shows every note (round ${i + 1})`);
         await page.locator(".work-side .folder-row", { hasText: "N1 folder" }).locator(".work-link").click();
         await page.waitForFunction(() => document.querySelectorAll(".work-view:not([hidden]) .work-card").length === 1, null, { timeout: 8000 });
       }

@@ -1,6 +1,9 @@
 // Plans: the reading plans you follow (today's reading, catching up, progress), and a short form to
 // start a new one. Everything beyond the plan and the start date is under More options.
 
+import { documentsBack } from "../documentkinds";
+import { icon } from "../icons";
+import { emptyState } from "../work";
 import { printExportButton } from "../printexport";
 import { ItemSummary, Message, run } from "../api";
 import { button, clear, field, h, select } from "../dom";
@@ -29,14 +32,33 @@ export function plansView() {
   let books: ItemSummary[] = [];
   let open: string | null = null; // the plan whose days are listed
 
-  const el = h("div", { class: "view" }, h("h1", {}, "Reading plans"), msg.el,
-    h("section", { "aria-label": "Your plans" }, h("h2", {}, "Your plans"), list),
-    h("section", { "aria-label": "Start a plan" }, h("h2", {}, "Start a plan"), startBox));
+  const newBtn = h("button", { type: "button", class: "primary new-btn" }, icon("plus"), h("span", {}, "New"));
+  const startSection = h("section", { "aria-label": "Start a plan", hidden: true }, h("h2", {}, "Start a plan"), startBox);
+  const el = h("div", { class: "view work-view plans-view" },
+    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Reading plans"),
+      h("p", { class: "hint work-sub" }, "Readings you follow day by day.")), newBtn),
+    msg.el, startSection, h("section", { "aria-label": "Your plans" }, list));
+
+  // The form for a new plan shows when New is pressed; its button is then the main one.
+  function showForm(on: boolean) {
+    startSection.hidden = !on;
+    newBtn.hidden = on;
+  }
+  function startNew() {
+    showForm(true);
+    startBox.querySelector("select")?.focus();
+  }
+  newBtn.addEventListener("click", startNew);
 
   async function show() {
     if (templates.length === 0) templates = (await msg.attempt(() => run<TemplateInfo[]>("plan.templates"))) ?? [];
     if (startBox.childElementCount === 0) renderStart();
     await refresh();
+    // #plans/new, from Documents' New menu.
+    if (location.hash === "#plans/new") {
+      history.replaceState(null, "", "#plans");
+      startNew();
+    }
   }
 
   // Marking or unmarking a day changes the finish date, so the green "Started … finishing …" line is cleared.
@@ -53,7 +75,7 @@ export function plansView() {
     if (!plans) return;
     const stands = new Map((today ?? []).map((t) => [t.plan.id, t]));
     clear(list, plans.length === 0
-      ? h("p", { class: "empty" }, "No plans yet. Start one below.")
+      ? emptyState("plan", "No reading plans yet", "Select New to start one.")
       : plans.map((p) => planCard(p, stands.get(p.id))));
   }
 
@@ -66,7 +88,7 @@ export function plansView() {
       h("progress", { max: p.days, value: p.days_done, "aria-label": `${p.name}: ${progressText(p)}` }),
       h("p", { class: "hint" }, progressText(p), p.finish || p.finished ? " · " : "", finishText(p),
         p.weekdays.length < 7 ? ` · reads ${p.weekdays.join(", ")}` : ""),
-      t ? todayBlock(t, { msg, changed: dayChanged, headline: false }) : null,
+      t ? todayBlock(t, { msg, changed: dayChanged, headline: false, quiet: true }) : null,
       h("div", { class: "row wrap" },
         button(open === p.id ? "Hide days" : "Show all days", () => toggleDays(p), { "aria-expanded": String(open === p.id) }),
         p.behind === 0 && !p.finished ? button("Reschedule from today", () => reschedule(p), { title: "Spread the days not yet read over the coming days, starting today" }) : null,
@@ -185,7 +207,7 @@ export function plansView() {
       byHandField, bookBox);
 
     form.append(field("Plan", choice), about, field("Start date", start), more,
-      h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Start plan")));
+      h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Start plan"), button("Cancel", () => { showForm(false); newBtn.focus(); })));
     clear(startBox, form);
     choice.addEventListener("change", layout);
     layout();
@@ -220,6 +242,7 @@ export function plansView() {
       if (made) {
         msg.ok(`Started ${made.name}: ${made.days} days, finishing ${friendlyDate(made.finish ?? "")}.`);
         open = null;
+        showForm(false);
         refresh();
       }
     });

@@ -3,18 +3,18 @@
 // an item in the Study grid; its ⋯ menu moves it to a folder (the keyboard way to do what dragging
 // onto a folder does), edits its details, shows its history or deletes it to the bin.
 
+import { documentsBack } from "../documentkinds";
+import { newSermon, openNewMenu } from "../documentsnew";
 import { onPhone } from "../phone";
 import { Message, Note, run } from "../api";
 import { binned, offerUndo } from "../deletenotice";
 import { docChip, tagAdder } from "../docpage";
-import { entriesFor, refreshConnections, signature, watchMenu } from "../connectionentries";
 import { openInStudy } from "../document/open";
 import { emptyInk, serializeInk } from "../editor/ink";
 import { button, clear, h } from "../dom";
 import { icon } from "../icons";
 import { deleteNote, historyDrawer, noteName, placeOf } from "../notes";
 import { NotePage, notePage } from "../notepage";
-import { closePopover, openPopover } from "../popover";
 import { openExport } from "../printexport";
 import { canShare, shareNote } from "../share";
 import { passageText, untitled } from "../sermonwords";
@@ -24,8 +24,7 @@ import { loadPref, navigate, savePref } from "../state";
 import {
   WorkItem, actionMenu, draggableItem, emptyState, folderName, loadFolders, moreButton, moveMenu, onWorkChanged, workChanged,
 } from "../work";
-import { templateEntry } from "../templates";
-import { Scope, editedText, firstLine, newChoices, preachedText, scopeHash, scopeOf } from "../workwords";
+import { Scope, editedText, firstLine, preachedText, scopeHash, scopeOf } from "../workwords";
 import type { SermonDoc } from "./sermons";
 
 const FILTER_KEY = "glossa.notes.filter";
@@ -48,7 +47,7 @@ export function notesSectionView() {
   const pickBar = h("div", { class: "pick-bar", role: "group", "aria-label": "Selected notes", hidden: true });
   const drawer = historyDrawer(msg, () => void refresh());
   const index = h("div", { class: "notes-index" },
-    h("div", { class: "work-head" }, h("div", { class: "work-heading" }, title, sub), newBtn),
+    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, title, sub), newBtn),
     h("div", { class: "work-tools" }, query, filterBtn), pickBar,
     msg.el, h("div", { class: "notes-body" }, filterSide, h("div", { class: "notes-main" }, list, more)));
   const pageHost = h("div", { class: "work-page", hidden: true });
@@ -106,11 +105,11 @@ export function notesSectionView() {
   function scopeName(): string {
     if (scope.kind === "folder") return folderName(scope.id) || "Folder";
     if (scope.kind === "tag") return scope.tag;
-    return "All notes";
+    return "Notes";
   }
 
   function renderHead(moreNotes: boolean, sermons: number) {
-    clear(title, scope.kind === "all" ? "All notes" : [icon(scope.kind === "tag" ? "tag" : "folder"), h("span", {}, scopeName())]);
+    clear(title, scope.kind === "all" ? "Notes" : [icon(scope.kind === "tag" ? "tag" : "folder"), h("span", {}, scopeName())]);
     const notes = cards.length - sermons;
     const parts = [`${notes}${moreNotes ? "+" : ""} ${notes === 1 ? "note" : "notes"}`];
     if (scope.kind === "folder") parts.push(`${sermons} ${sermons === 1 ? "sermon" : "sermons"}`);
@@ -264,7 +263,7 @@ export function notesSectionView() {
       ["Open in Study", open],
       ["Move to folder…", () => moveMenu(b, msg, item)],
       ["History", () => void drawer.open(n)],
-      ["Print or save…", () => openExport({ title: noteName(n), sources: [{ kind: "note", id: n.id }] })],
+      ["Print or export…", () => openExport({ title: noteName(n), sources: [{ kind: "note", id: n.id }] })],
       canShare() ? ["Share…", () => void shareNote(n.id, noteName(n))] : null,
       "-",
       ["Delete", () => void deleteNote(msg, n, () => workChanged()), "danger"],
@@ -289,7 +288,7 @@ export function notesSectionView() {
       ["Open in Study", open],
       ["Edit outline and text", () => navigate(`sermons/${d.id}`)],
       ["Move to folder…", () => moveMenu(b, msg, item)],
-      ["Print or save…", () => openExport({ title: name, sources: [{ kind: "document", id: d.id }] })],
+      ["Print or export…", () => openExport({ title: name, sources: [{ kind: "document", id: d.id }] })],
       "-",
       ["Delete", () => void deleteSermon(msg, d), "danger"],
     ]),
@@ -309,7 +308,7 @@ export function notesSectionView() {
   function openPage(id?: string, body?: string) {
     void closePage(false);
     const back = button("", () => void closePage(true), { class: "crumb crumb-back", title: "Back to the list" });
-    back.append(icon("prev"), h("span", {}, "Documents"));
+    back.append(icon("prev"), h("span", {}, "Notes"));
     page = notePage({
       id, body,
       folderId: !id && scope.kind === "folder" ? scope.id : undefined,
@@ -346,14 +345,6 @@ export function notesSectionView() {
   const main = () => el.closest("main");
   const edit = (n: Note | null) => openPage(n?.id);
 
-  async function newSermon(body = "") {
-    const folder = scope.kind === "folder" ? scope.id : undefined;
-    const d = await msg.attempt(() => run<SermonDoc>("document.create", { kind: "sermon", body, ...(folder ? { folder_id: folder } : {}) }));
-    if (!d) return;
-    workChanged();
-    navigate(`sermons/${d.id}?new`);
-  }
-
   // A handwritten note is an ordinary note whose body is one empty ink block; it opens as a Study tab.
   async function newHandwritten() {
     const folder = scope.kind === "folder" ? scope.id : undefined;
@@ -364,32 +355,12 @@ export function notesSectionView() {
     openInStudy({ kind: "note", target: n.id, title: noteName(n) });
   }
 
-  // The New menu offers imports only from connections that can be used now; it asks again after opening, so
-  // a connection turned on meanwhile shows up at once.
-  function openNewMenu() {
-    const choices = newChoices("notes", scope.kind === "folder" ? scopeName() : undefined);
-    const body = h("div", { class: "menu-list" }, choices.map((c) =>
-      button("", () => (c.kind === "note" ? edit(null) : c.kind === "handwritten" ? void newHandwritten() : void newSermon()), {})));
-    [...body.querySelectorAll("button")].forEach((b, i) => b.append(icon(choices[i].kind === "note" ? "notes" : choices[i].kind === "handwritten" ? "pen" : "sermon"), h("span", {}, choices[i].label)));
-    body.append(templateEntry(newBtn, msg, ["note", "sermon"], (kind, text) => (kind === "note" ? openPage(undefined, text) : void newSermon(text))));
-    const imports: [string, () => void][] = [];
-    imports.push(...entriesFor("work", { msg }));
-    if (imports.length) body.append(h("div", { class: "menu-sep", role: "separator" }));
-    for (const [label, fn] of imports) {
-      const b = button("", fn, { class: "plugin-entry" });
-      b.append(icon("link"), h("span", {}, label));
-      body.append(b);
-    }
-    openPopover(newBtn, body, { label: "New", menu: true });
-  }
-  newBtn.addEventListener("click", () => {
-    const before = signature("work", null);
-    openNewMenu();
-    watchMenu("work", null, openNewMenu);
-    void refreshConnections().then(() => {
-      if (signature("work", null) !== before && document.querySelector(".popover")) { closePopover(true); openNewMenu(); }
-    });
-  });
+  newBtn.addEventListener("click", () => openNewMenu(newBtn, msg, {
+    note: (body) => openPage(undefined, body),
+    sermon: (body) => void newSermon(msg, body, scope.kind === "folder" ? scope.id : undefined),
+    handwritten: () => void newHandwritten(),
+    folder: scope.kind === "folder" ? scopeName() : undefined,
+  }));
 
   // The filter sidebar ----------------------------------------------------------------------------------
 
@@ -469,6 +440,12 @@ export function notesSectionView() {
       const next = /^#notes\/note\//.test(location.hash) ? scope : scopeOf(location.hash);
       // #notes/note/<id> opens one note's page, so links and other views can point at it.
       const asked = /^#notes\/note\/(.+)$/.exec(location.hash)?.[1];
+      // #notes/new, from the New menu, is a blank note.
+      if (location.hash === "#notes/new") {
+        history.replaceState(null, "", "#notes");
+        openPage();
+        return;
+      }
       if (asked) {
         history.replaceState(null, "", `#${scopeHash(scope)}`);
         openPage(decodeURIComponent(asked));

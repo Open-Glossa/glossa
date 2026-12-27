@@ -32,6 +32,7 @@ import { biblesView } from "./views/bibles";
 import { fromLogosView } from "./views/fromlogos";
 import { libraryView } from "./views/library";
 import { listsView } from "./views/lists";
+import { documentsView } from "./views/documents";
 import { notesSectionView } from "./views/notes";
 import { plansView } from "./views/plans";
 import { readerView } from "./views/reader";
@@ -67,7 +68,7 @@ interface View {
 const makers: Record<string, () => View> = {
   reader: readerView, plans: plansView,
   library: libraryView, bibles: biblesView, fromlogos: fromLogosView, timeline: timelineView,
-  notes: notesSectionView, sermons: sermonsView, highlights: highlightsView, lists: listsView, reports: reportView, bin: binView, templates: templatesView,
+  documents: documentsView, notes: notesSectionView, sermons: sermonsView, highlights: highlightsView, lists: listsView, reports: reportView, bin: binView, templates: templatesView,
   search: searchView, settings: settingsView,
 };
 
@@ -120,6 +121,8 @@ function show(target: string, focus = false) {
   let [id, ...rest] = target.split("/");
   let sub = rest.join("/");
   if (id === "commands") [id, sub] = ["settings", "commands"];
+  // Documents' home page is the phone's; a computer has the column beside every view instead.
+  if (id === "documents" && !onPhone()) id = "notes";
   if (!makers[viewKey(id)]) [id, sub] = ["reader", ""];
   // Reader and Study are two places over one reading area. A route that only says "reader" goes to the one used last; "study"
   // and the Reader and Study icons name theirs, and showing one keeps it as the mode for the next time (and the next start).
@@ -188,6 +191,8 @@ function setReadingMode(m: ReaderMode) {
 function goPlace(p: PlaceId, focus = true) {
   // The Reader icon means the Reader even when the last view was Study.
   if (p === "reader") setReadingMode("read");
+  // On a phone Documents opens at its home page.
+  if (p === "work" && onPhone()) return show("documents", focus);
   const place = PLACES.find((x) => x.id === p)!;
   const want = last[p];
   show(want && place.views.some((v) => v.id === want.split("/")[0]) ? want : place.views[0].id, focus);

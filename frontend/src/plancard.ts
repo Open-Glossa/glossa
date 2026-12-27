@@ -32,6 +32,7 @@ export interface BlockOptions {
   changed: () => void;
   stay?: boolean; // true in the Reader
   headline?: boolean; // show the plan's name
+  quiet?: boolean; // "Mark done" is not the main button (the plans page has New)
 }
 
 // todayBlock shows one plan's reading for today and anything to catch up on.
@@ -67,7 +68,7 @@ export function todayBlock(t: TodayInfo, o: BlockOptions): HTMLElement {
       d.done
         ? h("span", { class: "row" }, h("span", { class: "badge ok" }, "Done"),
             button("Undo", () => act(() => run("plan.unmark", { plan_id: t.plan.id, day: d.day })), { "aria-label": `Mark day ${d.day} of ${name} not read` }))
-        : button("Mark done", () => mark([d.day]), { class: "primary", "aria-label": `Mark today's reading of ${name} done` })));
+        : button("Mark done", () => mark([d.day]), { class: o.quiet ? "" : "primary", "aria-label": `Mark today's reading of ${name} done` })));
   } else if (t.next) {
     parts.push(row(t.next, `Next, ${friendlyDate(t.next.date)}`, false));
   }
