@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -101,6 +102,12 @@ func (c *Core) Run(id, params string) (string, error) {
 	res, err := c.run(id, json.RawMessage(params))
 	if err != nil {
 		return "", err
+	}
+	// As on the desktop: books that have just arrived become searchable now, not when the app next starts.
+	if strings.HasPrefix(id, "library.add") || id == "library.scan" || id == "library.relocate_folder" {
+		if _, err := c.run("search.index", nil); err != nil {
+			log.Printf("search.index: %v", err)
+		}
 	}
 	b, err := json.Marshal(res)
 	return string(b), err
