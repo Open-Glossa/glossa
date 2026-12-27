@@ -8,6 +8,11 @@ import "github.com/Perlsowisdom/glossa/internal/command"
 // renamed command cannot silently lose its mark. A command added later is public, read-only and not
 // secret until it is listed here, and the test in policy_test.go checks the rules for all of them.
 func applyPolicy(r *command.Registry) {
+	// The store builds (Microsoft Store, phone) have no updater, so its commands are marked only where they exist.
+	if _, ok := r.Describe("update.install"); ok {
+		r.MarkWrites("update.install")
+		r.MarkInternal("update.*")
+	}
 	// Commands that change something other than library.db: settings, the system keychain, files, the
 	// network-installed Bibles and plugins, a sync folder. (Commands that change library.db say so where
 	// they are defined.)
@@ -19,17 +24,18 @@ func applyPolicy(r *command.Registry) {
 		"connect.clear_key", "connect.set_key",
 		"connect.sync.now", "connect.sync.resolve", "connect.sync.start",
 		"dbl.clear_credentials", "dbl.download", "dbl.set_credentials",
-		"export.data", "highlight.export",
+		"export.data", "highlight.export", "template.export",
 		"localapi.answer", "localapi.remove", "localapi.settings",
 		"plugin.add_back", "plugin.all_off", "plugin.clear_secret", "plugin.disable", "plugin.enable",
 		"plugin.install", "plugin.invoke", "plugin.set_secret", "plugin.set_setting",
 		"problems.dismiss", "problems.log", "problems.save", "problems.settings",
 		"meaning.set_level",
+		"atlas.get", "atlas.remove", "audio.settings",
 		"search.index", "search.rebuild",
+		"storage.free",
 		"store.install",
 		"sync.automatic", "sync.books", "sync.compact", "sync.conflicts.dismiss", "sync.fetch",
 		"sync.forget_device", "sync.setup", "sync.stop", "sync.unlock", "sync.use_plugin",
-		"update.install",
 	)
 
 	// Commands that take a key, token or password. Over MCP they are never offered and run_command refuses
@@ -58,7 +64,7 @@ func applyPolicy(r *command.Registry) {
 		// An app must not turn the local API on or off, answer its own question or remove apps.
 		"localapi.*",
 		// Glossa runs these itself.
-		"update.*", "backup.auto", "sync.auto", "export.print", "search.cancel", "book.set_position", "book.place", "book.set_place", "book.reading_beat", "book.reading_sessions",
+		"audio.settings", "backup.auto", "sync.auto", "export.print", "search.cancel", "book.set_position", "book.place", "book.set_place", "book.reading_beat", "book.reading_sessions",
 	)
 
 	// Commands that return text from a book or a Bible. Over MCP, run_command passes their result through
@@ -69,7 +75,7 @@ func applyPolicy(r *command.Registry) {
 		"book.section", "book.excerpt",
 		"search.query", "search.refs", "search.meaning",
 		"highlight.list", "highlight.export", // highlight.export: the file's text is never sent, only where it went
-		"bible.read", "bible.parallel", "bible.search",
+		"bible.read", "bible.parallel", "bible.search", "bible.grammar",
 		"lexicon.lookup", "word.study", "reference.for_passage",
 		"report.passage", "report.word", "report.topic",
 		// The page's HTML is left out of the result; the file the command writes keeps the export rules.

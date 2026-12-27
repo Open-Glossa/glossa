@@ -1,7 +1,8 @@
-// The Sermons view of My work: sermons, lessons and Bible studies in a table of Title, Passage, Date
+// The Sermons view of Documents: sermons, lessons and Bible studies in a table of Title, Passage, Date
 // preached and Theme, sorted by any column. Double-click or Enter opens one in the Study grid; "Edit
 // outline and text" opens it here as a page (sermonpage.ts).
 
+import { onPhone } from "../phone";
 import { segmented } from "../controls";
 import { openInStudy } from "../document/open";
 import { openExport } from "../printexport";
@@ -15,6 +16,7 @@ import { DocKind, KIND_NAME, Point, passageText, sermonAddress, untitled } from 
 import { SermonPage, sermonPage } from "../sermonpage";
 import { WorkItem, actionMenu, draggableItem, emptyState, folderName, loadFolders, moreButton, moveMenu, onWorkChanged, workChanged } from "../work";
 import { SermonKey, nextSort, preachedText, sortSermons } from "../workwords";
+import { templateEntry } from "../templates";
 import { deleteSermon } from "./notes";
 
 export interface SermonDoc {
@@ -42,7 +44,7 @@ const SORT_KEY = "glossa.sermons.sort";
 export function sermonsView() {
   const msg = new Message();
   const sub = h("p", { class: "hint work-sub", "aria-live": "polite" });
-  const query = h("input", { type: "search", placeholder: "Search titles, passages, themes and text", "aria-label": "Search sermons", class: "work-search" });
+  const query = h("input", { type: "search", placeholder: onPhone() ? "Search sermons" : "Search titles, passages, themes and text", "aria-label": "Search sermons", class: "work-search" });
   let kindValue: DocKind | "" = "";
   const kindPills = segmented({ label: "Kind", small: true, value: kindValue, options: KINDS, onChange: (v) => { kindValue = v; void refresh(); } });
   const newBtn = h("button", { type: "button", class: "primary new-btn", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("plus"), h("span", {}, "New"));
@@ -79,8 +81,8 @@ export function sermonsView() {
       : "";
     if (rows.length === 0) {
       clear(table, filtered ? emptyState("search", "Nothing matches", "Try other words, or choose All.")
-        : emptyState("sermon", "No sermons yet", "Start one with New: give it a passage, jot down the points, then write.",
-          button("New sermon", () => void create("sermon"), { class: "primary" })));
+        : emptyState("sermon", "No sermons yet", "Give it a passage, jot down the points, then write.",
+          onPhone() ? undefined : button("New sermon", () => void create("sermon"), { class: "primary" })));
       return;
     }
     const head = h("tr", {}, COLUMNS.map(([key, label]) => {
@@ -124,7 +126,7 @@ export function sermonsView() {
       tr.classList.add("on");
       tr.setAttribute("aria-selected", "true");
     };
-    tr.addEventListener("click", pick);
+    tr.addEventListener("click", (e) => (onPhone() && !(e.target as Element).closest("button") ? open() : pick()));
     tr.addEventListener("focus", pick);
     tr.addEventListener("dblclick", open);
     tr.addEventListener("keydown", (e) => {
@@ -138,9 +140,9 @@ export function sermonsView() {
     return tr;
   }
 
-  async function create(kind: DocKind) {
+  async function create(kind: DocKind, body = "") {
     await closePage(false);
-    const d = await msg.attempt(() => run<SermonDoc>("document.create", { kind }));
+    const d = await msg.attempt(() => run<SermonDoc>("document.create", { kind, body }));
     if (!d) return;
     workChanged();
     await openBuilder(d.id, true);
@@ -150,7 +152,8 @@ export function sermonsView() {
   function openNewMenu() {
     const body = h("div", { class: "menu-list" }, NEW.map(([k, label]) =>
       h("button", { type: "button", onclick: () => (k === "note" ? navigate("notes") : void create(k)) },
-        icon(k === "note" ? "notes" : "sermon"), h("span", {}, label))));
+        icon(k === "note" ? "notes" : "sermon"), h("span", {}, label))),
+    templateEntry(newBtn, msg, ["sermon"], (_, text) => void create("sermon", text)));
     const extra = entriesFor("work", { msg });
     if (extra.length) body.append(h("div", { class: "menu-sep", role: "separator" }));
     for (const [label, fn] of extra) {
@@ -178,7 +181,7 @@ export function sermonsView() {
     openId = id;
     selected = id;
     const back = button("", () => void closeBuilder(), { class: "crumb crumb-back", title: "Back to the list of sermons" });
-    back.append(icon("prev"), h("span", {}, "My work"));
+    back.append(icon("prev"), h("span", {}, "Documents"));
     page = sermonPage({
       id, fresh, home: back,
       onDeleted: () => void closeBuilder(),

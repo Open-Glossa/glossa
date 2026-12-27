@@ -1,9 +1,10 @@
 // The interface shell: the left rail of places (shell/rail.ts), the main area, the right sidebar
 // of study tools (views/sidebar.ts) and the slim right rail with its one toggle (shell/rightrail.ts). Places hold the views: Library (your library, Get Bibles, From Logos),
-// Reader (reading, and its reading plans page), My work (notes, sermons, lists, reports), Search and
+// Reader (reading, and its reading plans page), Documents (notes, sermons, lists, reports), Search and
 // Settings (with Commands under Advanced). Every action in the views calls a registered command
 // (api.ts); the shell itself only switches views.
 
+import "./mobile";
 import "./migrate-first";
 import { bound, onEvent, run } from "./api";
 import { biblesChanged } from "./bibles";
@@ -13,16 +14,20 @@ import { applyInstalledThemes } from "./themes";
 import { button, h } from "./dom";
 import { closePopover } from "./popover";
 import { flash } from "./listpicker";
+import { inPhoneApp, onPhone } from "./phone";
 import { closeMarking } from "./marking";
 import { keepNativeMenuForWriting } from "./spellcheck";
-import { rail } from "./shell/rail";
+import { helpContent, rail } from "./shell/rail";
+import { phoneBar } from "./shell/phonebar";
 import { DockSide, FULL_SCREEN_WHILE_DOCKED, dockFailText, otherSide } from "./shell/dockwords";
 import { DockStrip, dockStrip } from "./shell/dockstrip";
 import { openMenu } from "./shell/menu";
+import { onboardingView, startOnboarding } from "./onboarding";
 import { rightRail } from "./shell/rightrail";
 import { PLACES, PlaceId, ReaderMode, isView, modeOfRoute, placeForKey, placeOf, readingRoute, viewKey, viewLabel } from "./shellwords";
 import { applyTheme, loadPref, onPrefs, prefs, savePref, setNavigator, setPrefs, state } from "./state";
 import { binView } from "./views/bin";
+import { templatesView } from "./views/templates";
 import { biblesView } from "./views/bibles";
 import { fromLogosView } from "./views/fromlogos";
 import { libraryView } from "./views/library";
@@ -31,6 +36,7 @@ import { notesSectionView } from "./views/notes";
 import { plansView } from "./views/plans";
 import { readerView } from "./views/reader";
 import { follow, openReport, reportView } from "./views/report";
+import { receiveShared } from "./share";
 import { startLocalApi } from "./localapi";
 import { highlightsView } from "./highlightspanel";
 import { searchFor, searchView } from "./views/search";
@@ -43,6 +49,7 @@ import { openInGrid } from "./document/open";
 import { parseOpen, setWindowMode } from "./windowwords";
 import { flushOpenDocs, activeDoc, reloadOpenDocs } from "./activedoc";
 import { settingsView } from "./views/settings";
+import { timelineView } from "./views/timeline";
 import { sidebar } from "./views/sidebar";
 import { WorkSide, workSide } from "./views/work";
 
@@ -59,8 +66,8 @@ interface View {
 // "commands" is not a view of its own: it is the Commands page of Settings (#settings/commands).
 const makers: Record<string, () => View> = {
   reader: readerView, plans: plansView,
-  library: libraryView, bibles: biblesView, fromlogos: fromLogosView,
-  notes: notesSectionView, sermons: sermonsView, highlights: highlightsView, lists: listsView, reports: reportView, bin: binView,
+  library: libraryView, bibles: biblesView, fromlogos: fromLogosView, timeline: timelineView,
+  notes: notesSectionView, sermons: sermonsView, highlights: highlightsView, lists: listsView, reports: reportView, bin: binView, templates: templatesView,
   search: searchView, settings: settingsView,
 };
 
@@ -68,10 +75,12 @@ const LAST_KEY = "glossa.shell.views";
 const views = new Map<string, View>();
 const main = h("main", { id: "main", tabindex: "-1" });
 const placeNavs = new Map<PlaceId, { el: HTMLElement; links: Map<string, HTMLElement> }>();
-// The view each place last showed, so going back to My work returns to the same tab.
+// The view each place last showed, so going back to Documents returns to the same tab.
 const last: Partial<Record<PlaceId, string>> = loadPref(LAST_KEY, {});
 let current = "reader";
 let theRail: ReturnType<typeof rail>;
+let thePhoneBar: ReturnType<typeof phoneBar>;
+let theSide: ReturnType<typeof sidebar> | undefined;
 let workCol: WorkSide | null = null;
 
 function view(id: string): View {
@@ -91,7 +100,7 @@ function placeNav(p: PlaceId): { el: HTMLElement; links: Map<string, HTMLElement
   let nav = placeNavs.get(p);
   if (!nav) {
     const links = new Map<string, HTMLElement>();
-    const el = h("nav", { class: "place-tabs", "aria-label": place.label }, h("ul", {}, place.views.map((v) => {
+    const el = h("nav", { class: "place-tabs", "aria-label": place.label }, h("ul", {}, place.views.filter((v) => !(inPhoneApp() && v.id === "fromlogos")).map((v) => { // Logos is on a computer
       const a = h("a", { href: `#${v.id}` }, v.label);
       a.addEventListener("click", (e) => {
         e.preventDefault();
@@ -114,7 +123,8 @@ function show(target: string, focus = false) {
   if (!makers[viewKey(id)]) [id, sub] = ["reader", ""];
   // Reader and Study are two places over one reading area. A route that only says "reader" goes to the one used last; "study"
   // and the Reader and Study icons name theirs, and showing one keeps it as the mode for the next time (and the next start).
-  id = readingRoute(id, prefs.reading.mode);
+  // A phone has room for one page at a time, so there the reading area is always the Reader.
+  id = onPhone() && viewKey(id) === "reader" ? "reader" : readingRoute(id, prefs.reading.mode);
   const mode = modeOfRoute(id);
   if (mode) setReadingMode(mode);
   // An address inside a view (#sermons/<id>, #settings/model) is kept for the view to open.
@@ -131,15 +141,17 @@ function show(target: string, focus = false) {
   const v = view(key);
   const again = current === id;
   current = id;
-  // My work comes back to the folder or tag it showed.
+  // Documents comes back to the folder or tag it showed.
   last[place.id] = (id === "notes" || id === "sermons") && sub ? `${id}/${sub}` : id;
   savePref(LAST_KEY, last);
   for (const [vid, x] of views) x.el.hidden = vid !== key;
   // Focus (reader.ts) hides the rail and sidebar only while the Reader is shown.
   if (id !== "reader") document.querySelector(".shell")?.removeAttribute("data-focus");
+  // At phone width the study tools are a sheet over the page they were opened from, so another view puts them away.
+  if (onPhone() && again === false && theSide?.isOpen()) theSide.toggle();
   const nav = placeNav(place.id);
   for (const [p, n] of placeNavs) n.el.hidden = p !== place.id;
-  // My work keeps its column of folders, tags and writing beside every one of its views.
+  // Documents keeps its column of folders, tags and writing beside every one of its views.
   const inWork = place.id === "work";
   if (inWork && !workCol) {
     workCol = workSide((t) => show(t, true));
@@ -147,15 +159,22 @@ function show(target: string, focus = false) {
     void workCol.reload();
   }
   main.classList.toggle("with-work", inWork);
+  main.classList.toggle("on-reports", id === "reports");
   if (workCol) {
     workCol.el.hidden = !inWork;
     if (inWork) workCol.setCurrent(id);
   }
   if (nav) for (const [lid, a] of nav.links) {
-    if (lid === id) a.setAttribute("aria-current", "page");
+    if (lid === id) {
+      a.setAttribute("aria-current", "page");
+      const row = a.closest("ul");
+      if (row && onPhone()) row.scrollLeft = a.offsetLeft - 16;
+    }
     else a.removeAttribute("aria-current");
   }
   theRail.setContext(place.id, prefs.reading.mode);
+  thePhoneBar.setContext(place.id);
+  onboardingView(id);
   document.title = `${viewLabel(id)} · Glossa`;
   main.scrollTop = 0;
   void v.show(again);
@@ -215,14 +234,20 @@ function bootMain(app: HTMLElement) {
       print: () => views.get(viewKey(current))?.print?.(),
       report: () => (state.parsed ? () => openReport("passage", state.parsed!.osis) : null),
       settings: () => show("settings", true),
-      commands: () => show("settings/commands", true),
       help: () => theRail.openHelp(),
     }),
   });
-  const side = sidebar();
-  shell.append(theRail.edge, theRail.reveal, theRail.el, main, side.el, rightRail(() => side.toggle()));
+  const side = theSide = sidebar();
+  const settings = (page?: string) => show(page ? `settings/${page}` : "settings", true);
+  thePhoneBar = phoneBar({ go: (p) => goPlace(p, p === "search"), // elsewhere the focus would open the keyboard
+    settings, studyTools: () => side.open(),
+    makeReader: () => { if (!views.has("reader")) view("reader").el.hidden = true; }, help: () => helpContent({ settings }) });
+  document.addEventListener("glossa:study-tools", () => side.toggle());
+  shell.append(theRail.edge, theRail.reveal, theRail.el, main, side.el, rightRail(() => side.toggle()), thePhoneBar.el);
   app.replaceChildren(shell);
+  startOnboarding(shell);
   setNavigator((id) => show(id));
+  receiveShared((v) => show(v, true));
   onPrefs(() => theRail.setContext(placeOf(current).id, prefs.reading.mode));
   // The sidebar's close button hands the keyboard back to the page.
   document.addEventListener("glossa:sidebar-closed", () => main.focus());
@@ -351,7 +376,7 @@ function bootMain(app: HTMLElement) {
       e.preventDefault();
       side.toggle();
       if (side.isOpen()) side.el.querySelector<HTMLElement>("[role=tab][aria-selected=true]")?.focus();
-    } else if (e.key === "Escape" && side.isOpen() && side.el.contains(document.activeElement) && matchMedia("(max-width: 700px)").matches) {
+    } else if (e.key === "Escape" && side.isOpen() && side.el.contains(document.activeElement) && onPhone()) {
       // At phone width the sidebar is a sheet over the page, so Escape closes it.
       side.toggle();
       main.focus();

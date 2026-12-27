@@ -3,9 +3,12 @@
 // that pane's place controls. Search in what is open, Bibles, reading settings, grid presets and ⋯ are tools on the left rail
 // (shell/rail.ts, set here with setRailTools). Switching keeps your place because the same view stays mounted.
 
+import { listenTo } from "../audioplayer";
+import { showTimelineFor } from "./timeline";
 import { Message } from "../api";
 import { segmented, settingRow } from "../controls";
 import { button, h } from "../dom";
+import { icon } from "../icons";
 import { studyGrid } from "../document/studygrid";
 import { setOpener } from "../document/open";
 import { openGridPresets, setGridPresets } from "../gridhook";
@@ -75,6 +78,8 @@ export function readerView() {
       button("Passage report", () => state.parsed && openReport("passage", state.parsed.osis),
         { title: "Everything your library holds about this passage, in one place" }),
       button("Notes on this passage", () => side.notesHere()),
+      button("Listen to a recording", () => { closePopover(); if (state.parsed) void listenTo(state.parsed.display); }),
+      button("People, places and events", () => state.parsed && showTimelineFor(state.parsed.display)),
       printItem(),
       gridButtonPlace(prefs.reading.mode, prefs.rail) === "toolbar" ? button("Grid presets", () => { closePopover(); queueMicrotask(() => gridPresets(anchor)); }) : null,
       button("Reading plans", () => navigate("plans"))), { label: "More", side: "right", menu: true, onClose });
@@ -84,7 +89,7 @@ export function readerView() {
     if (isFocus() || el.hidden) return [];
     const study = prefs.reading.mode === "study";
     const list: RailTool[] = [
-      { id: "find", group: "find", icon: "search", label: "Find in this pane", popup: "dialog", keys: "Control+F", run: (a) => findIn(a) },
+      { id: "find", group: "find", icon: "findpage", label: "Find in this pane", popup: "dialog", keys: "Control+F", run: (a) => findIn(a) },
     ];
     if (study && grid.selectedView()?.menu?.bibles) {
       list.push({ id: "bibles", group: "find", icon: "book-plus", label: "Bibles", popup: "dialog", run: (a) => grid.selectedView()?.menu?.bibles?.(a) });
@@ -119,7 +124,9 @@ export function readerView() {
     else msg.info(NOTHING_TO_PRINT);
   }
 
-  const bar = h("div", { class: "topbar", role: "group", "aria-label": "Reader", hidden: true }, controls);
+  const bar = h("div", { class: "topbar", role: "group", "aria-label": "Reader", hidden: true }, controls,
+    // Phone width only: the study tools are one tap away while reading.
+    h("button", { type: "button", class: "icon-btn phone-only phone-study", "aria-label": "Study tools", onclick: () => document.dispatchEvent(new CustomEvent("glossa:study-tools")) }, icon("panel")));
   // The bar is there in Read mode only, and only while the selected pane has controls to put in it.
   function syncBar() {
     bar.hidden = prefs.reading.mode !== "read" || isFocus() || controls.hidden;

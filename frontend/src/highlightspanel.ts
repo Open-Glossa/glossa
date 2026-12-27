@@ -1,11 +1,12 @@
 // Lists of highlights: the right sidebar's Highlights tool (the selected pane's book, or the Bible
-// book being read) and My work → Highlights (every highlight, with a search). Each row shows the
+// book being read) and Documents → Highlights (every highlight, with a search). Each row shows the
 // colour, the words and where they are; choosing it goes there, × deletes it (with Undo). Colour
 // chips filter the list. Everything goes through highlight.list, highlight.delete and
 // highlight.create.
 
 import { Message, Ref, run } from "./api";
 import { installedBibles } from "./bibles";
+import { emptyState } from "./work";
 import { button, clear, h } from "./dom";
 import { openInGrid } from "./document/open";
 import { exchangeBar } from "./highlightexchange";
@@ -56,7 +57,7 @@ const scopeUnit = (n: number) => `${unit} ${n}`;
 export type MarkScope = { kind: "item"; itemId: string; title: string; section?: number; unit?: string } | { kind: "bible"; book: string };
 
 export interface HighlightsOptions {
-  page?: boolean; // My work's page: a search, every highlight
+  page?: boolean; // Documents' page: a search, every highlight
   scope?(): MarkScope | null;
   footer?: Node;
 }
@@ -72,7 +73,7 @@ export function highlightsPanel(o: HighlightsOptions) {
   const caption = h("p", { class: "side-caption" });
   const scopeBtn = button("", () => { whole = !whole; void refresh(); }, { class: "link side-scope", hidden: true });
   // The search is the same for highlights and for the notes listed with them (a book's notes are matched on their title and words).
-  const query = h("input", { type: "search", class: "work-search", placeholder: o.page ? "Search the highlighted words and places" : "Search these highlights and notes",
+  const query = h("input", { type: "search", class: "work-search", placeholder: o.page ? "Search your highlights" : "Search these highlights and notes",
     "aria-label": o.page ? "Search highlights" : "Search highlights and notes" });
   const chips = h("div", { class: "hl-filters", role: "group", "aria-label": "Colour" });
   const list = h("ul", { class: "hl-list", "aria-live": "polite" });
@@ -82,9 +83,10 @@ export function highlightsPanel(o: HighlightsOptions) {
     if (!sc) return null;
     return sc.kind === "item" ? { itemId: sc.itemId, title: sc.title } : { module: curModule, title: sc.book };
   }, () => void refresh());
+  const tools = h("div", { class: "hl-tools" }, query, chips);
   const el = h("div", { class: `hl-panel${o.page ? " page" : ""}` },
     o.page ? null : caption, o.page ? null : scopeBtn,
-    h("div", { class: "hl-tools" }, query, chips), msg.el, list, o.page ? null : exchange, o.footer ?? null);
+    tools, msg.el, list, o.page ? null : exchange, o.footer ?? null);
 
   function drawChips() {
     const chip = (id: Colour | "", label: Node | string, name: string) => {
@@ -158,10 +160,13 @@ export function highlightsPanel(o: HighlightsOptions) {
   }
 
   function draw() {
-    if (rows.length === 0 && notes.length === 0) {
-      const filtered = !!colour || !!query.value.trim();
+    const filtered = !!colour || !!query.value.trim();
+    const none = rows.length === 0 && notes.length === 0;
+    tools.hidden = none && !filtered; // nothing to search or filter yet
+    exchange.classList.toggle("quiet", none && !filtered);
+    if (none) {
       clear(list, h("li", { class: "side-empty" }, filtered ? o.page ? "No highlights match." : "No highlights or notes match."
-        : "No highlights here yet. Select words in the text and pick a colour."));
+        : emptyState("highlight", "No highlights yet", "Select words, then pick a colour.")));
       return;
     }
     clear(list, [...notes.map(drawNote), ...rows.map((r) => {
@@ -259,7 +264,7 @@ export function highlightsPanel(o: HighlightsOptions) {
   return { el, refresh, focus: () => query.focus() };
 }
 
-// highlightsView is My work → Highlights.
+// highlightsView is Documents → Highlights.
 export function highlightsView() {
   const panel = highlightsPanel({ page: true });
   const el = h("div", { class: "view work-view" },

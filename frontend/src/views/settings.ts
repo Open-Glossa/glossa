@@ -1,32 +1,34 @@
 // Settings: grouped pages down the left side, in five folding groups: Look and reading (Appearance, Writing,
 // Right sidebar), Books (Bibles online, Free books, Citations), Your data (Your data, Sync, Privacy, Assistant model),
-// Plugins (Plugins, Find new plugins, each plugin's own page) and Advanced (Other apps, Updates, Commands, About). Pages are
+// Plugins (Plugins, Find new plugins, Other apps, each plugin's own page) and Advanced (Updates, Commands, About). Pages are
 // addressed as #settings/<page>, so Help and the sidebar can link straight to one.
 
+import { inPhoneApp, onPhone } from "../phone";
 import { ask } from "../ask";
 import { Message, RunError, onEvent, run } from "../api";
 import { AssistantConfig, CLIInfo, CLIStatus, LOCAL_CHOICES, ONLINE_CHOICES, SUBSCRIPTIONS, providerLine, subscriptionView } from "../assistantwords";
-import { segmented, settingRow, tick, toggleSwitch } from "../controls";
+import { segmented, settingRow, tick, toggleSwitch, named, tip } from "../controls";
 import { badge, button, clear, field, h } from "../dom";
 import { icon, nibMark } from "../icons";
 import { openLogFolder, reportProblem } from "../problems";
 import { railControls } from "../shell/rail";
 import { APP_THEMES, ToolId, moveTool, showTool, toolLabel } from "../shellwords";
 import { loadPref, prefs, savePref, setPrefs } from "../state";
-import { FOLD_KEY, NAV_GROUPS, NavGroup, isOpen, normalizeFold, opened, toggled } from "../settingsnav";
+import { FOLD_KEY, NAV_GROUPS, NavGroup, groupOf, isOpen, normalizeFold, opened, toggled } from "../settingsnav";
 import { commandsView } from "./commands";
 import { citationsSection } from "./citations";
 import { pageId } from "../pluginlist";
 import { formatTime } from "../helpers";
 import { Info, PluginList } from "../pluginstate";
 import { ManagerHost, browsePageSection, pluginsSection } from "./plugins";
-import { pluginPage } from "./pluginpage";
+import { backToPlugins, pluginPage } from "./pluginpage";
 import { applyInstalledThemes, chooseTheme, chosenThemeId } from "../themes";
 import { dataSection } from "./data";
 import { logosSection } from "./logos";
 import { readingControls } from "./reader";
 import { speechSettings } from "./speechsettings";
 import { setSpell, spellOn } from "../spellcheck";
+import { storageSection } from "./storage";
 import { syncSection } from "./sync";
 import { ApiStatus, AppInfo, PRIVACY_NOTE, SWITCH_HINT, SWITCH_LABEL, levelWords } from "../localapiwords";
 import { refreshUpdates, restartToUpdate } from "../updates";
@@ -52,6 +54,7 @@ const PAGES: Page[] = [
   { id: "freebooks", label: "Free books", make: freeBooksPage },
   { id: "citations", label: "Citations", make: citationsPage },
   { id: "data", label: "Your data", make: dataPage },
+  { id: "storage", label: "Storage", make: storagePage },
   { id: "sync", label: "Sync", make: syncPage },
   { id: "privacy", label: "Privacy", make: privacyPage },
   { id: "model", label: "Assistant model", make: modelPage },
@@ -83,16 +86,17 @@ export function settingsView() {
       open(p.id, true);
     });
     links.set(p.id, a);
-    if (p.id === current) a.setAttribute("aria-current", "page");
+    if (p.id === navId(current)) a.setAttribute("aria-current", "page");
     return h("li", { hidden: p.id === "updates" && hideUpdates }, a);
   };
 
-  // One group of the page list: a heading that is a button (it folds the group) over the pages. Plugins' own pages
-  // follow Find new plugins; they are drawn again when the list of plugins changes.
+  // One group of the page list: a heading that is a button (it folds the group) over the pages.
   const groupEls = new Map<string, { box: HTMLElement; head: HTMLButtonElement; list: HTMLElement }>();
   const select = h("select", { class: "settings-select", "aria-label": "Settings page" }) as HTMLSelectElement;
   select.addEventListener("change", () => open(select.value, true));
-  const groupPages = (g: NavGroup): Page[] => [...g.pages.map(pageOf), ...(g.id === "plugins" ? pluginPages : [])];
+  // Plugins is one entry with no heading: the store and each plugin's own options are reached from that page.
+  const groupPages = (g: NavGroup): Page[] => g.id === "plugins" ? [pageOf("plugins")] : g.pages.map(pageOf);
+  const navId = (id: string) => (groupOf(id) === "plugins" ? "plugins" : id);
   const nav = h("nav", { class: "settings-nav", "aria-label": "Settings pages" }, NAV_GROUPS.map((g) => {
     const list = h("ul", { class: "plain", id: `settings-group-${g.id}` }, groupPages(g).map(link));
     const head = h("button", { type: "button", class: "settings-group-head", "aria-controls": list.id, "data-group": g.id },
@@ -102,7 +106,7 @@ export function settingsView() {
       savePref(FOLD_KEY, fold);
       paintFold();
     });
-    const box = h("div", { class: "settings-group", "data-settings-group": g.id }, h("h2", {}, head), list);
+    const box = h("div", { class: "settings-group", "data-settings-group": g.id }, g.id === "plugins" ? null : h("h2", {}, head), list);
     groupEls.set(g.id, { box, head, list });
     return box;
   }));
@@ -110,7 +114,7 @@ export function settingsView() {
   function paintFold() {
     for (const g of NAV_GROUPS) {
       const e = groupEls.get(g.id)!;
-      const on = isOpen(g, fold, current);
+      const on = g.id === "plugins" || isOpen(g, fold, current);
       e.head.setAttribute("aria-expanded", String(on));
       e.list.hidden = !on;
       e.box.classList.toggle("folded", !on);
@@ -119,8 +123,8 @@ export function settingsView() {
 
   function paintSelect() {
     clear(select, NAV_GROUPS.map((g) => h("optgroup", { label: g.label },
-      groupPages(g).filter((p) => !(p.id === "updates" && hideUpdates)).map((p) => h("option", { value: p.id, selected: p.id === current }, p.label)))));
-    select.value = current;
+      groupPages(g).filter((p) => !(p.id === "updates" && hideUpdates)).map((p) => h("option", { value: p.id, selected: p.id === navId(current) }, p.label)))));
+    select.value = navId(current);
   }
 
   const host: ManagerHost = {
@@ -135,10 +139,6 @@ export function settingsView() {
     if (next.map((p) => p.id + p.label).join("|") === pluginPages.map((p) => p.id + p.label).join("|")) return;
     pluginPages = next;
     for (const [id, pg] of made) if (id.startsWith("plugin-") && !next.some((p) => p.id === id)) { pg.el.remove(); made.delete(id); }
-    for (const id of [...links.keys()]) if (id.startsWith("plugin-")) links.delete(id);
-    const g = NAV_GROUPS.find((x) => x.id === "plugins")!;
-    clear(groupEls.get("plugins")!.list, groupPages(g).map(link));
-    paintSelect();
   }
 
   async function refreshPlugins() {
@@ -147,7 +147,17 @@ export function settingsView() {
     } catch { /* the pages are drawn again at the next visit */ }
   }
 
-  const el = h("div", { class: "view settings" }, h("h1", {}, "Settings"), select, h("div", { class: "settings-body" }, nav, body));
+  // On a phone Settings is the list of pages, then one page with the way back to the list (phone.css shows one of the two).
+  // The pages under Plugins go back to it.
+  const underPlugins = () => current !== "plugins" && groupOf(current) === "plugins";
+  const backTo = h("span", {}, "Settings");
+  const toList = h("button", { type: "button", class: "phone-only settings-back", onclick: () => underPlugins() ? open("plugins", true) : list() }, icon("prev"), backTo);
+  const el = h("div", { class: "view settings" }, toList, h("h1", {}, "Settings"), select, h("div", { class: "settings-body" }, nav, body));
+  function list() {
+    el.dataset.at = "list";
+    history.replaceState(null, "", "#settings");
+    el.closest("main")?.scrollTo(0, 0);
+  }
   // The Microsoft Store build has no updater, so the page is not offered there.
   void run("update.settings.get").catch(() => {
     hideUpdates = true;
@@ -158,6 +168,9 @@ export function settingsView() {
   function open(id: string, focus = false) {
     const p = allPages().find((x) => x.id === id) ?? staticPages[0];
     current = p.id;
+    backTo.textContent = underPlugins() ? "Plugins" : "Settings";
+    if (el.dataset.at === "list") el.closest("main")?.scrollTo(0, 0);
+    el.dataset.at = "page";
     let page = made.get(p.id);
     if (!page) {
       page = p.make(host);
@@ -166,7 +179,7 @@ export function settingsView() {
     }
     for (const [pid, pg] of made) pg.el.hidden = pid !== p.id;
     for (const [lid, a] of links) {
-      if (lid === p.id) a.setAttribute("aria-current", "page");
+      if (lid === navId(p.id)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
     const kept = opened(fold, p.id);
@@ -185,6 +198,7 @@ export function settingsView() {
     el,
     show: () => {
       const asked = /^#settings\/([\w-]+)/.exec(location.hash)?.[1];
+      if (onPhone() && !asked) { list(); void refreshPlugins(); return; }
       // The Connections page is gone: its links go to Plugins.
       const want = asked === "connections" ? "plugins" : asked;
       const go = () => open(want && allPages().some((p) => p.id === want) ? want : current);
@@ -192,24 +206,32 @@ export function settingsView() {
       if (want?.startsWith("plugin-") && !allPages().some((p) => p.id === want)) void refreshPlugins().then(go);
       else { go(); void refreshPlugins(); }
     },
-    focus: () => links.get(current)?.focus(),
+    focus: () => links.get(navId(current))?.focus(),
   };
 }
 
 function pluginsPage(host: ManagerHost): PageView {
   const sec = pluginsSection(host);
-  return { el: pageEl("Plugins", "Plugins and themes add things to Glossa. Each one shows what it asks for, and stays off until you turn it on.", sec.el), show: sec.show, focus: sec.focus };
+  return { el: pageEl("Plugins", "Connect other apps to Glossa, or change how it looks.", sec.el), show: sec.show, focus: sec.focus };
 }
 
 function browsePage(host: ManagerHost): PageView {
   const sec = browsePageSection(host);
-  return { el: pageEl("Find new plugins", null, sec.el), show: sec.show, focus: sec.focus };
+  return { el: underPluginsEl(host, "Find new plugins", null, sec.el), show: sec.show, focus: sec.focus };
+}
+
+// underPluginsEl is a page reached from Plugins, with the way back above its title as on a plugin's own page.
+function underPluginsEl(host: ManagerHost, title: string, intro: string | null, ...children: (Node | null)[]): HTMLElement {
+  const el = pageEl(title, intro, ...children);
+  el.prepend(backToPlugins(host));
+  return el;
 }
 
 function pageEl(title: string, intro: string | null, ...children: (Node | null)[]): HTMLElement {
+  const [mark, line] = intro ? tip(intro, title) : [undefined, null];
   return h("section", { class: "settings-section" },
-    h("h2", { tabindex: "-1" }, title),
-    intro ? h("p", { class: "hint" }, intro) : null,
+    named(h("h2", { tabindex: "-1" }, title), mark),
+    line,
     children);
 }
 
@@ -237,8 +259,8 @@ function appearancePage(): PageView {
       settingRow("Colours", "Light, dark, or the same as your computer. Kept on this device.", theme)),
     h("h3", {}, "Look"),
     h("div", { class: "settings-card", "data-appearance": "themes" }, looks),
-    h("h3", {}, "Rail"),
-    h("div", { class: "settings-card" }, rail),
+    h("h3", { class: "wide-only" }, "Rail"),
+    h("div", { class: "settings-card wide-only" }, rail),
     h("h3", {}, "Reading"),
     h("p", { class: "hint" }, "How Bible text looks in Read mode. The Aa button in the Reader changes the same settings."),
     h("div", { class: "settings-card" }, reading));
@@ -249,7 +271,7 @@ function appearancePage(): PageView {
       clear(rail, railControls());
       clear(reading, readingControls(), toggleSwitch({
         label: "Show tagged words", checked: prefs.reading.taggedWords,
-        hint: "Mark words that carry Strong's numbers, and look one up with a click. Off: words look like plain text; Alt+click looks one up.",
+        hint: "Underline words that carry Strong's numbers and reach them with the keyboard. A click looks one up either way.",
         onChange: (taggedWords) => setPrefs({ reading: { ...prefs.reading, taggedWords } }),
       }), speechSettings());
     },
@@ -431,7 +453,7 @@ function privacyPage(host: ManagerHost): PageView {
     const aiOn = !!ai && ai.provider !== "off";
     const state = (on: boolean | undefined, label = "On") => (on ? badge(label, "ok") : badge("Off"));
     const row = (name: string, note: string, st: HTMLElement, page: string) =>
-      settingRow(name, note, h("div", { class: "row" }, st, changeLink(host, page, name)));
+      settingRow(name, note, h("div", { class: "row" }, st, changeLink(host, page, name)), undefined, true);
     // A plugin's own sentence about what it sends can run long. The row shows its first part on one line, and the whole
     // sentence opens under it, so nothing about what is sent or where is lost.
     const sendsRow = (name: string, full: string, st: HTMLElement, page: string) => {
@@ -555,7 +577,13 @@ function updatesPage(): PageView {
 function dataPage(): PageView {
   const data = dataSection();
   const logos = logosSection();
+  if (inPhoneApp()) return { el: pageEl("Your data", null, data.el), show: data.show }; // Logos's files are on a computer
   return { el: pageEl("Your data", null, data.el, logos.el), show: () => { data.show(); logos.show(); } };
+}
+
+function storagePage(): PageView {
+  const s = storageSection();
+  return { el: pageEl("Storage", null, s.el), show: s.show };
 }
 
 function syncPage(): PageView {
@@ -587,7 +615,7 @@ function modelPage(): PageView {
   let tools: CLIInfo[] = []; // Claude Code and Codex, found or not
   const statuses = new Map<string, CLIStatus>(); // what each tool says about its sign-in (assistant.cli.status)
   let signingIn = ""; // the tool whose sign-in is waiting on the browser
-  const subs = h("div", { class: "subscriptions settings-card" });
+  const subs = h("div", { class: "subscriptions settings-card", hidden: inPhoneApp() }); // they need a program on this computer
 
   function toggle(open: boolean) {
     chips.hidden = !open;
@@ -836,15 +864,20 @@ function hostOf(url?: string): string {
 
 // Other apps (ADR 0019): the switch for the local API, where it listens, and the apps the person allowed. Nothing
 // here uses the internet; the API listens on this computer only.
-function appsPage(): PageView {
+function appsPage(host: ManagerHost): PageView {
+  // Android keeps apps apart, so there an app reaches Glossa through Share, not through the local API below.
+  if (inPhoneApp()) return { el: underPluginsEl(host, "Other apps", null,
+    h("div", { class: "settings-card" },
+      settingRow("Share to Glossa", "Text becomes a note. Books go in your library.", h("span", {}), undefined, true),
+      settingRow("Share from Glossa", "Select text, or open a note's menu.", h("span", {}), undefined, true))) };
   const msg = new Message();
   const card = h("div", { class: "settings-card" });
   const list = h("div", { class: "settings-card" });
-  const el = pageEl("Other apps", "Other apps on this computer can open places in Glossa and use your library, but only the ones you allow, and only for what you allowed.", card, h("h3", {}, "Allowed apps"), list, msg.el);
+  const el = underPluginsEl(host, "Other apps", "Let apps on this computer open passages in Glossa and use your library.", card, h("h3", {}, "Allowed apps"), list, msg.el);
 
   async function setOn(on: boolean) {
     if ((await msg.attempt(() => run("localapi.settings", { enable: on }))) === undefined) return void show();
-    msg.info(on ? "Other apps can now ask to connect." : "Switched off. No app can reach Glossa now; allowed apps stay in the list.");
+    msg.info(on ? "Other apps can now ask to connect." : "Off. No other app can reach Glossa. Your allowed apps stay in the list.");
     void show();
   }
   async function remove(a: AppInfo) {
@@ -860,9 +893,9 @@ function appsPage(): PageView {
     if (!st || !apps) return;
     clear(card,
       toggleSwitch({ label: SWITCH_LABEL, checked: st.enabled, hint: SWITCH_HINT, onChange: (on) => void setOn(on) }),
-      st.enabled ? settingRow("Address", "Apps find the port in a small file in Glossa's settings folder.", h("span", { class: "setting-value" }, st.address ? h("code", { id: "localapi-address" }, st.address) : "Not listening")) : null);
+      st.enabled ? settingRow("Address", "Apps look this up themselves.", h("span", { class: "setting-value" }, st.address ? h("code", { id: "localapi-address" }, st.address) : "Not listening")) : null);
     clear(list, ...(apps.length === 0
-      ? [h("p", { class: "hint" }, "No apps are allowed yet. An app asks first, and a window opens here for you to allow or deny it.")]
+      ? [h("p", { class: "hint" }, "None yet. When an app asks, you can allow or deny it.")]
       : apps.map((a) => settingRow(a.name, `Can ${levelWords(a.levels).join(", ")}. Connected ${formatTime(a.connected_at)}.`,
         button("Remove", () => void remove(a), { "aria-label": `Remove ${a.name}` })))));
   }
@@ -890,7 +923,7 @@ function aboutPage(): PageView {
     if (a) clear(info,
       settingRow("Version", undefined, text(a.version)),
       settingRow("Library schema", undefined, text(String(a.schema_version))),
-      settingRow("This device", "The name this computer goes by in sync and in history.", text(h("code", {}, a.device))),
+      settingRow("This device", "The name shown in sync and history.", text(h("code", {}, a.device))),
       settingRow("Licence", undefined, text("AGPL-3.0-only, with a plugin exception")));
     clear(problems,
       toggleSwitch({

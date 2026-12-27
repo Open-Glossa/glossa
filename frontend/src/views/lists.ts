@@ -5,6 +5,7 @@ import { printExportButton } from "../printexport";
 import { ListEntry, Message, Ref, SavedList, run } from "../api";
 import { button, clear, field, h, select } from "../dom";
 import { binned } from "../deletenotice";
+import { emptyState } from "../work";
 import { Locator, openBook } from "../document/open";
 import { setPassage, state } from "../state";
 import { navigate } from "../state";
@@ -18,8 +19,8 @@ export function listsView() {
   const sidebar = h("div", { class: "lists-index" });
   const detail = h("section", { class: "list-detail", "aria-label": "List" });
   const el = h("div", { class: "view" }, h("h1", {}, "Lists"),
-    h("p", { class: "hint" }, "Keep verses, words and quotes from your books together. Add to a list from the Reader, the word panel, or a selection in a book."),
     msg.el, h("div", { class: "lists-layout" }, sidebar, detail));
+  let making = false; // New list was pressed while there is no list yet
 
   let lists: SavedList[] = [];
   let open: string | null = null;
@@ -29,9 +30,15 @@ export function listsView() {
     if (!got) return;
     lists = got;
     renderIndex();
+    const none = !lists.length && !making;
+    sidebar.hidden = none;
     if (open && !lists.some((l) => l.id === open)) open = null;
     if (open) await showList(open);
-    else clear(detail, h("p", { class: "empty" }, lists.length ? "Choose a list to see what is in it." : "You have no lists yet. Make one on the left."));
+    else if (none) clear(detail, emptyState("list", "No lists yet", "Keep verses and words together.", button("New list", () => {
+      making = true;
+      void refresh().then(() => sidebar.querySelector("input")?.focus());
+    }, { class: "primary" })));
+    else clear(detail, lists.length ? h("p", { class: "empty" }, "Choose a list to see what is in it.") : null);
   }
 
   function renderIndex() {

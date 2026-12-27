@@ -4,6 +4,8 @@
 import { ask } from "../ask";
 import { CatalogueItem, Message, Module, paramEnum, pick, run } from "../api";
 import { biblesChanged } from "../bibles";
+import { icon } from "../icons";
+import { inPhoneApp, onPhone } from "../phone";
 import { chip, switchInput } from "../controls";
 import { badge, button, clear, field, h, select } from "../dom";
 import { aiEditor, licenceChooser, licenceLine, plainName, termsText } from "../licence";
@@ -19,9 +21,9 @@ export function biblesView() {
   const file = installForm(() => installed.show());
   const panels: Record<Tab, { el: HTMLElement; show(): void }> = { get, installed, file };
   const tabs: Record<Tab, HTMLButtonElement> = {
-    get: button("Get Bibles", () => open("get")),
+    get: button("Download", () => open("get")),
     installed: button("Installed", () => open("installed")),
-    file: button("Install from file", () => open("file")),
+    file: button("From a file", () => open("file")),
   };
   let current: Tab = "get";
 
@@ -34,7 +36,7 @@ export function biblesView() {
 
   const el = h("div", { class: "view" },
     h("div", { class: "row between wrap" }, h("h1", {}, "Bibles"),
-      h("div", { class: "tabs", role: "group", "aria-label": "Bibles sections" }, tabs.get, tabs.installed, tabs.file)),
+      h("div", { class: "tabs bible-tabs", role: "group", "aria-label": "Bibles sections" }, tabs.get, tabs.installed, tabs.file)),
     get.el, installed.el, file.el);
   for (const [k, b] of Object.entries(tabs)) b.setAttribute("aria-pressed", String(k === current));
   for (const [k, p] of Object.entries(panels)) p.el.hidden = k !== current;
@@ -90,15 +92,14 @@ function getBibles(changed: () => void) {
   let timer = 0;
 
   const disableButton = button("Turn off catalogues", () => disable(), { hidden: true });
-  const toolbar = h("div", { class: "row wrap" },
-    what, language, h("div", { class: "grow" }, search), licence,
-    installableChip,
-    button("Refresh catalogues", () => refresh()),
-    disableButton);
+  const lessUsed = [licence, installableChip, button("Refresh catalogues", () => refresh()), disableButton];
+  const toolbar = h("div", { class: "row wrap" }, what, language, h("div", { class: "grow" }, search), onPhone() ? null : lessUsed);
+  const more = onPhone() ? h("details", { class: "phone-filters" }, h("summary", {}, icon("sliders"), "More"), lessUsed, orderBox) : orderBox;
+  // Nothing here does anything until the catalogues are on, so it shows then.
+  const shelf = h("div", { hidden: true }, toolbar, more, status);
 
   const el = h("section", { "aria-label": "Get Bibles" },
-    h("p", { class: "hint" }, "Bibles, commentaries, cross-references and lexicons from CrossWire, eBible.org, the Free Use Bible API (bible.helloao.org), STEPBible and OpenBible.info. Pick a language, then Install."),
-    off, toolbar, orderBox, status, msg.el, dialog, list, dupLine);
+    off, shelf, msg.el, dialog, list, dupLine);
 
   language.addEventListener("change", () => { pickedLanguage = true; load(); });
   what.addEventListener("change", () => load());
@@ -163,13 +164,13 @@ function getBibles(changed: () => void) {
     const r = await msg.attempt(() => run<Available>("bible.available", params));
     if (!r) return;
     off.hidden = r.enabled;
+    shelf.hidden = !r.enabled && !r.cached;
     disableButton.hidden = !r.enabled;
-    clear(off, h("h2", {}, "Bible catalogues are off"),
-      h("p", {}, "When you turn them on, Glossa downloads the lists of what is available from CrossWire (crosswire.org), " +
-        "eBible.org, the Free Use Bible API (bible.helloao.org), STEPBible (stepbible.org), the SBL Greek New Testament (Faithlife, on GitHub) and OpenBible.info, and the Bibles, commentaries and lexicons you choose " +
-        "to install. Only these files are requested; nothing about you or your library is sent. You can turn them off " +
-        "again here at any time."),
-      button("Turn on Bible catalogues", enable, { class: "primary" }));
+    clear(off, h("h2", {}, "Free Bibles to download"),
+      h("p", {}, "Commentaries and lexicons too. Turn this on to get the lists. Nothing about you is sent."),
+      button("Turn on Bible catalogues", enable, { class: "primary" }),
+      h("details", { class: "more" }, h("summary", {}, "Where they come from"),
+        h("p", { class: "hint" }, "CrossWire (crosswire.org), eBible.org, the Free Use Bible API (bible.helloao.org), STEPBible (stepbible.org), the SBL Greek New Testament (Faithlife, on GitHub) and OpenBible.info.")));
     if (fillLanguages(r)) return load();
     status.textContent = r.cached ? `${r.total.toLocaleString()} ${nouns[what.value] ?? "items"}${r.total > r.items.length ? `, showing ${r.items.length}` : ""}.` :
       r.enabled ? "No catalogue downloaded yet. Choose Refresh catalogues." : "";
@@ -213,7 +214,7 @@ function getBibles(changed: () => void) {
         it.duplicate_of ? h("small", { class: "hint dup-mark" }, " · ", alsoInText(it.duplicate_of.source_name || it.duplicate_of.source)) : null),
       h("td", {}, it.language_name),
       h("td", {}, licenceText(it.licence, it.licence_kind), it.licence_clear ? null : h("small", { class: "hint" }, " (to confirm)")),
-      h("td", { class: "num" }, size(it.size)),
+      h("td", { class: "num" }, it.size ? size(it.size) : ""),
       action);
   }
 
@@ -333,7 +334,7 @@ function installedList(changed: () => void) {
 function installForm(installed: () => void) {
   const msg = new Message();
   const result = h("div");
-  const path = h("input", { type: "text", required: true, spellcheck: "false", placeholder: "Choose a file or folder" });
+  const path = h("input", { type: "text", required: true, spellcheck: "false", placeholder: inPhoneApp() ? "No file chosen" : "Choose a file or folder" });
   const format = select([["", "Detect from file"]], "");
   paramEnum("bible.install", "format").then((fs) => fs.forEach((f) => format.append(h("option", { value: f }, f.toUpperCase()))));
   const text = (placeholder = "") => h("input", { type: "text", placeholder, autocomplete: "off" });
@@ -350,12 +351,11 @@ function installForm(installed: () => void) {
 
   const form = h("form", { class: "card", "aria-labelledby": "install-h" },
     h("h2", { id: "install-h" }, "Install a Bible from a file"),
-    h("p", { class: "hint" }, "An OSIS, USFM or USX file, a folder of USFM or USX books, a SWORD module (a .zip or folder with a mods.d folder; every module in it is installed), or a .zip archive of any of these. " +
-      "Its licence is read from the file; if the file names none, it is a personal copy. You can change it afterwards."),
+    h("p", { class: "hint" }, inPhoneApp() ? "OSIS, USFM, USX or SWORD, as one file or a .zip." : "OSIS, USFM, USX or SWORD: a file, a .zip or a folder."),
     h("div", { class: "field" },
-      h("label", { for: "install-path" }, "File or folder"),
+      h("label", { for: "install-path" }, inPhoneApp() ? "File" : "File or folder"),
       h("div", { class: "row" }, Object.assign(path, { id: "install-path" }),
-        button("Choose file…", () => browse("file")), button("Choose folder…", () => browse("folder")))),
+        button("Choose file…", () => browse("file")), inPhoneApp() ? null : button("Choose folder…", () => browse("folder")))),
     h("details", { class: "more" }, h("summary", {}, "More options"),
       h("div", { class: "grid3" },
         field("Format", format),

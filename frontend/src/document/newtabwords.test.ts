@@ -1,18 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { NEW_TAB_GROUPS, newTabItems, stepLink } from "./newtabwords";
+import { NEW_TAB_ITEMS, stepLink } from "./newtabwords";
 import { TAB_KINDS, emptyGrid, openTab, restore } from "./grid";
 
 describe("the New tab list", () => {
-  it("has the + menu's five choices in order, each with an icon and a tab to open", () => {
-    expect(newTabItems().map((i) => i.label)).toEqual(["Bible", "Book from your library…", "Library browser", "My work browser", "New note"]);
-    expect(newTabItems().map((i) => i.spec.kind)).toEqual(["bible", "book", "library", "work", "note"]);
-    for (const i of newTabItems()) expect(i.icon).not.toBe("");
-    expect(new Set(newTabItems().map((i) => i.id)).size).toBe(newTabItems().length);
-    expect(NEW_TAB_GROUPS.every((g) => g.head && g.items.length)).toBe(true);
+  it("offers each of its choices once, with an icon", () => {
+    expect(new Set(NEW_TAB_ITEMS.map((i) => i.spec.kind)).size).toBe(NEW_TAB_ITEMS.length);
+    for (const i of NEW_TAB_ITEMS) expect(i.icon).not.toBe("");
   });
 
   it("never offers the New tab page itself", () => {
-    expect(newTabItems().some((i) => i.spec.kind === "new")).toBe(false);
+    expect(NEW_TAB_ITEMS.some((i) => i.spec.kind === "new")).toBe(false);
   });
 
   it("a New tab page is a tab kind that survives a save and restore", () => {

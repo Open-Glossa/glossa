@@ -1,8 +1,9 @@
-// My work's notes view: every note, one folder (its notes and sermons together) or one tag, as
+// Documents' notes view: every note, one folder (its notes and sermons together) or one tag, as
 // cards with the title, first line, folder, tags and when it was edited. Double-click or Enter opens
 // an item in the Study grid; its ⋯ menu moves it to a folder (the keyboard way to do what dragging
 // onto a folder does), edits its details, shows its history or deletes it to the bin.
 
+import { onPhone } from "../phone";
 import { Message, Note, run } from "../api";
 import { binned, offerUndo } from "../deletenotice";
 import { docChip, tagAdder } from "../docpage";
@@ -15,6 +16,7 @@ import { deleteNote, historyDrawer, noteName, placeOf } from "../notes";
 import { NotePage, notePage } from "../notepage";
 import { closePopover, openPopover } from "../popover";
 import { openExport } from "../printexport";
+import { canShare, shareNote } from "../share";
 import { passageText, untitled } from "../sermonwords";
 import { keepFocus, sideGroup, sideHead } from "../facetside";
 import { NOTE_GROUPS, NO_NOTE_FILTER, NoteFilter, NoteGroup, NoteSources, choose, countLabel, filterCount, filterParams, isFiltered, sideOptions, withSermons } from "../noteswords";
@@ -22,6 +24,7 @@ import { loadPref, navigate, savePref } from "../state";
 import {
   WorkItem, actionMenu, draggableItem, emptyState, folderName, loadFolders, moreButton, moveMenu, onWorkChanged, workChanged,
 } from "../work";
+import { templateEntry } from "../templates";
 import { Scope, editedText, firstLine, newChoices, preachedText, scopeHash, scopeOf } from "../workwords";
 import type { SermonDoc } from "./sermons";
 
@@ -207,6 +210,8 @@ export function notesSectionView() {
       h("span", { class: "card-tools" }, item.kind === "note" ? tickBox(item) : null, moreButton(`Actions for ${item.title}`, menu))),
     ...body);
     li.addEventListener("click", (e) => {
+      // There is no double-click on a phone: a tap opens it.
+      if (onPhone()) return open();
       pick(item.id, li);
       if (item.kind === "note" && (e.ctrlKey || e.metaKey || e.shiftKey)) tick(item.id, e.shiftKey || !picked.has(item.id), e.shiftKey);
     });
@@ -260,6 +265,7 @@ export function notesSectionView() {
       ["Move to folder…", () => moveMenu(b, msg, item)],
       ["History", () => void drawer.open(n)],
       ["Print or save…", () => openExport({ title: noteName(n), sources: [{ kind: "note", id: n.id }] })],
+      canShare() ? ["Share…", () => void shareNote(n.id, noteName(n))] : null,
       "-",
       ["Delete", () => void deleteNote(msg, n, () => workChanged()), "danger"],
     ]),
@@ -299,13 +305,13 @@ export function notesSectionView() {
 
   // Editing and making things -----------------------------------------------------------------------
 
-  // openPage shows one note as a page in place of the list; a new note when no id is given.
-  function openPage(id?: string) {
+  // openPage shows one note as a page in place of the list; a new note when no id is given, starting with body (a template's).
+  function openPage(id?: string, body?: string) {
     void closePage(false);
     const back = button("", () => void closePage(true), { class: "crumb crumb-back", title: "Back to the list" });
-    back.append(icon("prev"), h("span", {}, "My work"));
+    back.append(icon("prev"), h("span", {}, "Documents"));
     page = notePage({
-      id,
+      id, body,
       folderId: !id && scope.kind === "folder" ? scope.id : undefined,
       tags: !id && scope.kind === "tag" ? [scope.tag] : undefined,
       home: back,
@@ -340,9 +346,9 @@ export function notesSectionView() {
   const main = () => el.closest("main");
   const edit = (n: Note | null) => openPage(n?.id);
 
-  async function newSermon() {
+  async function newSermon(body = "") {
     const folder = scope.kind === "folder" ? scope.id : undefined;
-    const d = await msg.attempt(() => run<SermonDoc>("document.create", { kind: "sermon", ...(folder ? { folder_id: folder } : {}) }));
+    const d = await msg.attempt(() => run<SermonDoc>("document.create", { kind: "sermon", body, ...(folder ? { folder_id: folder } : {}) }));
     if (!d) return;
     workChanged();
     navigate(`sermons/${d.id}?new`);
@@ -365,6 +371,7 @@ export function notesSectionView() {
     const body = h("div", { class: "menu-list" }, choices.map((c) =>
       button("", () => (c.kind === "note" ? edit(null) : c.kind === "handwritten" ? void newHandwritten() : void newSermon()), {})));
     [...body.querySelectorAll("button")].forEach((b, i) => b.append(icon(choices[i].kind === "note" ? "notes" : choices[i].kind === "handwritten" ? "pen" : "sermon"), h("span", {}, choices[i].label)));
+    body.append(templateEntry(newBtn, msg, ["note", "sermon"], (kind, text) => (kind === "note" ? openPage(undefined, text) : void newSermon(text))));
     const imports: [string, () => void][] = [];
     imports.push(...entriesFor("work", { msg }));
     if (imports.length) body.append(h("div", { class: "menu-sep", role: "separator" }));

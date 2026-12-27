@@ -30,14 +30,15 @@ var Kinds = []string{"sermon", "lesson", "study"}
 
 // Register adds the document commands to r. Quoting calls bible.modules and bible.read through r.
 func Register(r *command.Registry) {
+	r.Add(templateCommands()...)
 	s := &service{reg: r}
 	r.Add(
 		command.Define("document.create", "Start a new sermon, lesson or Bible study.", true, s.create),
 		command.Define("document.get", "Show one sermon, lesson or study with its outline and text.", false, s.get),
 		command.Define("document.list", "List sermons, lessons and studies, most recently changed first.", false, s.list),
 		command.Define("document.update", "Change a document's title, kind, main passage, outline, text, date preached or theme.", true, s.update),
-		command.Define("note.turn_into", "Turn a note into a sermon, Bible study or lesson in one step. The text, verses, tags, folder and links come "+
-			"with it; the note waits in the bin, with its earlier versions, until restored.", true, s.turnInto),
+		command.Define("note.turn_into", "Make a sermon, Bible study or lesson from a note in one step. The text, verses, tags, folder and links are "+
+			"copied into it; the note stays as it is.", true, s.turnInto),
 		command.Define("document.delete", "Delete a document. It stays in document.deleted until restored.", true, s.delete),
 		command.Define("document.restore", "Bring back a deleted document.", true, s.restore),
 		command.Define("document.deleted", "List deleted documents, most recently deleted first.", false, s.deleted),

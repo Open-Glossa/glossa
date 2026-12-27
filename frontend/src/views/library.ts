@@ -1,9 +1,10 @@
 // Library: adding books in one step (files, folders or drag and drop), the folders being watched,
-// and the catalogue. The catalogue has one Filter button whose popover holds every facet (any
-// choice within a facet, every facet across them), the active filters as removable chips with
-// Clear all, a count, covers in a grid or rows in a list, and a detail pane with Read, Open in Study
+// and the catalogue. The page shows search, Filter, Add books and the books. The Filter panel holds everything else: covers
+// or list, collections, every facet (any choice within a facet, every facet across them) and the tidying jobs. It has a
+// count, the active filters as removable chips with Clear all, and a detail pane with Read, Open in Study
 // and the licence folded away. Every action is a library.* or facet.* command.
 
+import { inPhoneApp, onPhone } from "../phone";
 import { ask } from "../ask";
 import { AddResult, CollectionNode, Facet, Folder, Item, ItemSummary, Message, Vocabulary, bound, checkCloud, pick, pickFiles, run, runQuiet } from "../api";
 import { inLibraryWindow } from "../windowwords";
@@ -53,10 +54,9 @@ export function libraryView() {
   const items = catalogue(() => folders, () => side);
   side = collectionsSidebar({
     folders: () => folders, vocab: () => items.vocab(), picked: (n) => items.filterCollection(n),
-    changed: () => items.refresh(), say: (t) => items.say(t),
+    changed: () => items.refresh(), say: (t) => items.say(t), reveal: () => items.openFilter(),
   });
-  items.slot.append(side.bar);
-  side.el.append(items.rules.el); // reachable any time, with or without books
+  items.slot.append(side.msg, side.bar);
   const refreshAll = () => { items.booksChanged(); void items.refresh(); void side.reload(); };
 
   // Adding books: one button, two ways.
@@ -64,7 +64,7 @@ export function libraryView() {
     button("Choose files…", () => { closeMenu(); void chooseFiles(); }, { role: "menuitem" }),
     button("Choose a folder…", () => { closeMenu(); void chooseFolder(); }, { role: "menuitem" }));
   const addButton = h("button", { type: "button", class: "primary new-btn", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("plus"), h("span", {}, "Add books"));
-  addButton.addEventListener("click", () => (menu.hidden ? openMenu() : closeMenu()));
+  addButton.addEventListener("click", () => (inPhoneApp() ? void chooseFiles() : menu.hidden ? openMenu() : closeMenu()));
   const menuWrap = h("div", { class: "menu-wrap" }, addButton, menu);
   function openMenu() {
     menu.hidden = false;
@@ -117,7 +117,8 @@ export function libraryView() {
     return b;
   }
 
-  const foldersBox = h("details", { class: "lib-folders" },
+  // Opened from the Filter panel, under the books: the table of folders needs the page's width.
+  const foldersBox = h("details", { class: "lib-folders", hidden: true },
     h("summary", {}, h("span", { class: "lib-folders-title" }, "Folders on this computer"), h("span", { class: "hint" }, " · where your books are kept")),
     h("div", { class: "row between lib-folders-head" },
       h("p", { class: "hint" }, "Files you choose are copied into Documents/Glossa Library. Folders stay where they are and are checked for new books every few minutes."),
@@ -131,12 +132,18 @@ export function libraryView() {
 
   const el = h("div", { class: "view library-view" },
     h("div", { class: "work-head" },
-      h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Library"),
-        h("p", { class: "hint work-sub" }, "EPUB, PDF, Word, HTML, Markdown and text files. You can also drop them on the window.")),
+      h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Library")),
       h("div", { class: "row" }, popOut(), menuWrap)),
     addMsg.el,
-    h("div", { class: "lib-body" }, side.el, items.el),
+    items.el,
     foldersBox);
+  items.collectionsSlot.append(side.el);
+  items.tidy.append(button("Folders on this computer", () => {
+    items.leaveFilter();
+    foldersBox.hidden = false;
+    foldersBox.open = true;
+    foldersBox.scrollIntoView({ block: "nearest" });
+  }, { class: "lib-tidy-row lib-tidy-folders" }), items.rules.el);
 
   async function showFolders() {
     const fs = await folderMsg.attempt(() => run<Folder[]>("library.folders"));
@@ -212,7 +219,7 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
   const lookAgain = h("p", { hidden: true }, button("Look again at books without a type", () => void suggestAll()));
   rules.el.append(lookAgain);
 
-  const dupBtn = button("Find duplicates", () => void findDuplicates(), { class: "link small", title: "Look for books that are in the library twice" });
+  const dupBtn = button("Find duplicates", () => { leaveFilter(); void findDuplicates(); }, { class: "lib-tidy-row", title: "Look for books that are in the library twice" });
   const dups = h("div", { class: "card lib-dups", hidden: true, "aria-label": "Duplicate books" });
   let dupGroups: DuplicateGroup[] = [];
   const notDupes = new Set<string>(); // groups set aside with Not duplicates, until the app is closed
@@ -228,15 +235,25 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
   let seq = 0;
 
   const filterSide = h("aside", { class: "lib-filter-side", id: "lib-filter-side", "aria-label": "Filter books", hidden: true });
-  let sideOpen = loadPref<boolean>(FILTER_KEY, false) === true;
+  // A phone shows the panel as a sheet over the books, so it never starts open there.
+  let sideOpen = !onPhone() && loadPref<boolean>(FILTER_KEY, false) === true;
+  const sideTop = h("div", {});
+  const collectionsSlot = h("div", {});
+  const facetsBox = h("div", {});
+  const tidy = h("div", { class: "lib-tidy" }, h("h3", {}, "Tidy up"), dupBtn);
+  filterSide.append(sideTop, modeSwitch, collectionsSlot, facetsBox, tidy);
+  const scrim = h("div", { class: "sheet-scrim lib-scrim", hidden: true, onclick: () => setSide(false) });
+  filterSide.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); setSide(false); }
+  });
   const folded = new Set<string>();
   const expandedFacets = new Set<string>();
 
   const el = h("section", { class: "lib-catalogue", "aria-label": "Books" },
     slot,
-    h("div", { class: "work-tools lib-tools" }, text, filterBtn, chipsRow, h("div", { class: "lib-right" }, count, dupBtn, modeSwitch)),
+    h("div", { class: "work-tools lib-tools" }, text, filterBtn, chipsRow, h("div", { class: "lib-right" }, count)),
     scopeRow, msg.el, selection, bulk, dups,
-    h("div", { class: "lib-cat-body" }, filterSide,
+    h("div", { class: "lib-cat-body" }, filterSide, scrim,
       h("div", { class: "lib-panes" }, h("div", { class: "lib-main" }, results, more), detail)));
 
   // Data ------------------------------------------------------------------------------------------
@@ -303,7 +320,7 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
     results.dataset.mode = mode;
     if (list.length === 0) {
       clear(results, all.length === 0
-        ? emptyLib(since || folder || collection ? "No books here" : "No books yet", since || folder || collection ? "Nothing in this part of your library." : "Choose Add books, or drop files on the window.")
+        ? emptyLib(since || folder || collection ? "No books here" : "No books yet", since || folder || collection ? "Nothing in this part of your library." : onPhone() ? "Add a book to read and search it here." : "Choose Add books, or drop files on the window.")
         : emptyLib("No books match", "Try fewer filters, or other words.", button("Clear all filters", () => clearAll(), { class: "primary" })));
       clear(more);
       updateSelection();
@@ -449,12 +466,13 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
 
   function drawSide() {
     filterSide.hidden = !sideOpen;
+    scrim.hidden = !sideOpen || !onPhone();
     filterBtn.setAttribute("aria-expanded", String(sideOpen));
     if (!sideOpen) return;
     const base = applyFilters(all, {}, text.value);
     const refocus = keepFocus(filterSide);
-    clear(filterSide,
-      sideHead("Filter books", activeCount(filters) > 0, () => setFilters({}), () => setSide(false)),
+    clear(sideTop, sideHead("Filter books", activeCount(filters) > 0, () => setFilters({}), () => setSide(false)));
+    clear(facetsBox,
       FACETS.map(({ id, label }) => facetGroup(id, label, base)),
       h("p", { class: "hint side-foot", "aria-live": "polite" }, `${shown().length.toLocaleString("en")} of ${all.length.toLocaleString("en")} books shown`));
     refocus();
@@ -462,9 +480,14 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
 
   function setSide(open: boolean) {
     sideOpen = open;
-    savePref(FILTER_KEY, open);
+    if (!onPhone()) savePref(FILTER_KEY, open);
     drawSide();
     if (!open) filterBtn.focus();
+  }
+
+  // On a phone the sheet covers the books, so it goes away once something is chosen to look at.
+  function leaveFilter() {
+    if (onPhone() && sideOpen) setSide(false);
   }
 
   function facetGroup(id: FacetId, label: string, base: ItemSummary[]): HTMLElement | null {
@@ -680,15 +703,18 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
   }
 
   return {
-    el, refresh, slot, rules, vocab: () => vocab, say: (t: string) => msg.ok(t),
+    el, refresh, slot, rules, collectionsSlot, tidy, leaveFilter, openFilter: () => { if (!sideOpen) setSide(true); },
+    vocab: () => vocab, say: (t: string) => msg.ok(t),
     booksChanged: () => { anyBooks = null; },
     filterCollection(n: CollectionNode | null) {
       collection = n;
+      leaveFilter();
       since = 0;
       shownMax = SHOW;
       void refresh();
     },
     filterFolder(f: Folder) {
+      leaveFilter();
       folder = f;
       since = 0;
       shownMax = SHOW;
@@ -841,7 +867,7 @@ function itemDetail(it: Item, summary: ItemSummary | undefined, folders: Folder[
   const later = !file && fromSync(it);
   const readBtn = h("button", { type: "button", class: "primary", disabled: !file && !later, title: file ? "Read it on its own page" : later ? "Downloads from your sync folder, then opens" : "No file of this book can be opened right now" }, icon("reader"), h("span", {}, "Read"));
   readBtn.addEventListener("click", () => (file || later) && readBook({ itemId: it.id, ...(file ? { fileId: file.id } : {}) }));
-  const studyBtn = h("button", { type: "button", disabled: !file && !later, title: "Open it in a tab of the Study grid, beside what is open" }, icon("grid"), h("span", {}, "Open in Study"));
+  const studyBtn = h("button", { type: "button", disabled: !file && !later, title: "Open it in a tab of the Study grid, beside what is open" }, icon("study"), h("span", {}, "Open in Study"));
   studyBtn.addEventListener("click", () => (file || later) && openInStudy({ kind: "book", itemId: it.id, ...(file ? { fileId: file.id } : {}), title: it.title || "Untitled" }));
   const facetLine = (label: string, f?: Facet) => [h("dt", {}, label), h("dd", {}, h("span", {}, facetValue(f?.value)),
     f ? h("small", { class: "hint" }, reasonText(by(f), f.reason)) : null)];

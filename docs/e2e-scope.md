@@ -8,6 +8,36 @@ and only for a path no other check covers.
 Run options: `--shuffle` (random file order, prints the seed), `--seed=N` (repeat an order), a word to run only
 files or checks that contain it. Every file starts after `t.reset()`; a failed check prints a state dump.
 
+## The student journey (not part of `npm run e2e`)
+
+`npm run journey` (in `frontend/`) uses the real app as a seminary student would, in one sitting on Romans 8:28-39. Run
+it **on demand and before each release**, never on every push: it takes about three minutes, needs Windows and the
+internet, and downloads openly licensed texts from their real sources. `e2e/journey-steps.mjs` has the nine steps:
+
+1. an empty Glossa: install two Bibles, a Greek lexicon and a commentary, add an EPUB and a PDF;
+2. read the passage, two translations side by side, in a small and a large window;
+3. word study: a word, its original, the lexicon entry, other places it is used;
+4. search the Bible, books and notes, with a misspelling;
+5. highlight, a note on verses, a tag;
+6. read the commentary and a book, quote with a citation;
+7. a short paper with headings, a verse, a citation and a bibliography, exported to Word and read back;
+8. a sermon made from the paper, with an outline, exported;
+9. close and reopen: everything is there, in the same place.
+
+It also runs on GitHub's Windows machines, so it needs no PC left on: Actions, "Student journey", Run workflow
+(`.github/workflows/journey.yml`); the screenshots are attached to the run.
+
+A step that cannot be done stops the run and is named. Beside the steps, every screen is checked for cut-off or
+overlapping parts, the cursor for typing where it should, and waits for staying under two seconds. A screenshot of every
+screen and `results.md` go to `e2e/shots/journey`; look at them, since the checks do not see everything a person does.
+Bugs already found are in `KNOWN` in `e2e/journey.mjs`: they are printed and do not fail the run, a new one does, and the
+run says when one looks fixed (then take it out). The journey is run to find bugs: whoever runs it passes what it
+finds to the coordinator of the work, to be fixed. `--no-build` uses the last build, `--until=3` stops after step 3.
+
+It uses a temporary library, settings and book folder (it names the folder added books are copied into, so none go to
+the person's Documents), and stops if a book goes anywhere else. Not real in it: the Windows file dialogs and clipboard are
+stood in for, and Word itself is not opened (the .docx is read directly, and by Pandoc when that is installed).
+
 ## Kept (40 checks)
 
 | Area | File: check |
@@ -17,8 +47,8 @@ files or checks that contain it. Every file starts after `t.reset()`; a failed c
 | Books | `book`: an EPUB opens in Read mode, scrolls, can be selected; a PDF stacks its pages in Scroll mode and goes back to Pages. `bookscroll`: a long EPUB reads chapter to chapter in Scroll |
 | Bible tabs | `bibles`: one click on a Bible swaps the version; the passage button picks a book and chapter; a click on another Bible tab, or one in another pane, only switches to it |
 | Bible-type books and search | `bibles2` (4): a verse-numbered book opens at a verse, a highlight in it is linked to its verses, Search's Bible filter finds words in it, the library is put back |
-| Notes and editing | `markdown`: typing `**word**` gives bold; `insert`: Insert a verse reference as a linked chip; `notetags`: × takes a note off its verses and Undo puts it back, a suggested tag is added, several notes are tagged at once and undone |
-| Highlights | `highlights` (2): selecting part of a verse marks those words; the Highlights tool and My work list them. `highlightexchange` (T57a): a book's highlights export to one `.annotation` file, one is removed, the file imports and it comes back |
+| Notes and editing | `markdown`: typing `**word**` gives bold; `insert`: Insert a verse reference as a linked chip; `notetags`: × takes a note off its verses and Undo puts it back, a suggested tag is added, several notes are tagged at once and undone; `templates`: a sermon is saved as a template, changed, used, shared as a file and imported, and deleted with Undo, a note starts from a template |
+| Highlights | `highlights` (2): selecting part of a verse marks those words; the Highlights tool and Documents list them. `highlightexchange` (T57a): a book's highlights export to one `.annotation` file, one is removed, the file imports and it comes back |
 | Ink | `ink`: /handwriting puts an ink block in a note and a mouse draws in it; `pdfink`: Write on this PDF, draw, saved against the page |
 | Notes, Study shortcuts, Focus, title line | `userbugs-notes` (T70, 4 checks): a folder made from a note and the note filed in it, All notes after a folder (every time), a note taken out of a folder leaves a Study tab, its page and the list at once and stays out after a restart; Ctrl+Shift+T and the Ctrl+T New tab page in Study (`newtab`, T77, 4 checks); Focus for a note (Esc leaves); the title on the path line |
 | Study grid | `layout`: dropping a tab on a pane's edge splits it; `topbar`: two Study panes keep their reader controls in the top bar |
@@ -31,6 +61,7 @@ files or checks that contain it. Every file starts after `t.reset()`; a failed c
 | Store | `store` (T54a, T63a; fake store on 127.0.0.1): Find new plugins (opened from Settings → Plugins) fetches nothing until it is opened; it lists the fake store's plugin, searches, and opens a details view; Install shows the install screen without "Not reviewed", and approving installs it turned off |
 | Plugin manager | `manager` (T63a): a plugin is turned on from the Installed list and opens its own page under Plugins in the Settings list; the one switch turns every plugin off (nothing runs, each switch kept) and back on |
 | Sync | `sync` (T52a, T52b): two apps on one test folder sync a note both ways through the folder-sync plugin; Settings → Sync names the plugin that keeps the files |
+| Storage | `storage`: two fresh apps on one test folder; a downloaded book can be freed and kept again, and an only copy or an added file cannot be removed |
 | Updates | `updates` (3): the Settings section; a newer version shows the notice with Install and Later; the Help popover says which version runs and checks only when pressed |
 | Other apps | `localapi` (T66a): the Settings switch starts the local API; a fake app on 127.0.0.1 asks, the window asks and Allow gives a token that opens a search; Settings lists the app, Remove ends its token, off removes the port file |
 | Report a problem | `problems`: Help, Report a problem shows version, log lines and no paths, and follows the edits |

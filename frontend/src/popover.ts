@@ -1,6 +1,7 @@
 // A small popover anchored to a button: rail settings, help, search, the Reader's menus. One is open
 // at a time. Escape or a click outside closes it, and focus goes back to the button that opened it.
 
+import { onPhone } from "./phone";
 import { h } from "./dom";
 
 export interface PopoverOptions {
@@ -56,6 +57,13 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
     class: `popover ${o.className ?? ""}`, role: o.menu ? "menu" : "dialog", "aria-label": o.label, tabindex: "-1",
   }, content);
   if (o.menu) for (const b of el.querySelectorAll("button")) b.setAttribute("role", "menuitem");
+  // Opened from a button on a phone it is a sheet that rises from the bottom (phone.css), over a scrim that closes it. One opened
+  // from the text (a verse, the writing caret) stays beside it.
+  const scrim = anchor.closest(".phone-bar") || (onPhone() && anchor.closest("button, .place-input")) ? h("div", { class: "sheet-scrim", onclick: () => close(false) }) : null;
+  if (scrim) {
+    el.classList.add("sheet");
+    document.body.append(scrim);
+  }
   document.body.append(el);
   anchor.setAttribute("aria-expanded", "true");
 
@@ -73,7 +81,8 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
     } else {
       left = Math.min(r.left, vw - w - 8);
       top = r.bottom + 4;
-      if (top + ht > vh - 8 && r.top - ht - 4 > 8) top = r.top - ht - 4;
+      // Above the anchor when there is no room under it; with no room either way, as low as it fits.
+      if (top + ht > vh - 8) top = r.top - ht - 4 > 8 ? r.top - ht - 4 : vh - ht - 8;
     }
     el.style.left = `${Math.max(8, left)}px`;
     el.style.top = `${Math.max(8, top)}px`;
@@ -88,7 +97,8 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
       return;
     }
     if (o.menu && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-      const items = [...el.querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])")];
+      // Entries inside a closed part of a menu are not shown, so the arrows pass over them.
+      const items = [...el.querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])")].filter((x) => x.getClientRects().length);
       const i = items.indexOf(document.activeElement as HTMLElement);
       const next = items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length];
       if (next) {
@@ -99,9 +109,11 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
   };
   const onDown = (e: PointerEvent) => {
     const t = e.target as Node;
-    if (!el.contains(t) && !anchor.contains(t)) close(false);
+    if (!el.contains(t) && !anchor.contains(t) && t !== scrim) close(false);
   };
-  const onResize = () => close(false);
+  // A phone's keyboard changes only the height, and it opens for the popover's own field.
+  const width = window.innerWidth;
+  const onResize = () => (window.innerWidth === width ? place() : close(false));
   el.addEventListener("keydown", onKey);
   document.addEventListener("pointerdown", onDown, true);
   window.addEventListener("resize", onResize);
@@ -110,6 +122,7 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
     if (current?.el !== el) return;
     current = null;
     el.remove();
+    scrim?.remove();
     anchor.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", onDown, true);
     window.removeEventListener("resize", onResize);
@@ -130,6 +143,9 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
   if (o.menu) el.addEventListener("click", (e) => { if ((e.target as Element).closest("button")) close(true); });
 
   const first = el.querySelector<HTMLElement>("input, select, textarea, button, a[href], [tabindex]:not([tabindex='-1'])");
-  (first ?? el).focus();
+  // A sheet that marks where the reader is (the passage chooser's book) starts there, so a phone's keyboard does not come up over the choices.
+  const here = scrim && first instanceof HTMLInputElement ? el.querySelector<HTMLElement>("button[aria-current='true']") : null;
+  (here ?? first ?? el).focus();
+  here?.scrollIntoView({ block: "center" });
   return el;
 }

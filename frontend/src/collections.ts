@@ -85,25 +85,25 @@ export interface SidebarDeps {
   changed(): void;
   // say shows a message in the Library.
   say(text: string): void;
+  // reveal opens the panel the collections are in, before the New collection form is shown.
+  reveal(): void;
 }
-
-const ALL = "b:all";
 
 export function collectionsSidebar(d: SidebarDeps) {
   const msg = new Message();
   let tree: CollectionNode[] = [];
   let current: CollectionNode | null = null;
-  const open = new Set<string>(["b:type"]);
+  const open = new Set<string>();
   const treeEl = h("div", { class: "coll-tree" });
   const bar = h("div", { class: "coll-bar", hidden: true });
   const form = h("div", { class: "card", hidden: true });
   const newButton = button("New collection…", () => startNew([]), { class: "primary" });
   const el = h("nav", { class: "collections", "aria-labelledby": "collections-h" },
-    h("h2", { id: "collections-h" }, "Collections"), msg.el, treeEl, newButton, form);
+    h("h2", { id: "collections-h" }, "My collections"), treeEl, newButton, form);
   let builder: RuleBuilder | undefined;
 
   async function reload() {
-    const r = await msg.attempt(() => run<{ tree: CollectionNode[] }>("collection.list", { authors: open.has("b:author") }));
+    const r = await msg.attempt(() => run<{ tree: CollectionNode[] }>("collection.list"));
     if (!r) return;
     tree = r.tree;
     if (current) {
@@ -119,10 +119,9 @@ export function collectionsSidebar(d: SidebarDeps) {
   }
 
   function render() {
-    const builtin = tree.filter((n) => n.kind === "builtin" && (n.id === ALL || !!n.children?.length || n.has_children)), own = tree.filter((n) => n.kind !== "builtin");
+    // The built-in groupings (type, tradition, author) are not listed here: the filter's own groups do the same.
+    const own = tree.filter((n) => n.kind !== "builtin");
     clear(treeEl,
-      h("ul", { class: "coll-list" }, builtin.map(row)),
-      h("h3", {}, "My collections"),
       own.length ? h("ul", { class: "coll-list" }, own.map(row))
         : h("p", { class: "hint" }, "None yet. Tick some books and choose Add to collection, or make one with New collection."));
     renderBar();
@@ -134,9 +133,9 @@ export function collectionsSidebar(d: SidebarDeps) {
     const isOpen = open.has(n.id);
     const toggle = expandable
       ? h("button", { type: "button", class: "icon coll-toggle", "aria-expanded": String(isOpen), "aria-label": `${isOpen ? "Hide" : "Show"} what is inside ${n.name}`,
-        onclick: async () => {
+        onclick: () => {
           if (isOpen) open.delete(n.id); else open.add(n.id);
-          if (n.id === "b:author") await reload(); else render();
+          render();
         } }, isOpen ? "▾" : "▸")
       : h("span", { class: "coll-gap" });
     const pick = h("button", { type: "button", class: "coll-pick", "aria-current": current?.id === n.id ? "true" : undefined,
@@ -149,7 +148,7 @@ export function collectionsSidebar(d: SidebarDeps) {
   const folderName = (id: string) => d.folders().find((x) => x.id === id)?.label ?? "";
 
   function choose(n: CollectionNode | null) {
-    current = n && n.id !== ALL ? n : null;
+    current = n;
     render();
     d.picked(current);
   }
@@ -232,6 +231,7 @@ export function collectionsSidebar(d: SidebarDeps) {
 
   // startNew opens the form; ids are the books ticked in the list ("From selected books").
   function startNew(ids: string[]) {
+    d.reveal();
     builder?.stop();
     const kind = segmented<"selected" | "rule">({
       label: "New collection", value: ids.length > 0 ? "selected" : "rule", onChange: () => sync(),
@@ -313,7 +313,7 @@ export function collectionsSidebar(d: SidebarDeps) {
   }
 
   return {
-    el, bar, reload, addTo, removeFrom, startNew,
+    el, bar, msg: msg.el, reload, addTo, removeFrom, startNew,
     current: () => current,
     tree: () => tree,
     // pick selects an entry by ID (null for all books) without telling the library.

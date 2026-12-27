@@ -43,39 +43,39 @@ func DescribePerm(s string) string {
 	}
 	switch p.Kind {
 	case PermItemsRead:
-		return "Read your notes, sermons, documents and book highlights, and the titles and authors of your books."
+		return "Read your notes, sermons, documents and highlights, and your books' titles and authors."
 	case PermItemsWrite:
-		return "Read and change your notes and sermons. It can't delete anything."
+		return "Read, add and edit your notes and sermons, but not delete them."
 	case PermLinks:
-		return "Remember which of your items match which items outside Glossa."
+		return "Remember what each note or book is linked to in the other app."
 	case PermFolder:
-		return "Read and write files in one folder you choose. It can't delete or rename them."
+		return "Read and write files in one folder you choose, but not delete or rename them."
 	case PermFolderRead:
-		return "Read the files in one folder you choose. It can't change, delete or rename them."
+		return "Read files in one folder you choose."
 	case PermBooksAdd:
-		return "Add books to your library from files it gets for you, the same way you add one yourself. It can't change or remove a book."
+		return "Add books to your library."
 	case PermBooksFile:
-		return "Read your books' files, to send them somewhere. A book whose licence lets it be shared goes as it is. A personal copy goes only after Glossa asks you, each time or once for good, and never if its licence forbids keeping a copy."
+		return "Read your book files and send them. Glossa asks you before it sends a personal copy, and never sends one the licence says you can't keep."
 	case PermTextRead:
-		return "Read Bible and book text in your library, within each book's licence."
+		return "Read Bible and book text in your library, where the licence allows it."
 	case PermFolderSync:
-		return "Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder."
+		return "Add, replace and delete Glossa's encrypted sync files in one folder you choose. It can't read what is in them."
 	case PermSecret:
-		return "Keep one key or password in your computer's password store."
+		return "Save one key or password in your device's password store."
 	case PermSettings:
-		return "Keep its own settings."
+		return "Save its own settings."
 	case PermSync:
-		return "Join \"Sync now\" and the sync when Glossa opens."
+		return "Sync when you press Sync now, and when Glossa opens."
 	case PermCite:
-		return "Offer sources for you to cite in your writing. It tells Glossa about them and can't change anything else."
+		return "Offer sources for you to cite."
 	case PermReading:
 		return "See and set where you are in your books, and how long you read."
 	case PermHighlightsEdit:
-		return "Change the colour and the note of your highlights, and move a highlight to the bin, where you can bring it back. It can't erase one for good."
+		return "Edit your highlights and move them to the bin."
 	case PermAuthOAuth:
-		return "Sign you in to one online account, in your web browser, and act there only as the permissions below allow. It never sees your password or the sign-in keys, which stay in your computer's password store."
+		return "Sign you in to one online account through your web browser. It never sees your password."
 	case PermLoopbackAsk:
-		return "Talk to one program on this computer, at an address you type in its settings."
+		return "Talk to one program on this computer, at the address you type."
 	case "net":
 		return "Talk to " + p.Host + "."
 	case "net:loopback":

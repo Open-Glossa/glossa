@@ -8,6 +8,7 @@ import { installedBibles } from "../bibles";
 import { chip } from "../controls";
 import { Message, Module, Ref, run } from "../api";
 import { button, clear, h } from "../dom";
+import { icon } from "../icons";
 import { Column, alignColumns, verseParts } from "../helpers";
 import { WordInfo } from "../markup";
 import { openInStudy } from "../document/open";
@@ -61,7 +62,7 @@ async function bibleBookSet(): Promise<Set<string>> {
 async function notesFocus(): Promise<Focus | null> {
   const sel = selectedTab();
   if (sel) return focusOf(sel.tab, sel.ref, sel.tab.kind === "book" ? await bibleBookSet() : new Set());
-  // The grid is not on screen: a note or sermon page of My work may be.
+  // The grid is not on screen: a note or sermon page of Documents may be.
   const d = activeDoc();
   const id = d?.id();
   return d && id ? { kind: "doc", docKind: d.kind, id, title: d.title() } : null;
@@ -83,7 +84,7 @@ function makeSidebar() {
     openTab: (n) => openInStudy({ kind: "note", target: n.id, title: noteName(n) }),
   });
   const compare = comparePanel();
-  const allLink = button("All highlights in My work →", () => navigate("highlights"), { class: "card-link" });
+  const allLink = button("All highlights in Documents →", () => navigate("highlights"), { class: "card-link" });
   const hls = highlightsPanel({
     scope: () => (selectedMarkScope() as MarkScope | null) ?? (state.parsed ? { kind: "bible", book: bookOf(state.parsed.display) } : null),
     footer: h("div", { class: "hl-foot" }, allLink),
@@ -164,7 +165,9 @@ function makeSidebar() {
     if (!menu.hidden && !menu.contains(e.target as Node) && !moreBtn.contains(e.target as Node)) closeMenu(false);
   });
 
-  const head = h("div", { class: "rightbar-head" }, tablist, moreBtn, menu);
+  const head = h("div", { class: "rightbar-head" }, tablist, moreBtn, menu,
+    // At phone width the tools are a sheet over the page, with no rail button beside it to close it.
+    h("button", { type: "button", class: "icon-btn phone-only phone-close", "aria-label": "Close the study tools", onclick: () => setOpen(false) }, icon("close")));
   const el = h("aside", { class: "rightbar", "aria-label": "Study tools", id: "rightbar" }, head, panels);
 
   // layoutTabs shows as many tabs as fit and puts the rest in the overflow menu.
@@ -258,7 +261,7 @@ function makeSidebar() {
   };
   document.addEventListener("glossa:pane-changed", notesFollow);
   document.addEventListener(DOC_EVENT, notesFollow);
-  window.addEventListener("hashchange", () => window.setTimeout(notesFollow, 300)); // a page of My work draws just after the address changes
+  window.addEventListener("hashchange", () => window.setTimeout(notesFollow, 300)); // a page of Documents draws just after the address changes
   document.addEventListener("glossa:book-section", marksStale);
   document.addEventListener("glossa:marks-changed", marksStale);
 

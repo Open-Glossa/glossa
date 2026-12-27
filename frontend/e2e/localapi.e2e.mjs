@@ -1,5 +1,5 @@
 // T66a and ADR 0019, the local API in the real app. A fake app on this computer (this script, talking to
-// 127.0.0.1) asks to connect: nothing listens until Settings → Advanced → Other apps has the switch on; the
+// 127.0.0.1) asks to connect: nothing listens until Settings → Plugins → Other apps has the switch on; the
 // window then asks "<App> wants to: …" and the app gets a token only on Allow; the token opens a search in
 // the running window; the app is listed in Settings with what it may do and Remove ends its token; turning
 // the switch off stops the listener and removes the port file. The rest (levels, Host, limits, hashes) is

@@ -4,8 +4,10 @@
 
 import { run } from "../api";
 import { button, clear, h } from "../dom";
+import { emptyState } from "../work";
 import { addToList } from "../listpicker";
 import { WordInfo, paragraphs } from "../markup";
+import { plainMorph } from "../morphwords";
 import { openReport } from "./report";
 import { draggableSpec } from "../document/drag";
 import type { TabSpec } from "../document/grid";
@@ -56,8 +58,8 @@ export function relatedPanel(go: (ref: string) => void) {
     const r = await run<ForPassage>("reference.for_passage", { ref }).catch(() => null);
     if (seq !== passageSeq) return;
     if (!r || (r.commentaries.length === 0 && r.cross_references.length === 0)) {
-      clear(passageBox, h("p", { class: "empty" }, `Nothing yet for ${display || ref}.`),
-        h("p", { class: "hint" }, "Commentaries and cross-references show here when your library has them. Add them from Library → Get Bibles."));
+      clear(passageBox, emptyState("library", `Nothing for ${display || ref}`, "Add a commentary to see it here.",
+        button("Get Bibles", () => { location.hash = "#bibles"; }, { class: "primary" })));
       return;
     }
     const byVerse = new Map<string, CrossRef[]>();
@@ -114,7 +116,7 @@ export function wordPanel(go: (ref: string) => void) {
         h("h3", {}, head?.lemma || w.text),
         button("Clear", () => { wordSeq++; empty(); }, { "aria-label": "Clear the word" })),
       h("p", { class: "word-facts" },
-        [head?.transliteration, w.gloss || head?.gloss, number, w.morph].filter(Boolean).join(" · ")),
+        [head?.transliteration, w.gloss || head?.gloss, number, plainMorph(w.morph)].filter(Boolean).join(" · ")),
       h("div", { class: "row wrap" },
         button("Word report", () => openReport("word", number), { title: "Everything your library holds about this word, in one place" }),
         button("Add to a word list", () => addToList("words", `“${head?.lemma || w.text}”`, {

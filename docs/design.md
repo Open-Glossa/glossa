@@ -1,0 +1,118 @@
+# Design spec
+
+For every screen, desktop and phone. Follow Apple's Human Interface Guidelines. Where Apple gives no number,
+use the ones here. If two rules clash, pick the one that is easier to use and read.
+
+## Spacing
+
+4px grid. Use only these for padding, margin and gap. Borders and small nudges may use 1px or 2px.
+
+| Token | px | Use |
+|---|---|---|
+| `--space-1` | 4 | icon to caption |
+| `--space-2` | 8 | between controls, inside small ones |
+| `--space-3` | 12 | inside buttons, fields, rows |
+| `--space-4` | 16 | inside cards, sides of a phone page |
+| `--space-5` | 20 | beside Bible text on a phone |
+| `--space-6` | 24 | between groups, top of a desktop page |
+| `--space-8` | 32 | between sections, sides of a desktop page |
+| `--space-10`, `-12`, `-16` | 40, 48, 64 | page ends, empty screens |
+
+- Put related things closer together.
+- Separate groups with space or a background before adding a line.
+
+## Type
+
+- Interface: system font. Bible and book text: reading font, at the size the reader picks.
+- Sizes in rem, so text scaling works.
+- Weights: 400, 600, 700. Nothing lighter.
+- Headings and labels in sentence case, not capitals. Book covers are pictures and can do what they like.
+
+| Token | px | Use |
+|---|---|---|
+| `--text-xs` | 12 | captions, rail names |
+| `--text-s` | 13 | hints, table headings, badges |
+| `--text-m` | 15 | body, controls |
+| `--text-l` | 17 | section headings, phone rows |
+| `--text-xl` | 20 | subheadings |
+| `--text-2xl` | 24 | page titles |
+| `--text-3xl` | 28 | phone page titles, title on an empty page |
+
+Never go below 10px on Mac or 11px on iOS.
+
+## Corners
+
+| Token | px | Use |
+|---|---|---|
+| `--radius-xs` | 4 | marks in text, small swatches |
+| `--radius-s` | 8 | chips in tight places |
+| `--radius-m` | 12 | fields, rows, menu items |
+| `--radius-l` | 16 | cards, sheets, popovers |
+| `--radius-xl` | 24 | phone bottom sheets |
+| `--radius-full` | round | buttons, tabs, search box |
+
+## Control sizes
+
+| Token | px | Use |
+|---|---|---|
+| `--control-s` | 28 | smallest mouse target |
+| `--control-m` | 32 | desktop buttons and rows |
+| `--control-l` | 40 | fields, main actions |
+| `--control-touch` | 44 | anything tapped on a phone |
+
+Tick boxes and radios may be 18px, because tapping the label works too.
+
+## Layout
+
+| Width | Layout |
+|---|---|
+| up to 700px | one column, bottom bar, bottom sheets |
+| 701 to 1199px | rail and one page, narrow side panels |
+| 1200px and up | rail, page and study tools side by side |
+
+- The break is at 700px because the rail and panels don't fit below it.
+- Page padding: 16px on a phone. On desktop, 24px top and 32px sides.
+- Reading text: 46rem wide at most, unless the reader picks full width.
+- Forms and search: 52rem wide at most.
+- Card grids: columns at least 11rem, 16px gaps.
+- No 24-column grid. If a dashboard ever needs one, use 16px gaps.
+
+## First run and empty screens
+
+- With no Bible installed, one screen: Pick a Bible. No tour.
+- One tip at a time, closed for good once used.
+- Getting started is one line at the top of the Menu until opened, never over the text. Only new users see it.
+- Menus put what is used most first. Settings and Help stay together. Window and rail choices sit one step in.
+- A new tab offers Bible, Library, Search, Documents and New note. The Bible button shows the passage it opens at.
+- Search is one box over Bibles, books, notes and Greek and Hebrew words. Results are grouped under the same names as the chips, Bibles first.
+- The phone's bottom bar marks Reader only. Menu opens a sheet and is never marked.
+- The Library page shows search, Filter, Add books and the books. Everything else is in the Filter panel (a sheet on a phone).
+- An empty screen has an icon, a title, one line and at most one main button (`emptyState`).
+
+## Accessibility
+
+- Text contrast: 4.5:1. Large text (24px, or 19px bold): 3:1. Light and dark.
+- Tick box and switch edges: 3:1.
+- Don't rely on colour alone. A chosen chip gets a tick. The current page gets a filled shape.
+- Every keyboard control shows a focus ring.
+- Reduce motion turns off animation and sliding.
+- Increase contrast darkens faint text and lines.
+
+## Phone exceptions
+
+The owner chose these. Keep them even where they're off the scale.
+
+- Bottom bar: 60px, three items.
+- Navigation menu: tight rows, 6px gaps, 14px group corners.
+- Settings: 1.18rem list rows, 1.1rem page text, 1rem hints.
+- No extra padding around Bible text.
+
+## Sources
+
+- [Apple HIG](https://developer.apple.com/design/human-interface-guidelines)
+- [Fluent 2 layout](https://fluent2.microsoft.design/layout)
+- [Ant Design grid](https://ant.design/components/grid)
+- [Material 3 window sizes](https://developer.android.com/develop/adaptive-apps/guides/use-window-size-classes)
+- [Atlassian spacing](https://atlassian.design/foundations/spacing)
+- [Carbon spacing](https://carbondesignsystem.com/elements/spacing/overview/) and
+  [grid](https://carbondesignsystem.com/elements/2x-grid/overview/)

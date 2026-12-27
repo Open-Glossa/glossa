@@ -4,11 +4,16 @@ ADR 0009: Glossa sends no telemetry. Only the features below use the network, ea
 it on, with one exception: checking for updates (direct download only) is on unless you turn it off
 (ADR 0016). This page says exactly what each one sends. Other features add their sections when they are built.
 
+Where this page says "system keychain", the Android app encrypts the key or sign-in with the Android keystore and keeps
+it in its own private storage, which is not backed up. Sharing to another app happens only when you choose Share.
+
 ## Bible catalogues (T25)
 
 Off until you turn them on: the "Turn on Bible catalogues" button in Bibles → Get Bibles, or
 `bible.sources {"enable": true}`. `bible.sources {"enable": false}` turns them off again; the cached
-lists stay on disk and can still be browsed offline.
+lists stay on disk and can still be browsed offline. On a first start with no Bible, pressing Download on
+"Pick a Bible" also turns them on, as the screen says, then refreshes the Free Use Bible API list only and
+installs the chosen translation from it.
 
 Every request is an HTTPS `GET` (or `HEAD` for a size) with the header `User-Agent: Glossa` and no
 cookies, account, identifier, search terms or information about your library. The servers see your IP
@@ -40,8 +45,25 @@ The open datasets in Get Bibles (T27) send nothing until you install one, and th
 for its files: STEPBible's from `https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/…`
 (GitHub), the SBL Greek New Testament's 27 book files from
 `https://raw.githubusercontent.com/Faithlife/SBLGNT/master/data/sblgnt/text/` (GitHub), OpenBible.info's
-`https://a.openbible.info/data/cross-references.zip`. Their entries appear
+`https://a.openbible.info/data/cross-references.zip`, and the Open Scriptures Hebrew lexicon's two files from
+`https://raw.githubusercontent.com/openscriptures/HebrewLexicon/<fixed commit>/` (GitHub), and the Church Fathers commentary,
+`https://github.com/narski00/bible-commentaries/releases/download/files/Fathers.zip` (GitHub). Their entries appear
 only while the catalogues are on.
+
+## People, places and timeline
+
+**Off until you press Download** on Library → Timeline (or run `atlas.get`). It fetches three files, about 3 MB, from
+`https://raw.githubusercontent.com/robertrouse/theographic-bible-metadata/<fixed commit>/CSV/` (GitHub):
+`People.csv`, `Places.csv` and `Events.csv`, with the header `User-Agent: Glossa` and nothing about you or your library.
+Each is kept only if its size and SHA-256 match the ones built into Glossa. Browsing the timeline afterwards uses no network.
+The data is Theographic Bible Metadata, CC BY-SA 4.0.
+
+## Recorded audio
+
+**Off until you press "Turn on recordings"** in the player (Reader → More → Listen to a recording; `audio.settings`).
+Playing a chapter then streams `https://audio.bible.helloao.org/api/BSB/<book>/<chapter>/audio/<reader>.mp3`, run by AO Lab,
+with whatever headers the app's web view sends. The server sees your IP address and which chapter you play. Nothing
+about your library is sent. When a chapter ends, the next one is requested. Recordings are not saved.
 
 ## Free books from CCEL (ccel.org)
 
@@ -565,13 +587,13 @@ A highlight you delete in Glossa is deleted in BookFusion, and one deleted in Bo
 
 ## Other apps on this computer (T66a, ADR 0019)
 
-Off until you turn it on: Settings → Advanced → Other apps, the switch "Let other apps on this computer use Glossa", or
+Off until you turn it on: Settings → Plugins → Other apps, the switch "Let other apps on this computer use Glossa", or
 `localapi.settings {"enable": true}`. Nothing listens while it is off. While it is on, Glossa listens only while it is
 open, on this computer only (`127.0.0.1` and `::1`). It never uses the internet, and nothing about you or your library
 is sent anywhere by this feature.
 
 Each app asks first. A window shows the app's name and what it wants, and you allow or deny it. Allowed apps are listed
-in Settings → Advanced → Other apps, with what each may do, and Remove stops an app's access at once. Glossa keeps only
+in Settings → Plugins → Other apps, with what each may do, and Remove stops an app's access at once. Glossa keeps only
 a hash of each app's token. How apps use the API is in `docs/local-api.md`.
 
 ## Pictures in notes and sermons (T72, ADR 0021)
@@ -585,3 +607,11 @@ are never sent to an AI provider: the assistant, the MCP server, the local API a
 ## Read aloud (T74)
 
 Speech is made on this computer by its own voices: nothing is sent anywhere or downloaded, and online voices are never used, so the licence gate does not apply.
+
+## Web browser
+
+**Nothing until you open a site or search** in it (the "Web browser" button; ADR 0033). The start page is built into Glossa.
+From then on it is an ordinary browser: sites see what any browser would send them, such as your IP address, and keep their own
+cookies in the `browser` folder of Glossa's data folder. Words typed in the address bar that are not an address go to
+DuckDuckGo. On Windows the pages are shown by Microsoft's WebView2, whose SmartScreen protection checks addresses with
+Microsoft. Nothing from your library, notes or searches in Glossa is sent. On macOS and Linux the button opens your usual browser.

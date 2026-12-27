@@ -4,6 +4,7 @@
 // looked up on Alt+click (lookup.ts). Words look like plain text unless Settings → Reading →
 // "Show tagged words" is on.
 
+import { onPhone } from "../phone";
 import { Highlight, ListEntry, Message, Module, Ref, ReverseOriginal, ReverseResult, SavedList, run } from "../api";
 import { biblesChanged, onBibles } from "../bibles";
 import { bibleBooks as bibleTypedBooks, bookRows, openAt } from "../biblebooks";
@@ -13,6 +14,7 @@ import {
   Book, Column, Verse, alignColumns, chapterRef, markSegments, neighbourChapters, selectionRuns, verseParts, verseRangeText,
 } from "../helpers";
 import { icon } from "../icons";
+import { emptyState } from "../work";
 import { addToList } from "../listpicker";
 import { bibleTitle, booksOf, canRemove, groupBooks, matchBooks, pickBible, toggleBible } from "../bibletabwords";
 import { renderMarkup } from "../markup";
@@ -27,6 +29,7 @@ import { installFlow } from "../views/bibles";
 import { searchFor } from "../views/search";
 import { sidebar } from "../views/sidebar";
 import { attachContextMenu, selectedIn } from "./contextmenu";
+import { canShare, shareText } from "../share";
 import { chapterGrid, contentsPopover } from "./contentspop";
 import { ILMode, KNOWN_OVERS, ListedWords, columnsOf, listedOf, modeOf, noListed, tabFor } from "../ilwords";
 import { ilPane, originalPicker } from "./ilpane";
@@ -56,7 +59,30 @@ export function bibleDoc(host: DocHost): DocView {
     placeholder: "e.g. John 3:16 or Rom 8", "aria-label": "Passage", "aria-keyshortcuts": "Control+L" });
   const prev = iconButton("prev", "Previous chapter", () => step("prev"), { disabled: true, title: "Previous chapter (Alt+←)" });
   const next = iconButton("next", "Next chapter", () => step("next"), { disabled: true, title: "Next chapter (Alt+→)" });
-  const placeBox = h("form", { class: "passage-box" }, prev, input, next);
+  // Back returns from a jump (a reference followed, a search result, a passage typed); stepping a chapter is not one.
+  const trail: string[] = [];
+  let noTrail = ""; // the passage a chapter step or Back is going to
+  const back = button("Back", () => {
+    const to = trail.pop();
+    if (!to) return;
+    noTrail = to;
+    showBack();
+    void go(to);
+  }, { class: "link small passage-back", hidden: true });
+  function showBack() {
+    const to = trail[trail.length - 1];
+    back.hidden = !to;
+    if (!to) return;
+    back.title = `Back to ${to}`;
+    back.setAttribute("aria-label", `Back to ${to}`);
+  }
+  const placeBox = h("form", { class: "passage-box" }, back, prev, input, next);
+  // On a phone the passage is chosen from the books and chapters, with a box to type in there, so the keyboard stays away.
+  if (onPhone()) {
+    input.readOnly = true;
+    input.setAttribute("aria-haspopup", "dialog");
+    input.addEventListener("click", () => openPassage(input));
+  }
   placeBox.addEventListener("submit", (e) => {
     e.preventDefault();
     void go(input.value);
@@ -146,6 +172,12 @@ export function bibleDoc(host: DocHost): DocView {
     if (!ref) return void (scrolling = false, chunksEl = null, clear(text, h("p", { class: "empty" }, "Type a passage in the box above.")));
     const p = await msg.attempt(() => run<Ref>("verse.parse", { ref }));
     if (!p || n !== seq || !alive) return;
+    if (parsed && parsed.display !== p.display && p.display !== noTrail) {
+      trail.push(parsed.display);
+      trail.splice(0, trail.length - 20);
+      showBack();
+    }
+    noTrail = "";
     parsed = p;
     input.value = p.display;
     if (p.display !== expandedFor) expanded = false;
@@ -170,9 +202,8 @@ export function bibleDoc(host: DocHost): DocView {
       scrolling = false;
       chunksEl = null;
       drawBar();
-      clear(text, h("p", { class: "empty" }, modules.length
-        ? "Choose a Bible to read this passage: click the Bible name on this tab."
-        : "No Bibles are installed yet. Get one in Library → Get Bibles."));
+      clear(text, modules.length ? h("p", { class: "empty" }, "Choose a Bible to read this passage: click the Bible name on this tab.")
+        : emptyState("reader", "No Bibles are installed yet", "Download one to start reading.", button("Get Bibles", () => { location.hash = "#bibles"; }, { class: "primary" })));
       return;
     }
     // One Bible, whole chapters: the chapter can be read on from (continuous scrolling).
@@ -256,6 +287,7 @@ export function bibleDoc(host: DocHost): DocView {
     },
     lookUp,
     copy: (t) => copy(t),
+    share: canShare() ? (t) => copy(t, true) : undefined,
     list: (r) => {
       const rs = selectionRuns(shown, versesIn(r));
       if (rs.length) addToList("verses", "these verses", rs.map(([a, b]) => ({ verse_start: a, verse_end: b })));
@@ -269,16 +301,20 @@ export function bibleDoc(host: DocHost): DocView {
       return { id: hl.id, style: hl.style, el: v, text: hl.text || undefined };
     },
   });
-  // With "Show tagged words" on, a click on a tagged word looks it up too.
+  // A click on a tagged word looks it up (Alt+click is marking.ts's). The look-up waits a moment, so that a
+  // double click, which selects the word, does not also open it.
+  let click = 0;
+  text.addEventListener("mousedown", () => clearTimeout(click));
   text.addEventListener("click", (e) => {
     const w = (e.target as Element).closest(".w");
-    if (!w || !document.getSelection()?.isCollapsed) return;
+    if (!w || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.detail > 1 || !document.getSelection()?.isCollapsed) return;
     // A stack of the interlinear opens the word study; it needs no setting.
     if (w.classList.contains("il-stack")) return openStack(w);
     // With the interlinear pane, a word of the text is found in the pane.
     if (ilPaneOn()) return pickWord(w);
-    if (!prefs.reading.taggedWords) return;
-    lookUp(w.textContent ?? "", w, w.getBoundingClientRect());
+    click = window.setTimeout(() => {
+      if (alive && w.isConnected && document.getSelection()?.isCollapsed) lookUp(w.textContent ?? "", w, w.getBoundingClientRect());
+    }, 300);
   });
   // Right-click (or the menu key) on a word stack: look it up, search for it, list it, copy it.
   text.addEventListener("contextmenu", (e) => {
@@ -580,6 +616,7 @@ export function bibleDoc(host: DocHost): DocView {
   // drawBar fills the interlinear bar: a switch for each line, and for a STEPBible text installed before the
   // transliteration and lemma were kept, the offer to install it again.
   let reinstalling = false;
+  let ilMore = false; // the options used less often are folded away, so the bar takes one line of the text's room
   function drawBar() {
     const m = ilModules()[0];
     ilBar.hidden = !ilActive();
@@ -619,10 +656,9 @@ export function bibleDoc(host: DocHost): DocView {
     clear(ilBar,
       h("span", { class: "il-title" }, "Interlinear"),
       h("span", { class: "il-opts" }, opts),
-      known,
-      inlineOriginals,
+      button("More options", () => { ilMore = !ilMore; drawBar(); }, { class: "il-more", "aria-expanded": String(ilMore) }),
       button("Turn off", () => setInterlinear(false), { class: "il-off" }),
-      readings,
+      ilMore ? [known, inlineOriginals, readings] : null,
       re ? h("p", { class: "il-old", role: "status" },
         m.interlinear === "old"
           ? "This copy of the text was installed before transliteration and lemma were kept, so those lines are empty. "
@@ -1283,7 +1319,8 @@ export function bibleDoc(host: DocHost): DocView {
 
   function step(dir: "prev" | "next") {
     const ref = neighbours[dir];
-    if (ref) void go(ref);
+    if (!ref) return;
+    void run<Ref>("verse.parse", { ref }).then((p) => { noTrail = p.display; return go(p.display); }).catch((e) => msg.error(e));
   }
 
   el.addEventListener("keydown", (e) => {
@@ -1304,7 +1341,8 @@ export function bibleDoc(host: DocHost): DocView {
     return out;
   }
 
-  async function copy(t: string) {
+  // copy puts Bible text on the clipboard, or with share hands it to another app; the licence applies to both.
+  async function copy(t: string, share = false) {
     const ids = chosen();
     const decisions = await msg.attempt(() => Promise.all(ids.map((id) => {
       const m = modules.find((x) => x.id === id);
@@ -1315,6 +1353,7 @@ export function bibleDoc(host: DocHost): DocView {
     if (refused) return msg.info(`This Bible's licence does not allow copying${refused.reason ? `: ${refused.reason}` : "."}`);
     const credit = [...new Set(decisions.map((d) => d.attribution).filter(Boolean))].join("\n");
     const out = credit ? `${t}\n\n${credit}` : t;
+    if (share) return shareText(out);
     try {
       await navigator.clipboard.writeText(out);
       msg.ok(credit ? "Copied, with the Bible's credit line." : "Copied.");
@@ -1347,6 +1386,7 @@ export function bibleDoc(host: DocHost): DocView {
       side.newNote(rs.length ? verseRangeText(rs[0][0], rs[0][1], books) : parsed?.display ?? "");
     },
     copy: (t) => copy(t),
+    share: canShare() ? (t) => copy(t, true) : undefined,
     go: (ref) => void go(ref),
   });
 
@@ -1369,7 +1409,7 @@ export function bibleDoc(host: DocHost): DocView {
       h("ol", { class: "results" }, hits.map((hit) => h("li", {},
         button(hit.ref, () => { closePopover(); void go(hit.ref); }, { class: "link" }),
         h("p", {}, markSegments(hit.snippet || hit.text).map((s) => (s.mark ? h("mark", {}, s.text) : s.text)))))),
-      q ? button("Search with more options…", () => { closePopover(); searchFor(q); }, { class: "link" }) : null),
+      q ? button("Search with more options…", () => { closePopover(); searchFor(q, "bibles"); }, { class: "link" }) : null),
     { label: "Matches", side: "below" });
   }
 

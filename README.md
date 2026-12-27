@@ -55,6 +55,7 @@ builds the universal app and disk image (to build just the binary, set
 ```sh
 go test ./...
 go build ./cmd/glossa                                       # CLI
+npm ci --prefix frontend && npm run build --prefix frontend # the interface, which the desktop app embeds
 go build -tags desktop,production -o glossa-desktop ./app   # desktop app (add ,webkit2_41 on Linux)
 ```
 
@@ -81,6 +82,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) first. Glossa
 ## Licence
 
 Glossa is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only): see [LICENSE](LICENSE). Plugins that talk to Glossa only through the documented plugin interface are not covered by the AGPL and may use any licence: see [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md).
+
+Writing a plugin? Start with [the tutorial](docs/plugin-tutorial.md).
 
 These parts are licensed under Apache-2.0, so plugin authors can copy them freely: the built-in plugins in `plugins/` ([plugins/LICENSE](plugins/LICENSE)), `docs/glossa.d.ts`, and the example plugins. [NOTICE](NOTICE) lists them, and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the software built into Glossa and its licences.
 

@@ -11,7 +11,7 @@ export interface Place {
   id: PlaceId;
   label: string;
   // The views reached inside this place, the first being where it opens. The Library shows its views
-  // as tabs; My work shows them in its own column.
+  // as tabs; Documents shows them in its own column.
   views: { id: string; label: string }[];
   tabs: boolean;
 }
@@ -19,16 +19,17 @@ export interface Place {
 // The places on the rail, top to bottom; Settings is reached from Rail settings, Help or Ctrl+,.
 export const PLACES: Place[] = [
   { id: "search", label: "Search", views: [{ id: "search", label: "Search" }], tabs: false },
-  { id: "library", label: "Library", views: [{ id: "library", label: "Your library" }, { id: "bibles", label: "Get Bibles" }, { id: "fromlogos", label: "From Logos" }], tabs: true },
+  { id: "library", label: "Library", views: [{ id: "library", label: "Your library" }, { id: "bibles", label: "Get Bibles" }, { id: "fromlogos", label: "From Logos" },
+    { id: "timeline", label: "Timeline" }], tabs: true },
   // Reader and Study are two places on the rail over one reading area: Reader shows the selected pane's book or Bible alone,
   // Study shows the whole grid (panes, tabs). Which one is showing is ReadingPrefs.mode, kept between runs.
   { id: "reader", label: "Reader", views: [{ id: "reader", label: "Reader" }], tabs: false },
   { id: "study", label: "Study", views: [{ id: "study", label: "Study" }], tabs: false },
-  // My work shows its own column of folders, tags and writing (views/work.ts) instead of tabs.
+  // Documents shows its own column of folders, tags and writing (views/work.ts) instead of tabs.
   {
-    id: "work", label: "My work", tabs: false,
+    id: "work", label: "Documents", tabs: false,
     views: [{ id: "notes", label: "Notes" }, { id: "sermons", label: "Sermons" }, { id: "highlights", label: "Highlights" }, { id: "lists", label: "Lists" },
-      { id: "plans", label: "Reading plans" }, { id: "reports", label: "Reports" }, { id: "bin", label: "Bin" }],
+      { id: "plans", label: "Reading plans" }, { id: "reports", label: "Reports" }, { id: "templates", label: "Templates" }, { id: "bin", label: "Bin" }],
   },
   { id: "settings", label: "Settings", views: [{ id: "settings", label: "Settings" }, { id: "commands", label: "Commands" }], tabs: false },
 ];
@@ -209,7 +210,7 @@ export interface ReadingPrefs {
   width: "narrow" | "wide";
   spacing: Spacing;
   theme: PageTheme; // the page colour in Read mode; "auto" follows the app
-  taggedWords: boolean; // mark words tagged with Strong's numbers, and look them up on a click
+  taggedWords: boolean; // underline words tagged with Strong's numbers and reach them with the keyboard
 }
 
 export type Spacing = "tight" | "normal" | "loose";

@@ -9,7 +9,7 @@ import { AskInfo, levelWords, parseAsk, parseOpen } from "./localapiwords";
 const open = new Map<string, HTMLDialogElement>();
 
 // startLocalApi listens for questions from apps and for places to open. Both events come only when the person
-// turned the switch on in Settings (Advanced, Other apps). go.address shows an app address, go.search a search.
+// turned the switch on in Settings (Plugins, Other apps). go.address shows an app address, go.search a search.
 export function startLocalApi(go: { address: (a: string) => void; search: (q: string) => void }) {
   onEvent("localapi:ask", (d) => {
     const a = parseAsk(d);
@@ -49,7 +49,7 @@ function askAbout(a: AskInfo) {
   const dlg = h("dialog", { class: "confirm localapi-dialog", "data-ask": a.id, "aria-labelledby": tid },
     h("h2", { id: tid }, `${a.name} wants to:`),
     h("ul", { class: "localapi-wants" }, levelWords(a.levels).map((w) => h("li", {}, w))),
-    h("p", {}, "Allow? You can remove it later in Settings, under Other apps."),
+    h("p", {}, "You can remove it later in Settings, under Plugins → Other apps."),
     h("div", { class: "row confirm-actions" }, deny, allow));
   dlg.addEventListener("cancel", (e) => {
     e.preventDefault();

@@ -94,6 +94,7 @@ export default [
     async run(t) {
       const { page } = t;
       await page.evaluate(() => { location.hash = "#search"; });
+      await page.locator(".sq-sliders").click();
       const chip = page.locator(".module-picker .chip-toggle", { hasText: TITLE });
       await chip.waitFor({ timeout: 8000 });
       t.assert.ok((await chip.textContent()).includes("book"), await chip.textContent());
@@ -102,7 +103,7 @@ export default [
         if (!(await c.textContent()).includes(TITLE)) await c.click();
       }
       await page.locator("#search-q").fill("translated");
-      await page.locator('.view button[type=submit]', { hasText: "Search" }).first().click();
+      await page.locator("#search-q").press("Enter");
       const hit = page.locator(".results li", { hasText: TITLE }).first();
       await hit.waitFor({ timeout: 10000 });
       t.assert.equal((await hit.locator(".badge").first().textContent()).trim(), "book");

@@ -14,6 +14,7 @@ import { closePopover, openPopover } from "../popover";
 import { LinkItem, listNotesAndSermons, parseRef, pickerPopover } from "../insertpop";
 import { AssistantConfig, AssistantEvent, DraftFile, FoundRef, ToolLine, draftFilesText, draftManifest, draftParts, linkRefs, pluginFiles, runningLabel, segments } from "../assistantwords";
 import { button, clear, h } from "../dom";
+import { emptyState } from "../work";
 import { actionsMenu } from "../docpage";
 import { renderMarkdown } from "../editor/render";
 import { navigate, state } from "../state";
@@ -86,15 +87,8 @@ export function chatPanel() {
   });
 
   function off() {
-    clear(el, h("div", { class: "chat-off" },
-      h("h3", {}, "The assistant is off"),
-      h("p", {}, "Glossa can work with an AI assistant when you choose one. There are three ways to turn it on:"),
-      h("ul", {},
-        h("li", {}, h("strong", {}, "Your own key"), " for an online service such as Claude or OpenAI."),
-        h("li", {}, h("strong", {}, "Claude Code or Codex"), " already set up on this computer."),
-        h("li", {}, h("strong", {}, "A local model"), " that runs on this computer, so nothing leaves it.")),
-      h("p", { class: "hint" }, "Nothing is sent anywhere until you choose, and each online option says what it sends first."),
-      button("Choose in Settings…", () => navigate("settings/model"), { class: "primary" })));
+    clear(el, h("div", { class: "chat-off" }, emptyState("panel", "The assistant is off", "Nothing is sent until you turn it on.",
+      button("Choose in Settings", () => navigate("settings/model"), { class: "primary" }))));
   }
 
   async function refresh() {

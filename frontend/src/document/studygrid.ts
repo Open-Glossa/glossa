@@ -1,6 +1,6 @@
 // The study grid: up to 3 columns of up to 3 panes, each pane with its own tabs, + for a new tab,
 // a place box, a link button and a ⋯ menu. Tabs are dragged between panes (or onto an edge, to
-// split one), and rows from the Library browser, My work and the sidebar's Related cards drag in
+// split one), and rows from the Library browser, Documents and the sidebar's Related cards drag in
 // too. The layout model is document/grid.ts; this file only draws it and turns gestures into
 // changes. Only the current tab of each visible pane is mounted, so hidden PDFs are not kept drawn.
 // Read mode draws the selected pane alone.
@@ -15,21 +15,22 @@ import { passageLabel, splitBibleTitle, versionLabel } from "../bibletabwords";
 import { loadPref, navigate, onPassage, savePref, setPassage, state } from "../state";
 import {
   Grid, MAX_PANES, MoveTarget, GridNode, PRESET_COLUMNS, PRESET_ROWS, MAX_SIBLINGS, Split, isSplit, Pane, Tab, TabSpec, Zone, activeTab, applyPreset, closePane, closeTab, dropTab,
-  equalise, findPane, findSplit, findTab, insertTab, moveTab, openBookTab, openTab, paneRef, panes, resizeSplit, restore,
+  equalise, findPane, keepPlaces, findSplit, findTab, insertTab, moveTab, openBookTab, openTab, paneRef, panes, resizeSplit, restore,
   selectPane, selectTab, setLinked, setRef, shape, updateTab,
 } from "./grid";
 import { DRAG_TYPE, dragging, setDragging } from "./drag";
 import { duplicateBlock, duplicateTab } from "./duplicatetab";
 import { ClosedTab, closedBetween, remember, reopen } from "./closedtabs";
-import { setSelectedTab, setSelectedView } from "../gridhook";
+import { setSelectedTab, setSelectedView, setTabList } from "../gridhook";
 import { mountDoc } from "./mount";
-import { newTabItems } from "./newtabwords";
+import { NEW_TAB_ITEMS } from "./newtabwords";
 import { popMenuAt } from "./contextmenu";
 import { CtxItem, editable, otherSide, paneMenuItems, tabMenuItems } from "./tabmenuwords";
 import { DocHost, DocView, followsPassage, tabLabel } from "./view";
 import { paneMenu as paneMenuGroups } from "../docwords";
 import { speechControls, watchSelected } from "../readaloud";
 import { flash } from "../listpicker";
+import { onPhone } from "../phone";
 
 const GRID_KEY = "glossa.grid";
 const STEP = 0.05;
@@ -90,6 +91,7 @@ export function studyGrid(o: StudyGridOptions) {
   // mounts) is drawn straight after.
   function setGrid(n: Grid | null) {
     if (!n || n === g) return;
+    if (onPhone()) n = keepPlaces(g, n);
     // Every way a tab goes away (its ×, Delete, a middle click, closing the pane) passes here, so Ctrl+Shift+T knows them all.
     closed = remember(closed, closedBetween(g, n));
     g = n;
@@ -588,7 +590,7 @@ export function studyGrid(o: StudyGridOptions) {
 
   function newTabMenu(paneId: string): HTMLElement {
     // The same list the New tab page shows (newtabwords.ts).
-    return h("div", { class: "menu-list" }, newTabItems().map((it) =>
+    return h("div", { class: "menu-list" }, NEW_TAB_ITEMS.map((it) =>
       h("button", { type: "button", class: "newtab-menu-item", onclick: () => setGrid(openTab(g, it.spec, paneId)) }, icon(it.icon), h("span", {}, it.label))));
   }
 
@@ -639,6 +641,8 @@ export function studyGrid(o: StudyGridOptions) {
       move: later(() => moveDialog(paneId, anchor)),
       close: () => setGrid(closePane(g, paneId)),
     };
+    // A phone shows one pane, so nothing about arranging panes is offered there.
+    if (onPhone()) for (const gr of groups) gr.items = gr.items.filter((it) => !["split-right", "split-down", "move", "close"].includes(it.id));
     return h("div", { class: "menu-list grouped-menu" }, groups.map((gr) => [
       h("div", { class: "menu-head", role: "presentation" }, gr.head),
       gr.items.map((it) => h("button", { type: "button", class: `menu-item${it.danger ? " danger" : ""}`, disabled: !!it.disabled, onclick: run[it.id],
@@ -886,6 +890,21 @@ export function studyGrid(o: StudyGridOptions) {
     const tab = p && activeTab(p);
     return p && tab ? { tab, ref: paneRef(g, p) } : null;
   });
+
+  setTabList({
+    tabs: () => panes(g).flatMap((p) => p.tabs.map((t) => ({ id: t.id, kind: t.kind, label: tabLabel(t), current: p.id === g.selected && t.id === activeTab(p)?.id }))),
+    select: (id) => setGrid(selectTab(g, id)),
+    close: (id) => setGrid(closeTab(g, id)),
+    add: () => setGrid(openTab(g, { kind: "new" })),
+    canReopen: () => closed.length > 0,
+    reopen: () => {
+      const back = reopen(g, closed);
+      if (!back) return;
+      closed = back.list;
+      setGrid(back.grid);
+    },
+  });
+  document.dispatchEvent(new Event("glossa:pane-changed"));
 
   return {
     el,

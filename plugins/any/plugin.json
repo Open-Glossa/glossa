@@ -8,8 +8,8 @@
   "apiVersion": 1,
   "kind": "connection",
   "main": "main.js",
-  "description": "Send notes and sermons to the Any app on this computer as pages, with a supertag and properties, bring pages in as notes, and keep them in step both ways.",
-  "sends": "Glossa talks only to the Any app on this computer: it sends the notes and sermons you choose, with the properties you pick, and asks for the pages you pick and the ones already linked; nothing leaves this computer.",
+  "description": "Copies notes and sermons between Glossa and the Any app on this computer, and keeps both sides up to date.",
+  "sends": "The notes and sermons you pick go to the Any app on this computer, and it asks Any for the pages you pick or have linked. Nothing goes online.",
   "permissions": [
     "items.read",
     "items.write",
@@ -34,7 +34,7 @@
         "id": "address",
         "type": "loopback",
         "label": "Address of the Any app",
-        "help": "Glossa looks for Any at 127.0.0.1:31310, then 127.0.0.1:31009. If your Any app uses another address on this computer, type it here."
+        "help": "Leave this empty unless Any uses its own address. Glossa tries 127.0.0.1:31310, then 127.0.0.1:31009."
       },
       { "id": "found", "type": "text", "label": "Where Any was found", "hidden": true },
       { "id": "paired", "type": "text", "label": "Paired", "hidden": true },

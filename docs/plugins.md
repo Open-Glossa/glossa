@@ -1,11 +1,15 @@
-| A reply from `net.fetch` | 8 MB, and 30 seconds |
-| A request body from handles (`bodyBytes`, `multipart`) | 96 MB, and the same 30 seconds for the whole request |
 # Writing a Glossa plugin
 
 This is the guide for people who write plugins (ADR 0017). A plugin adds a connection to another program or
 service, or a small tool, to Glossa. A plugin that only restyles Glossa is a theme: see `themes.md`.
 
 The types of everything a plugin can call are in `glossa.d.ts`, next to this file. Plugin API version: **1**.
+
+## Where to start
+
+New to plugins? Follow [the tutorial](plugin-tutorial.md). [The handbook](plugin-handbook.md) covers handlers, errors
+and troubleshooting, and [`examples/plugins`](examples/plugins) holds complete plugins that Glossa's tests run. This
+page is the reference for `plugin.json`, permissions and limits.
 
 ## What a plugin is
 
@@ -64,8 +68,7 @@ is.
 **Submitting a plugin or theme to the store.** Submit it by pull request to the store repository,
 <https://github.com/Perlsowisdom/glossa-plugins>. Its README says how: a release `.zip`, an entry in the index file with
 the file's SHA-256, and the pull request. A check runs on every pull request, and a maintainer reviews every submission.
-Nothing is listed without that review. Which licences the store accepts is still being decided, so read the README for
-the list in use.
+Nothing is listed without that review. The store accepts the licences in its `allowed-licences.json`.
 
 ## Plugins that ship with Glossa
 
@@ -129,6 +132,7 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | --- | --- |
 | `items.read` | Read notes, sermons (every kind of document) and highlights with the notes in the same place, and the titles and authors of the library's books (`items.books`; never a book's contents). |
 | `items.write` | Everything in `items.read`, and create and change notes and sermons. **Never delete.** An item in the bin is neither read nor changed. |
+| `highlights.edit` | Change a highlight's colour and note, and move one to the bin. Never erase one for good. |
 | `links` | Remember which Glossa item matches which outside item. Removing a link never removes an item. |
 | `net:<host>` | HTTPS to that exact host: no scheme, port or wildcard in the permission. |
 | `net:loopback:<port>` | Plain HTTP to `127.0.0.1` or `localhost` on that port, for programs on this computer. |
@@ -143,7 +147,7 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | `auth:oauth` | `glossa.auth` (sign in, sign out, status) to the one provider `oauth` declares, with only the scopes it lists, and `auth: true` on `net.fetch` and `net.download`. Glossa keeps the tokens; the plugin never sees them. See "Signing in to an online account". |
 | `secret` | One slot in the computer's password store. |
 | `settings` | The plugin's own settings, as declared. |
-| `sync` | Join "Sync now" and the sync when Glossa opens. |
+| `sync` | Sync when you press Sync now, and when Glossa opens. |
 | `cite` | Offer sources to the citation engine: the plugin answers a `cite` handler (a page of sources or a search, collections, one source as CSL-JSON, "did it change"). Glossa keeps the copies, draws the citations and checks every item; the plugin cannot write anything. Its id starts its sources' keys (`zotero:ABCD2345`), so Glossa's own ids (`lib`, `bible`, `manual`) are refused; for now only `zotero` can offer sources. |
 
 Updating a plugin to a version that asks for more asks the person again.
@@ -153,24 +157,24 @@ Updating a plugin to a version that asks for more asks the person again.
 
 The words the install screen shows for each permission above, and the same words in the update check that says an update asks for more.
 
-- `items.read`: Read your notes, sermons, documents and book highlights, and the titles and authors of your books.
-- `items.write`: Read and change your notes and sermons. It can't delete anything.
-- `links`: Remember which of your items match which items outside Glossa.
+- `items.read`: Read your notes, sermons, documents and highlights, and your books' titles and authors.
+- `items.write`: Read, add and edit your notes and sermons, but not delete them.
+- `links`: Remember what each note or book is linked to in the other app.
 - `net:<host>`: Talk to `<host>`.
 - `net:loopback:<port>`: Talk to a program on this computer (port N).
-- `net:loopback:ask`: Talk to one program on this computer, at an address you type in its settings.
+- `net:loopback:ask`: Talk to one program on this computer, at the address you type.
 - `folder`: Read and write files in one folder you choose.
-- `folder:read`: Read the files in one folder you choose. It can't change, delete or rename them.
-- `books.add`: Add books to your library from files it gets for you, the same way you add one yourself. It can't change or remove a book.
-- `books.file`: Read your books' files, to send them somewhere. A book whose licence lets it be shared goes as it is. A personal copy goes only after Glossa asks you, each time or once for good, and never if its licence forbids keeping a copy.
-- `text.read`: Read Bible and book text in your library, within each book's licence.
-- `folder:sync`: Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder.
-- `highlights.edit`: Change the colour and the note of your highlights, and move a highlight to the bin, where you can bring it back. It can't erase one for good.
-- `auth:oauth`: Sign you in to one online account, in your web browser, and act there only as the permissions below allow. It never sees your password or the sign-in keys, which stay in your computer's password store. Each scope it asks for follows as a line of its own (for Google Drive's `drive.file`: "Once you sign in to Google: see and change only the files in your Google Drive that it creates or that you pick for it."); a scope Glossa has no words for is shown as it is.
-- `secret`: Keep one key or password in your computer's password store.
-- `settings`: Keep its own settings.
-- `sync`: Join "Sync now" and the sync when Glossa opens.
-- `cite`: Offer sources for you to cite in your writing. It tells Glossa about them and can't change anything else.
+- `folder:read`: Read files in one folder you choose.
+- `books.add`: Add books to your library.
+- `books.file`: Read your book files and send them. Glossa asks you before it sends a personal copy, and never sends one the licence says you can't keep.
+- `text.read`: Read Bible and book text in your library, where the licence allows it.
+- `folder:sync`: Add, replace and delete Glossa's encrypted sync files in one folder you choose. It can't read what is in them.
+- `highlights.edit`: Edit your highlights and move them to the bin.
+- `auth:oauth`: Sign you in to one online account through your web browser. It never sees your password. Each scope it asks for follows as a line of its own (for Google Drive's `drive.file`: "Once you sign in to Google: see and change only the files in your Google Drive that it creates or that you pick for it."); a scope Glossa has no words for is shown as it is.
+- `secret`: Save one key or password in your device's password store.
+- `settings`: Save its own settings.
+- `sync`: Sync when you press Sync now, and when Glossa opens.
+- `cite`: Offer sources for you to cite.
 - `reading`: See and set where you are in your books, and how long you read.
 
 ## The JavaScript level
@@ -326,7 +330,7 @@ the window, so it follows the theme and works with touch.
   `menu({ id, where, itemId })` handler. `"linkedLabel"` is the label for a note or sermon the plugin already has a
   link to: `"Send to Any"` with `"linkedLabel": "Update in Any"` shows "Update in Any" once the item is linked.
   Glossa asks `plugin.menu` for the item's labels when its menu opens. `"action": "sync"` (for `work` only, and the plugin needs `sync`) makes
-  the entry run the plugin's sync, the same as "Sync now", and show its summary, so My work can offer "Sync with Any now".
+  the entry run the plugin's sync, the same as "Sync now", and show its summary, so Documents can offer "Sync with Any now".
 - **Settings card** (`settings`): fields of type `text`, `secret`, `select`, `checkbox`, `folder` or `loopback` (with a `scope`
   of `device` or `library`; add `"hidden": true` for a value kept for the plugin and not drawn), buttons, and the
   status lines your `status()` returns (`[{ text, tone }]`). A button can say `"when": "ready"` or
@@ -466,7 +470,7 @@ glossa.register({
       body: JSON.stringify({ title: note.title, text: note.body }),
     });
     if (!res.ok) throw new Error("The service said no (" + res.status + ")");
-    await glossa.links.set("note", note.id, { outsideId: JSON.parse(res.body).id, fingerprint: glossa.sync.hash(note.title, note.body) });
+    await glossa.links.set("note", note.id, { outsideId: JSON.parse(res.body).id, fingerprint: note.updatedAt + "" });
     glossa.ui.notice("Sent “" + (note.title || "your note") + "”");
   },
 

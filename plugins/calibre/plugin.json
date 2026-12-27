@@ -8,8 +8,8 @@
   "apiVersion": 1,
   "kind": "connection",
   "main": "main.js",
-  "description": "Browse your Calibre library and add books from it to Glossa, and keep the highlights you make in Calibre’s viewer and in Glossa in step.",
-  "sends": "Glossa talks only to Calibre on this computer. It asks the content server for your list of books, downloads the ones you choose, and reads and (if you turn that on) sends highlights; the user name and password, if you save them, go only to that server. The folder way only reads files in the Calibre library folder you choose and never writes there.",
+  "description": "Adds books from your Calibre library and syncs highlights with Calibre’s viewer.",
+  "sends": "Connects to Calibre on this computer. It gets your book list, the books you choose and your highlights, and sends Glossa’s highlights only if you turn that on. A saved user name and password go only to Calibre. If you use the library folder instead, Glossa only reads it.",
   "permissions": [
     "books.add",
     "items.read",
@@ -38,7 +38,7 @@
         "id": "way",
         "type": "select",
         "label": "How Glossa reaches Calibre",
-        "help": "The content server is Calibre’s own sharing feature: it lists books, downloads them and carries highlights. The library folder only lists and adds books; highlights need the content server.",
+        "help": "Highlights need the content server, which you turn on in Calibre. The library folder works for books only.",
         "options": [
           { "value": "server", "label": "Calibre’s content server" },
           { "value": "folder", "label": "The Calibre library folder (books only)" }
@@ -48,25 +48,25 @@
         "id": "address",
         "type": "loopback",
         "label": "Address of the content server",
-        "help": "Glossa looks for it at 127.0.0.1:8080, Calibre’s usual address. If yours uses another port on this computer, type it here."
+        "help": "Usually 127.0.0.1:8080. Change it if yours uses another port."
       },
       {
         "id": "secret",
         "type": "secret",
         "label": "User name and password",
-        "help": "Only if the content server asks for them. Write them as name:password. They are kept in your system keychain and never shown again."
+        "help": "Only if Calibre asks for them. Type them as name:password. They are saved in your system keychain."
       },
       {
         "id": "folder",
         "type": "folder",
         "label": "Calibre library folder",
-        "help": "The folder that holds your Calibre books, with one folder for each author. Glossa only reads in it."
+        "help": "The folder with your Calibre books. It has a folder for each author."
       },
       {
         "id": "highlights",
         "type": "select",
         "label": "Highlights",
-        "help": "Calibre’s highlights can come into Glossa. Sending Glossa’s highlights to Calibre is off unless you choose it, because it needs a Calibre content server that accepts them.",
+        "help": "Sending highlights to Calibre works only if its content server accepts them.",
         "options": [
           { "value": "in", "label": "Bring Calibre’s highlights into Glossa" },
           { "value": "both", "label": "Both ways: also send Glossa’s highlights to Calibre" },
