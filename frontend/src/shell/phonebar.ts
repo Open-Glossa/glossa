@@ -112,19 +112,22 @@ export function phoneBar(hooks: PhoneHooks) {
     // The pane's own ⋯ is not in the narrow top bar (phone.css), so it opens from here.
     const paneMenu = document.querySelector<HTMLElement>(".topbar .reader-controls > [aria-label='Pane menu']");
     const sync = indicator(syncNow.status);
+    // What is used most comes first: the places, then this page's tools, with Settings and Help last and always in one spot.
+    const order = ["aa", "find", "more"];
+    const rank = (t: RailTool) => { const i = order.indexOf(t.id); return i < 0 ? order.length - 1 : i; };
+    const tile = (ic: string, label: string, run: () => void) => row(icon(ic), label, run);
     return h("div", { class: "menu-list" },
       startList(),
       h("div", { class: "phone-places" }, PLACES.map(([p, label]) =>
         item(icon(p), label, () => { closePopover(); hooks.go(p); }, p === place ? { "aria-current": "page" } : {}))),
       mine.length ? caption("This page") : null,
-      mine.length ? h("div", { class: "phone-group" }, mine.map((t) => row(t.icon ? icon(t.id === "more" ? "report" : t.icon) : h("span", { class: "rail-aa", "aria-hidden": "true" }, t.glyph ?? ""),
-        t.id === "more" ? "About this passage…" : t.id === "find" ? "Find on this page" : t.label, () => t.run(menu, () => {}))),
-        paneMenu ? row(icon("more"), "More for this tab…", () => paneMenu.click()) : null) : null,
-      caption("Glossa"),
-      h("div", { class: "phone-group" }, row(icon("panel"), "Study tools", hooks.studyTools),
-      sync ? row(icon("sync"), sync.label, () => hooks.settings("sync")) : null,
-      row(icon("sliders"), "Settings", () => hooks.settings()),
-      row(icon("help"), "Help", () => void togglePopover(menu, hooks.help, { label: "Help" }))));
+      h("div", { class: "phone-group phone-tools" }, row(icon("panel"), "Study tools", hooks.studyTools),
+        [...mine].sort((a, b) => rank(a) - rank(b)).map((t) => row(t.icon ? icon(t.id === "more" ? "report" : t.icon) : h("span", { class: "rail-aa", "aria-hidden": "true" }, t.glyph ?? ""),
+          t.id === "more" ? "About this passage…" : t.id === "find" ? "Find on this page" : t.label, () => t.run(menu, () => {}))),
+        mine.length && paneMenu ? row(icon("more"), "More for this tab…", () => paneMenu.click()) : null,
+        sync ? row(icon("sync"), sync.label, () => hooks.settings("sync")) : null),
+      h("div", { class: "phone-pair" }, tile("sliders", "Settings", () => hooks.settings()),
+        tile("help", "Help", () => void togglePopover(menu, hooks.help, { label: "Help" }))));
   }
 
   return {

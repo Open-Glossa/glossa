@@ -81,7 +81,8 @@ Tick boxes and radios may be 18px, because tapping the label works too.
 
 - With no Bible installed, one screen: Pick a Bible. No tour.
 - One tip at a time, closed for good once used.
-- Getting started sits at the top of the Menu, never over the text. Only new users see it.
+- Getting started is one line at the top of the Menu until opened, never over the text. Only new users see it.
+- Menus put what is used most first. Settings and Help stay together. Window and rail choices sit one step in.
 - An empty screen has an icon, a title, one line and at most one main button (`emptyState`).
 
 ## Accessibility

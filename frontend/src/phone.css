@@ -123,6 +123,8 @@
   .phone-group { overflow: hidden; border-radius: 14px; background: var(--panel); }
   .sheet .menu-list button.phone-row { display: flex; align-items: center; gap: var(--space-4); width: 100%; }
   .phone-group button.phone-row { border-radius: 0 !important; }
+  .phone-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: var(--space-2); }
+  .phone-sheet .menu-list .phone-pair button.phone-row { justify-content: center; min-height: 48px; border-radius: 14px; background: var(--panel); }
   .phone-row > .rail-aa { width: 22px; color: var(--muted); }
   .phone-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-1); }
   .phone-sheet-head h2 { margin: var(--space-2) var(--space-1); }

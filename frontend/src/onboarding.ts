@@ -4,7 +4,7 @@
 import { run } from "./api";
 import { biblesChanged, installedBibles, onBibles } from "./bibles";
 import { button, clear, h } from "./dom";
-import { closePopover } from "./popover";
+import { closePopover, refitPopover } from "./popover";
 import { loadPref, savePref } from "./state";
 
 // The three offered first. All are free, public domain translations from the Free Use Bible API (bible.helloao.org).
@@ -128,21 +128,26 @@ const STEPS: { name: string; to: string; done: () => Promise<boolean> }[] = [
 
 let lastDone: boolean[] = [true, false, false, false];
 
-// startList is the Getting started list for the top of a menu, or null. It draws from what was last known, at its full
-// height, so the menu is placed correctly, and then ticks what is done.
+// startList is the Getting started line for the top of a menu, or null. It opens into the list, so that until then it
+// takes one row. It draws from what was last known and then counts again.
 export function startList(): HTMLElement | null {
   const s = start();
   if (!s.new || s.hidden) return null;
-  const count = h("span", { class: "hint" });
+  const count = h("span", {});
+  const toggle = button("", (e) => {
+    e.stopPropagation(); // the menu stays open
+    body.hidden = !body.hidden;
+    toggle.setAttribute("aria-expanded", String(!body.hidden));
+    refitPopover();
+  }, { class: "start-toggle", "aria-expanded": "false" });
+  toggle.append(h("strong", {}, "Getting started"), count);
   const rows = STEPS.map((step) => {
     const b = button("", () => { closePopover(); location.hash = step.to; }, { class: "start-step" });
     b.append(h("span", {}, step.name));
     return b;
   });
-  const el = h("div", { class: "start-list", role: "group", "aria-label": "Getting started" },
-    h("div", { class: "start-head" }, h("strong", {}, "Getting started"), count,
-      button("Hide", () => { keep({ hidden: true }); el.remove(); }, { class: "link" })),
-    rows);
+  const body = h("div", { class: "start-steps", hidden: true }, rows, button("Hide", () => { keep({ hidden: true }); el.remove(); }, { class: "link" }));
+  const el = h("div", { class: "start-list", role: "group", "aria-label": "Getting started" }, toggle, body);
   const draw = () => {
     rows.forEach((r, i) => {
       r.classList.toggle("done", lastDone[i]);
