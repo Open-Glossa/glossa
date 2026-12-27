@@ -108,6 +108,8 @@ export function keyboardUp(full: number, height: number, typing: boolean): boole
   return typing && full - height > 150;
 }
 
+const FOCUS_WAIT_MS = 300;
+
 // watchKeyboard marks the page while the keyboard is up, so the bottom bar and tips get out of the way (phone.css).
 function watchKeyboard(): void {
   let width = 0, full = 0;
@@ -118,9 +120,11 @@ function watchKeyboard(): void {
     document.documentElement.toggleAttribute("data-keyboard", keyboardUp(full, window.innerHeight, typing()));
   };
   window.addEventListener("resize", look);
-  document.addEventListener("focusin", look);
-  // What takes the focus next is not there yet while it leaves.
-  document.addEventListener("focusout", () => setTimeout(look));
+  // A tap on a button takes the focus before its click arrives. Bringing the bar back at once moves the page
+  // under the finger and the click misses, so a change of focus is looked at a moment later.
+  const later = () => void setTimeout(look, FOCUS_WAIT_MS);
+  document.addEventListener("focusin", later);
+  document.addEventListener("focusout", later);
   look();
 }
 
