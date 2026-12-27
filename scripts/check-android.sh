@@ -21,6 +21,9 @@ if [ "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64 ]; then
   timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
   sleep 15
 fi
+# The emulator sometimes drops the connection, or is not yet serving, just after a start.
+adb wait-for-device
+timeout 120 bash -c 'until adb shell service check activity 2>/dev/null | grep -q ": found" && adb shell service check package | grep -q ": found"; do sleep 2; done'
 adb install -r "$apk"
 adb logcat -c
 adb shell am start -W -n io.github.perlsowisdom.glossa/.MainActivity
@@ -32,10 +35,13 @@ for _ in $(seq 60); do
     log="$(adb logcat -d)"
     grep -q "FATAL EXCEPTION\|Fatal signal" <<<"$log" && break
     # Another app's Share button: the text must end up saved as a note.
-    adb shell "am start -W -n io.github.perlsowisdom.glossa/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'shared-from-another-app'"
-    for _ in $(seq 30); do
-      grep -q "Glossa *: shared saved 1" <<<"$(adb logcat -d)" && break
-      sleep 2
+    for _ in 1 2 3; do # an emulator still settling can lose the first one
+      adb wait-for-device
+      adb shell "am start -W -n io.github.perlsowisdom.glossa/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'shared-from-another-app'" || true
+      for _ in $(seq 20); do
+        grep -q "Glossa *: shared saved 1" <<<"$(adb logcat -d)" && break 2
+        sleep 2
+      done
     done
     if ! grep -q "Glossa *: shared saved 1" <<<"$(adb logcat -d)"; then echo "::error::shared text was not saved"; exit 1; fi
     echo "::notice::Glossa started and reached its core. Failed commands: $(grep -o 'Glossa *: command [^ ]* failed' <<<"$log" | awk '{print $(NF-1)}' | sort -u | tr '\n' ' ')"

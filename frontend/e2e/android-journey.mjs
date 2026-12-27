@@ -14,7 +14,19 @@ const OUT = "build/android-journey";
 const BOOKS = ["romans-commentary.epub", "assurance-lectures.pdf"];
 mkdirSync(OUT, { recursive: true });
 
-const adb = (...args) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 60000 });
+// The emulator's connection sometimes drops for a few seconds. A command refused for that never reached it, so it
+// is sent again once the device is back.
+function adb(...args) {
+  const run = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 60000 });
+  for (let tries = 1; ; tries++) {
+    try {
+      return run(...args);
+    } catch (e) {
+      if (tries === 4 || !/device offline|device '[^']*' not found|no devices/.test(`${e.stderr} ${e.message}`)) throw e;
+      run("wait-for-device");
+    }
+  }
+}
 
 // screen lists what Android itself shows, for what is outside the app's page.
 function screen() {

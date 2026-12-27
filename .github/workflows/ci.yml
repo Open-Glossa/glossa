@@ -166,6 +166,8 @@ jobs:
           ANDROID_TARGETS=android/amd64 bash "$RUNNER_TEMP/old/scripts/build-android.sh"
         env:
           GLOSSA_ANDROID_KEY: ${{ secrets.GLOSSA_ANDROID_KEY }}
+      - name: Free the build tools' memory for the emulator
+        run: pkill -f 'GradleDaemon|KotlinCompileDaemon' || true
       - name: Allow hardware acceleration for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -177,6 +179,7 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          ram-size: 4096M
           script: bash ./scripts/check-android.sh build/bin/Glossa-android-trial.apk "$RUNNER_TEMP/old/build/bin/Glossa-android-trial.apk"
       - name: Screens from the emulator
         if: always()
