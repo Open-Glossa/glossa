@@ -118,9 +118,16 @@ export const steps = [
       await host.back(page);
       await page.wait(verse(host.second, 29));
       await page.wait(verse("bsb", 29));
-      await host.shot("side-by-side");
+      // Compared Bibles follow the screen's longer side: stacked upright, in columns on its side.
+      const cells = (want) => page.until(`compared Bibles drawn as ${want}`, () => page.ev((d) => {
+        const td = document.querySelector("table.parallel td");
+        return !!td && getComputedStyle(td).display === d;
+      }, want));
+      await cells("block");
+      await host.shot("stacked");
       await host.rotate(true);
       await page.wait(verse(host.second, 29));
+      await cells("table-cell");
       await host.shot("landscape");
       await host.rotate(false);
     },

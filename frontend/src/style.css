@@ -621,6 +621,18 @@ table.parallel th, table.parallel td { vertical-align: top; text-align: left; pa
 table.parallel thead th { font-family: system-ui, sans-serif; font-size: var(--text-s); color: var(--muted); border-bottom: 1px solid var(--line); }
 table.parallel tbody th { white-space: nowrap; }
 .bible-text:has(table.parallel) { max-width: none; }
+/* Compared Bibles follow the pane's longer side: columns across a wide pane, one under another down a tall one. */
+.grid-body:has(> .doc-bible) { container: bible-pane / size; }
+@container bible-pane (orientation: portrait) {
+  .bible-text:has(table.parallel) { max-width: 46rem; }
+  table.parallel, table.parallel tbody, table.parallel tr, table.parallel th, table.parallel td { display: block; }
+  table.parallel thead { display: none; }
+  table.parallel tbody tr { border-bottom: 1px solid var(--line); padding: var(--space-2) var(--space-1); }
+  table.parallel td:empty { display: none; }
+  table.parallel tr.picked { outline: 2px solid var(--accent); border-radius: var(--radius-xs); }
+  table.parallel tr.picked > * { outline: 0; }
+  table.parallel td::before { content: attr(data-bible); display: block; font-family: system-ui, sans-serif; font-size: var(--text-s); font-weight: 600; color: var(--muted); }
+}
 
 /* Notes */
 .notes-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-m); padding: var(--space-2) var(--space-3); }
