@@ -1,47 +1,80 @@
 # Contributing to Glossa
 
-Thank you for helping. Glossa is a free, open-source Bible study app. These rules keep it open and safe
-to share. [AGENTS.md](AGENTS.md) has the full working rules, for people and for AI agents alike; this
-page is the short version.
+Glossa is a free Bible study app, and help is welcome. You don't have to write code.
 
-## The clean-room rule (ADR 0007)
+## Report a bug or suggest something
 
-Glossa is designed from public sources and open data only. This is not negotiable, and a change that
-breaks it cannot be merged.
+[Open an issue](https://github.com/Perlsowisdom/glossa/issues). For a bug, say what you did, what you expected and what happened, along with your Glossa version and operating system. Leave out private notes, keys and library files.
 
-- **Do not use, run, study, screenshot or copy** the Logos Bible Software app, or any other commercial
-  Bible software: not its files, file formats, databases, network traffic, content or interface.
-  Do not decompile any commercial Bible software.
-- **Design from** published specifications (such as CrossWire's SWORD module documentation), open
-  datasets, and the ideas and workflows of open-source projects (AndBible, BibleTime, Xiphos, Ezra Bible
-  App, STEPBible, the CrossWire SWORD Project, Calibre, KOReader). **Take ideas, never code**: most of
-  these are GPL, and translating GPL code into Go is still copying it.
-- **Describe features in generic terms.** Do not reuse another product's screen names, layouts or wording.
-- **Name your source.** Each pull request that adds a feature says where the idea comes from: a
-  specification, an open project, or a public description of the feature.
-- If you are not sure whether something is allowed, ask in the pull request before writing it.
+## Write a plugin or theme
 
-## Licences and the contributor agreement
+This needs no change to Glossa itself. Start with the [plugin tutorial](docs/plugin-tutorial.md) or the [theme guide](docs/themes.md).
 
-- Glossa is licensed AGPL-3.0-only (`LICENSE`), with an additional permission for plugins (`LICENSE-EXCEPTION.md`): a plugin that uses only the documented plugin interface may use any licence. The AGPL's network clause (section 13) applies if you run a modified Glossa as a service.
-- These parts are Apache-2.0, so plugin authors can copy them: `plugins/`, `docs/glossa.d.ts`, and the example plugins under `internal/assistant/authoring/` and `docs/examples/plugins/`. A contribution to one of them is Apache-2.0; `NOTICE` has the list. Any other contribution is AGPL-3.0-only.
-- **A signed CLA is required** (`CLA.md`). You keep your copyright and give the project owner a licence to use and relicense your contribution. Sign once: when you open a pull request, the CLA check asks you to comment `I have read the CLA Document and I hereby sign the CLA` on it. The pull request cannot be merged until you have.
-- Dependencies must stay permissive (MIT, Apache-2.0, BSD, ISC, zlib or similar). No GPL, LGPL, AGPL or "source available" code, even as a linked library. Add a new dependency to `THIRD-PARTY-NOTICES.md`.
-- Bundled Bibles and datasets must be public domain or openly licensed, with the licence recorded.
+## Change the code
 
-## Privacy
+### Set up
 
-No telemetry, ever. Only the features listed in `docs/privacy.md` use the network, each off until the
-user turns it on, and each documented there. A change that adds a network call updates that page.
+You need Git, [Go](https://go.dev/dl/) (the version in `go.mod`) and Node.js 22. On Linux, also install `libgtk-3-dev` and `libwebkit2gtk-4.1-dev`.
 
-## Making a change
+Fork the repository on GitHub, clone your fork, then run these from its top folder:
 
-1. Build and test: see docs/building.md. `go vet ./...` and `go test ./...` must pass; the interface has
-   `npm test` in `frontend/`.
-2. Every feature is a registered command (`internal/command`); the app, the CLI and the MCP server all use
-   the same commands. Do not make a feature reachable only from the interface.
-3. Every change has tests. Format Go with `gofmt`.
-4. Keep the words in the interface plain: no command names or jargon.
-5. Do not commit private keys, API keys or anyone's library. Update signing keys are never in the
-   repository (`docs/releasing.md`).
-6. Open a pull request that says what changed, why, and its source (see the clean-room rule).
+```sh
+npm ci --prefix plugins
+npm ci --prefix frontend
+npm run build --prefix frontend
+go test ./...
+```
+
+Build the interface before the Go commands, because the desktop app embeds it. To build the app itself, see [building.md](docs/building.md).
+
+### Make your change
+
+Work on a new branch. A few things to know:
+
+- Every feature is a command in `internal/command`. The app, the command line and AI agents all use the same commands, so nothing should work only through the interface.
+- Add a test for what you changed. Don't test the wording of labels or messages.
+- Write interface text in plain words, without command names or jargon.
+- If you change what Glossa sends over the internet, update [privacy.md](docs/privacy.md). Network features stay off until the user turns them on (the update check in the direct download is the one exception), and Glossa collects no telemetry.
+
+[AGENTS.md](AGENTS.md) has the full working rules, for people and AI agents.
+
+### Check it
+
+```sh
+gofmt -l .                     # should print nothing
+go vet ./...
+go test ./...
+npm test --prefix frontend
+```
+
+### Open a pull request
+
+Say what you changed and why. If you added a feature, say where the idea came from.
+
+The first time, a check will ask you to sign the [contributor agreement](CLA.md) by posting this comment on your pull request:
+
+> I have read the CLA Document and I hereby sign the CLA
+
+You keep your copyright. The agreement lets the project owner license your work, including under other terms later. You only sign once.
+
+## Rules we can't bend
+
+### No copying from commercial Bible software
+
+Glossa is built only from public sources and open data, to keep it free of legal claims ([ADR 0007](docs/adr/0007-clean-room.md)).
+
+- Don't use, run, study, screenshot or copy Logos or any other commercial Bible software to work on Glossa. That covers its files, file formats, databases, network traffic, content and interface. Don't decompile it.
+- You can learn from published specifications, open data and open-source projects such as AndBible, BibleTime, Xiphos, Ezra Bible App, STEPBible, the SWORD Project, Calibre and KOReader. Take ideas from them, never code. Rewriting GPL code in Go is still copying it.
+- Describe features in your own, general words. Don't reuse another product's screen names, layouts or text.
+
+The one exception in the code is the importer for a user's own Logos notes and records. [AGENTS.md](AGENTS.md#clean-room-rules) sets its limits. If you're unsure whether something is allowed, ask in an issue first.
+
+### Licences
+
+- Dependencies must be permissive (MIT, Apache-2.0, BSD, ISC, zlib or similar). No GPL, LGPL, AGPL, SSPL or "source available" code, even as a linked library. List new ones in `THIRD-PARTY-NOTICES.md`.
+- Bibles and datasets shipped with Glossa must be public domain or openly licensed, with the licence recorded.
+- Glossa is [AGPL-3.0-only](LICENSE), with an [exception for plugins](LICENSE-EXCEPTION.md). A few parts for plugin authors are Apache-2.0, and [NOTICE](NOTICE) lists them. Your contribution takes the licence of the part you change.
+
+### Secrets
+
+Never commit API keys, private keys or anyone's library.
