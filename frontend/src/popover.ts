@@ -97,7 +97,8 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
       return;
     }
     if (o.menu && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-      const items = [...el.querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])")];
+      // Entries inside a closed part of a menu are not shown, so the arrows pass over them.
+      const items = [...el.querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])")].filter((x) => x.getClientRects().length);
       const i = items.indexOf(document.activeElement as HTMLElement);
       const next = items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length];
       if (next) {

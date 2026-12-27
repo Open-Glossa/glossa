@@ -234,7 +234,6 @@ function bootMain(app: HTMLElement) {
       print: () => views.get(viewKey(current))?.print?.(),
       report: () => (state.parsed ? () => openReport("passage", state.parsed!.osis) : null),
       settings: () => show("settings", true),
-      commands: () => show("settings/commands", true),
       help: () => theRail.openHelp(),
     }),
   });

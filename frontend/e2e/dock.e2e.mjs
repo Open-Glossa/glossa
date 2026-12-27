@@ -7,7 +7,7 @@ const menuEntry = (page, name) => page.locator(".app-menu .menu-entry", { hasTex
 
 export default [
   {
-    row: "T105: the Menu button opens Window, View and Document entries; arrows move, Esc closes and the focus goes back to the button",
+    row: "T105: the Menu button opens its entries, with window and view ones one step in; arrows move, Esc closes and the focus goes back to the button",
     shot: "t105-menu.png",
     async run(t) {
       const { page } = t;
@@ -19,7 +19,8 @@ export default [
       t.assert.deepEqual(names, ["Search", "Library", "Reader", "Study", "Documents"], "the places list is unchanged");
       await page.locator(".rail-menu").click();
       await page.locator(".app-menu").waitFor();
-      for (const name of ["Dock to side", "Keep on top", "Rail expanded", "Hide the rail automatically", "Print or save", "Passage report", "Settings", "Commands", "Help"]) {
+      await menuEntry(page, "Window and view").click();
+      for (const name of ["Dock to side", "Keep on top", "Rail expanded", "Hide the rail automatically", "Print or save", "Passage report", "Settings", "Help"]) {
         t.assert.equal(await menuEntry(page, name).count(), 1, `${name} is in the menu`);
       }
       await page.keyboard.press("ArrowDown");
@@ -42,6 +43,7 @@ export default [
       await page.waitForSelector(".rail-menu", { timeout: 15000 });
       const before = await size(page);
       await page.locator(".rail-menu").click();
+      await menuEntry(page, "Window and view").click();
       await menuEntry(page, "Dock to side").click();
       await menuEntry(page, "Right edge").click();
       await page.locator(".dock-strip").waitFor({ timeout: 10000 });
