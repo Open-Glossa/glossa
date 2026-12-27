@@ -11,7 +11,7 @@ export function sermonDoc(host: DocHost): DocView {
   const id = host.tab().target;
   const el = h("div", { class: "doc doc-sermon" });
   if (!id) {
-    el.append(h("p", { class: "empty" }, "No sermon chosen. Open one from the Documents browser."));
+    el.append(h("p", { class: "empty" }, "No sermon chosen. Open one from Documents."));
     return { el, destroy() {} };
   }
   const page = sermonPage({

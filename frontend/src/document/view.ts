@@ -74,6 +74,7 @@ export function tabLabel(t: Tab): string {
     case "list": return "List";
     case "library": return "Library";
     case "work": return "Documents";
+    case "search": return "Search";
     case "new": return "New tab";
   }
 }

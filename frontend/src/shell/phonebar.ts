@@ -25,7 +25,7 @@ export interface PhoneHooks {
 
 const PLACES: [PlaceId, string][] = [["search", "Search"], ["library", "Library"], ["work", "Documents"]];
 const TAB_ICONS: Record<TabKind, string> = {
-  bible: "reader", commentary: "quote", book: "library", note: "notes", sermon: "sermon", list: "list", library: "covers", work: "work", new: "plus",
+  bible: "reader", commentary: "quote", book: "library", note: "notes", sermon: "sermon", list: "list", library: "covers", work: "work", search: "search", new: "plus",
 };
 
 // savedTabs counts the tabs kept from last time, until the Reader is made and lists them.

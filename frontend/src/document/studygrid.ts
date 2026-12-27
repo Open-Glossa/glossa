@@ -23,7 +23,7 @@ import { duplicateBlock, duplicateTab } from "./duplicatetab";
 import { ClosedTab, closedBetween, remember, reopen } from "./closedtabs";
 import { setSelectedTab, setSelectedView, setTabList } from "../gridhook";
 import { mountDoc } from "./mount";
-import { newTabItems } from "./newtabwords";
+import { NEW_TAB_ITEMS } from "./newtabwords";
 import { popMenuAt } from "./contextmenu";
 import { CtxItem, editable, otherSide, paneMenuItems, tabMenuItems } from "./tabmenuwords";
 import { DocHost, DocView, followsPassage, tabLabel } from "./view";
@@ -590,7 +590,7 @@ export function studyGrid(o: StudyGridOptions) {
 
   function newTabMenu(paneId: string): HTMLElement {
     // The same list the New tab page shows (newtabwords.ts).
-    return h("div", { class: "menu-list" }, newTabItems().map((it) =>
+    return h("div", { class: "menu-list" }, NEW_TAB_ITEMS.map((it) =>
       h("button", { type: "button", class: "newtab-menu-item", onclick: () => setGrid(openTab(g, it.spec, paneId)) }, icon(it.icon), h("span", {}, it.label))));
   }
 

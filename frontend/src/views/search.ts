@@ -64,9 +64,21 @@ export async function openVerse(ref: string, module?: string): Promise<boolean> 
   return true;
 }
 
-export function searchView() {
+// Embedded is the Search view inside a study tab (document/searchdoc.ts): it has ids of its own, leaves
+// searchFor's words to the Search page, and opens what it finds beside itself.
+export interface Embedded {
+  id: string;
+  words: string; // searched for again when the tab is drawn
+  keep(words: string): void;
+  verse(ref: string, module?: string): Promise<boolean>;
+  note(id: string): void;
+}
+
+export function searchView(embed?: Embedded) {
+  const suffix = embed ? `-${embed.id}` : "";
+  const goVerse = embed?.verse ?? openVerse;
   const msg = new Message();
-  const query = h("input", { type: "search", id: "search-q", autocomplete: "off", placeholder: "e.g. love one another" });
+  const query = h("input", { type: "search", id: `search-q${suffix}`, autocomplete: "off", placeholder: "e.g. love one another" });
   const mode = select([], "all");
   paramEnum("bible.search", "mode").then((ms) => ms.forEach((m) => mode.append(h("option", { value: m, selected: m === "all" }, MODE_LABELS[m] ?? m))));
   const within = h("input", { type: "text", placeholder: "e.g. John, or Rom–Gal", autocomplete: "off" });
@@ -97,12 +109,13 @@ export function searchView() {
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     if (onPhone()) query.blur(); // puts the keyboard away, so the results show
+    embed?.keep(query.value.trim());
     search();
   });
 
   // Before the first search there are a few to try, rather than an empty page.
   const tries = h("div", { class: "search-tries" }, ["love one another", "light of the world", "born again"].map((w) =>
-    h("button", { type: "button", onclick: () => { query.value = w; void search(); } }, w)));
+    h("button", { type: "button", onclick: () => { query.value = w; embed?.keep(w); void search(); } }, w)));
   // A phone centres them in a card; a wider window keeps them in one quiet line.
   const start = onPhone() ? h("div", { class: "empty-state" }, h("span", { class: "empty-icon" }, icon("search")),
     h("p", { class: "empty-title" }, "Search your Bibles"), h("p", { class: "hint" }, "Type a word or a phrase, or try one of these."), tries)
@@ -113,9 +126,9 @@ export function searchView() {
   const notes = notesPanel();
   const citing = citingPanel();
   const grammar = grammarPanel(async (ref, module) => {
-    if (!(await openVerse(ref, module))) msg.error(`Could not open ${ref}.`);
+    if (!(await goVerse(ref, module))) msg.error(`Could not open ${ref}.`);
   });
-  const tabs = searchTabs([
+  const tabs = searchTabs(suffix, [
     { id: "bibles", label: "Bibles", el: bibleTab, focus: () => query.focus(), words: () => query.value, take: (w) => { query.value = w; void search(); } },
     { id: "library", label: "Books", el: library.el, focus: library.focus, show: library.show, words: library.words, take: (w) => void library.ask(w) },
     { id: "notes", label: "Notes", el: notes.el, focus: notes.focus, words: () => notes.words(), take: (w) => void notes.ask(w) },
@@ -162,12 +175,15 @@ export function searchView() {
   }
 
   async function openRef(hit: Hit) {
-    if (!(await openVerse(hit.ref, hit.module))) msg.error(`Could not open ${hit.ref}.`);
+    if (!(await goVerse(hit.ref, hit.module))) msg.error(`Could not open ${hit.ref}.`);
   }
 
+  let restored = false;
   async function show() {
-    const asked = pending;
-    pending = null;
+    let asked = embed ? null : pending;
+    if (!embed) pending = null;
+    else if (!restored && embed.words) asked = { words: embed.words, tab: "bibles" };
+    restored = true;
     if (asked?.tab === "library") {
       tabs.select(1);
       return library.ask(asked.words);
@@ -210,7 +226,7 @@ export function searchView() {
       said.textContent = list.length === 0 ? "No matches." : `${list.length}${list.length === 100 ? "+" : ""} ${list.length === 1 ? "note" : "notes"}.`;
       clear(found, list.map((n) => {
         const open = h("button", { type: "button", class: "link" }, noteName(n));
-        open.addEventListener("click", () => { location.hash = `#notes/note/${n.id}`; });
+        open.addEventListener("click", () => { if (embed) embed.note(n.id); else location.hash = `#notes/note/${n.id}`; });
         const place = placeOf(n);
         return h("li", {}, h("div", { class: "row" }, open, place ? h("span", { class: "badge" }, place) : null),
           h("p", {}, firstLine(n.body, 200)));
@@ -242,7 +258,7 @@ interface Tab {
 }
 
 // searchTabs is a tab list (arrow keys move between tabs) over one panel per tab.
-function searchTabs(tabs: Tab[]) {
+function searchTabs(suffix: string, tabs: Tab[]) {
   let current = 0;
   let typed = ""; // the words last being searched for, carried from tab to tab
   // choose is the person picking a tab: it opens with the words they were searching for.
@@ -253,7 +269,7 @@ function searchTabs(tabs: Tab[]) {
     if (typed && t.take && t.words!().trim() !== typed) t.take(typed);
   };
   const buttons = tabs.map((t, i) => {
-    const b = h("button", { type: "button", role: "tab", id: `search-tab-${t.id}`, "aria-controls": `search-panel-${t.id}` }, t.label);
+    const b = h("button", { type: "button", role: "tab", id: `search-tab-${t.id}${suffix}`, "aria-controls": `search-panel-${t.id}${suffix}` }, t.label);
     b.addEventListener("click", () => choose(i, true));
     b.addEventListener("keydown", (e) => {
       const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -262,7 +278,7 @@ function searchTabs(tabs: Tab[]) {
       choose((current + d + tabs.length) % tabs.length, false);
       buttons[current].focus();
     });
-    t.el.id = `search-panel-${t.id}`;
+    t.el.id = `search-panel-${t.id}${suffix}`;
     t.el.setAttribute("role", "tabpanel");
     t.el.setAttribute("aria-labelledby", b.id);
     return b;
