@@ -2,6 +2,7 @@
 // (report.passage, report.word, report.topic). Sections fold away, empty ones are not sent, and every
 // reference, word and book is a link. "Save as note" keeps the report's headings and links.
 
+import { documentsBack } from "../documentkinds";
 import { Message, Ref, run } from "../api";
 import { badge, button, clear, field, h, select } from "../dom";
 import { markSegments } from "../helpers";
@@ -286,7 +287,7 @@ export function reportView() {
   }
 
   const el = h("div", { class: "view" },
-    h("h1", {}, "Reports"),
+    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Reports"))),
     h("p", { class: "hint" }, "Everything your library holds about a passage, a word or a topic, in one place."),
     form, msg.el, head, body);
 

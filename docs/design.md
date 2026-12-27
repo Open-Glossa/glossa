@@ -86,6 +86,8 @@ Tick boxes and radios may be 18px, because tapping the label works too.
 - A new tab offers Bible, Library, Search, Documents and New note. The Bible button shows the passage it opens at.
 - Search is one box over Bibles, books, notes and Greek and Hebrew words. Results are grouped under the same names as the chips, Bibles first.
 - The phone's bottom bar marks Reader only. Menu opens a sheet and is never marked.
+- Documents lists what you made by kind: Notes, Sermons, Highlights, Lists, Reading plans, with Reports, Templates and Bin set apart. A computer has the list in a column; a phone has it as a page.
+- New offers Note, Sermon, List, Reading plan, Handwritten note, then From a template. Inside a kind, New makes that kind. While a form for a new thing is open, its button is the main one.
 - The Library page shows search, Filter, Add books and the books. Everything else is in the Filter panel (a sheet on a phone).
 - An empty screen has an icon, a title, one line and at most one main button (`emptyState`).
 

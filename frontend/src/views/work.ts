@@ -1,33 +1,24 @@
-// Documents' left column, beside every Documents view: Folders ("All notes" and the user's folders,
-// made, renamed, nested and deleted here), Tags with their counts, and Writing (sermons, lists,
-// reading plans and reports). Each section folds away (▾ and ▸, remembered on this device), and
-// the Bin stays pinned at the bottom. Notes and sermons dropped on a folder move into it.
+// Documents' left column, beside every Documents view: the kinds of things with their counts, then Folders (made,
+// renamed, nested and deleted here) and Tags, which fold away (▾ and ▸, remembered on this device), and Reports,
+// Templates and the Bin pinned at the bottom. Notes and sermons dropped on a folder move into it.
 
 import { Message, TagCount, run } from "../api";
 import { button, clear, h } from "../dom";
 import { icon } from "../icons";
 import { binned } from "../deletenotice";
+import { DOCUMENT_EXTRAS, DOCUMENT_KINDS, kindCounts } from "../documentkinds";
 import { openPopover } from "../popover";
 import { loadPref, savePref } from "../state";
 import { carriesItem, droppedItem, folders, loadFolders, moveItem, onWorkChanged, workChanged } from "../work";
 import { FolderNode, Scope, canNestUnder, folderTree, sameScope, scopeHash, scopeOf } from "../workwords";
 
-type Section = "folders" | "tags" | "writing";
+type Section = "folders" | "tags";
 const OPEN_KEY = "glossa.work.sections";
 const FOLDERS_KEY = "glossa.work.openFolders";
 const FOLDER_TYPE = "application/x-glossa-folder";
 const TAGS_KEY = "glossa.work.allTags";
-// The Tags section shows this many until "more" is chosen, so Writing stays in reach.
+// The Tags section shows this many until "more" is chosen.
 const FEW_TAGS = 8;
-
-const WRITING: { view: string; label: string; icon: string }[] = [
-  { view: "sermons", label: "Sermons", icon: "sermon" },
-  { view: "highlights", label: "Highlights", icon: "highlight" },
-  { view: "lists", label: "Lists", icon: "list" },
-  { view: "plans", label: "Reading plans", icon: "plan" },
-  { view: "reports", label: "Reports", icon: "report" },
-  { view: "templates", label: "Templates", icon: "copy" },
-];
 
 export interface WorkSide {
   el: HTMLElement;
@@ -37,51 +28,38 @@ export interface WorkSide {
 
 export function workSide(go: (target: string) => void): WorkSide {
   const msg = new Message();
-  const open: Record<Section, boolean> = { folders: true, tags: true, writing: true, ...loadPref<Partial<Record<Section, boolean>>>(OPEN_KEY, {}) };
+  const open: Record<Section, boolean> = { folders: true, tags: true, ...loadPref<Partial<Record<Section, boolean>>>(OPEN_KEY, {}) };
   const openFolders = new Set<string>(loadPref<string[]>(FOLDERS_KEY, []));
   let view = "notes";
   let scope: Scope = { kind: "all" };
   let tags: TagCount[] = [];
-  let total = 0;
-  let binCount = 0;
+  let counts: Record<string, string> = {};
   let allTags = loadPref<boolean>(TAGS_KEY, false);
   let editing: { kind: "new"; parent?: string } | { kind: "rename"; id: string } | null = null;
 
   const folderList = h("ul", { class: "work-tree", role: "list" });
   const tagList = h("ul", { class: "work-tree", role: "list" });
-  const writingList = h("ul", { class: "work-tree", role: "list" });
+  const kindList = h("ul", { class: "work-tree work-kinds", role: "list" });
+  const extraList = h("ul", { class: "work-tree", role: "list" });
   const addFolder = h("button", { type: "button", class: "icon-btn work-add", title: "New folder", "aria-label": "New folder" }, icon("plus"));
   addFolder.addEventListener("click", () => startNew());
 
   const sections: Record<Section, HTMLElement> = {
     folders: section("folders", "Folders", folderList, addFolder),
     tags: section("tags", "Tags", tagList),
-    writing: section("writing", "Writing", writingList),
   };
-  const bin = h("a", { href: "#bin", class: "work-link work-bin" }, icon("bin"), h("span", { class: "work-name" }, "Bin"), h("span", { class: "count" }));
-  bin.addEventListener("click", (e) => { e.preventDefault(); go("bin"); });
-  // On a phone the column is a strip of places to swipe along, and Folders opens the rest under it (phone.css).
+  // On a phone the home page (views/documents.ts) lists the kinds, and this column is only Folders, above the notes (phone.css).
   const strip = h("div", { class: "phone-only phone-strip" });
   const unfold = h("button", { type: "button", class: "phone-chip", "aria-expanded": "false" }, icon("folder"), h("span", {}, "Folders"));
-  const fold = (on: boolean) => {
+  unfold.addEventListener("click", () => {
+    const on = !el.hasAttribute("data-unfolded");
     unfold.setAttribute("aria-expanded", String(on));
     el.toggleAttribute("data-unfolded", on);
-  };
-  unfold.addEventListener("click", () => fold(!el.hasAttribute("data-unfolded")));
-  const chipLink = (target: string, label: string, iconName: string, current: boolean) => {
-    const a = h("a", { href: `#${target}`, class: "phone-chip", "aria-current": current ? "page" : null }, icon(iconName), h("span", {}, label));
-    a.addEventListener("click", (e) => { e.preventDefault(); go(target); });
-    return a;
-  };
-  function paintStrip() {
-    clear(strip, [chipLink("notes", "Notes", "notes", view === "notes"), unfold,
-      ...WRITING.map((w) => chipLink(w.view, w.label, w.icon, view === w.view)), chipLink("bin", "Bin", "bin", view === "bin")]);
-    const on = strip.querySelector<HTMLElement>("[aria-current]");
-    if (on) strip.scrollLeft = on.offsetLeft - 16;
-  }
+  });
+  strip.append(unfold);
   const el = h("aside", { class: "work-side", "aria-label": "Documents" }, strip,
-    h("div", { class: "work-scroll" }, h("p", { class: "work-title" }, "Documents"), msg.el, sections.folders, sections.tags, sections.writing),
-    h("div", { class: "work-foot" }, bin));
+    h("div", { class: "work-scroll" }, h("p", { class: "work-title" }, "Documents"), msg.el, kindList, sections.folders, sections.tags),
+    h("div", { class: "work-foot" }, extraList));
 
   // The Folders heading takes a folder dropped on it back to the top.
   dropTarget(sections.folders.querySelector(".work-sec-head")!, (e) => {
@@ -120,7 +98,6 @@ export function workSide(go: (target: string) => void): WorkSide {
     const tree = folderTree(rows());
     const here = (s: Scope) => view === "notes" && sameScope(scope, s);
     clear(folderList,
-      h("li", {}, link("notes", "All notes", "notes", total, here({ kind: "all" }))),
       tree.map((t) => folderItem(t, here)),
       editing?.kind === "new" && !editing.parent ? h("li", {}, nameBox("", (name) => create(name))) : null,
       tree.length === 0 && editing?.kind !== "new" ? h("li", { class: "work-hint" }, button("New folder", () => startNew(), { class: "link" }), " for notes and sermons together") : null);
@@ -134,12 +111,13 @@ export function workSide(go: (target: string) => void): WorkSide {
       savePref(TAGS_KEY, allTags);
       render();
     }, { class: "work-more" })) : null);
-    paintStrip();
-    clear(writingList, WRITING.map((w) => h("li", {}, link(w.view, w.label, w.icon, null, view === w.view))));
-    if (view === "bin") bin.setAttribute("aria-current", "page");
-    else bin.removeAttribute("aria-current");
-    bin.querySelector(".count")!.textContent = binCount ? String(binCount) : "";
-    bin.title = binCount ? `${binCount} ${binCount === 1 ? "thing" : "things"} in the bin` : "The bin is empty";
+    const entry = (k: { view: string; label: string; icon: string }, current: boolean) => {
+      const a = link(k.view, k.label, k.icon, null, current);
+      if (counts[k.view]) a.append(h("span", { class: "count" }, counts[k.view]));
+      return h("li", {}, a);
+    };
+    clear(kindList, DOCUMENT_KINDS.map((k) => entry(k, k.view === "notes" ? here({ kind: "all" }) : view === k.view)));
+    clear(extraList, DOCUMENT_EXTRAS.map((k) => entry(k, view === k.view)));
     el.querySelector<HTMLInputElement>(".work-rename")?.focus();
   }
 
@@ -303,21 +281,13 @@ export function workSide(go: (target: string) => void): WorkSide {
   async function reload() {
     const [t, n, b] = await Promise.all([
       msg.attempt(() => run<TagCount[]>("note.tags")),
-      countNotes(),
+      kindCounts(msg),
       msg.attempt(() => run<{ count: number }>("bin.count")),
       msg.attempt(() => loadFolders()),
     ]);
     if (t) tags = [...t].sort((a, b) => a.tag.localeCompare(b.tag));
-    total = n;
-    if (b) binCount = b.count;
+    counts = { ...n, bin: b?.count ? String(b.count) : "" };
     render();
-  }
-
-  // countNotes counts every note: note.sources splits them by what they are attached to.
-  async function countNotes(): Promise<number> {
-    const s = await msg.attempt(() => run<{ bible_books: { count: number }[]; library_books: { count: number }[]; free: number }>("note.sources"));
-    if (!s) return 0;
-    return s.free + s.bible_books.reduce((n, b) => n + b.count, 0) + s.library_books.reduce((n, b) => n + b.count, 0);
   }
 
   onWorkChanged(() => void reload());
@@ -326,6 +296,7 @@ export function workSide(go: (target: string) => void): WorkSide {
     el,
     setCurrent(v: string) {
       view = v;
+      el.dataset.view = v;
       scope = scopeOf(location.hash);
       render();
       void reload(); // the counts may have changed since this column was last drawn (a delete in the Library, sync)

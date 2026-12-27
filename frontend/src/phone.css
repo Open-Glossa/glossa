@@ -244,7 +244,14 @@
   /* Documents */
   main.with-work { display: block; }
   .work-side { position: static; width: auto; height: auto; border: 0; background: none; padding: var(--space-3) 0 0; }
-  .work-side:not([data-unfolded]) > .work-scroll, .work-side > .work-foot, .work-side [data-open]:has(> #work-writing), .work-title { display: none; }
+  /* The home page lists the kinds, so the column is only Folders and tags, under them. */
+  main.with-work { display: flex; flex-direction: column; align-items: stretch; }
+  main.with-work > .work-side { order: 1; flex: none; padding: 0 0 var(--space-16); }
+  main.with-work > .docs-home { flex: none; min-height: 0; padding-bottom: var(--space-3); }
+  .work-side:not([data-view="documents"]), .work-side:not([data-unfolded]) > .work-scroll, .work-side > .work-foot, .work-kinds, .work-title { display: none; }
+  .docs-back { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; margin-left: calc(-1 * var(--space-3)); }
+  .work-head .work-heading { flex: 1; min-width: 0; }
+  .work-head:has(> .docs-back) { align-items: flex-start; }
   .work-side > .work-scroll { max-height: none; margin: var(--space-3) var(--phone-side) 0; padding: var(--space-3); border-radius: var(--radius-l); background: var(--panel); }
   .work-link { min-height: 48px; border-radius: var(--radius-m); font-size: var(--text-l); }
   .work-sec-toggle { min-height: 44px; font-size: var(--text-s); letter-spacing: 0; text-transform: none; }

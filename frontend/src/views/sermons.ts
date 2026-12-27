@@ -2,6 +2,7 @@
 // preached and Theme, sorted by any column. Double-click or Enter opens one in the Study grid; "Edit
 // outline and text" opens it here as a page (sermonpage.ts).
 
+import { documentsBack } from "../documentkinds";
 import { onPhone } from "../phone";
 import { segmented } from "../controls";
 import { openInStudy } from "../document/open";
@@ -50,7 +51,7 @@ export function sermonsView() {
   const newBtn = h("button", { type: "button", class: "primary new-btn", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("plus"), h("span", {}, "New"));
   const table = h("div", { class: "table-wrap sermon-table-wrap" });
   const index = h("div", { class: "sermon-index" },
-    h("div", { class: "work-head" }, h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Sermons"), sub), newBtn),
+    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Sermons"), sub), newBtn),
     h("div", { class: "work-tools" }, query, kindPills),
     msg.el, table);
   const detail = h("section", { class: "doc-detail work-page", "aria-label": "Sermon or lesson", hidden: true });
@@ -77,12 +78,11 @@ export function sermonsView() {
     const rows = sortSermons(docs, sort.key, sort.dir);
     const filtered = !!(query.value.trim() || kindValue);
     sub.textContent = rows.length
-      ? `${rows.length} ${rows.length === 1 ? "item" : "items"}${filtered ? " found" : ""}. Double-click one to open it in Study.`
+      ? `${rows.length} ${rows.length === 1 ? "item" : "items"}${filtered ? " found" : ""}. ${onPhone() ? "Choose one to open it." : "Double-click one to open it in Study."}`
       : "";
     if (rows.length === 0) {
       clear(table, filtered ? emptyState("search", "Nothing matches", "Try other words, or choose All.")
-        : emptyState("sermon", "No sermons yet", "Give it a passage, jot down the points, then write.",
-          onPhone() ? undefined : button("New sermon", () => void create("sermon"), { class: "primary" })));
+        : emptyState("sermon", "No sermons yet", "Select New, give it a passage, jot down the points, then write."));
       return;
     }
     const head = h("tr", {}, COLUMNS.map(([key, label]) => {
@@ -108,7 +108,7 @@ export function sermonsView() {
       ["Open in Study", open],
       ["Edit outline and text", () => void openBuilder(d.id)],
       ["Move to folder…", () => moveMenu(b, msg, item)],
-      ["Print or save…", () => openExport({ title: name, sources: [{ kind: "document", id: d.id }] })],
+      ["Print or export…", () => openExport({ title: name, sources: [{ kind: "document", id: d.id }] })],
       "-",
       ["Delete", () => void deleteSermon(msg, d), "danger"],
     ]);
@@ -181,7 +181,7 @@ export function sermonsView() {
     openId = id;
     selected = id;
     const back = button("", () => void closeBuilder(), { class: "crumb crumb-back", title: "Back to the list of sermons" });
-    back.append(icon("prev"), h("span", {}, "Documents"));
+    back.append(icon("prev"), h("span", {}, "Sermons"));
     page = sermonPage({
       id, fresh, home: back,
       onDeleted: () => void closeBuilder(),

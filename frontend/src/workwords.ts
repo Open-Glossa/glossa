@@ -213,14 +213,11 @@ export function purgeQuestion(e: BinEntry): string {
     : `Delete ${what} for good? This cannot be undone.`;
 }
 
-export type NewKind = "note" | "handwritten" | "sermon";
+export type NewKind = "note" | "sermon" | "list" | "plan" | "handwritten";
 
-// newChoices are the + New menu's entries: the thing that matches the view first, each in the
-// folder being shown when there is one.
-export function newChoices(view: "notes" | "sermons", folderName?: string): { kind: NewKind; label: string }[] {
+// newChoices are Documents' New menu, the things made most often first. Notes and sermons go into the folder being shown.
+export function newChoices(folderName?: string): { kind: NewKind; label: string }[] {
   const where = folderName ? ` in ${folderName}` : "";
-  const note = { kind: "note" as const, label: `Note${where}` };
-  const hand = { kind: "handwritten" as const, label: `Handwritten note${where}` };
-  const sermon = { kind: "sermon" as const, label: `Sermon${where}` };
-  return view === "sermons" ? [sermon, note, hand] : [note, hand, sermon];
+  return [{ kind: "note", label: `Note${where}` }, { kind: "sermon", label: `Sermon${where}` }, { kind: "list", label: "List" },
+    { kind: "plan", label: "Reading plan" }, { kind: "handwritten", label: `Handwritten note${where}` }];
 }

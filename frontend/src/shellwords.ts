@@ -29,7 +29,8 @@ export const PLACES: Place[] = [
   {
     id: "work", label: "Documents", tabs: false,
     views: [{ id: "notes", label: "Notes" }, { id: "sermons", label: "Sermons" }, { id: "highlights", label: "Highlights" }, { id: "lists", label: "Lists" },
-      { id: "plans", label: "Reading plans" }, { id: "reports", label: "Reports" }, { id: "templates", label: "Templates" }, { id: "bin", label: "Bin" }],
+      { id: "plans", label: "Reading plans" }, { id: "reports", label: "Reports" }, { id: "templates", label: "Templates" }, { id: "bin", label: "Bin" },
+      { id: "documents", label: "Documents" }],
   },
   { id: "settings", label: "Settings", views: [{ id: "settings", label: "Settings" }, { id: "commands", label: "Commands" }], tabs: false },
 ];
