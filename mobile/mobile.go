@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"runtime/debug"
 	"sync"
@@ -37,11 +38,14 @@ type Core struct {
 // memoryLimit is lower than the desktop's, because a phone ends apps that grow large (ADR 0008).
 const memoryLimit = 200 << 20
 
-// Start opens the library in dataDir. timeZone is the phone's zone name, such as "America/Chicago":
+// Start opens the library in dataDir. cacheDir is where temporary files go. timeZone is the phone's zone name, such as "America/Chicago":
 // Go on Android does not find it by itself. keys holds the keys and sign-ins of online services; without it they are
 // forgotten when the app closes. events may be nil.
-func Start(dataDir, timeZone string, keys Keys, events Events) (*Core, error) {
+func Start(dataDir, cacheDir, timeZone string, keys Keys, events Events) (*Core, error) {
 	debug.SetMemoryLimit(memoryLimit)
+	if err := setFolders(dataDir, cacheDir); err != nil {
+		return nil, err
+	}
 	if loc, err := time.LoadLocation(timeZone); err == nil && timeZone != "" {
 		time.Local = loc
 	}
@@ -75,6 +79,15 @@ func Start(dataDir, timeZone string, keys Keys, events Events) (*Core, error) {
 		}
 	}()
 	return c, nil
+}
+
+// setFolders tells Go where this app may write. The shell cannot: Go reads the environment the process started with,
+// so it never sees what Java sets, and falls back to /data/local/tmp, which apps may not write to.
+func setFolders(dataDir, cacheDir string) error {
+	if err := os.Setenv("HOME", dataDir); err != nil {
+		return err
+	}
+	return os.Setenv("TMPDIR", cacheDir)
 }
 
 // Commands describes every command, as a JSON list.

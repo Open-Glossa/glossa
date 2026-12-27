@@ -359,7 +359,8 @@ legend { font-weight: 600; padding: 0 var(--space-1); }
 .msg { margin: var(--space-2) 0; min-height: 0; }
 .msg:empty { display: none; }
 .msg.ok { color: var(--ok); }
-.msg.error { background: var(--bad-bg); color: var(--bad); padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); }
+.msg.error { background: var(--bad-bg); color: var(--bad); padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
+.msg.error .msg-copy { color: inherit; text-decoration: underline; }
 .empty { color: var(--muted); font-style: italic; }
 
 /* Designed controls (controls.ts). Native inputs underneath, drawn here: tick boxes and radio dots

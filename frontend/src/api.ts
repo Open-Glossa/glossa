@@ -2,8 +2,8 @@
 // (app/main.go). Every feature is a registered command; the interface has none of its own.
 
 import { inPhoneApp } from "./phone";
-import { CommandError, Schema, errorText, parseError } from "./helpers";
-import { h } from "./dom";
+import { CommandError, Schema, errorText, parseError, plainError } from "./helpers";
+import { button, copyText, h } from "./dom";
 import type { CloudCheck } from "./cloudwords";
 import type { QuotePart, VerseRange } from "./verserange";
 
@@ -175,7 +175,12 @@ export class Message {
     this.el.className = "msg error";
     this.el.setAttribute("role", "alert");
     this.el.dataset.code = err.code; // for tests and bug reports, not for reading
-    this.el.replaceChildren(h("span", {}, errorText(err)));
+    // A person who reports a problem needs its exact words, so they can always be copied.
+    const full = errorText(err);
+    const plain = plainError(err);
+    const copy = button("Copy", async () => { copy.textContent = (await copyText(full)) ? "Copied" : "Select the text to copy it"; }, { class: "link msg-copy" });
+    this.el.replaceChildren(h("span", {}, plain || full), " ", copy,
+      ...(plain ? [h("details", {}, h("summary", {}, "Details"), h("span", {}, full))] : []));
   }
   clear() {
     this.el.className = "msg";

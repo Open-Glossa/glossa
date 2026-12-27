@@ -1,7 +1,6 @@
 package io.github.perlsowisdom.glossa
 
 import android.app.Application
-import android.system.Os
 import io.github.perlsowisdom.glossa.core.mobile.Core
 import io.github.perlsowisdom.glossa.core.mobile.Events
 import io.github.perlsowisdom.glossa.core.mobile.Mobile
@@ -25,11 +24,9 @@ class GlossaApp : Application() {
     /** Starts the core on first use. It opens the library, so never call this on the main thread. */
     @Synchronized
     fun core(): Core = started ?: run {
-        // Go reads these when its library loads, which is at the first use of Mobile.
-        Os.setenv("HOME", filesDir.absolutePath, true)
-        Os.setenv("TMPDIR", cacheDir.absolutePath, true)
         Mobile.start(
             filesDir.absolutePath,
+            cacheDir.absolutePath,
             TimeZone.getDefault().id,
             KeystoreKeys(this),
             object : Events {
