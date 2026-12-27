@@ -1786,6 +1786,8 @@ button.danger-link { color: var(--bad); margin-top: var(--space-2); display: blo
 .mark-u { text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
 .mark-label { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
 .mark-sep { width: 1px; height: 18px; margin: 0 var(--space-1); background: var(--pop-line); flex: none; }
+.mark-group { display: contents; }
+.mark-phone { display: none; }
 .mark-remove { color: var(--bad); }
 .mark-remove:hover:not(:disabled) { color: var(--bad); }
 .ctx-swatches { padding: 2px var(--space-2) var(--space-1); gap: 0; }
