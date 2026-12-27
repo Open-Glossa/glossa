@@ -25,7 +25,7 @@ const xhtml = (body) => `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http
 const paras = (n, text) => Array.from({ length: n }, (_, i) => `<p>${i + 1}. ${text}</p>`).join("");
 
 // commentary is a made-up book on the passage, with an author, a publisher and a year to cite.
-function commentary() {
+export function commentary() {
   return zip([
     ["mimetype", "application/epub+zip"],
     ["META-INF/container.xml", `<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`],

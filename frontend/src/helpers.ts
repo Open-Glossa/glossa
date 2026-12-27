@@ -47,6 +47,19 @@ const CODE_TITLES: Record<string, string> = {
   failed: "Something went wrong",
 };
 
+// What the system says when something outside Glossa fails, and what that means to a person.
+const PLAIN: [RegExp, string][] = [
+  [/no space left|disk quota|not enough space/i, "There is not enough free space."],
+  [/permission denied|operation not permitted|read-only file system|access is denied/i, "Glossa was not allowed to write or open a file it needs."],
+  [/no such host|dial tcp|network is unreachable|connection (refused|reset)|i\/o timeout|TLS handshake|deadline exceeded/i, "Glossa could not reach the internet. Check your connection and try again."],
+];
+
+// plainError is the sentence to show in place of a system error's text, or "" when the text can stand as it is.
+export function plainError(err: CommandError): string {
+  const found = PLAIN.find(([re]) => re.test(err.message));
+  return found ? `${CODE_TITLES[err.code] ?? "Something went wrong"}: ${found[1]}` : "";
+}
+
 // errorText is a sentence for people: a title for the code, then the command's message with the
 // "command.id: " prefix removed.
 export function errorText(err: CommandError): string {
