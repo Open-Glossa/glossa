@@ -117,7 +117,7 @@ async function search(page, words) {
   await page.keyboard.press("Enter");
   await page.locator(".view:visible h1", { hasText: "Search" }).waitFor({ timeout: 5000 });
 }
-const kind = (page, name) => page.getByRole("tablist", { name: "What to search" }).getByRole("tab", { name, exact: true });
+const kind = (page, name) => page.getByRole("group", { name: "What to show" }).getByRole("button", { name, exact: true });
 const results = (page) => page.locator(".view:visible").first();
 
 // cut says which of these elements show less than the whole of their text.
