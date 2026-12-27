@@ -249,6 +249,16 @@ function bootMain(app: HTMLElement) {
     settings,
     makeReader: () => { if (!views.has("reader")) view("reader").el.hidden = true; }, help: () => helpContent({ settings }) });
   document.addEventListener("glossa:study-tools", () => side.toggle());
+  // Opened across a hinge, the study tools have the second screen to themselves.
+  // Joined up again, they close if it was the hinge that opened them.
+  let opened = false;
+  const span = () => { opened ||= !prefs.sidebar.open; side.open(); };
+  document.addEventListener("glossa:spanned", span);
+  document.addEventListener("glossa:joined", () => {
+    if (opened && prefs.sidebar.open) side.toggle();
+    opened = false;
+  });
+  if (document.documentElement.dataset.fold) span();
   // On a phone the study tools come in from the right over the page; tapping what is left of the page puts them away.
   const scrim = h("div", { class: "side-scrim", "aria-hidden": "true", onclick: () => side.toggle() });
   shell.append(theRail.edge, theRail.reveal, theRail.el, main, scrim, side.el, rightRail(() => side.toggle()), thePhoneBar.el);

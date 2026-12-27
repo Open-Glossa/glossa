@@ -1,0 +1,16 @@
+/* A phone with a hinge (fold.ts): the page stays on the first side and the study tools have the other, so nothing is drawn
+   across the hinge. It comes after the desktop's and the phone's layouts and holds for both. */
+:root[data-fold="v"] .shell { width: var(--fold-start); }
+:root[data-fold="h"] .shell { height: var(--fold-start); grid-auto-rows: minmax(0, 1fr); }
+:root[data-fold="h"] .shell > .rail { min-height: 0; overflow-y: auto; }
+:root[data-fold] .rightbar { position: fixed; margin: 0; width: auto; border-radius: 0; box-shadow: none; z-index: 30; }
+:root[data-fold] .shell > .rightbar:not([hidden]) { display: flex; }
+:root[data-fold="v"] .rightbar { top: 0; right: 0; bottom: 0; left: var(--fold-end); }
+:root[data-fold="h"] .rightbar { top: var(--fold-end); right: 0; bottom: 0; left: 0; }
+:root[data-fold] body.sidebar-open .side-scrim { display: none; }
+/* Dialogs and sheets would open across the hinge: they keep to one side of it, the near one upright, the lower one folded. */
+:root[data-fold="v"] dialog:modal { left: 0; right: calc(100% - var(--fold-start)); max-width: calc(var(--fold-start) - 16px); }
+:root[data-fold="h"] dialog:modal { top: var(--fold-end); max-height: calc(100% - var(--fold-end) - 8px); }
+:root[data-fold="v"] .popover.phone-sheet { right: calc(100% - var(--fold-start)); }
+:root[data-fold="v"] .sheet-scrim ~ .popover { max-width: var(--fold-start); }
+:root[data-fold="h"] .popover.phone-sheet { max-height: calc(100vh - var(--fold-end)); }
