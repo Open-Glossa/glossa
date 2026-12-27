@@ -85,6 +85,8 @@ const bar = (t) => page.tap(".phone-bar button", { text: t });
 const menuRow = async (t) => { await bar("Menu"); await page.tap(".popover button", { text: t }); };
 const down = () => page.ev(() => { for (const e of document.querySelectorAll("main, .popover, .tool-panels, main *")) if (e.scrollHeight > e.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) e.scrollTop += innerHeight * 0.75; });
 const back = async (what, gone) => {
+  const showing = () => page.ev((s) => [...document.querySelectorAll(s)].some((e) => e.getClientRects().length), gone).catch(() => false);
+  if (!(await showing())) { note(`${mode}: back button on ${what}: nothing was open`); return; }
   adb("shell", "input", "keyevent", "4");
   await sleep(900);
   const open = await page.ev((s) => [...document.querySelectorAll(s)].some((e) => e.getClientRects().length), gone);
@@ -120,6 +122,8 @@ async function tour() {
   await back("the menu", ".popover");
   await step("04-tabs", async () => { await at("#reader"); await bar("Tabs"); });
   await step("05-new-tab", async () => { await page.tap(".popover button", { text: "New tab" }); });
+  // Close the new tab again, or every later "reader" picture is of the new tab page.
+  await bar("Tabs").then(() => page.tap(".phone-tab-row:last-of-type .phone-tab-close")).then(() => page.ev(() => window.glossaMobile.back())).catch((e) => note(`close tab: ${e.message}`));
   await step("06-passage-picker", async () => { await at("#reader"); await page.tap(".place-input"); });
   await step("07-passage-keyboard", async () => { await page.tap(".popover input"); });
   await step("08-reading-settings", async () => { await at("#reader"); await menuRow("Reading settings"); });
@@ -134,7 +138,7 @@ async function tour() {
   await step("17-search-keyboard", async () => { await page.tap("#search-q"); });
   await step("18-search-results", async () => { await page.type("light"); await page.key("Enter"); await sleep(1500); });
   await step("19-library", () => at("#library"));
-  await step("20-documents", () => at("#work"));
+  await step("20-documents", () => at("#documents"));
   await step("21-new", async () => { await page.tap(".new-btn, .view button.primary", { text: "New" }); });
   await back("the New sheet", ".popover");
   await step("22-notes", () => at("#notes"));
@@ -145,7 +149,7 @@ async function tour() {
   await step("26-sermons", () => at("#sermons"));
   await step("27-sermon", async () => { await page.tap(".sermon-table tbody tr"); await sleep(1500); });
   for (const [n, h] of [["28", "highlights"], ["29", "lists"], ["30", "plans"], ["31", "templates"], ["32", "reports"], ["33", "bin"], ["34", "bibles"], ["35", "timeline"]]) await step(`${n}-${h}`, () => at(`#${h}`));
-  await step("36-settings", async () => { await at("#reader"); await menuRow("Settings"); });
+  await step("36-settings", async () => { await at("#reader"); await bar("Menu"); await page.tap(".popover button", { text: "^Settings$", exact: true }); });
   await step("37-menu-settings", async () => { await bar("Menu"); });
   for (const [i, id] of SETTINGS.entries()) {
     await step(`40-set-${String(i).padStart(2, "0")}-${id}`, () => at(`#settings/${id}`));
