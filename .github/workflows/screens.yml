@@ -54,7 +54,7 @@ jobs:
         if: always()
         run: |
           pip install -q pillow
-          python3 -I -c 'import glob; from PIL import Image; [Image.open(f).convert("RGB").resize((540, Image.open(f).height * 540 // Image.open(f).width)).save(f[:-3] + "jpg", quality=82) for f in glob.glob("build/screens/*.png")]'
+          python3 -P -c 'import glob; from PIL import Image; [Image.open(f).convert("RGB").resize((540, Image.open(f).height * 540 // Image.open(f).width)).save(f[:-3] + "jpg", quality=82) for f in glob.glob("build/screens/*.png")]'
           git reset -q --hard "$GITHUB_SHA"
           mkdir -p screens
           cp build/screens/*.jpg screens/
