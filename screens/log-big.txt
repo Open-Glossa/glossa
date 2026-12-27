@@ -1,0 +1,146 @@
+10:41:32 big-01-first-start
+big-01-first-start: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:42:04 big-02-reader
+big-02-reader: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:42:15 big-03-menu-reader
+big-03-menu-reader: off the side: A.skip "Skip to content"
+big: back button on the menu: closed it
+10:42:19 big-04-tabs
+big-04-tabs: off the side: A.skip "Skip to content"
+10:42:21 big-05-new-tab
+big-05-new-tab: off the side: A.skip "Skip to content"
+big-06-passage-picker: FAILED not showing: .place-input
+10:42:43 big-06-passage-picker-failed
+big-06-passage-picker-failed: off the side: A.skip "Skip to content"
+big-07-passage-keyboard: FAILED not showing: .popover input
+10:43:14 big-07-passage-keyboard-failed
+big-07-passage-keyboard-failed: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:43:31 big-08-reading-settings
+big-08-reading-settings: off the side: A.skip "Skip to content"
+big-09-find-keyboard: FAILED not showing: .popover input
+10:43:55 big-09-find-keyboard-failed
+big-09-find-keyboard-failed: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+big-10-tab-more: FAILED not showing: .popover button "More for this tab"
+10:44:32 big-10-tab-more-failed
+big-10-tab-more-failed: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:44:49 big-11-help
+big-11-help: off the side: A.skip "Skip to content"
+big-12-tools-passage: FAILED not showing: .topbar .phone-study
+10:45:11 big-12-tools-passage-failed
+big-12-tools-passage-failed: off the side: A.skip "Skip to content"
+big-13-tools-word: FAILED not showing: #tool-tab-word
+10:45:42 big-13-tools-word-failed
+big-13-tools-word-failed: off the side: A.skip "Skip to content"
+big-14-tools-compare: FAILED not showing: #tool-tab-compare
+10:46:12 big-14-tools-compare-failed
+big-14-tools-compare-failed: off the side: A.skip "Skip to content"
+big-15-tools-chat: FAILED not showing: #tool-tab-chat
+10:46:43 big-15-tools-chat-failed
+big-15-tools-chat-failed: off the side: A.skip "Skip to content"
+big: back button on the study tools: closed it
+10:46:55 big-16-search
+big-16-search: off the side: A.skip "Skip to content"
+big-17-search-keyboard: FAILED 17-search-keyboard: nothing after 30 s
+10:47:28 big-17-search-keyboard-failed
+big-17-search-keyboard-failed: off the side: A.skip "Skip to content"
+10:47:41 big-18-search-results
+big-18-search-results: off the side: A.skip "Skip to content"
+10:47:44 big-19-library
+big-19-library: off the side: A.skip "Skip to content"
+10:47:46 big-20-documents
+big-20-documents: off the side: A.skip "Skip to content"
+big-21-new: FAILED not showing: .new-btn, .view button.primary "New"
+10:48:07 big-21-new-failed
+big-21-new-failed: off the side: A.skip "Skip to content"
+big: back button on the New sheet: closed it
+10:48:19 big-22-notes
+big-22-notes: off the side: A.skip "Skip to content"
+big-23-note: FAILED 23-note: nothing after 30 s
+10:48:52 big-23-note-failed
+big-23-note-failed: off the side: A.skip "Skip to content"
+big-24-note-keyboard: FAILED not showing: .doc-page .rich-text[contenteditable=true]
+10:49:28 big-24-note-keyboard-failed
+big-24-note-keyboard-failed: off the side: A.skip "Skip to content"
+big-25-note-tools: FAILED not showing: .page-head .phone-study
+10:49:59 big-25-note-tools-failed
+big-25-note-tools-failed: off the side: A.skip "Skip to content"
+big: back button on the study tools over a note: closed it
+10:50:12 big-26-sermons
+big-26-sermons: off the side: A.skip "Skip to content"
+big-27-sermon: FAILED 27-sermon: nothing after 30 s
+10:50:44 big-27-sermon-failed
+big-27-sermon-failed: off the side: A.skip "Skip to content"
+10:50:57 big-28-highlights
+big-28-highlights: off the side: A.skip "Skip to content"
+10:50:59 big-29-lists
+big-29-lists: off the side: A.skip "Skip to content"
+10:51:02 big-30-plans
+big-30-plans: off the side: A.skip "Skip to content"
+10:51:04 big-31-templates
+big-31-templates: off the side: A.skip "Skip to content"
+10:51:06 big-32-reports
+big-32-reports: off the side: A.skip "Skip to content"
+10:51:08 big-33-bin
+big-33-bin: off the side: A.skip "Skip to content"
+10:51:10 big-34-bibles
+big-34-bibles: off the side: A.skip "Skip to content"
+10:51:13 big-35-timeline
+big-35-timeline: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:51:20 big-36-settings
+big-36-settings: off the side: A.skip "Skip to content"
+big-37-menu-settings: FAILED cannot tap .phone-bar button "Menu": covered by div.setting
+10:51:27 big-37-menu-settings-failed
+big-37-menu-settings-failed: off the side: A.skip "Skip to content"
+10:51:39 big-40-set-00-appearance
+big-40-set-00-appearance: off the side: A.skip "Skip to content"
+10:51:40 big-40-set-00-appearance-more
+big-40-set-00-appearance-more: off the side: A.skip "Skip to content"
+10:51:42 big-40-set-01-writing
+big-40-set-01-writing: off the side: A.skip "Skip to content"
+10:51:44 big-40-set-02-sidebar
+big-40-set-02-sidebar: off the side: A.skip "Skip to content"
+10:51:46 big-40-set-03-search
+big-40-set-03-search: off the side: A.skip "Skip to content"
+10:51:49 big-40-set-04-online
+big-40-set-04-online: off the side: A.skip "Skip to content"
+10:51:51 big-40-set-05-freebooks
+big-40-set-05-freebooks: off the side: A.skip "Skip to content"
+10:51:53 big-40-set-06-citations
+big-40-set-06-citations: off the side: A.skip "Skip to content"
+10:51:55 big-40-set-07-data
+big-40-set-07-data: off the side: A.skip "Skip to content"
+10:51:56 big-40-set-07-data-more
+big-40-set-07-data-more: off the side: A.skip "Skip to content"
+10:51:58 big-40-set-08-storage
+big-40-set-08-storage: off the side: A.skip "Skip to content"
+10:52:01 big-40-set-09-sync
+big-40-set-09-sync: off the side: A.skip "Skip to content"
+10:52:03 big-40-set-10-privacy
+big-40-set-10-privacy: off the side: A.skip "Skip to content"
+10:52:04 big-40-set-10-privacy-more
+big-40-set-10-privacy-more: off the side: A.skip "Skip to content"
+10:52:06 big-40-set-11-model
+big-40-set-11-model: off the side: A.skip "Skip to content"
+10:52:08 big-40-set-12-plugins
+big-40-set-12-plugins: off the side: A.skip "Skip to content"
+10:52:09 big-40-set-12-plugins-more
+big-40-set-12-plugins-more: off the side: A.skip "Skip to content"
+10:52:12 big-40-set-13-plugins-browse
+big-40-set-13-plugins-browse: off the side: A.skip "Skip to content"
+10:52:14 big-40-set-14-apps
+big-40-set-14-apps: off the side: A.skip "Skip to content"
+10:52:16 big-40-set-15-updates
+big-40-set-15-updates: off the side: A.skip "Skip to content"
+10:52:18 big-40-set-16-commands
+big-40-set-16-commands: off the side: A.skip "Skip to content"
+10:52:19 big-40-set-16-commands-more
+big-40-set-16-commands-more: off the side: A.skip "Skip to content"
+10:52:22 big-40-set-17-about
+big-40-set-17-about: off the side: A.skip "Skip to content"
+done
