@@ -6,7 +6,7 @@
 #
 # One universal binary (arm64 + x86_64, joined with lipo), in Glossa.app with the icon and
 # Info.plist, ad-hoc signed (codesign -s -; Apple Silicon refuses unsigned code, but this is not an
-# Apple Developer signature: first-open steps are in README.md), then a .dmg holding the app, a link
+# Apple Developer signature: first-open steps are in docs/installing.md), then a .dmg holding the app, a link
 # to /Applications and the licences. Needs Xcode's command line tools (clang, lipo, codesign, hdiutil).
 set -euo pipefail
 

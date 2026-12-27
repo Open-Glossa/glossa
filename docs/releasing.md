@@ -84,7 +84,7 @@ suffix dropped: 0.5.0-alpha is 0.5.0), `codesign --sign -` (ad-hoc; Apple Silico
 `.dmg` made with `hdiutil`. `scripts/check-macos.sh` then mounts the DMG and checks its contents, both
 architectures, the signature, the version and that the app's binary starts. CI runs the same two scripts on every push.
 
-There is **no Apple Developer signature or notarisation** yet, so the first open needs the steps in the README
+There is **no Apple Developer signature or notarisation** yet, so the first open needs the steps in installing.md
 (right-click, Open; or System Settings, Privacy & Security, Open Anyway; `xattr -dr com.apple.quarantine` as the
 last resort). Say so in the release notes. Moving to a Developer ID certificate later means adding
 `codesign --options runtime` with the certificate, then `xcrun notarytool` and `stapler`, in `package-macos.sh`;
