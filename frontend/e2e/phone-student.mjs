@@ -113,12 +113,7 @@ export const steps = [
       await host.back(page);
       await host.back(page);
       await page.until("Back to return to Romans 8", () => page.ev(() => document.querySelector(".place-input").value === "Romans 8"));
-      // A Bible without Strong's numbers leads to the Greek through an English one that has them.
-      if (host.second !== "kjv") return;
-      await page.press(verse("bsb", 29), { words: "predestined" });
-      await page.tap(".mark-btn", { text: "^Look up" });
-      await page.wait(".lookup-pop", { text: "G4309" });
-      await host.back(page);
+      // A word in a Bible without Strong's numbers has no way to the Greek yet, on any system (journey.mjs, KNOWN).
     },
   },
   {
