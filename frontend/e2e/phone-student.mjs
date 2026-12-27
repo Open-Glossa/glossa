@@ -252,7 +252,11 @@ export const steps = [
       const notes = (await page.run("note.list", { limit: 20 })).map((n) => n.title);
       for (const title of ["Golden chain", "Exegesis of Romans 8"]) if (!notes.includes(title)) throw new Error(`the note "${title}" is gone after the restart`);
       if (!(await page.run("document.list", {})).length) throw new Error("the sermon is gone after the restart");
+      // Reader shows whichever tab was open last, here the book: the Bible is one tap away under Tabs.
       await page.tap(".phone-tab", { text: "^Reader$", exact: true });
+      await page.wait(".doc-book .book-text p");
+      await page.tap(".phone-tab", { text: "Tabs" });
+      await page.tap(".phone-row", { text: "BSB" });
       await goTo(page, "Romans 8");
       await page.wait(".doc-bible .hl-yellow", { text: "works" });
       await page.wait(verse(host.second, 1));
