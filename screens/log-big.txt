@@ -1,0 +1,129 @@
+11:26:43 big-01-first-start
+big-01-first-start: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+11:27:14 big-02-reader
+big-02-reader: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+11:27:21 big-03-menu-reader
+big-03-menu-reader: off the side: A.skip "Skip to content"
+big: back button on the menu: closed it
+11:27:24 big-04-tabs
+big-04-tabs: off the side: A.skip "Skip to content"
+11:27:26 big-05-new-tab
+big-05-new-tab: off the side: A.skip "Skip to content"
+11:27:30 big-06-passage-picker
+big-06-passage-picker: off the side: A.skip "Skip to content"
+11:27:32 big-07-passage-keyboard
+big-07-passage-keyboard: off the side: A.skip "Skip to content"
+11:27:36 big-08-reading-settings
+big-08-reading-settings: off the side: A.skip "Skip to content"
+11:27:40 big-09-find-keyboard
+big-09-find-keyboard: off the side: A.skip "Skip to content"
+11:27:44 big-10-tab-more
+big-10-tab-more: off the side: A.skip "Skip to content"
+11:27:47 big-11-help
+big-11-help: off the side: A.skip "Skip to content"
+11:27:51 big-12-tools-passage
+big-12-tools-passage: off the side: A.skip "Skip to content"
+11:27:52 big-13-tools-word
+big-13-tools-word: off the side: A.skip "Skip to content"
+11:27:54 big-14-tools-compare
+big-14-tools-compare: off the side: A.skip "Skip to content"
+big-15-tools-chat: FAILED not showing: #tool-tab-chat
+11:28:15 big-15-tools-chat-failed
+big-15-tools-chat-failed: off the side: A.skip "Skip to content"
+big: back button on the study tools: closed it
+11:28:26 big-16-search
+big-16-search: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+11:28:32 big-17-search-keyboard
+big-17-search-keyboard: off the side: A.skip "Skip to content"
+11:28:35 big-18-search-results
+big-18-search-results: off the side: A.skip "Skip to content"
+11:28:37 big-19-library
+big-19-library: off the side: A.skip "Skip to content"
+11:28:39 big-20-documents
+big-20-documents: off the side: A.skip "Skip to content"
+11:28:41 big-21-new
+big-21-new: off the side: A.skip "Skip to content"
+big: back button on the New sheet: closed it
+11:28:44 big-22-notes
+big-22-notes: off the side: A.skip "Skip to content"
+11:28:47 big-23-note
+big-23-note: off the side: A.skip "Skip to content"
+11:28:49 big-24-note-keyboard
+big-24-note-keyboard: off the side: A.skip "Skip to content"
+11:28:51 big-25-note-tools
+big-25-note-tools: off the side: A.skip "Skip to content"
+big: back button on the study tools over a note: closed it
+11:28:54 big-26-sermons
+big-26-sermons: off the side: A.skip "Skip to content"
+11:28:57 big-27-sermon
+big-27-sermon: off the side: A.skip "Skip to content"
+11:29:00 big-28-highlights
+big-28-highlights: off the side: A.skip "Skip to content"
+11:29:02 big-29-lists
+big-29-lists: off the side: A.skip "Skip to content"
+11:29:04 big-30-plans
+big-30-plans: off the side: A.skip "Skip to content"
+11:29:06 big-31-templates
+big-31-templates: off the side: A.skip "Skip to content"
+11:29:08 big-32-reports
+big-32-reports: off the side: A.skip "Skip to content"
+11:29:10 big-33-bin
+big-33-bin: off the side: A.skip "Skip to content"
+11:29:13 big-34-bibles
+big-34-bibles: off the side: A.skip "Skip to content"
+11:29:15 big-35-timeline
+big-35-timeline: off the side: A.skip "Skip to content"
+11:29:18 big-36-settings
+big-36-settings: off the side: A.skip "Skip to content"
+11:29:20 big-37-menu-settings
+big-37-menu-settings: off the side: A.skip "Skip to content"
+11:29:22 big-40-set-00-appearance
+big-40-set-00-appearance: off the side: A.skip "Skip to content"
+11:29:23 big-40-set-00-appearance-more
+big-40-set-00-appearance-more: off the side: A.skip "Skip to content"
+11:29:25 big-40-set-01-writing
+big-40-set-01-writing: off the side: A.skip "Skip to content"
+11:29:27 big-40-set-02-sidebar
+big-40-set-02-sidebar: off the side: A.skip "Skip to content"
+11:29:30 big-40-set-03-search
+big-40-set-03-search: off the side: A.skip "Skip to content"
+11:29:32 big-40-set-04-online
+big-40-set-04-online: off the side: A.skip "Skip to content"
+11:29:34 big-40-set-05-freebooks
+big-40-set-05-freebooks: off the side: A.skip "Skip to content"
+11:29:36 big-40-set-06-citations
+big-40-set-06-citations: off the side: A.skip "Skip to content"
+11:29:38 big-40-set-07-data
+big-40-set-07-data: off the side: A.skip "Skip to content"
+11:29:39 big-40-set-07-data-more
+big-40-set-07-data-more: off the side: A.skip "Skip to content"
+11:29:41 big-40-set-08-storage
+big-40-set-08-storage: off the side: A.skip "Skip to content"
+11:29:44 big-40-set-09-sync
+big-40-set-09-sync: off the side: A.skip "Skip to content"
+11:29:46 big-40-set-10-privacy
+big-40-set-10-privacy: off the side: A.skip "Skip to content"
+11:29:47 big-40-set-10-privacy-more
+big-40-set-10-privacy-more: off the side: A.skip "Skip to content"
+11:29:49 big-40-set-11-model
+big-40-set-11-model: off the side: A.skip "Skip to content"
+11:29:51 big-40-set-12-plugins
+big-40-set-12-plugins: off the side: A.skip "Skip to content"
+11:29:52 big-40-set-12-plugins-more
+big-40-set-12-plugins-more: off the side: A.skip "Skip to content"
+11:29:54 big-40-set-13-plugins-browse
+big-40-set-13-plugins-browse: off the side: A.skip "Skip to content"
+11:29:56 big-40-set-14-apps
+big-40-set-14-apps: off the side: A.skip "Skip to content"
+11:29:59 big-40-set-15-updates
+big-40-set-15-updates: off the side: A.skip "Skip to content"
+11:30:01 big-40-set-16-commands
+big-40-set-16-commands: off the side: A.skip "Skip to content"
+11:30:02 big-40-set-16-commands-more
+big-40-set-16-commands-more: off the side: A.skip "Skip to content"
+11:30:04 big-40-set-17-about
+big-40-set-17-about: off the side: A.skip "Skip to content"
+done
