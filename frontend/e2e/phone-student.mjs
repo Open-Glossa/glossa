@@ -27,6 +27,14 @@ async function install(page, { kind, search, name }) {
   await page.tap(`${bibles} input[type=search]`);
   await page.ev(() => document.activeElement.select());
   await page.type(search);
+  // The list is drawn again as each search as you type answers, so a tap waits until it has stopped changing.
+  let before = "", same = 0;
+  await page.until("the list to stop changing", async () => {
+    const now = await page.seen(bibles);
+    same = now === before ? same + 1 : 0;
+    before = now;
+    return same >= 10;
+  }, 60000);
   await page.tap(`${bibles} button`, { text: `^Install ${name.replace(/[()]/g, "\\$&")}$`, exact: true });
   await page.tap(`${bibles} [role=dialog] button`, { text: "^Install$", exact: true });
   const done = `Installed ${name}`;
