@@ -157,6 +157,8 @@ jobs:
         run: |
           mv build/bin/Glossa-android-trial.apk "$RUNNER_TEMP/phone.apk"
           ANDROID_TARGETS=android/amd64 bash ./scripts/build-android.sh
+        env:
+          GLOSSA_ANDROID_KEY: ${{ secrets.GLOSSA_ANDROID_KEY }} # the same key as the old version below, or it cannot update it
       - name: Build the version handed out before, to check updating over it
         run: |
           git fetch --depth 1 origin f95a8191e356ef3f1beffba979fd1be752d5f628
