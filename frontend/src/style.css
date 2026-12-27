@@ -223,8 +223,6 @@ kbd { font-family: inherit; font-size: var(--text-s); border: 1px solid var(--li
 .tool-panels { flex: 1; overflow: auto; padding: var(--space-2) var(--space-3) var(--space-6); }
 .tool-panel:focus { outline: none; }
 .rightbar .notes-panel { background: none; border: 0; padding: 0; }
-.chat-off ul { padding-left: var(--space-4); }
-.chat-off li { margin: var(--space-1) 0; }
 /* The AI chat (views/chat.ts): questions, streamed replies, tool lines, draft cards, the privacy panel. */
 .chat-on { display: flex; flex-direction: column; gap: var(--space-2); }
 .chat-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
@@ -2399,3 +2397,35 @@ button.link.danger-link { color: var(--bad); }
 .storage-row:last-child { border-bottom: 0; }
 .storage-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
 .storage-row small { display: block; }
+
+/* First run (onboarding.ts): pick a Bible, one tip, and the Getting started list in the Menu. */
+.first-run { position: fixed; inset: 0; z-index: 40; overflow: auto; display: flex; background: var(--bg); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.first-column { margin: auto; width: min(420px, 100%); padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); text-align: center; }
+.first-column h1 { margin: 0 0 var(--space-3); }
+.first-column fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.first-choice { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 var(--space-4); border-radius: var(--radius-l); background: var(--panel); text-align: left; cursor: pointer; }
+.first-choice input { position: absolute; opacity: 0; }
+.first-choice:has(:checked) { background: var(--fill-soft); color: var(--fill-soft-fg); font-weight: 600; }
+.first-choice:has(:checked)::after { content: "✓"; content: "✓" / ""; }
+.first-choice:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.first-column .primary { min-height: 48px; border-radius: var(--radius-full); }
+.first-column p { margin: 0; }
+.first-status:empty { display: none; }
+.start-tip { position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: var(--space-6); width: min(420px, calc(100% - 32px)); box-sizing: border-box; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-l); background: var(--fg); color: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+.start-tip[hidden] { display: none; }
+.start-tip span { flex: 1; }
+.start-tip button { border: 0; background: none; color: inherit; font-weight: 700; min-height: 44px; }
+@media (max-width: 700px) { .start-tip { bottom: calc(76px + env(safe-area-inset-bottom)); } }
+.start-list { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); padding: var(--space-2); border-radius: var(--radius-l); background: var(--panel); text-align: left; }
+.start-head { display: flex; align-items: baseline; gap: var(--space-2); padding: 0 var(--space-1); }
+.start-head strong { flex: 1; }
+.start-list button.start-step { display: flex; justify-content: flex-start; align-items: center; min-height: 40px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-m); background: var(--bg); color: var(--fg); text-align: left; font-weight: 400; }
+.start-list button.start-step.done { background: var(--fill-soft); color: var(--fill-soft-fg); }
+.start-step.done span { text-decoration: line-through; }
+.start-head button { font-size: var(--text-s); }
+.start-list button.start-step.done::after { content: "✓"; content: "✓" / ""; margin-left: auto; }
+.hl-exchange.quiet { text-align: center; }
+.hl-exchange.quiet .row { justify-content: center; }
+.hl-exchange.quiet .hint, .hl-exchange.quiet .row button:first-child { display: none; }
+.lists-layout:has(> .lists-index[hidden]) > .list-detail { grid-column: 1 / -1; }
+.first-column button.link { align-self: center; min-height: 44px; color: var(--muted); font-weight: 600; text-decoration: none; }

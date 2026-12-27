@@ -11,7 +11,9 @@ it in its own private storage, which is not backed up. Sharing to another app ha
 
 Off until you turn them on: the "Turn on Bible catalogues" button in Bibles → Get Bibles, or
 `bible.sources {"enable": true}`. `bible.sources {"enable": false}` turns them off again; the cached
-lists stay on disk and can still be browsed offline.
+lists stay on disk and can still be browsed offline. On a first start with no Bible, pressing Download on
+"Pick a Bible" also turns them on, as the screen says, then refreshes the Free Use Bible API list only and
+installs the chosen translation from it.
 
 Every request is an HTTPS `GET` (or `HEAD` for a size) with the header `User-Agent: Glossa` and no
 cookies, account, identifier, search terms or information about your library. The servers see your IP

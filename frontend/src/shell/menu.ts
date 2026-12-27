@@ -4,6 +4,7 @@
 
 import { button, h } from "../dom";
 import { icon } from "../icons";
+import { startList } from "../onboarding";
 import { openPopover } from "../popover";
 import { prefs, setPrefs } from "../state";
 import { DockSide, sideLabel } from "./dockwords";
@@ -39,6 +40,8 @@ const sep = () => h("div", { class: "menu-sep", role: "separator" });
 export function openMenu(anchor: HTMLElement, hooks: MenuHooks): void {
   const rail = prefs.rail;
   const items: Node[] = [];
+  const first = startList();
+  if (first) items.push(first);
 
   items.push(caption("Window"));
   if (hooks.dock) {

@@ -22,6 +22,7 @@ import { phoneBar } from "./shell/phonebar";
 import { DockSide, FULL_SCREEN_WHILE_DOCKED, dockFailText, otherSide } from "./shell/dockwords";
 import { DockStrip, dockStrip } from "./shell/dockstrip";
 import { openMenu } from "./shell/menu";
+import { onboardingView, startOnboarding } from "./onboarding";
 import { rightRail } from "./shell/rightrail";
 import { PLACES, PlaceId, ReaderMode, isView, modeOfRoute, placeForKey, placeOf, readingRoute, viewKey, viewLabel } from "./shellwords";
 import { applyTheme, loadPref, onPrefs, prefs, savePref, setNavigator, setPrefs, state } from "./state";
@@ -173,6 +174,7 @@ function show(target: string, focus = false) {
   }
   theRail.setContext(place.id, prefs.reading.mode);
   thePhoneBar.setContext(place.id);
+  onboardingView(id);
   document.title = `${viewLabel(id)} · Glossa`;
   main.scrollTop = 0;
   void v.show(again);
@@ -244,6 +246,7 @@ function bootMain(app: HTMLElement) {
   document.addEventListener("glossa:study-tools", () => side.toggle());
   shell.append(theRail.edge, theRail.reveal, theRail.el, main, side.el, rightRail(() => side.toggle()), thePhoneBar.el);
   app.replaceChildren(shell);
+  startOnboarding(shell);
   setNavigator((id) => show(id));
   receiveShared((v) => show(v, true));
   onPrefs(() => theRail.setContext(placeOf(current).id, prefs.reading.mode));

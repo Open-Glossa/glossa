@@ -5,11 +5,12 @@
 import { Change, Message, Note, RunError, run } from "./api";
 import { button, clear, h } from "./dom";
 import { binned } from "./deletenotice";
+import { emptyState } from "./work";
 import { formatTime, pictureChange, summarise } from "./helpers";
 import { appOfChange } from "./localapiwords";
 import { icon } from "./icons";
 import { NotePage, notePage } from "./notepage";
-import { Focus, Group, captionFor, dedupe, emptyLine, movePin, newestFirst, pinsOf, relatedGroups, togglePin, withoutPinned, focusKey } from "./sidebarwords";
+import { Focus, Group, captionFor, dedupe, emptyTitle, movePin, newestFirst, pinsOf, relatedGroups, togglePin, withoutPinned, focusKey } from "./sidebarwords";
 import { loadPref, savePref } from "./state";
 import { firstLine } from "./workwords";
 
@@ -77,7 +78,8 @@ export function notesPanel(opts: NotesOptions) {
     const [pinned, groups] = await Promise.all([loadPinned(), q ? searchGroups(q) : relatedFor(focus)]);
     if (n !== seq || page) return;
     caption.textContent = q ? "Notes found" : captionFor(focus);
-    drawList(pinned, q ? groups : withoutPinned(groups, new Set(pins)), q ? "No note has those words." : emptyLine(focus));
+    drawList(pinned, q ? groups : withoutPinned(groups, new Set(pins)), q ? h("p", { class: "side-empty" }, "No note has those words.")
+      : h("div", { class: "side-empty" }, emptyState("notes", emptyTitle(focus), "Write what you notice.", button("New note", () => open(), { class: "primary" }))));
   }
 
   // focusChanged says whether the focused pane now shows something other than what the list was drawn for.
@@ -122,7 +124,7 @@ export function notesPanel(opts: NotesOptions) {
     return [{ why: "", notes: found ?? [] }];
   }
 
-  function drawList(pinned: Note[], groups: Group[], empty: string) {
+  function drawList(pinned: Note[], groups: Group[], empty: HTMLElement) {
     const out: Node[] = [];
     if (pinned.length) {
       out.push(h("section", { class: "side-group pinned", "aria-label": "Pinned notes" },
@@ -136,7 +138,8 @@ export function notesPanel(opts: NotesOptions) {
         g.why ? h("h4", { class: "side-group-title" }, g.why) : pinned.length ? h("h4", { class: "side-group-title" }, "Related") : null,
         h("ul", { class: "side-notes" }, g.notes.map((n) => card(n, false)))));
     }
-    if (!any) out.push(h("p", { class: "side-empty" }, empty));
+    if (!any) out.push(empty);
+    newBtn.hidden = !out.length || (!any && !pinned.length && !search.value.trim()); // the empty panel has its own button
     clear(list, out);
   }
 

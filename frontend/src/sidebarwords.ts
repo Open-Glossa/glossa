@@ -78,13 +78,13 @@ export function captionFor(f: Focus | null): string {
   }
 }
 
-// emptyLine is the one line shown when nothing is related.
-export function emptyLine(f: Focus | null): string {
-  if (!f) return "Nothing open here has related notes. Search for one below.";
-  switch (f.kind) {
-    case "passage": return "No notes on these verses yet. Search for a note below.";
-    case "book": return "No notes in or about this book yet. Search for a note below.";
-    case "doc": return "No notes are linked to this page or share its tags. Search for a note below.";
+// emptyTitle heads the panel when nothing is related.
+export function emptyTitle(f: Focus | null): string {
+  switch (f?.kind) {
+    case "passage": return `No notes on ${f.ref}`;
+    case "book": return "No notes on this book";
+    case "doc": return "No related notes";
+    default: return "No notes here";
   }
 }
 
