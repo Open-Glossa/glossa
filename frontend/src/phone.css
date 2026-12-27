@@ -201,8 +201,11 @@
   .rightbar-head { align-items: center; gap: var(--space-1); padding: var(--space-3) var(--space-2) var(--space-2) var(--space-4); border: 0; }
   .tool-tabs { gap: var(--space-2); }
   .tool-tabs [role="tab"], .tool-more { min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-full); font-size: var(--text-m); }
-  .tool-tabs [role="tab"] { background: var(--panel); }
-  .tool-tabs [role="tab"][aria-selected="true"] { background: var(--fill); color: var(--fill-fg); }
+  .tool-tabs [role="tab"] { background: none; }
+  .tool-tabs [role="tab"][aria-selected="true"] { background: var(--fill-soft); color: var(--fill-soft-fg); }
+  .rightbar-top { padding: var(--space-3) var(--space-2) 0 var(--phone-side); }
+  .passage-item, .passage-head .passage-all { min-height: 44px; }
+  .passage-add { min-height: 48px; padding: 0 var(--space-5); border-radius: var(--radius-full); }
   .tool-more-menu { border: 0; border-radius: var(--radius-l); padding: var(--space-2); background: var(--pop-bg); box-shadow: var(--pop-shadow); }
   .tool-more-menu button { min-height: 48px; padding: 0 var(--space-4); font-size: var(--text-l); }
   .tool-panels { padding: var(--space-2) var(--phone-side) var(--space-8); }

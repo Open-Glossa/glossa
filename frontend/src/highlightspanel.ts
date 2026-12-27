@@ -262,7 +262,24 @@ export function highlightsPanel(o: HighlightsOptions) {
     if (e.key === "Escape" && query.value) { e.preventDefault(); query.value = ""; void refresh(); }
   });
   drawChips();
-  return { el, refresh, focus: () => query.focus() };
+  // peek is what the Passage tab shows of the highlights and book notes here: the heading, how many, and the first.
+  async function peek(): Promise<{ place: string; total: number; first: { where: string; text: string } | null }> {
+    const scope = o.scope?.() ?? null;
+    if (!scope) return { place: "", total: 0, first: null };
+    const params: Record<string, unknown> = { module: await module() };
+    if (scope.kind === "bible") params.book = scope.book;
+    else params.item_id = scope.itemId;
+    const [got, ns] = await Promise.all([
+      run<HighlightRow[]>("highlight.list", params).catch(() => [] as HighlightRow[]),
+      scope.kind === "item" ? run<BookNoteRow[]>("note.list", { item_id: scope.itemId, limit: 200 }).catch(() => [] as BookNoteRow[]) : Promise.resolve([] as BookNoteRow[]),
+    ]);
+    const r = got[0];
+    const first = r ? { where: where(r), text: (r.text ?? "").trim() || (r.style === "ink" ? "Ink" : "") }
+      : ns[0] ? { where: "Note", text: ns[0].title || ns[0].body || "Untitled" } : null;
+    return { place: scope.kind === "bible" ? scope.book : scope.title, total: got.length + ns.length, first };
+  }
+
+  return { el, refresh, peek, focus: () => query.focus() };
 }
 
 // highlightsView is Documents → Highlights.

@@ -295,12 +295,10 @@ function writingPage(): PageView {
 }
 
 const TOOL_HINTS: Record<ToolId, string> = {
-  chat: "Ask questions about what you are reading.",
-  related: "Cross-references, commentaries and your notes for the passage.",
-  notes: "Your notes on the passage.",
-  highlights: "What you have highlighted in the book you are reading.",
+  passage: "Your notes, highlights, commentaries and cross-references for what you are reading.",
   word: "The original word behind a word you look up.",
   compare: "The passage in several Bibles, verse by verse.",
+  chat: "Ask questions about what you are reading.",
 };
 
 function sidebarPage(): PageView {

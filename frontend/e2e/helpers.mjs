@@ -143,3 +143,11 @@ export function helpers(app, shotName) {
   };
   return t;
 }
+
+// studyList opens one of the Passage tab's lists in full: "notes", "highlights", "commentaries" or "crossrefs".
+export async function studyList(page, part) {
+  await page.locator("#rightbar").getByRole("tab", { name: "Passage", exact: true }).click();
+  const back = page.locator("#rightbar .passage-back:visible");
+  if (await back.count()) await back.click();
+  await page.locator(`#rightbar [data-part="${part}"] .passage-all`).click();
+}
