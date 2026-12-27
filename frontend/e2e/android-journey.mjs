@@ -113,6 +113,29 @@ const host = {
     tapNode(done);
     view = null;
   },
+  async back(page) {
+    // With the keyboard up, Android's first Back only puts it away.
+    if (/mInputShown=true/.test(adb("shell", "dumpsys", "input_method"))) adb("shell", "input", "keyevent", "4");
+    adb("shell", "input", "keyevent", "4");
+    await sleep(700);
+  },
+  async rotate(side) {
+    adb("shell", "settings", "put", "system", "accelerometer_rotation", "0");
+    adb("shell", "settings", "put", "system", "user_rotation", side ? "1" : "0");
+    await sleep(2500);
+    view = null;
+  },
+  async paste() {
+    adb("shell", "input", "keyevent", "279");
+    await sleep(700);
+  },
+  // Android asks where to save the file.
+  async save() {
+    const save = await find(/text="(SAVE|Save)"/);
+    if (!save) throw new Error("Android did not ask where to save the file");
+    tapNode(save);
+    view = null;
+  },
   async reopen() {
     adb("shell", "am", "force-stop", APP);
     return open();
@@ -126,7 +149,7 @@ try {
   writeFileSync(join(OUT, BOOKS[1]), pdf(["Lecture one: assurance in Romans 8.", "Lecture two: the love of God in Christ."]));
   for (const f of BOOKS) adb("push", join(OUT, f), `/sdcard/Download/${f}`);
   page = await open();
-  await within(12 * 60000, "the whole journey", student(host, page));
+  await within(20 * 60000, "the whole journey", student(host, page));
   console.log("::notice::The Android journey passed.");
   process.exit(0);
 } catch (e) {
