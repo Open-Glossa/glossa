@@ -36,7 +36,7 @@ user turns it on, and each documented there. A change that adds a network call u
 
 ## Making a change
 
-1. Build and test: see the README. `go vet ./...` and `go test ./...` must pass; the interface has
+1. Build and test: see docs/building.md. `go vet ./...` and `go test ./...` must pass; the interface has
    `npm test` in `frontend/`.
 2. Every feature is a registered command (`internal/command`); the app, the CLI and the MCP server all use
    the same commands. Do not make a feature reachable only from the interface.

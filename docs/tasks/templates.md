@@ -1,4 +1,4 @@
-# Note and sermon templates (brief, not started)
+# Note and sermon templates (first step built in PR 4; the plugin store step is not started)
 
 ## What the user asked for (24 December 2026)
 
@@ -25,9 +25,6 @@ Done means:
 - A new document made from a template is independent: editing one never changes the other.
 - Tried by typing in the real app.
 
-No note or sermon templates were on `main` on 24 December, but the "Glossa: sermons and notes" thread had
-started them on a branch that is not on GitHub. Finish that work rather than starting again. The `plan.templates` command is for
-reading plans, and the Logos importer skips Logos sermon templates.
 
 ## Later: community-added templates and reading plans in the plugin store
 

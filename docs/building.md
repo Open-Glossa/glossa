@@ -1,0 +1,30 @@
+# Building and the command line
+
+## Building
+
+Needs Go (see `go.mod`). On Linux, also `libgtk-3-dev` and `libwebkit2gtk-4.1-dev`; `scripts/package-linux.sh` builds the `.deb` and `.tar.gz`. On macOS, `scripts/package-macos.sh`
+builds the universal app and disk image (to build just the binary, set
+`CGO_LDFLAGS="-framework UniformTypeIdentifiers"`).
+
+```sh
+go test ./...
+go build ./cmd/glossa                                       # CLI
+npm ci --prefix frontend && npm run build --prefix frontend # the interface, which the desktop app embeds
+go build -tags desktop,production -o glossa-desktop ./app   # desktop app (add ,webkit2_41 on Linux)
+```
+
+Release builds (setup, Store package, macOS disk image and Linux packages) are made by `scripts/package-nsis.ps1`, `scripts/package-msix.ps1`, `scripts/package-macos.sh` and `scripts/package-linux.sh`; [releasing.md](releasing.md) has the whole process. `go run ./cmd/glossa version` prints the version a build was stamped with.
+
+## Using the CLI
+
+Everything Glossa does is a command. The CLI, the desktop app and the JSON channel all run the same ones.
+
+```sh
+glossa commands                                    # list commands with their parameters
+glossa run verse.parse '{"ref":"Rom 8:28-30"}'
+glossa run note.create '{"body":"All things work together","ref":"Rom 8:28"}'
+glossa run history.list '{"object_type":"notes","object_id":"<id>"}'
+glossa serve                                       # one JSON request per line on stdin
+```
+
+The library lives in your user config folder (`Glossa/library.db`); set `GLOSSA_LIBRARY` or `-library` to use another.
