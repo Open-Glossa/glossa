@@ -1,10 +1,11 @@
 // Interface state shared between views: the passage being read and which Bibles are shown.
 // Only view preferences live here; everything else comes from commands.
 
+import { syncPageColour } from "./pagecolour";
 import type { Ref } from "./api";
 import {
-  AppTheme, RailPrefs, ReadingPrefs, SidebarPrefs, normalizeRail, normalizeReading, normalizeSidebar,
-  normalizeTheme,
+  AppTheme, type DarkColours, RailPrefs, ReadingPrefs, SidebarPrefs, normalizeRail, normalizeReading, normalizeSidebar,
+  normalizeTheme, normalizeDark,
 } from "./shellwords";
 
 type Listener = () => void;
@@ -66,11 +67,13 @@ export interface Prefs {
   sidebar: SidebarPrefs;
   reading: ReadingPrefs;
   theme: AppTheme;
+  dark: DarkColours;
 }
 
 const PREF_KEYS: Record<keyof Prefs, string> = {
   rail: "glossa.rail", sidebar: "glossa.sidebar", reading: "glossa.reading",
   theme: "glossa.theme",
+  dark: "glossa.dark",
 };
 
 export const prefs: Prefs = {
@@ -78,6 +81,7 @@ export const prefs: Prefs = {
   sidebar: normalizeSidebar(load(PREF_KEYS.sidebar, null)),
   reading: normalizeReading(load(PREF_KEYS.reading, null)),
   theme: normalizeTheme(load(PREF_KEYS.theme, "system")),
+  dark: normalizeDark(load(PREF_KEYS.dark, "navy")),
 };
 
 // applyTheme sets the app's colours on the page: style.css follows data-theme, or the system's
@@ -86,6 +90,8 @@ export function applyTheme(): void {
   const root = document.documentElement;
   if (prefs.theme === "system") delete root.dataset.theme;
   else root.dataset.theme = prefs.theme;
+  root.dataset.dark = prefs.dark;
+  syncPageColour();
 }
 
 const prefListeners = new Set<Listener>();

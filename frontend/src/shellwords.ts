@@ -252,6 +252,14 @@ export function normalizeTheme(v: unknown): AppTheme {
   return v === "light" || v === "dark" ? v : "system";
 }
 
+// Which colours dark uses: Night navy (the default) or Ink and navy.
+export type DarkColours = "navy" | "ink";
+export const DARK_COLOURS: [DarkColours, string][] = [["navy", "Night navy"], ["ink", "Ink and navy"]];
+
+export function normalizeDark(v: unknown): DarkColours {
+  return v === "ink" ? "ink" : "navy";
+}
+
 // Recent searches ----------------------------------------------------------------------------------
 
 export const MAX_RECENT = 8;

@@ -4,6 +4,7 @@
 
 import { run } from "./api";
 import { h } from "./dom";
+import { syncPageColour } from "./pagecolour";
 
 export interface ThemeInfo { id: string; name: string; css: string }
 
@@ -25,6 +26,7 @@ function apply(): void {
     document.head.append(el);
   }
   el.textContent = themes.find((t) => t.id === chosen())?.css ?? "";
+  syncPageColour();
 }
 
 // applyInstalledThemes asks which themes are installed and on, and applies the chosen one. A theme that was

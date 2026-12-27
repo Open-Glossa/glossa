@@ -2,6 +2,7 @@ package io.github.perlsowisdom.glossa
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -19,6 +20,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONArray
@@ -39,6 +41,7 @@ class MainActivity : ComponentActivity() {
 
     // The page's call that waits for the file chooser, and the file that waits for a place to be saved.
     private var picking = 0
+    private lateinit var frame: FrameLayout
     private var saving: File? = null
     private val pickOne = registerForActivityResult(ActivityResultContracts.OpenDocument()) { picked(listOfNotNull(it)) }
     private val pickMany = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked(it) }
@@ -85,7 +88,7 @@ class MainActivity : ComponentActivity() {
             }
             addJavascriptInterface(Bridge(), "GlossaAndroid")
         }
-        val frame = FrameLayout(this)
+        frame = FrameLayout(this)
         frame.setBackgroundColor(getColor(R.color.page))
         frame.addView(web)
         // Keep the page clear of the status bar, the gesture bar, cut-outs and the keyboard.
@@ -204,6 +207,17 @@ class MainActivity : ComponentActivity() {
                 if (ok && ready.compareAndSet(false, true)) Log.i("Glossa", "core ready")
                 if (!ok) Log.w("Glossa", "command $id failed")
                 script("window.glossaMobile.done($n,$ok,${quote(text)})")
+            }
+        }
+
+        // Colours the strips around the page to match it, with status icons that show on that colour.
+        @JavascriptInterface
+        fun pageColour(r: Int, g: Int, b: Int) = runOnUiThread {
+            frame.setBackgroundColor(Color.rgb(r, g, b))
+            val light = r * 299 + g * 587 + b * 114 > 128_000
+            WindowCompat.getInsetsController(window, frame).apply {
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
             }
         }
 

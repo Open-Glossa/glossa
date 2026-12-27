@@ -11,6 +11,7 @@ import { biblesChanged } from "./bibles";
 import { refreshConnections } from "./connectionentries";
 import { SyncRunInfo, announceRuns } from "./syncaction";
 import { applyInstalledThemes } from "./themes";
+import { syncPageColour } from "./pagecolour";
 import { button, h } from "./dom";
 import { closePopover } from "./popover";
 import { flash } from "./listpicker";
@@ -436,4 +437,5 @@ function bootMain(app: HTMLElement) {
 applyTheme();
 keepNativeMenuForWriting();
 onPrefs(applyTheme);
-window.addEventListener("load", () => boot());
+window.addEventListener("load", () => { syncPageColour(); boot(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncPageColour);

@@ -12,7 +12,7 @@ import { badge, button, clear, field, h } from "../dom";
 import { icon, nibMark } from "../icons";
 import { openLogFolder, reportProblem } from "../problems";
 import { railControls } from "../shell/rail";
-import { APP_THEMES, ToolId, moveTool, showTool, toolLabel } from "../shellwords";
+import { APP_THEMES, DARK_COLOURS, DarkColours, ToolId, moveTool, showTool, toolLabel } from "../shellwords";
 import { loadPref, prefs, savePref, setPrefs } from "../state";
 import { FOLD_KEY, NAV_GROUPS, NavGroup, groupOf, isOpen, normalizeFold, opened, toggled } from "../settingsnav";
 import { commandsView } from "./commands";
@@ -237,28 +237,34 @@ function pageEl(title: string, intro: string | null, ...children: (Node | null)[
 
 // General -----------------------------------------------------------------------------------------
 
+const DARK_NOTES: Record<DarkColours, string> = {
+  navy: "Glossa's own. Dark is the logo's navy and gold.",
+  ink: "Glossa's own. Dark is a near-black page with gold.",
+};
+
 function appearancePage(): PageView {
   const rail = h("div", {});
   const reading = h("div", {});
-  const looks = h("div", { class: "theme-choices", role: "radiogroup", "aria-label": "Look" });
+  const looks = h("div", { class: "theme-choices", role: "radiogroup", "aria-label": "Theme" });
   async function drawLooks() {
     const list = await applyInstalledThemes();
-    const now = chosenThemeId();
-    const row = (id: string, name: string, note: string) => {
-      const r = h("input", { type: "radio", name: "look", value: id, checked: id === now, "data-theme-id": id || "default" }) as HTMLInputElement;
-      r.addEventListener("change", () => { chooseTheme(id); });
+    const now = chosenThemeId() || prefs.dark;
+    const row = (id: string, name: string, note: string, choose: () => void) => {
+      const r = h("input", { type: "radio", name: "look", value: id, checked: id === now, "data-theme-id": id }) as HTMLInputElement;
+      r.addEventListener("change", choose);
       return h("label", { class: "theme-choice" }, r, h("span", {}, ` ${name}`), h("span", { class: "hint" }, ` ${note}`));
     };
-    clear(looks, row("", "Glossa default", "The colours Glossa comes with."), ...list.map((t) => row(t.id, t.name, "From a theme you installed.")));
-    if (!list.length) looks.append(h("p", { class: "hint" }, "Themes you install in Settings → Plugins appear here."));
+    // Glossa's own two differ only in their dark colours; an installed theme goes on top of them.
+    clear(looks,
+      ...DARK_COLOURS.map(([id, name]) => row(id, name, DARK_NOTES[id], () => { chooseTheme(""); setPrefs({ dark: id }); })),
+      ...list.map((t) => row(t.id, t.name, "From a theme you installed.", () => { setPrefs({ dark: "navy" }); chooseTheme(t.id); })),
+      h("p", { class: "hint" }, "Add more themes in ", h("a", { href: "#settings/plugins" }, "Plugins"), ". They appear here."));
   }
-  const theme = segmented({ label: "Theme", value: prefs.theme, options: APP_THEMES, onChange: (v) => setPrefs({ theme: v }) });
+  const theme = segmented({ label: "Light or dark", value: prefs.theme, options: APP_THEMES, onChange: (v) => setPrefs({ theme: v }) });
   const el = pageEl("Appearance", null,
     h("h3", {}, "Theme"),
-    h("div", { class: "settings-card" },
-      settingRow("Colours", "Light, dark, or the same as your computer. Kept on this device.", theme)),
-    h("h3", {}, "Look"),
-    h("div", { class: "settings-card", "data-appearance": "themes" }, looks),
+    h("div", { class: "settings-card", "data-appearance": "themes" },
+      settingRow("Light or dark", "Or the same as your computer. Kept on this device.", theme), looks),
     h("h3", { class: "wide-only" }, "Rail"),
     h("div", { class: "settings-card wide-only" }, rail),
     h("h3", {}, "Reading"),
