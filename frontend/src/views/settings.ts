@@ -12,7 +12,7 @@ import { badge, button, clear, field, h } from "../dom";
 import { icon, nibMark } from "../icons";
 import { openLogFolder, reportProblem } from "../problems";
 import { railControls } from "../shell/rail";
-import { APP_THEMES, DARK_COLOURS, DarkColours, ToolId, moveTool, showTool, toolLabel } from "../shellwords";
+import { APP_THEMES, DARK_COLOURS, ToolId, moveTool, showTool, toolLabel } from "../shellwords";
 import { loadPref, prefs, savePref, setPrefs } from "../state";
 import { FOLD_KEY, NAV_GROUPS, NavGroup, groupOf, isOpen, normalizeFold, opened, toggled } from "../settingsnav";
 import { commandsView } from "./commands";
@@ -237,11 +237,6 @@ function pageEl(title: string, intro: string | null, ...children: (Node | null)[
 
 // General -----------------------------------------------------------------------------------------
 
-const DARK_NOTES: Record<DarkColours, string> = {
-  navy: "Glossa's own. Dark is the logo's navy and gold.",
-  ink: "Glossa's own. Dark is a near-black page with gold.",
-};
-
 function appearancePage(): PageView {
   const rail = h("div", {});
   const reading = h("div", {});
@@ -249,26 +244,25 @@ function appearancePage(): PageView {
   async function drawLooks() {
     const list = await applyInstalledThemes();
     const now = chosenThemeId() || prefs.dark;
-    const row = (id: string, name: string, note: string, choose: () => void) => {
+    const row = (id: string, name: string, choose: () => void) => {
       const r = h("input", { type: "radio", name: "look", value: id, checked: id === now, "data-theme-id": id }) as HTMLInputElement;
       r.addEventListener("change", choose);
-      return h("label", { class: "theme-choice" }, r, h("span", {}, ` ${name}`), h("span", { class: "hint" }, ` ${note}`));
+      return h("label", { class: "theme-choice" }, r, h("span", {}, ` ${name}`));
     };
     // Glossa's own two differ only in their dark colours; an installed theme goes on top of them.
     clear(looks,
-      ...DARK_COLOURS.map(([id, name]) => row(id, name, DARK_NOTES[id], () => { chooseTheme(""); setPrefs({ dark: id }); })),
-      ...list.map((t) => row(t.id, t.name, "From a theme you installed.", () => { setPrefs({ dark: "navy" }); chooseTheme(t.id); })),
-      h("p", { class: "hint" }, "Add more themes in ", h("a", { href: "#settings/plugins" }, "Plugins"), ". They appear here."));
+      ...DARK_COLOURS.map(([id, name]) => row(id, name, () => { chooseTheme(""); setPrefs({ dark: id }); })),
+      ...list.map((t) => row(t.id, t.name, () => { setPrefs({ dark: "navy" }); chooseTheme(t.id); })),
+      h("a", { class: "theme-more", href: "#settings/plugins" }, "Add more themes", icon("next")));
   }
   const theme = segmented({ label: "Light or dark", value: prefs.theme, options: APP_THEMES, onChange: (v) => setPrefs({ theme: v }) });
   const el = pageEl("Appearance", null,
     h("h3", {}, "Theme"),
     h("div", { class: "settings-card", "data-appearance": "themes" },
-      settingRow("Light or dark", "Or the same as your computer. Kept on this device.", theme), looks),
+      settingRow("Light or dark", undefined, theme), looks),
     h("h3", { class: "wide-only" }, "Rail"),
     h("div", { class: "settings-card wide-only" }, rail),
     h("h3", {}, "Reading"),
-    h("p", { class: "hint" }, "How Bible text looks in Read mode. The Aa button in the Reader changes the same settings."),
     h("div", { class: "settings-card" }, reading));
   return {
     el,
@@ -311,7 +305,7 @@ function sidebarPage(): PageView {
     toggle.textContent = prefs.sidebar.open ? "Hide study tools now" : "Show study tools now";
     const tools = prefs.sidebar.tools;
     clear(list, tools.map((t, i) => {
-      const box = tick({ label: toolLabel(t.id), hint: TOOL_HINTS[t.id], checked: t.shown, attrs: { "data-tool": t.id },
+      const box = tick({ label: toolLabel(t.id), hint: onPhone() ? undefined : TOOL_HINTS[t.id], checked: t.shown, attrs: { "data-tool": t.id },
         onChange: (on) => {
           setPrefs({ sidebar: { ...prefs.sidebar, tools: showTool(prefs.sidebar.tools, t.id, on) } });
           render({ id: t.id, which: "box" });
@@ -931,7 +925,7 @@ function aboutPage(): PageView {
       settingRow("Licence", undefined, text("AGPL-3.0-only, with a plugin exception")));
     clear(problems,
       toggleSwitch({
-        label: "Keep a problem log on this computer", checked: !!log?.enabled,
+        label: inPhoneApp() ? "Keep a problem log on this phone" : "Keep a problem log on this computer", checked: !!log?.enabled,
         hint: "Nothing is sent by itself. Turning it off stops the log and deletes it.",
         onChange: async (on) => {
           await msg.attempt(() => run("problems.settings", { enabled: on }));
@@ -940,7 +934,7 @@ function aboutPage(): PageView {
       }),
       settingRow("Report a problem", "A report opens in your browser as a public GitHub issue, and you press Submit yourself.",
         h("div", { class: "row wrap" },
-          button("Open the log folder", () => void openLogFolder(msg)),
+          inPhoneApp() ? null : button("Open the log folder", () => void openLogFolder(msg)),
           button("Report a problem…", () => void reportProblem()))));
   }
   const el = pageEl("About Glossa", "A free, open-source Bible study app that works offline.", info, h("h3", {}, "Problems"), problems, msg.el);

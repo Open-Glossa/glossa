@@ -96,9 +96,9 @@ export function bookMenu(c: BookCtx) {
     },
     search(anchor: HTMLElement) {
       const q = h("input", { type: "search", "aria-label": "Search in this book", placeholder: "Words to find", autocomplete: "off" });
-      const form = h("form", { class: "pop-body", role: "search" }, h("h2", { class: "pop-title" }, "Search in this"), q);
+      const form = h("form", { class: "pop-body", role: "search" }, h("h2", { class: "pop-title" }, "Search in this book"), q);
       form.addEventListener("submit", (e) => { e.preventDefault(); void menu.find(q.value.trim(), anchor); });
-      togglePopover(anchor, () => form, { label: "Search in this", side: "below" });
+      togglePopover(anchor, () => form, { label: "Search in this book", side: "below" });
     },
     async find(q: string, anchor: HTMLElement) {
       if (!c.book || !q) return;

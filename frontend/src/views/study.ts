@@ -2,6 +2,7 @@
 // cross-references say about the passage; and Word, a clicked word's lexicon entries and where else
 // it occurs. Each says plainly when it has nothing to show.
 
+import { onPhone } from "../phone";
 import { run } from "../api";
 import { button, clear, h } from "../dom";
 import { emptyState } from "../work";
@@ -107,7 +108,7 @@ export function wordPanel(go: (ref: string) => void) {
     h("a", { href: "#", class: "ref", onclick: (e: Event) => { e.preventDefault(); go(ref); } }, label);
   const handlers = { onRef: (osis: string) => go(osis) };
   const empty = () => clear(wordBox, h("p", { class: "empty" }, "No word chosen."),
-    h("p", { class: "hint" }, "Click a word in a Bible tagged with Strong's numbers to look it up here."));
+    h("p", { class: "hint" }, `${onPhone() ? "Tap" : "Click"} a word in a Bible tagged with Strong's numbers to look it up here.`));
   empty();
 
   // showWord looks a clicked word up in the lexicons and finds where else it occurs.
