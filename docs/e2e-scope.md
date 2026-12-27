@@ -11,7 +11,8 @@ files or checks that contain it. Every file starts after `t.reset()`; a failed c
 ## The student journey (not part of `npm run e2e`)
 
 `npm run journey` (in `frontend/`) uses the real app as a seminary student would, in one sitting on Romans 8:28-39. Run
-it **on demand and before each release**, never on every push: it takes about three minutes, needs Windows and the
+it **when screens change**, never on every push: GitHub runs it on any pull request that changes `frontend/src` or the
+journey's own files (not a required check). It takes about three minutes, needs Windows and the
 internet, and downloads openly licensed texts from their real sources. `e2e/journey-steps.mjs` has the nine steps:
 
 1. an empty Glossa: install two Bibles, a Greek lexicon and a commentary, add an EPUB and a PDF;

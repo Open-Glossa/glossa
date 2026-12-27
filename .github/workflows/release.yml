@@ -42,6 +42,7 @@ on:
 
 permissions:
   contents: write
+  checks: read   # to see whether CI already passed on the commit
 
 concurrency:
   group: release-${{ github.event_name == 'push' && github.ref_name || inputs.version }}
@@ -59,6 +60,7 @@ jobs:
       kind: ${{ steps.ver.outputs.kind }}
       prerelease: ${{ steps.ver.outputs.prerelease }}
       sha: ${{ steps.ver.outputs.sha }}
+      tested: ${{ steps.checked.outputs.tested }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,6 +102,27 @@ jobs:
           "sha=$sha" >> $env:GITHUB_OUTPUT
           Write-Host "Releasing $v as $kind from $sha"
 
+      # The builds below skip their tests only when CI (ci.yml) already passed them on this very
+      # commit. The names are main's required checks. Anything missing, unfinished or failed, or an
+      # error while asking, means the tests run again here.
+      - name: Did CI already pass on this commit?
+        id: checked
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.ver.outputs.sha }}
+        run: |
+          required='["test (ubuntu-24.04)","test (macos-latest)","test (windows-latest)","frontend","linux-package","windows-release"]'
+          tested=false
+          # app_id 15368 is GitHub Actions: no other app's check of the same name counts.
+          if runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?app_id=15368&filter=latest&per_page=100"); then
+            tested=$(jq --argjson required "$required" '.check_runs as $runs | all($required[]; . as $name
+              | [$runs[] | select(.name == $name)] | length > 0 and all(.conclusion == "success"))' <<<"$runs") || tested=false
+          fi
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+          if [ "$tested" = true ]; then echo "CI passed on $SHA: the builds skip the tests."
+          else echo "CI has not passed on $SHA: the builds run the tests."; fi
+
   windows:
     needs: prepare
     runs-on: windows-latest
@@ -120,12 +143,19 @@ jobs:
 
       - name: Frontend
         working-directory: frontend
-        run: |
-          npm ci
-          npm test
-          npm run build
+        run: npm ci
+
+      - name: Frontend tests
+        if: needs.prepare.outputs.tested != 'true'
+        working-directory: frontend
+        run: npm test
+
+      - name: Frontend build
+        working-directory: frontend
+        run: npm run build
 
       - name: Go vet and tests
+        if: needs.prepare.outputs.tested != 'true'
         run: |
           npm ci --prefix plugins
           go vet ./...
@@ -198,14 +228,21 @@ jobs:
 
       - name: Frontend
         working-directory: frontend
-        run: |
-          npm ci
-          npm test
-          npm run build
+        run: npm ci
+
+      - name: Frontend tests
+        if: needs.prepare.outputs.tested != 'true'
+        working-directory: frontend
+        run: npm test
+
+      - name: Frontend build
+        working-directory: frontend
+        run: npm run build
 
       # Tests that only make sense on Windows carry build tags or runtime checks, so they are
       # skipped here.
       - name: Go vet and tests
+        if: needs.prepare.outputs.tested != 'true'
         run: |
           npm ci --prefix plugins
           go vet ./...
@@ -257,14 +294,21 @@ jobs:
 
       - name: Frontend
         working-directory: frontend
-        run: |
-          npm ci
-          npm test
-          npm run build
+        run: npm ci
+
+      - name: Frontend tests
+        if: needs.prepare.outputs.tested != 'true'
+        working-directory: frontend
+        run: npm test
+
+      - name: Frontend build
+        working-directory: frontend
+        run: npm run build
 
       # Tests that only make sense on Windows carry build tags or runtime checks, so they are
       # skipped here.
       - name: Go vet and tests
+        if: needs.prepare.outputs.tested != 'true'
         run: |
           npm ci --prefix plugins
           go vet ./...

@@ -1,9 +1,26 @@
 name: Student journey
 
-# On demand only, never on push: the journey uses the real app and downloads real texts (docs/e2e-scope.md).
-# Run it from the Actions tab, or: gh workflow run journey.yml --ref <branch>
+# Runs on a pull request that changes the screens or the journey itself, so a screen change that breaks
+# it is found then and not on release day; never on push. It uses the real app and downloads real texts
+# (docs/e2e-scope.md), so it is not a required check.
+# By hand: the Actions tab, or gh workflow run journey.yml --ref <branch>
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "frontend/src/**"
+      - "frontend/e2e/app.mjs"
+      - "frontend/e2e/fixtures.mjs"
+      - "frontend/e2e/helpers.mjs"
+      - "frontend/e2e/journey*.mjs"
+      - ".github/workflows/journey.yml"
+
+concurrency:
+  group: journey-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   journey:

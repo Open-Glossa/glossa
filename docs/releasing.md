@@ -76,7 +76,7 @@ key is real (see Once: make the signing key). Until then no release has one, and
 
 ## macOS notes
 
-The `macos` job (macos-latest) runs the Go and frontend tests, then `scripts/package-macos.sh`: an arm64 and an
+The `macos` job (macos-latest) runs the Go and frontend tests (unless CI already passed on the commit), then `scripts/package-macos.sh`: an arm64 and an
 x86_64 build of the app (cgo, as Wails' own build does: `-mmacosx-version-min=11.0`, the
 UniformTypeIdentifiers framework), joined with `lipo` into one `Glossa.app` (icon from `build/darwin/icon.icns`,
 `Info.plist` from `build/darwin/Info.plist.template`, bundle id `io.github.perlsowisdom.glossa`, version from the tag with the
@@ -97,7 +97,7 @@ address is under this repository's releases; otherwise the release page). To bui
 
 ## Linux notes
 
-The `linux` job (ubuntu-22.04) runs the Go and frontend tests, then `scripts/package-linux.sh`, which makes two files
+The `linux` job (ubuntu-22.04) runs the Go and frontend tests (unless CI already passed on the commit), then `scripts/package-linux.sh`, which makes two files
 for x86-64 (arm64 is a later job):
 
 - `Glossa-<version>-linux-amd64.deb` for Debian, Ubuntu and their relatives, made with
@@ -186,8 +186,10 @@ release workflow warns.
 ## Each release
 
 1. **Check `main` is green** (CI: Go vet and tests on three systems, the frontend tests and build, the
-   Store build). Run the real-app tests locally (`cd frontend; npm run e2e`): they need a desktop session,
-   so CI cannot.
+   Store build). The `Release` workflow skips its own Go and frontend tests when those checks passed on the
+   very commit being released, and runs them when they did not. The student journey runs on the pull requests
+   that change screens (docs/e2e-scope.md), not at release time; if its last run failed, look before releasing.
+   The other real-app tests stay local (`cd frontend; npm run e2e`): they need a desktop session.
 2. **Write the release notes** in plain words (what changed, what to know). They go in the GitHub release.
 3. **Tag the commit and push the tag.** There is nothing to bump:
 
@@ -200,7 +202,7 @@ release workflow warns.
    Use `v1.2.3-beta.1` for a test version: it becomes a pre-release, which only people on the Preview channel
    are offered (GitHub's "latest" skips pre-releases).
 4. **CI makes a draft.** The `Release` workflow (`.github/workflows/release.yml`) runs on the tag. It
-   builds the frontend and the app, runs the Go and frontend tests, builds the setup and the Store package,
+   builds the frontend and the app (running the Go and frontend tests only if CI has not passed on that commit), builds the setup and the Store package,
    installs and uninstalls the setup silently as a smoke test, computes the SHA-256, signs it with
    `GLOSSA_UPDATE_KEY` (or the old `XEGESIS_UPDATE_KEY` if that is all that is set), checks the signature against the public key in the repo, and creates a
    **draft** GitHub release holding:
