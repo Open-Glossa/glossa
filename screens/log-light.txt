@@ -1,0 +1,144 @@
+10:40:57 light-01-first-start
+light-01-first-start: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:41:32 light-02-reader
+light-02-reader: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:41:39 light-03-menu-reader
+light-03-menu-reader: off the side: A.skip "Skip to content"
+light: back button on the menu: closed it
+10:41:43 light-04-tabs
+light-04-tabs: off the side: A.skip "Skip to content"
+10:41:45 light-05-new-tab
+light-05-new-tab: off the side: A.skip "Skip to content"
+light-06-passage-picker: FAILED not showing: .place-input
+10:42:07 light-06-passage-picker-failed
+light-06-passage-picker-failed: off the side: A.skip "Skip to content"
+light-07-passage-keyboard: FAILED not showing: .popover input
+10:42:37 light-07-passage-keyboard-failed
+light-07-passage-keyboard-failed: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:42:54 light-08-reading-settings
+light-08-reading-settings: off the side: A.skip "Skip to content"
+light-09-find-keyboard: FAILED not showing: .popover input
+10:43:17 light-09-find-keyboard-failed
+light-09-find-keyboard-failed: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+light-10-tab-more: FAILED not showing: .popover button "More for this tab"
+10:43:53 light-10-tab-more-failed
+light-10-tab-more-failed: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:44:14 light-11-help
+light-11-help: off the side: A.skip "Skip to content"
+light-12-tools-passage: FAILED not showing: .topbar .phone-study
+10:44:36 light-12-tools-passage-failed
+light-12-tools-passage-failed: off the side: A.skip "Skip to content"
+light-13-tools-word: FAILED not showing: #tool-tab-word
+10:45:06 light-13-tools-word-failed
+light-13-tools-word-failed: off the side: A.skip "Skip to content"
+light-14-tools-compare: FAILED not showing: #tool-tab-compare
+10:45:36 light-14-tools-compare-failed
+light-14-tools-compare-failed: off the side: A.skip "Skip to content"
+light-15-tools-chat: FAILED not showing: #tool-tab-chat
+10:46:06 light-15-tools-chat-failed
+light-15-tools-chat-failed: off the side: A.skip "Skip to content"
+light: back button on the study tools: closed it
+10:46:18 light-16-search
+light-16-search: off the side: A.skip "Skip to content"
+light-17-search-keyboard: FAILED 17-search-keyboard: nothing after 30 s
+10:46:50 light-17-search-keyboard-failed
+light-17-search-keyboard-failed: off the side: A.skip "Skip to content"
+10:47:02 light-18-search-results
+light-18-search-results: off the side: A.skip "Skip to content"
+10:47:04 light-19-library
+light-19-library: off the side: A.skip "Skip to content"
+10:47:07 light-20-documents
+light-20-documents: off the side: A.skip "Skip to content"
+light-21-new: FAILED not showing: .new-btn, .view button.primary "New"
+10:47:28 light-21-new-failed
+light-21-new-failed: off the side: A.skip "Skip to content"
+light: back button on the New sheet: closed it
+10:47:39 light-22-notes
+light-22-notes: off the side: A.skip "Skip to content"
+light-23-note: FAILED 23-note: nothing after 30 s
+10:48:10 light-23-note-failed
+light-23-note-failed: off the side: A.skip "Skip to content"
+light-24-note-keyboard: FAILED not showing: .doc-page .rich-text[contenteditable=true]
+10:48:41 light-24-note-keyboard-failed
+light-24-note-keyboard-failed: off the side: A.skip "Skip to content"
+light-25-note-tools: FAILED not showing: .page-head .phone-study
+10:49:12 light-25-note-tools-failed
+light-25-note-tools-failed: off the side: A.skip "Skip to content"
+light: back button on the study tools over a note: closed it
+10:49:24 light-26-sermons
+light-26-sermons: off the side: A.skip "Skip to content"
+light-27-sermon: FAILED 27-sermon: nothing after 30 s
+10:49:55 light-27-sermon-failed
+light-27-sermon-failed: off the side: A.skip "Skip to content"
+10:50:07 light-28-highlights
+light-28-highlights: off the side: A.skip "Skip to content"
+10:50:09 light-29-lists
+light-29-lists: off the side: A.skip "Skip to content"
+10:50:11 light-30-plans
+light-30-plans: off the side: A.skip "Skip to content"
+10:50:13 light-31-templates
+light-31-templates: off the side: A.skip "Skip to content"
+10:50:15 light-32-reports
+light-32-reports: off the side: A.skip "Skip to content"
+10:50:18 light-33-bin
+light-33-bin: off the side: A.skip "Skip to content"
+10:50:20 light-34-bibles
+light-34-bibles: off the side: A.skip "Skip to content"
+10:50:22 light-35-timeline
+light-35-timeline: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:50:29 light-36-settings
+light-36-settings: off the side: A.skip "Skip to content"
+light-37-menu-settings: FAILED cannot tap .phone-bar button "Menu": covered by div.setting
+10:50:36 light-37-menu-settings-failed
+light-37-menu-settings-failed: off the side: A.skip "Skip to content"
+10:50:47 light-40-set-00-appearance
+light-40-set-00-appearance: off the side: A.skip "Skip to content"
+10:50:48 light-40-set-00-appearance-more
+light-40-set-00-appearance-more: off the side: A.skip "Skip to content"
+10:50:50 light-40-set-01-writing
+light-40-set-01-writing: off the side: A.skip "Skip to content"
+10:50:52 light-40-set-02-sidebar
+light-40-set-02-sidebar: off the side: A.skip "Skip to content"
+10:50:55 light-40-set-03-search
+light-40-set-03-search: off the side: A.skip "Skip to content"
+10:50:57 light-40-set-04-online
+light-40-set-04-online: off the side: A.skip "Skip to content"
+10:50:59 light-40-set-05-freebooks
+light-40-set-05-freebooks: off the side: A.skip "Skip to content"
+10:51:01 light-40-set-06-citations
+light-40-set-06-citations: off the side: A.skip "Skip to content"
+10:51:03 light-40-set-07-data
+light-40-set-07-data: off the side: A.skip "Skip to content"
+10:51:04 light-40-set-07-data-more
+light-40-set-07-data-more: off the side: A.skip "Skip to content"
+10:51:06 light-40-set-08-storage
+light-40-set-08-storage: off the side: A.skip "Skip to content"
+10:51:08 light-40-set-09-sync
+light-40-set-09-sync: off the side: A.skip "Skip to content"
+10:51:11 light-40-set-10-privacy
+light-40-set-10-privacy: off the side: A.skip "Skip to content"
+10:51:12 light-40-set-10-privacy-more
+light-40-set-10-privacy-more: off the side: A.skip "Skip to content"
+10:51:14 light-40-set-11-model
+light-40-set-11-model: off the side: A.skip "Skip to content"
+10:51:16 light-40-set-12-plugins
+light-40-set-12-plugins: off the side: A.skip "Skip to content"
+10:51:18 light-40-set-13-plugins-browse
+light-40-set-13-plugins-browse: off the side: A.skip "Skip to content"
+10:51:20 light-40-set-14-apps
+light-40-set-14-apps: off the side: A.skip "Skip to content"
+10:51:22 light-40-set-15-updates
+light-40-set-15-updates: off the side: A.skip "Skip to content"
+10:51:24 light-40-set-16-commands
+light-40-set-16-commands: off the side: A.skip "Skip to content"
+10:51:25 light-40-set-16-commands-more
+light-40-set-16-commands-more: off the side: A.skip "Skip to content"
+10:51:28 light-40-set-17-about
+light-40-set-17-about: off the side: A.skip "Skip to content"
+done
