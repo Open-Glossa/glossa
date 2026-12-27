@@ -2,8 +2,6 @@
 // (journey-steps.mjs) with the phone's own screens and gestures. android-journey.mjs runs it in the installed app.
 // `host` is the phone itself: its file chooser, closing and opening the app, screenshots, and which texts it fetches.
 
-import { sleep } from "./phone-driver.mjs";
-
 const first = ".first-run";
 const bibles = "section[aria-label='Get Bibles']";
 export const verse = (module, n, chapter = 8) => `.doc-bible .vt[data-module="${module}"][data-tb="450${String(chapter).padStart(2, "0")}${String(n).padStart(3, "0")}"]`;
@@ -302,7 +300,8 @@ export const steps = [
   {
     name: "13. Get about as a phone user does: Back, sideways, turning chapters, pinching",
     async run(s) {
-      const { page, host } = s;
+      const { host } = s;
+      let { page } = s;
       const at = (ref) => page.until(ref, () => page.ev((ref) => document.querySelector(".topbar .place-input")?.value === ref, ref));
       const heading = (name) => page.wait("main h1", { text: `^${name}$` });
       // Back retraces the screens: a note, the notes, Documents, then the passage.
@@ -328,18 +327,17 @@ export const steps = [
       await at("Romans 9");
 
       // With Android's own gestures on, a swipe from the side of the Reader is Back, not a turn of the chapter.
+      s.page = page = await host.navigation("gestural");
+      await at("Romans 9");
       await page.tap(".phone-tab", { text: "^Menu$", exact: true });
       await page.tap(".phone-tab", { text: "^Documents$", exact: true, after: 900 });
-      await page.tap(".phone-tab", { text: "^Reader$", exact: true, after: 900 });
       await page.tap(".phone-tab", { text: "^Menu$", exact: true });
       await page.tap(".phone-tab", { text: "^Search$", exact: true, after: 900 });
-      await host.back(page);
+      await page.tap(".phone-tab", { text: "^Reader$", exact: true, after: 900 });
       await at("Romans 9");
-      await host.gestures(true);
       await host.swipe(page, { x: 0, y: 350 }, { x: width * 0.6, y: 350 });
-      await sleep(1000);
-      if (await page.ev(() => document.querySelector(".topbar .place-input")?.value === "Romans 8" && !!document.querySelector(".topbar")?.checkVisibility())) throw new Error("a swipe from the side turned the chapter");
-      await host.gestures(false);
+      await page.wait("input[aria-label=Search]");
+      s.page = page = await host.navigation("threebutton");
       await page.tap(".phone-tab", { text: "^Reader$", exact: true, after: 900 });
       await at("Romans 9");
 

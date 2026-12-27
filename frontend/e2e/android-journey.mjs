@@ -137,11 +137,12 @@ const host = {
     adb("shell", "input", "swipe", ...a, ...b, "200");
     await sleep(1500);
   },
-  // gestures turns Android's swipe-from-the-side Back on or off.
-  async gestures(on) {
-    adb("shell", "cmd", "overlay", on ? "enable" : "disable", "com.android.internal.systemui.navbar.gestural");
-    await sleep(3000);
-    view = null;
+  // navigation switches Android between swiping from the side for Back and three buttons. Android starts the app's
+  // window afresh when it changes, so the app is opened again and its new page returned.
+  async navigation(kind) {
+    adb("shell", "cmd", "overlay", "enable-exclusive", "--category", `com.android.internal.systemui.navbar.${kind}`);
+    await sleep(5000);
+    return host.reopen();
   },
   async rotate(side) {
     adb("shell", "settings", "put", "system", "accelerometer_rotation", "0");
