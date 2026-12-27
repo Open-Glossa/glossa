@@ -1584,6 +1584,8 @@ input.inline-chip[type=text] { height: 28px; border-radius: var(--radius-full); 
 .rt-strip-inner { position: relative; }
 .rt-strip-marks { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); padding: var(--space-1) 2px; }
 .rt-strip-mark { display: block; height: 3px; width: 14px; padding: 0; border: 0; border-radius: 2px; background: var(--line); cursor: pointer; }
+/* A thin bar, not a control: the minimum control size (button:not(.link)) would make it a square. */
+.rt-strip button.rt-strip-mark { min-height: 0; min-width: 0; }
 .rt-strip-mark.depth-1 { width: 10px; }
 .rt-strip-mark.depth-2 { width: 6px; }
 .rt-strip-mark.on { background: var(--accent); }
