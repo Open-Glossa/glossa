@@ -330,7 +330,11 @@
   body .flash, body .sync-toast { bottom: calc(var(--phone-bar) + 16px); border-radius: var(--radius-m); }
 
   /* No keyboard on a phone. */
-  :root[data-phone] .help .pop-title, :root[data-phone] .help .keys { display: none; }
+  :root[data-phone] .help .pop-title, :root[data-phone] .help .keys, :root[data-phone] .help .help-commands { display: none; }
+  /* Help's links are rows a finger can hit. */
+  .help .pop-links { display: flex; flex-direction: column; align-items: stretch; }
+  .help .pop-links .link { min-height: 48px; text-align: left; text-decoration: none; color: var(--text); }
+  .privacy-more summary { white-space: normal; }
 }
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
   .popover.sheet { animation: phone-rise .22s cubic-bezier(.2, .8, .2, 1); }
