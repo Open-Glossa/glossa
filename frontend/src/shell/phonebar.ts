@@ -6,6 +6,7 @@ import { h } from "../dom";
 import { panes, restore, type TabKind } from "../document/grid";
 import { tabList } from "../gridhook";
 import { icon } from "../icons";
+import { startList } from "../onboarding";
 import { closePopover, togglePopover } from "../popover";
 import { loadPref } from "../state";
 import type { PlaceId } from "../shellwords";
@@ -112,6 +113,7 @@ export function phoneBar(hooks: PhoneHooks) {
     const paneMenu = document.querySelector<HTMLElement>(".topbar .reader-controls > [aria-label='Pane menu']");
     const sync = indicator(syncNow.status);
     return h("div", { class: "menu-list" },
+      startList(),
       h("div", { class: "phone-places" }, PLACES.map(([p, label]) =>
         item(icon(p), label, () => { closePopover(); hooks.go(p); }, p === place ? { "aria-current": "page" } : {}))),
       mine.length ? caption("This page") : null,

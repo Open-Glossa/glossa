@@ -1,0 +1,160 @@
+// What a new user sees: a screen to pick a first Bible, one reading tip, and a short "Getting started" list at the top of
+// the Menu. People who already had a Bible when they first opened this version see none of it.
+
+import { run } from "./api";
+import { biblesChanged, installedBibles, onBibles } from "./bibles";
+import { button, clear, h } from "./dom";
+import { closePopover } from "./popover";
+import { loadPref, savePref } from "./state";
+
+// The three offered first. All are free, public domain translations from the Free Use Bible API (bible.helloao.org).
+const SOURCE = "helloao";
+const CHOICES: [string, string][] = [["BSB", "Berean Standard"], ["eng_kjv", "King James"], ["ENGWEBP", "World English"]];
+
+interface Start {
+  new?: boolean; // saw the first screen, so gets the tip and the list
+  skipped?: boolean; // chose See all
+  tip?: boolean; // the tip was closed
+  hidden?: boolean; // the list was hidden or finished
+}
+
+const KEY = "glossa.start";
+const start = () => loadPref<Start>(KEY, {});
+const keep = (patch: Start) => savePref(KEY, { ...start(), ...patch });
+
+let view = "reader";
+let shell: HTMLElement | null = null;
+let tip: HTMLElement | null = null;
+
+// startOnboarding shows the first screen when no Bible is installed.
+export function startOnboarding(root: HTMLElement): void {
+  shell = root;
+  onBibles(() => void showTip());
+  document.addEventListener("glossa:marks-changed", closeTip);
+  document.addEventListener("selectionchange", () => {
+    if (tip && !tip.hidden && !document.getSelection()?.isCollapsed) closeTip();
+  });
+  void (async () => {
+    // Asked directly: a failed call must not look like an empty library.
+    const bibles = await run<unknown[]>("bible.modules").catch(() => null);
+    if (bibles && bibles.length === 0 && !start().skipped) firstScreen(root);
+    else void showTip();
+  })();
+}
+
+export function onboardingView(id: string): void {
+  view = id;
+  if (tip) tip.hidden = id !== "reader";
+  else void showTip();
+}
+
+async function showTip(): Promise<void> {
+  const s = start();
+  if (!shell || tip || !s.new || s.tip || view !== "reader" || shell.querySelector(".first-run")) return;
+  if ((await installedBibles()).length === 0 || tip) return;
+  tip = h("div", { class: "start-tip", role: "status" }, h("span", {}, "Select words to highlight them."), button("Got it", closeTip));
+  tip.hidden = view !== "reader";
+  shell.append(tip);
+}
+
+function closeTip(): void {
+  if (!tip) return;
+  tip.remove();
+  tip = null;
+  keep({ tip: true });
+}
+
+function firstScreen(root: HTMLElement): void {
+  keep({ new: true });
+  const status = h("p", { class: "first-status", role: "status" });
+  const radios = CHOICES.map(([id, name], i) => h("label", { class: "first-choice" },
+    h("input", { type: "radio", name: "first-bible", value: id, ...(i === 0 ? { checked: true } : {}) }), h("span", {}, name)));
+  const get = button("Download", () => void download(), { class: "primary" });
+  const all = button("See all", () => {
+    keep({ skipped: true });
+    close();
+    location.hash = "#bibles";
+  }, { class: "link" });
+  const el = h("section", { class: "first-run", "aria-label": "Pick a Bible" }, h("div", { class: "first-column" },
+    h("h1", {}, "Pick a Bible"),
+    h("fieldset", {}, h("legend", { class: "sr-only" }, "Bible"), radios),
+    h("p", { class: "hint" }, "Free. Download turns on Bible catalogues and gets the text from bible.helloao.org. Nothing about you is sent."),
+    status, get, all));
+  const behind = [...root.children] as HTMLElement[];
+  for (const c of behind) c.inert = true;
+  root.append(el);
+  // A Bible that arrives another way (a file, another window) ends the first screen too.
+  const stop = onBibles((list) => { if (list.length) close(); });
+
+  function close() {
+    stop();
+    el.remove();
+    for (const c of behind) c.inert = false;
+    void showTip();
+  }
+
+  async function download() {
+    const item = el.querySelector<HTMLInputElement>("input:checked")!.value;
+    const locked = [get, all, ...el.querySelectorAll("input")];
+    for (const c of locked) c.disabled = true;
+    clear(status, "Connecting…");
+    const poll = window.setInterval(async () => {
+      const ps = await run<{ source: string; item: string; phase: string; done: number; total: number }[]>("bible.progress").catch(() => []);
+      const p = ps.find((x) => x.source === SOURCE && x.item === item);
+      if (p) clear(status, p.phase !== "downloading" ? "Installing…" : p.total > 0 ? `Downloading ${Math.min(100, Math.round((100 * p.done) / p.total))}%` : "Downloading…");
+    }, 400);
+    try {
+      await run("bible.sources", { enable: true });
+      await run("bible.sources", { refresh: true, source: SOURCE });
+      await run("bible.get", { source: SOURCE, item, accept_licence: true });
+      await biblesChanged();
+      close();
+    } catch (e) {
+      console.error("first Bible:", e);
+      clear(status, "That did not work. Check your internet connection and try again.");
+      for (const c of locked) c.disabled = false;
+    } finally {
+      clearInterval(poll);
+    }
+  }
+}
+
+const STEPS: { name: string; to: string; done: () => Promise<boolean> }[] = [
+  { name: "Get a Bible", to: "#bibles", done: async () => (await installedBibles()).length > 0 },
+  { name: "Highlight a verse", to: "#reader", done: async () => (await run<unknown[]>("highlight.list", { limit: 1 })).length > 0 },
+  { name: "Write a note", to: "#notes", done: async () => (await run<unknown[]>("note.list", { limit: 1 })).length > 0 },
+  { name: "Bring your books", to: "#library", done: async () => (await run<{ total: number }>("library.items", { limit: 1 })).total > 0 },
+];
+
+let lastDone: boolean[] = [true, false, false, false];
+
+// startList is the Getting started list for the top of a menu, or null. It draws from what was last known, at its full
+// height, so the menu is placed correctly, and then ticks what is done.
+export function startList(): HTMLElement | null {
+  const s = start();
+  if (!s.new || s.hidden) return null;
+  const count = h("span", { class: "hint" });
+  const rows = STEPS.map((step) => {
+    const b = button("", () => { closePopover(); location.hash = step.to; }, { class: "start-step" });
+    b.append(h("span", {}, step.name));
+    return b;
+  });
+  const el = h("div", { class: "start-list", role: "group", "aria-label": "Getting started" },
+    h("div", { class: "start-head" }, h("strong", {}, "Getting started"), count,
+      button("Hide", () => { keep({ hidden: true }); el.remove(); }, { class: "link" })),
+    rows);
+  const draw = () => {
+    rows.forEach((r, i) => {
+      r.classList.toggle("done", lastDone[i]);
+      r.setAttribute("aria-label", `${STEPS[i].name}${lastDone[i] ? ", done" : ""}`);
+    });
+    count.textContent = `${lastDone.filter(Boolean).length} of ${STEPS.length}`;
+  };
+  draw();
+  void Promise.all(STEPS.map((step, i) => step.done().catch(() => lastDone[i]))).then((done) => {
+    lastDone = done;
+    draw();
+    if (done.every(Boolean)) keep({ hidden: true }); // shown complete this once
+  });
+  return el;
+}

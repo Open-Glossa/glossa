@@ -6,6 +6,7 @@
 
 import { Message, Ref, run } from "./api";
 import { installedBibles } from "./bibles";
+import { emptyState } from "./work";
 import { button, clear, h } from "./dom";
 import { openInGrid } from "./document/open";
 import { exchangeBar } from "./highlightexchange";
@@ -82,9 +83,10 @@ export function highlightsPanel(o: HighlightsOptions) {
     if (!sc) return null;
     return sc.kind === "item" ? { itemId: sc.itemId, title: sc.title } : { module: curModule, title: sc.book };
   }, () => void refresh());
+  const tools = h("div", { class: "hl-tools" }, query, chips);
   const el = h("div", { class: `hl-panel${o.page ? " page" : ""}` },
     o.page ? null : caption, o.page ? null : scopeBtn,
-    h("div", { class: "hl-tools" }, query, chips), msg.el, list, o.page ? null : exchange, o.footer ?? null);
+    tools, msg.el, list, o.page ? null : exchange, o.footer ?? null);
 
   function drawChips() {
     const chip = (id: Colour | "", label: Node | string, name: string) => {
@@ -158,10 +160,13 @@ export function highlightsPanel(o: HighlightsOptions) {
   }
 
   function draw() {
-    if (rows.length === 0 && notes.length === 0) {
-      const filtered = !!colour || !!query.value.trim();
+    const filtered = !!colour || !!query.value.trim();
+    const none = rows.length === 0 && notes.length === 0;
+    tools.hidden = none && !filtered; // nothing to search or filter yet
+    exchange.classList.toggle("quiet", none && !filtered);
+    if (none) {
       clear(list, h("li", { class: "side-empty" }, filtered ? o.page ? "No highlights match." : "No highlights or notes match."
-        : "No highlights here yet. Select words in the text and pick a colour."));
+        : emptyState("highlight", "No highlights yet", "Select words, then pick a colour.")));
       return;
     }
     clear(list, [...notes.map(drawNote), ...rows.map((r) => {

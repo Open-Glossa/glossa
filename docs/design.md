@@ -77,6 +77,13 @@ Tick boxes and radios may be 18px, because tapping the label works too.
 - Card grids: columns at least 11rem, 16px gaps.
 - No 24-column grid. If a dashboard ever needs one, use 16px gaps.
 
+## First run and empty screens
+
+- With no Bible installed, one screen: Pick a Bible. No tour.
+- One tip at a time, closed for good once used.
+- Getting started sits at the top of the Menu, never over the text. Only new users see it.
+- An empty screen has an icon, a title, one line and at most one main button (`emptyState`).
+
 ## Accessibility
 
 - Text contrast: 4.5:1. Large text (24px, or 19px bold): 3:1. Light and dark.

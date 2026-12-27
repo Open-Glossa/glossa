@@ -189,11 +189,10 @@ export default [
     async run(j) {
       const { page, app } = j;
       await page.locator(".reader:visible").waitFor();
-      j.see("first-start-says-what-to-do", await page.getByText(/No Bibles are installed yet/).isVisible(), "an empty Glossa says what to do first");
-      j.see("first-start-link", await page.locator(".doc-bible:visible").locator("a, button").filter({ hasText: /Get/ }).count() > 0, "the first screen has something to click that gets a Bible");
+      const first = page.getByRole("region", { name: "Pick a Bible" });
+      j.see("first-start-says-what-to-do", await first.isVisible(), "an empty Glossa says what to do first");
       await j.look("first-start");
-      await rail(page, "Library").click();
-      await page.getByRole("link", { name: "Get Bibles" }).or(page.getByRole("button", { name: "Get Bibles" })).first().click();
+      await first.getByRole("button", { name: "See all" }).click();
       await page.getByRole("button", { name: "Turn on Bible catalogues" }).click();
       const s = page.locator("section[aria-label='Get Bibles']");
       await s.locator("table.list tbody tr").first().waitFor({ timeout: 90000 }).catch(() => { throw new Error("no catalogue came: this step needs the internet"); });
