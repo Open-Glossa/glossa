@@ -1024,6 +1024,10 @@ details.more summary { cursor: pointer; color: var(--accent); }
 .settings-section .setting-control { max-width: 100%; flex-wrap: wrap; }
 .settings-section .setting-control select { max-width: 100%; min-width: 0; }
 .settings-nav { position: sticky; top: 0; }
+.side-scrim { display: none; }
+.hint.list-count { margin-top: var(--space-3); }
+.theme-more { display: flex; align-items: center; justify-content: space-between; min-height: var(--control-touch); color: var(--fg); text-decoration: none; }
+.theme-more .icon { width: 18px; height: 18px; color: var(--muted); }
 .settings-group { margin: 0 0 var(--space-1); }
 .settings-group h2 { margin: 0; font-size: var(--text-xs); }
 .settings-group-head { display: flex; align-items: center; gap: var(--space-1); width: 100%; padding: var(--space-1) var(--space-1); border: 0; background: none; border-radius: var(--radius-s); cursor: pointer;

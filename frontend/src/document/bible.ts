@@ -1474,9 +1474,9 @@ export function bibleDoc(host: DocHost): DocView {
     passage: openPassage,
     search(anchor: HTMLElement) {
       const q = h("input", { type: "search", "aria-label": "Search in these Bibles", placeholder: "Words to find", autocomplete: "off" });
-      const form = h("form", { class: "pop-body", role: "search" }, h("h2", { class: "pop-title" }, "Search in this"), q);
+      const form = h("form", { class: "pop-body", role: "search" }, h("h2", { class: "pop-title" }, "Search in this Bible"), q);
       form.addEventListener("submit", (e) => { e.preventDefault(); void find(q.value.trim(), anchor); });
-      togglePopover(anchor, () => form, { label: "Search in this", side: "below" });
+      togglePopover(anchor, () => form, { label: "Search in this Bible", side: "below" });
     },
     // ☰ Contents: go to a book or chapter, the chapters of this book, and recent passages.
     contents(anchor: HTMLElement) {

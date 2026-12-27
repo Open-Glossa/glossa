@@ -2,6 +2,7 @@
 // and a Test voice button. Kept on this device (readaloud.ts speechPrefs). Nothing is downloaded or sent.
 
 import { segmented, settingRow } from "../controls";
+import { inPhoneApp } from "../phone";
 import { button, clear, h, id } from "../dom";
 import { setSpeechPrefs, speechPrefs, systemVoices, testVoice, voicesReady } from "../readaloud";
 import { NO_ENGINE, RATES, groupVoices } from "../speechwords";
@@ -33,6 +34,11 @@ export function speechSettings(): HTMLElement {
 
   function fill() {
     const voices = systemVoices();
+    // Android's web view has no speech engine, so the phone gets one line instead of three dead controls.
+    if (!voices.length && inPhoneApp()) {
+      clear(el, h("p", { class: "hint" }, "Read aloud isn’t available on this phone yet."));
+      return;
+    }
     if (!voices.length) {
       clear(select, h("option", { value: "" }, "No voices found"));
       select.disabled = true;
