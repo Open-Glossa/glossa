@@ -108,7 +108,7 @@ export function sermonsView() {
       ["Open in Study", open],
       ["Edit outline and text", () => void openBuilder(d.id)],
       ["Move to folder…", () => moveMenu(b, msg, item)],
-      ["Print or export…", () => openExport({ title: name, sources: [{ kind: "document", id: d.id }] })],
+      ["Print or save…", () => openExport({ title: name, sources: [{ kind: "document", id: d.id }] })],
       "-",
       ["Delete", () => void deleteSermon(msg, d), "danger"],
     ]);
