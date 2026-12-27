@@ -46,9 +46,11 @@ export function hitList(hits: BookHit[]) {
 }
 
 export function summary(r: QueryResult, offset: number): string {
-  if (r.hits.length === 0 && offset === 0) return "No matches.";
-  const shown = `Showing ${offset + 1}–${offset + r.hits.length}${r.more ? " (more follow)" : ""}.`;
-  return r.incomplete.length ? `${shown} Some library folders are still being indexed, so results may be missing.` : shown;
+  const n = r.hits.length;
+  if (n === 0 && offset === 0) return ""; // the caller shows an empty state
+  // "50+" says there are more, as the headings under All do.
+  const shown = offset === 0 && !r.more ? `${n} ${n === 1 ? "match" : "matches"}` : `${offset + 1}–${offset + n} of ${offset + n}${r.more ? "+" : ""}`;
+  return r.incomplete.length ? `${shown}. Some library folders are still being indexed, so results may be missing.` : shown;
 }
 
 // pager shows Previous and Next for a paged search.

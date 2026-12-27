@@ -16,6 +16,7 @@ import { navigate, setModules, setPassage, state } from "../state";
 import { wordPage, type Word } from "./grammarsearch";
 import { hitList, pager, summary, PAGE, type QueryResult } from "./librarysearch";
 import { noteName, placeOf } from "../notes";
+import { emptyState } from "../work";
 import { firstLine } from "../workwords";
 import { onPhone } from "../phone";
 
@@ -213,6 +214,8 @@ export function searchView(embed?: Embedded) {
   }
   const rows = (items: Node[]) => h("ol", { class: "results" }, items);
 
+  const nothing = (hint = "Try another word, or check the spelling.") => emptyState("search", "No matches", hint);
+
   // Finding -------------------------------------------------------------------------------------------
 
   async function findVerses(q: string) {
@@ -310,7 +313,7 @@ export function searchView(embed?: Embedded) {
       count.textContent = summary(r, offset);
       clear(found, hitList(r.hits));
       found.start = offset + 1;
-      clear(more, r.more || offset > 0 ? pager(offset, r.more, load) : null);
+      clear(more, r.more || offset > 0 ? pager(offset, r.more, load) : r.hits.length ? null : nothing("No book in your library cites this passage."));
     }
     void load(0);
     return { el: h("div", {}, pageHead(`Books that cite ${p.display}`), count, found, more) };
@@ -320,8 +323,9 @@ export function searchView(embed?: Embedded) {
     const count = h("p", { class: "sq-count", role: "status" }, "Searching…");
     const found = h("ol", { class: "results" });
     void msg.attempt(() => run<Note[]>("note.list", { ref: p.osis, limit: 100 })).then((notes) => {
-      count.textContent = notes?.length ? "" : "No notes on this passage yet.";
+      count.textContent = "";
       clear(found, (notes ?? []).map(noteRow));
+      if (notes && !notes.length) found.replaceWith(emptyState("notes", "No notes yet", "You have no notes on this passage."));
     });
     return { el: h("div", {}, pageHead(`Your notes on ${p.display}`), count, found) };
   }
@@ -363,14 +367,14 @@ export function searchView(embed?: Embedded) {
         notes.length ? group("Notes", rows(notes.slice(0, FEW).map(noteRow)),
           notes.length > FEW ? { label: `All ${notes.length}`, tab: "notes" } : undefined) : null,
       ].filter((g) => g !== null);
-      said.textContent = groups.length ? "" : "No matches.";
-      clear(results, groups);
+      said.textContent = "";
+      clear(results, groups.length ? groups : nothing());
     } else if (tab === "bibles") {
       const verses = await findVerses(q);
       if (late()) return;
       const n = verses.rows.length;
-      said.textContent = n === 0 ? "No matches." : `${n} ${n === 1 ? "match" : "matches"}${verses.capped ? " (showing the best 200 Bible verses)" : ""}`;
-      clear(results, rows(verses.rows));
+      said.textContent = n === 0 ? "" : `${n} ${n === 1 ? "match" : "matches"}${verses.capped ? " (showing the best 200 Bible verses)" : ""}`;
+      clear(results, n ? rows(verses.rows) : nothing());
     } else if (tab === "library") {
       const found = h("ol", { class: "results" });
       const more = h("div", {});
@@ -381,24 +385,23 @@ export function searchView(embed?: Embedded) {
         said.textContent = summary(r, offset);
         clear(found, hitList(r.hits));
         found.start = offset + 1;
-        clear(more, r.more || offset > 0 ? pager(offset, r.more, load) : null);
+        clear(more, r.more || offset > 0 ? pager(offset, r.more, load) : r.hits.length ? null : nothing());
       };
       clear(results, found, more);
       await load(0);
     } else if (tab === "notes") {
       const notes = await findNotes(q);
       if (late()) return;
-      said.textContent = notes.length === 0 ? "No matches." : `${notes.length}${notes.length === 100 ? "+" : ""} ${notes.length === 1 ? "note" : "notes"}`;
-      clear(results, rows(notes.map(noteRow)));
+      said.textContent = notes.length === 0 ? "" : `${notes.length}${notes.length === 100 ? "+" : ""} ${notes.length === 1 ? "note" : "notes"}`;
+      clear(results, notes.length ? rows(notes.map(noteRow)) : nothing());
     } else {
       const words = await findWords(q, 16);
       const none = words.length === 0 && (await noLexicon());
       if (late()) return;
-      said.textContent = words.length || none ? "" : "No Greek or Hebrew word found.";
-      clear(results, words.map(wordCard), none ? [
-        h("p", {}, "Looking words up needs a Greek or Hebrew lexicon."),
-        h("button", { type: "button", class: "primary", onclick: () => { location.hash = "#bibles"; } }, "Get a lexicon"),
-      ] : tile("Search by grammar", "Every aorist passive, say", () => openWord(null)));
+      said.textContent = "";
+      clear(results, none ? emptyState("search", "No lexicon yet", "Looking words up needs a Greek or Hebrew lexicon.",
+        h("button", { type: "button", class: "primary", onclick: () => { location.hash = "#bibles"; } }, "Get a lexicon"))
+        : [words.length ? words.map(wordCard) : nothing("No Greek or Hebrew word found."), tile("Search by grammar", "Every aorist passive, say", () => openWord(null))]);
     }
   }
 

@@ -5,6 +5,7 @@ import { Message, paramEnum, run } from "../api";
 import { clear, h, select } from "../dom";
 import { markSegments } from "../helpers";
 import { icon } from "../icons";
+import { emptyState } from "../work";
 
 export interface Word {
   strong: string;
@@ -90,7 +91,7 @@ export function wordPage(word: Word | null, back: () => void, open: (ref: string
     const res = await msg.attempt(() => run<GrammarResult>("bible.grammar", p));
     if (mine !== seq) return;
     if (!res) return void (count.textContent = "");
-    count.textContent = res.words === 0 ? "No matches."
+    count.textContent = res.words === 0 ? ""
       : `${res.words} ${res.words === 1 ? "time" : "times"} in ${res.verses} ${res.verses === 1 ? "verse" : "verses"}` +
         (res.hits.length < res.verses ? ` (showing the first ${res.hits.length})` : "");
     clear(books, res.books.length > 1 ? res.books.map((b) => {
@@ -103,6 +104,7 @@ export function wordPage(word: Word | null, back: () => void, open: (ref: string
       });
       return chip;
     }) : []);
+    if (res.words === 0) return void clear(results, h("li", {}, emptyState("search", "No matches", "Try fewer grammar choices.")));
     clear(results, res.hits.map((hit) => {
       const link = h("button", { type: "button", class: "link" }, hit.ref);
       link.addEventListener("click", () => open(hit.ref, hit.module));
