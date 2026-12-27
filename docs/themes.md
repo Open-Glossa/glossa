@@ -13,7 +13,7 @@ my-theme/
 ```
 
 Install it from Settings → Plugins → "Install from file". It shows as "Not reviewed", and then appears in
-Settings → Appearance, where choosing it applies it at once. The choice is kept on this device.
+Settings → Appearance under Theme, beside Glossa's own Night navy and Ink and navy, where choosing it applies it at once. The choice is kept on this device.
 
 Themes are also in Settings → Plugins, under Installed, each with a switch of its own. A theme is switched on when it
 is installed. While the **Use plugins and themes** switch at the top of that page is off, no theme is applied and

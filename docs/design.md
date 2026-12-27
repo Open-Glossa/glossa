@@ -40,6 +40,23 @@ use the ones here. If two rules clash, pick the one that is easier to use and re
 
 Never go below 10px on Mac or 11px on iOS.
 
+## Dark colours
+
+Dark uses the logo's navy (`#14213d`) and gold (`#f1d023`). Night navy is the default. Ink and navy, with a near-black
+page, is a choice in Settings → Appearance. Every theme, built in or installed, is picked there, under Theme.
+
+| Use | Night navy | Ink and navy |
+|---|---|---|
+| Page | `#0c1427` | `#0e1014` |
+| Panels, bars, side bar | `#14213d` | `#171b24` |
+| Lines | `#263659` | `#272d3b` |
+| Text | `#eef1f7` | `#eceef2` |
+| Quiet text | `#a5b0c8` | `#a6abb8` |
+| Buttons, links, verse numbers | `#f1d023` | `#f1d023` |
+| Text on gold | `#14213d` | `#14213d` |
+
+Don't write dark colours out in a screen; use the tokens at the top of `style.css`.
+
 ## Corners
 
 | Token | px | Use |
