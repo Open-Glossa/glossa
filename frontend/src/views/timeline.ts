@@ -114,7 +114,7 @@ export function timelineView() {
     const where = d.latitude !== undefined && d.longitude !== undefined
       ? `${d.latitude.toFixed(3)}, ${d.longitude.toFixed(3)}${d.precision ? ` (${d.precision.toLowerCase()})` : ""}` : "";
     clear(body,
-      button("← Back to the timeline", () => void show()),
+      button("‹ Timeline", () => void show()),
       h("article", { class: "card", "aria-label": d.name },
         h("h2", {}, d.name),
         h("p", { class: "hint" }, [d.type, d.also_called && `also called ${d.also_called.split(",").join(", ")}`,

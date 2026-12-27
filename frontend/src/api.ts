@@ -174,7 +174,8 @@ export class Message {
     const err = e instanceof RunError ? e.info : parseError(e);
     this.el.className = "msg error";
     this.el.setAttribute("role", "alert");
-    this.el.replaceChildren(h("span", {}, errorText(err)), " ", h("code", {}, err.code));
+    this.el.dataset.code = err.code; // for tests and bug reports, not for reading
+    this.el.replaceChildren(h("span", {}, errorText(err)));
   }
   clear() {
     this.el.className = "msg";

@@ -51,7 +51,8 @@ const CODE_TITLES: Record<string, string> = {
 // "command.id: " prefix removed.
 export function errorText(err: CommandError): string {
   const title = CODE_TITLES[err.code] ?? "Something went wrong";
-  const msg = err.message.replace(/^[a-z_]+\.[a-z_.]+: /, "");
+  // Go prefixes a command id ("note.save: ") or a package ("verse: "); neither means anything to a reader.
+  const msg = err.message.replace(/^([a-z_]+\.[a-z_.]+|verse|bible): /, "");
   return `${title}: ${msg}`;
 }
 

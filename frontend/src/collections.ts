@@ -97,7 +97,7 @@ export function collectionsSidebar(d: SidebarDeps) {
   const treeEl = h("div", { class: "coll-tree" });
   const bar = h("div", { class: "coll-bar", hidden: true });
   const form = h("div", { class: "card", hidden: true });
-  const newButton = button("New collection…", () => startNew([]), { class: "primary" });
+  const newButton = button("New collection…", () => startNew([]));
   const el = h("nav", { class: "collections", "aria-labelledby": "collections-h" },
     h("h2", { id: "collections-h" }, "My collections"), treeEl, newButton, form);
   let builder: RuleBuilder | undefined;

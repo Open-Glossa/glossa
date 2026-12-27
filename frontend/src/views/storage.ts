@@ -75,6 +75,10 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
   async function load() {
     try {
       data = await run<Overview>("storage.overview");
+      // The overview knows a Bible by its id only; show its name.
+      const mods = await run<{ id: string; name: string }[]>("bible.modules", { kind: "all" }).catch(() => []);
+      const names = new Map(mods.map((m) => [`bible:${m.id}`, m.name]));
+      for (const b of data.books) b.title = names.get(b.id) || b.title;
     } catch (e) {
       return showProblem(msg, e);
     }
