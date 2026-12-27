@@ -82,6 +82,15 @@ export function notesPanel(opts: NotesOptions) {
       : h("div", { class: "side-empty" }, emptyState("notes", emptyTitle(focus), "Write what you notice.", button("New note", () => open(), { class: "primary" }))));
   }
 
+  // peek is what the Passage tab shows of the notes: how many the list would hold, and the first.
+  async function peek(): Promise<{ total: number; first: Note | null }> {
+    const focus = await opts.focus();
+    shownKey = focusKey(focus);
+    const [pinned, groups] = await Promise.all([loadPinned(), relatedFor(focus)]);
+    const all = dedupe([...pinned, ...groups.flatMap((g) => g.notes)]);
+    return { total: all.length, first: all[0] ?? null };
+  }
+
   // focusChanged says whether the focused pane now shows something other than what the list was drawn for.
   async function focusChanged(): Promise<boolean> {
     return focusKey(await opts.focus()) !== shownKey;
@@ -252,6 +261,8 @@ export function notesPanel(opts: NotesOptions) {
     el,
     refresh,
     focusChanged,
+    peek,
+    openNote: (id: string) => open(id),
     // showList leaves any open note (saving it) and lists the notes related to what is shown.
     showList: () => { search.value = ""; return close(true); },
     create: (ref?: string) => open(undefined, ref),

@@ -1,7 +1,7 @@
-// The right sidebar: study tools beside whatever is open. Its tabs are AI chat (views/chat.ts), Related, Notes,
-// Highlights, Word and Compare; Settings → Right sidebar chooses which show and in what order. It
-// opens and closes with the toggle on the right rail (shell/rightrail.ts) and Ctrl+., so it has no close button of its own. Tools follow the
-// passage in the Reader and load only while they are visible. At phone width it is a sheet.
+// Study tools, the panel on the right beside whatever is open. Its tabs are Passage (views/passage.ts), Word,
+// Compare and AI chat (views/chat.ts); Settings → Study tools chooses which show and in what order. It
+// opens and closes with the toggle on the right rail (shell/rightrail.ts), Ctrl+. and its own close button. Tools
+// follow the passage in the Reader and load only while they are visible. At phone width it is a sheet.
 
 import { bibleBooks as bibleTypedBooks, bookRows, openAt } from "../biblebooks";
 import { installedBibles } from "../bibles";
@@ -42,7 +42,8 @@ function bookOf(display: string): string {
 import { noteName, notesPanel } from "../notes";
 import { TOOLS, ToolId, activeTool, visibleTools } from "../shellwords";
 import { loadPref, navigate, onPassage, onPrefs, prefs, savePref, setPassage, setPrefs, state } from "../state";
-import { relatedPanel, wordPanel } from "./study";
+import { passagePanel } from "./passage";
+import { wordPanel } from "./study";
 import { chatPanel } from "./chat";
 
 interface Tool {
@@ -51,14 +52,14 @@ interface Tool {
   stale: boolean;
 }
 
-// The library books typed Bible, asked for at most once a minute: the Notes tool needs them only when a book is focused.
+// The library books typed Bible, asked for at most once a minute: the notes needs them only when a book is focused.
 let bibleBookIds: { at: number; ids: Set<string> } | null = null;
 async function bibleBookSet(): Promise<Set<string>> {
   if (!bibleBookIds || Date.now() - bibleBookIds.at > 60000) bibleBookIds = { at: Date.now(), ids: new Set((await bibleTypedBooks()).map((b) => b.id)) };
   return bibleBookIds.ids;
 }
 
-// notesFocus is what the focused pane shows, for the Notes tool: the passage of a Bible, a book, a note or a sermon.
+// notesFocus is what the focused pane shows, for the notes: the passage of a Bible, a book, a note or a sermon.
 async function notesFocus(): Promise<Focus | null> {
   const sel = selectedTab();
   if (sel) return focusOf(sel.tab, sel.ref, sel.tab.kind === "book" ? await bibleBookSet() : new Set());
@@ -76,7 +77,6 @@ async function go(ref: string) {
 }
 
 function makeSidebar() {
-  const related = relatedPanel(go);
   const word = wordPanel(go);
   const notes = notesPanel({
     scope: () => (state.parsed ? { ref: state.parsed.osis, display: state.parsed.display } : null),
@@ -84,18 +84,18 @@ function makeSidebar() {
     openTab: (n) => openInStudy({ kind: "note", target: n.id, title: noteName(n) }),
   });
   const compare = comparePanel();
+  let title: () => void = () => {};
   const allLink = button("All highlights in Documents →", () => navigate("highlights"), { class: "card-link" });
   const hls = highlightsPanel({
     scope: () => (selectedMarkScope() as MarkScope | null) ?? (state.parsed ? { kind: "bible", book: bookOf(state.parsed.display) } : null),
     footer: h("div", { class: "hl-foot" }, allLink),
   });
+  const passage = passagePanel({ notes, highlights: hls, go });
   const chat = chatPanel();
   const tools: Record<ToolId, Tool> = {
     // The chat checks the assistant's settings each time it is shown.
     chat: { el: chat.el, stale: true, refresh: () => { tools.chat.stale = true; return chat.refresh(); } },
-    related: { el: related.el, stale: true, refresh: () => related.showPassage(state.parsed?.osis ?? null, state.parsed?.display) },
-    notes: { el: notes.el, stale: true, refresh: () => notes.refresh() },
-    highlights: { el: hls.el, stale: true, refresh: () => hls.refresh() },
+    passage: { el: passage.el, stale: true, refresh: () => passage.refresh() },
     word: { el: word.el, stale: false },
     compare: { el: compare.el, stale: true, refresh: () => compare.refresh() },
   };
@@ -165,10 +165,14 @@ function makeSidebar() {
     if (!menu.hidden && !menu.contains(e.target as Node) && !moreBtn.contains(e.target as Node)) closeMenu(false);
   });
 
-  const head = h("div", { class: "rightbar-head" }, tablist, moreBtn, menu,
-    // At phone width the tools are a sheet over the page, with no rail button beside it to close it.
-    h("button", { type: "button", class: "icon-btn phone-only phone-close", "aria-label": "Close the study tools", onclick: () => setOpen(false) }, icon("close")));
-  const el = h("aside", { class: "rightbar", "aria-label": "Study tools", id: "rightbar" }, head, panels);
+  const head = h("div", { class: "rightbar-head" }, tablist, moreBtn, menu);
+  // The passage being read names the panel.
+  const heading = h("h2", { class: "rightbar-title" });
+  title = () => { heading.textContent = state.parsed?.display ?? "Study tools"; };
+  title();
+  const top = h("div", { class: "rightbar-top" }, heading,
+    h("button", { type: "button", class: "icon-btn phone-close", "aria-label": "Close the study tools", onclick: () => setOpen(false) }, icon("close")));
+  const el = h("aside", { class: "rightbar", "aria-label": "Study tools", id: "rightbar" }, top, head, panels);
 
   // layoutTabs shows as many tabs as fit and puts the rest in the overflow menu.
   let shownIds: ToolId[] = [];
@@ -245,25 +249,20 @@ function makeSidebar() {
     setPrefs({ sidebar: { ...prefs.sidebar, tools, open: true, tool: id ?? prefs.sidebar.tool } });
   }
 
-  // The Highlights tool follows the selected pane, and changes made anywhere.
-  const marksStale = () => {
-    tools.highlights.stale = true;
-    if (prefs.sidebar.open && activeTool(prefs.sidebar.tools, prefs.sidebar.tool) === "highlights") load("highlights");
+  // Passage follows the selected pane, and changes made anywhere.
+  const passageStale = () => {
+    tools.passage.stale = true;
+    if (prefs.sidebar.open && activeTool(prefs.sidebar.tools, prefs.sidebar.tool) === "passage") load("passage");
   };
-  document.addEventListener("glossa:pane-changed", marksStale);
-  // The Notes tool follows the focused pane too, but reloads only when that pane shows something else.
+  document.addEventListener("glossa:pane-changed", passageStale);
+  // A note or sermon page changes which notes are related; reload only when the focus is something else.
   const notesFollow = () => {
-    void notes.focusChanged().then((changed) => {
-      if (!changed) return;
-      tools.notes.stale = true;
-      if (prefs.sidebar.open && activeTool(prefs.sidebar.tools, prefs.sidebar.tool) === "notes") load("notes");
-    });
+    void notes.focusChanged().then((changed) => { if (changed) passageStale(); });
   };
-  document.addEventListener("glossa:pane-changed", notesFollow);
   document.addEventListener(DOC_EVENT, notesFollow);
   window.addEventListener("hashchange", () => window.setTimeout(notesFollow, 300)); // a page of Documents draws just after the address changes
-  document.addEventListener("glossa:book-section", marksStale);
-  document.addEventListener("glossa:marks-changed", marksStale);
+  document.addEventListener("glossa:book-section", passageStale);
+  document.addEventListener("glossa:marks-changed", passageStale);
 
   // Settings → Your data → Assistant model changes the assistant: the chat (when it is the tool shown) reads its settings again now.
   document.addEventListener("glossa:assistant-changed", () => {
@@ -272,6 +271,7 @@ function makeSidebar() {
   });
 
   onPassage(() => {
+    title();
     for (const t of Object.values(tools)) if (t.refresh) t.stale = true;
     if (prefs.sidebar.open) load(activeTool(prefs.sidebar.tools, prefs.sidebar.tool));
   });
@@ -285,8 +285,8 @@ function makeSidebar() {
     isOpen: () => prefs.sidebar.open,
     // notesHere shows the notes on the passage being read, not a note left open in the tool.
     notesHere() {
-      open("notes");
-      void notes.showList();
+      open("passage");
+      passage.showNotes();
     },
     // askAbout opens the AI chat with something attached as a chip ("Ask about this"); the chat is tied to nothing else.
     async askAbout(spec: AttachSpec) {
@@ -299,20 +299,20 @@ function makeSidebar() {
       void word.showWord(w);
     },
     newNote(text: string) {
-      open("notes");
-      notes.create(text);
+      open("passage");
+      passage.create(text);
     },
     // newNoteOn starts a note on a place in a book.
     newNoteOn(place: { itemId: string; title: string; locator: Record<string, unknown> }) {
-      open("notes");
-      notes.createOn(place);
+      open("passage");
+      passage.createOn(place);
     },
   };
 }
 
 let instance: ReturnType<typeof makeSidebar> | null = null;
 
-// sidebar is the one right sidebar; the shell places it and the Reader asks it to show things.
+// sidebar is the one Study tools panel; the shell places it and the Reader asks it to show things.
 export function sidebar() {
   return (instance ??= makeSidebar());
 }

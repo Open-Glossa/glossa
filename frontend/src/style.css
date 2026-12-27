@@ -2524,3 +2524,19 @@ button.link.danger-link { color: var(--bad); }
 .work-cards .docs-hit { min-height: 0; width: 100%; text-align: left; }
 .plans-view progress { width: 100%; }
 .plans-view section:not([hidden]) ~ section .empty-state { display: none; }
+
+/* The Passage tab of Study tools (views/passage.ts) */
+.rightbar-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-2) 0 var(--space-3); }
+.rightbar-title { margin: 0; min-width: 0; font-family: var(--reading); font-size: var(--text-l); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.passage-section { margin: var(--space-2) 0 var(--space-4); }
+.passage-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); border-bottom: 1px solid var(--line); }
+.passage-head h3 { margin: 0; padding: var(--space-1) 0; font-size: var(--text-s); font-weight: 600; color: var(--muted); }
+.passage-head .passage-all { font-size: var(--text-s); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.passage-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: var(--space-2) 0 0; border: 0; border-radius: var(--radius-s); background: none; text-align: left; white-space: normal; }
+.passage-item:hover:not(:disabled) { background: var(--panel); }
+.passage-item-title { font-weight: 600; font-size: var(--text-s); color: var(--accent); }
+.passage-item-text { font-family: var(--reading); font-size: var(--text-s); overflow-wrap: anywhere; }
+.passage-section > .hint { margin: var(--space-2) 0 0; }
+.passage-add { display: inline-flex; align-items: center; gap: var(--space-2); }
+.passage-back { margin-bottom: var(--space-2); }
+.passage-full:has(> .notes-panel > .side-page:not([hidden])) > .passage-back { display: none; }

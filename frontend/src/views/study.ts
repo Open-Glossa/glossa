@@ -1,4 +1,4 @@
-// Two tools of the right sidebar (views/sidebar.ts): Related, what the installed commentaries and
+// Parts of Study tools (views/sidebar.ts): Related (in the Passage tab), what the installed commentaries and
 // cross-references say about the passage; and Word, a clicked word's lexicon entries and where else
 // it occurs. Each says plainly when it has nothing to show.
 
@@ -39,6 +39,18 @@ function related(el: HTMLElement, info: { module: string; name: string; ref: str
   return el;
 }
 
+// peekPassage is what the Passage tab shows of them: how many there are, and the first of each.
+export async function peekPassage(ref: string) {
+  const r = await run<ForPassage>("reference.for_passage", { ref }).catch(() => null);
+  const c = r?.commentaries[0];
+  return {
+    commentaries: r?.commentaries.length ?? 0,
+    commentary: c ? { name: c.name, text: c.entries[0]?.text ?? "" } : null,
+    crossrefs: r?.cross_references.length ?? 0,
+    crossref: r?.cross_references[0] ?? null,
+  };
+}
+
 export function relatedPanel(go: (ref: string) => void) {
   const passageBox = h("div", { class: "study-passage", "aria-live": "polite" });
   const el = h("div", { class: "study" }, passageBox);
@@ -47,16 +59,18 @@ export function relatedPanel(go: (ref: string) => void) {
     h("a", { href: "#", class: "ref", onclick: (e: Event) => { e.preventDefault(); go(ref); } }, label);
   const handlers = { onRef: (osis: string) => go(osis) };
 
-  // showPassage lists commentary entries and cross-references for the passage.
-  async function showPassage(ref: string | null, display = "") {
+  // showPassage lists commentary entries and cross-references for the passage, or only one of the two.
+  async function showPassage(ref: string | null, display = "", part?: "commentaries" | "crossrefs") {
     const seq = ++passageSeq;
     if (!ref) {
       clear(passageBox, h("p", { class: "empty" }, "Open a passage in the Reader to see what your library says about it."));
       return;
     }
     clear(passageBox, h("p", { class: "hint" }, `Looking for ${display || ref}…`));
-    const r = await run<ForPassage>("reference.for_passage", { ref }).catch(() => null);
+    let r = await run<ForPassage>("reference.for_passage", { ref }).catch(() => null);
     if (seq !== passageSeq) return;
+    if (r && part === "commentaries") r = { ...r, cross_references: [] };
+    if (r && part === "crossrefs") r = { ...r, commentaries: [] };
     if (!r || (r.commentaries.length === 0 && r.cross_references.length === 0)) {
       clear(passageBox, emptyState("library", `Nothing for ${display || ref}`, "Add a commentary to see it here.",
         button("Get Bibles", () => { location.hash = "#bibles"; }, { class: "primary" })));

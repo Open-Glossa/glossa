@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  RAIL_PLACES, focusing, isView, modeOfRoute, normalizeReading, normalizeRail, normalizeTools, placeForKey, placeOf, readingRoute, stepSize, viewKey,
+  RAIL_PLACES, focusing, isView, modeOfRoute, normalizeReading, normalizeRail, normalizeSidebar, normalizeTools, placeForKey, placeOf, readingRoute, stepSize, viewKey,
 } from "./shellwords";
 
 describe("rail preferences", () => {
@@ -10,13 +10,19 @@ describe("rail preferences", () => {
   });
 });
 
-describe("right sidebar tools", () => {
+describe("study tools", () => {
   it("keeps the saved order, drops unknown and repeated tools, adds new ones", () => {
     const t = normalizeTools([{ id: "word", shown: false }, { id: "nope" }, { id: "chat" }, { id: "word" }]);
     expect(t).toEqual([
-      { id: "word", shown: false }, { id: "compare", shown: true }, { id: "chat", shown: true }, { id: "related", shown: true },
-      { id: "notes", shown: true }, { id: "highlights", shown: true },
+      { id: "passage", shown: true }, { id: "word", shown: false }, { id: "compare", shown: true }, { id: "chat", shown: true },
     ]);
+  });
+  it("moves a list saved before Passage to the new tabs, keeping what was hidden", () => {
+    expect(normalizeTools([{ id: "chat" }, { id: "related", shown: false }, { id: "notes" }, { id: "word", shown: false }])).toEqual([
+      { id: "passage", shown: true }, { id: "word", shown: false }, { id: "compare", shown: true }, { id: "chat", shown: true },
+    ]);
+    expect(normalizeSidebar({ open: true, tool: "highlights", tools: [{ id: "highlights" }] }).tool).toBe("passage");
+    expect(normalizeTools([{ id: "related", shown: false }, { id: "notes", shown: false }])[0]).toEqual({ id: "passage", shown: false });
   });
 });
 
