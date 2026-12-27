@@ -23,7 +23,7 @@ export function binView() {
   const sub = h("p", { class: "hint work-sub", "aria-live": "polite" });
   const list = h("ul", { class: "bin-list", "aria-label": "In the bin" });
   const el = h("div", { class: "view work-view" },
-    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, icon("bin"), h("span", {}, "Bin")), sub)),
+    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1 bin-h1" }, icon("bin"), h("span", {}, "Bin")), sub)),
     msg.el, list);
 
   async function refresh() {

@@ -1,5 +1,6 @@
 // Documents' New menu, the same on its home page and above the notes: the things made most often first.
 
+import { onPhone } from "./phone";
 import { Message, run } from "./api";
 import { button, h } from "./dom";
 import { icon } from "./icons";
@@ -40,6 +41,7 @@ function open(anchor: HTMLElement, msg: Message, act: NewActions) {
     b.append(icon(ICON[c.kind]), h("span", {}, c.label));
     return b;
   }));
+  if (onPhone()) body.prepend(h("h2", { class: "pop-title" }, "New"));
   body.append(h("div", { class: "menu-sep", role: "separator" }),
     templateEntry(anchor, msg, ["note", "sermon"], (kind, text) => (kind === "note" ? act.note(text) : act.sermon(text))));
   const imports = entriesFor("work", { msg });

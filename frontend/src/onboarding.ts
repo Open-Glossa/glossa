@@ -54,7 +54,7 @@ async function showTip(): Promise<void> {
   const s = start();
   if (!shell || tip || notice || !s.new || s.tip || view !== "reader" || shell.querySelector(".first-run")) return;
   if ((await installedBibles()).length === 0 || tip || notice) return;
-  tip = h("div", { class: "start-tip", role: "status" }, h("span", {}, "Select words to highlight them."), button("Got it", closeTip));
+  tip = h("div", { class: "start-tip highlight-tip", role: "status" }, h("span", {}, "Select words to highlight them."), button("Got it", closeTip));
   tip.hidden = view !== "reader";
   shell.append(tip);
 }

@@ -107,8 +107,8 @@ export function wordPanel(go: (ref: string) => void) {
   const link = (ref: string, label = ref) =>
     h("a", { href: "#", class: "ref", onclick: (e: Event) => { e.preventDefault(); go(ref); } }, label);
   const handlers = { onRef: (osis: string) => go(osis) };
-  const empty = () => clear(wordBox, h("p", { class: "empty" }, "No word chosen."),
-    h("p", { class: "hint" }, `${onPhone() ? "Tap" : "Click"} a word in a Bible tagged with Strong's numbers to look it up here.`));
+  const empty = () => clear(wordBox, emptyState("search", "No word chosen",
+    `${onPhone() ? "Tap" : "Click"} a word in a Bible with Strong's numbers to look it up.`));
   empty();
 
   // showWord looks a clicked word up in the lexicons and finds where else it occurs.
