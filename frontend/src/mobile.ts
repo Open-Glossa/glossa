@@ -111,7 +111,7 @@ export function keyboardUp(full: number, height: number, typing: boolean): boole
 // watchKeyboard marks the page while the keyboard is up, so the bottom bar and tips get out of the way (phone.css).
 function watchKeyboard(): void {
   let width = 0, full = 0;
-  const typing = () => !!document.activeElement?.matches("textarea, [contenteditable=true], input:not([type=checkbox], [type=radio], [type=range], [type=button])");
+  const typing = () => !!document.activeElement?.matches("textarea, [contenteditable]:not([contenteditable=false]), input:not([type=checkbox], [type=radio], [type=range], [type=button])");
   const look = () => {
     if (window.innerWidth !== width) [width, full] = [window.innerWidth, 0]; // turned
     full = Math.max(full, window.innerHeight);

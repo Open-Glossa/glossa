@@ -3,6 +3,7 @@
 // smaller, in the right sidebar. A new note is made by its first change, so opening a page and
 // leaving it empty makes nothing. Changes save on their own after a pause.
 
+import { onPhone } from "./phone";
 import { Message, Note, Ref, run } from "./api";
 import { offerUndo } from "./deletenotice";
 import { button, clear, h } from "./dom";
@@ -441,7 +442,12 @@ export function notePage(o: NotePageOptions): NotePage {
     insert: (md) => editor?.insertMarkdown(md),
     print,
     speech,
-    focus: () => (note?.title || !tbox.value() ? (note ? editor?.focus() : tbox.focus()) : editor?.focus()),
+    // On a phone, opening a note that is already there leaves the keyboard down: it would cover a handwriting page.
+    focus: () => {
+      if (onPhone() && o.id) return;
+      if (note?.title || !tbox.value()) (note ? editor?.focus() : tbox.focus());
+      else editor?.focus();
+    },
     flush: save,
     destroy() {
       void save().finally(() => {

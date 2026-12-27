@@ -13,6 +13,7 @@
 // so it is one Markdown block.
 // This file has no dependency on the editor, so it is tested on its own.
 
+import { onPhone } from "../phone";
 import { polygonPath, strokeOutline } from "./inkengine";
 
 export const INK_W = 1000;
@@ -42,7 +43,8 @@ export interface InkDoc {
   s: InkStroke[];
 }
 
-export const emptyInk = (): InkDoc => ({ h: 320, s: [] });
+// A phone's page is narrow, so it starts taller there to leave room to write.
+export const emptyInk = (): InkDoc => ({ h: onPhone() ? 1200 : 320, s: [] });
 
 // strokeSize is a stroke's nominal width in page units.
 export function strokeSize(t: InkTool, w: 1 | 2 | 3): number {

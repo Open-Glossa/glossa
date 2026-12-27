@@ -813,7 +813,7 @@ func TestTheZoteroPluginAsksForWhatItNeedsAndNoMore(t *testing.T) {
 		t.Fatalf("%+v", m)
 	}
 	words := strings.Join(DescribePerms(m.Permissions), " | ")
-	for _, s := range []string{"Offer sources for you to cite", "password store", "Talk to api.zotero.org.", "program on this computer (port 23119)"} {
+	for _, s := range []string{"Offer sources for you to cite", "password store", "Talk to api.zotero.org.", "program on this device (port 23119)"} {
 		if !strings.Contains(words, s) {
 			t.Errorf("%q is not in %s", s, words)
 		}

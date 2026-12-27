@@ -46,7 +46,7 @@ func TestTheAnyPluginAsksForWhatItNeedsAndNoMore(t *testing.T) {
 	// The install screen says each in plain words, with nothing on the network but this computer.
 	words := strings.Join(DescribePerms(m.Permissions), " | ")
 	for _, s := range []string{"Read, add and edit your notes and sermons, but not delete them.", "linked to in the other app", "password store",
-		"program on this computer (port 31310)", "program on this computer (port 31009)", "at the address you type"} {
+		"program on this device (port 31310)", "program on this device (port 31009)", "at the address you type"} {
 		if !strings.Contains(words, s) {
 			t.Errorf("%q is not in %s", s, words)
 		}
