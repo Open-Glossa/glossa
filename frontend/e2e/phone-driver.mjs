@@ -90,10 +90,13 @@ export async function drive(url, gestures) {
         const at = document.elementFromPoint(x, y);
         if (!at || !(target.contains(at) || at.contains(target) || at.closest("label")?.contains(target))) return { why: "covered by " + (at ? at.tagName.toLowerCase() + "." + at.className : "nothing (off screen)") };
         return { x, y };`);
-      let p;
-      for (let i = 0; i < 25; i++) {
+      // Twice in the same place: a sheet or menu still sliding in would be missed.
+      let p, last = "";
+      for (let i = 0; i < 30; i++) {
         p = await look(find);
-        if (!p.why) return p;
+        const now = p.why ? "" : `${Math.round(p.x)},${Math.round(p.y)}`;
+        if (now && now === last) return p;
+        last = now;
         await sleep(200);
       }
       throw new Error(`cannot tap ${name(sel, o)}${o.words ? ` at "${o.words}"` : ""}: ${p.why}`);
