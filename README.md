@@ -69,7 +69,7 @@ Search your Bibles, books and notes all at once.
 
 **Moving from Logos?** Glossa can copy over your own notes, highlights, sermons, lists and reading plans. It does not change anything in Logos, and it cannot copy the books you bought there.
 
-Glossa is still an early version, so keep a backup of anything important. These pictures show the newest version, which may look a little different from the one you download. If something goes wrong or you have an idea, [tell us](https://github.com/Perlsowisdom/glossa/issues).
+Glossa is still an early version, so keep a backup of anything important. If something goes wrong or you have an idea, [tell us](https://github.com/Perlsowisdom/glossa/issues).
 
 ## Help build Glossa
 

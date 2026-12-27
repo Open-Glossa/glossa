@@ -2,6 +2,7 @@
 // devices), which places have each one, and keeping a book on this device or freeing its space.
 // The rules are in the core (storage.overview, storage.free, sync.fetch).
 
+import { inPhoneApp } from "../phone";
 import { Message, run } from "../api";
 import { segmented } from "../controls";
 import { badge, button, clear, h } from "../dom";
@@ -26,7 +27,7 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
   search.addEventListener("input", () => paintBooks());
 
   function placeRow(p: Place): HTMLElement {
-    const detail = [p.path, p.kind === "device" && p.at ? `as of ${formatTime(p.at)}` : ""].filter(Boolean).join(" · ");
+    const detail = [inPhoneApp() ? "" : p.path, p.kind === "device" && p.at ? `as of ${formatTime(p.at)}` : ""].filter(Boolean).join(" · ");
     return h("div", { class: "storage-row" },
       h("div", {},
         h("strong", {}, p.name), " ",
@@ -90,7 +91,7 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
     h("h3", {}, "Places"), places,
     h("h3", {}, "Books and Bibles"),
     h("div", { class: "row wrap" }, search, filter),
-    h("p", { class: "hint" }, "Free up space removes only copies that came from your other devices, after checking the synced copy. If a cloud app carries your sync folder, make sure it has finished uploading first. Other devices are shown as they were at their last sync."),
+    inPhoneApp() ? null : h("p", { class: "hint" }, "Free up space removes only copies that came from your other devices, after checking the synced copy. If a cloud app carries your sync folder, make sure it has finished uploading first. Other devices are shown as they were at their last sync."),
     msg.el, books);
   return { el, show: () => void load() };
 }

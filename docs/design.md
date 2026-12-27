@@ -103,6 +103,8 @@ Tick boxes and radios may be 18px, because tapping the label works too.
 - A new tab offers Bible, Library, Search, Documents and New note. The Bible button shows the passage it opens at.
 - Search is one box over Bibles, books, notes and Greek and Hebrew words. Results are grouped under the same names as the chips, Bibles first.
 - The phone's bottom bar marks Reader only. Menu opens a sheet and is never marked.
+- Study tools are the right sidebar on every width. A phone slides them in from the right, from the button at the top of the Reader or of a note; they are not in the Menu.
+- A phone's page titles are one size, with or without a ? beside them.
 - Documents lists what you made by kind: Notes, Sermons, Highlights, Lists, Reading plans, with Reports, Templates and Bin set apart. A computer has the list in a column; a phone has it as a page.
 - New offers Note, Sermon, List, Reading plan, Handwritten note, then From a template. Inside a kind, New makes that kind. While a form for a new thing is open, its button is the main one.
 - The Library page shows search, Filter, Add books and the books. Everything else is in the Filter panel (a sheet on a phone).
@@ -119,6 +121,7 @@ Tick boxes and radios may be 18px, because tapping the label works too.
 - Try each screen with very long names, long web addresses, large text and a 320px screen. Nothing runs off the side or is cut short without a way to see it.
 - Say what went wrong in plain words, next to where it happened, with what to do. No program codes.
 - An action keeps the same name everywhere.
+- A choice is named, not described. No line of text under each theme or option; put anything that must be said behind a ?.
 - Reduce motion turns off animation and sliding.
 - Increase contrast darkens faint text and lines.
 

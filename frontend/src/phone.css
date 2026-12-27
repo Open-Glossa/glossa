@@ -95,6 +95,10 @@
   .view table.list td { padding: 0; border: 0; color: var(--muted); font-size: var(--text-m); }
   .view table.list td:first-child { flex: 1 0 100%; color: var(--fg); font-size: var(--text-l); }
   .view table.list td:empty { display: none; }
+  /* Cards, not a table: no frame round them and no dashes for what a sermon does not have yet. */
+  .view .sermon-table-wrap { border: 0; border-radius: 0; }
+  .view table.list td:has(> .none) { display: none; }
+  .view table.list td.row-actions { width: auto; }
   .view table.list td:last-child { margin-left: auto; }
   .card table.list tr { background: var(--bg); }
 
@@ -127,6 +131,7 @@
   .sheet .phone-places button.phone-tab { flex-direction: column; justify-content: center; gap: var(--space-1); min-height: 68px; padding: 0; border-radius: 14px; background: var(--panel); color: var(--fg); font-size: var(--text-m); }
   .sheet .phone-places .phone-tab .icon { width: 26px; height: 26px; color: var(--accent); }
   .sheet .phone-places button.phone-tab[aria-current="page"] { background: var(--fill-soft); color: var(--fill-soft-fg); }
+  .phone-places + .phone-group { margin-top: var(--space-2); }
   .phone-group { overflow: hidden; border-radius: 14px; background: var(--panel); }
   .sheet .menu-list button.phone-row { display: flex; align-items: center; gap: var(--space-4); width: 100%; }
   .phone-group button.phone-row { border-radius: 0 !important; }
@@ -192,14 +197,19 @@
   .find input { width: 10rem; }
 
 
-  /* Study tools: a sheet over the page */
+  /* Study tools: the right sidebar, over the page */
   .phone-close { display: inline-grid; place-items: center; flex: none; margin-left: auto; width: 44px; height: 44px; }
-  .phone-study { display: inline-grid; }
-  .rightbar { position: fixed; left: 0; right: 0; bottom: 0; width: auto; height: min(78vh, calc(100vh - 88px)); z-index: 30; border: 0; background: var(--bg);
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: 0 -8px 32px rgb(0 0 0 / .22); }
+  .phone-study { display: inline-grid; place-items: center; }
+  .page-head .phone-study, .page-head .page-more { min-width: 44px; min-height: 44px; }
+  .side-scrim { position: fixed; inset: 0; z-index: 29; background: rgb(0 0 0 / .4); }
+  body.sidebar-open .side-scrim { display: block; }
+  .rightbar { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, calc(100vw - 40px)); z-index: 30; border: 0; background: var(--bg);
+    border-radius: var(--radius-l) 0 0 var(--radius-l); box-shadow: -8px 0 32px rgb(0 0 0 / .22); }
   .rightbar[hidden] { display: none; }
-  .rightbar-head { align-items: center; gap: var(--space-1); padding: var(--space-3) var(--space-2) var(--space-2) var(--space-4); border: 0; }
-  .tool-tabs { gap: var(--space-2); }
+  /* A note being read is in Focus, which hides a computer's sidebar; the phone's still opens. */
+  .shell[data-focus] > .rightbar:not([hidden]) { display: flex; }
+  .rightbar-head { align-items: center; gap: var(--space-1); padding: var(--space-3) var(--space-2) var(--space-2); border: 0; }
+  .tool-tabs { gap: var(--space-1); }
   .tool-tabs [role="tab"], .tool-more { min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-full); font-size: var(--text-m); }
   .tool-tabs [role="tab"] { background: none; }
   .tool-tabs [role="tab"][aria-selected="true"] { background: var(--fill-soft); color: var(--fill-soft-fg); }
@@ -267,7 +277,10 @@
   .work-card .more-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; opacity: 1; }
   input.card-pick { width: 22px; height: 22px; }
   .doc-page { padding: 0 2px var(--space-16); }
-  .page-title { flex: 1 0 calc(100% - 140px); font-size: var(--text-xl); }
+  /* Where the page is filed takes a line, then the title with its buttons beside it. */
+  .page-head .crumbs { flex: 1 0 100%; }
+  .page-head .crumbs + .crumb-sep { display: none; }
+  .page-title { flex: 1 1 0; min-width: 8rem; font-size: var(--text-xl); }
   .rich-toolbar { border-color: transparent; border-radius: var(--radius-l); background: var(--panel); }
   .rich-toolbar > button { min-width: 40px; height: 44px; }
 
@@ -286,7 +299,7 @@
   .settings[data-at="page"] .settings-back { display: inline-flex; align-items: center; gap: var(--space-1); margin: calc(-1 * var(--space-1)) 0 var(--space-1) calc(-1 * var(--space-2)); padding: 0 var(--space-3) 0 var(--space-2); border: 0; background: none; color: var(--accent); font-weight: 600; }
   .settings-back .icon { width: 20px; height: 20px; }
   .settings-section { font-size: 1.1rem; }
-  .settings-section h2 { font-size: var(--text-3xl); margin: 0 0 var(--space-2); }
+  .settings-section > h2, .settings-section > .setting-name > h2, .settings-section h2 { font-size: var(--text-3xl); margin: 0 0 var(--space-2); }
   .settings-section h3 { font-size: var(--text-xl); margin: var(--space-5) var(--space-1) var(--space-2); }
   .settings-section :is(.hint, .setting-text .hint, .field > label, .field-label, .connection-status) { font-size: 1rem; }
   .settings-section :is(button, select, input, output, .seg-opt > span) { font-size: 1.1rem; }
@@ -297,7 +310,10 @@
   .settings-section .setting { padding: var(--space-3) 0; }
   .settings-section .setting + .setting { border-top-color: color-mix(in srgb, var(--line) 60%, transparent); }
   .theme-choice { flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: 44px; }
-  .theme-choice .hint { flex-basis: 100%; }
+  .theme-choice + .theme-more { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); margin-top: var(--space-2); }
+  /* A reading setting and its choice share a line when both fit, as in the Aa sheet. */
+  .settings-section .reading-controls .setting-text, .settings-section .speech-settings .setting-text { flex: 1 1 auto; }
+  .settings-section .reading-controls .setting-control, .settings-section .speech-settings .setting-control { margin-left: auto; }
   .settings-card fieldset.setting-block > legend { padding-top: var(--space-3); }
   .settings-card fieldset.setting-block { border: 0; margin: 0; padding: var(--space-3) 0 0; }
   .settings-section .chip-row { gap: var(--space-2); margin-bottom: var(--space-2); }
@@ -317,6 +333,8 @@
   :root[data-phone] .help .pop-title, :root[data-phone] .help .keys { display: none; }
 }
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
-  .popover.sheet, .rightbar { animation: phone-rise .22s cubic-bezier(.2, .8, .2, 1); }
+  .popover.sheet { animation: phone-rise .22s cubic-bezier(.2, .8, .2, 1); }
+  .rightbar { animation: phone-side .22s cubic-bezier(.2, .8, .2, 1); }
   @keyframes phone-rise { from { transform: translateY(24px); opacity: 0; } }
+  @keyframes phone-side { from { transform: translateX(100%); } }
 }
