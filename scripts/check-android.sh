@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Installs the APK on the running device or emulator, starts it, and waits until the page has reached the Go core.
+# Installs the APK on the running device or emulator, starts it, waits until the page has reached the Go core, and then
+# uses the app as a new student would (frontend/e2e/android-journey.mjs; it needs Node and frontend/node_modules).
 set -euo pipefail
 apk="$1"
 # On x86_64 the SQLite driver (modernc.org/libc) calls lstat and its like, which Android's system call filter
@@ -37,6 +38,7 @@ for _ in $(seq 60); do
     done
     if ! grep -q "Glossa *: shared saved 1" <<<"$(adb logcat -d)"; then echo "::error::shared text was not saved"; exit 1; fi
     echo "::notice::Glossa started and reached its core. Failed commands: $(grep -o 'Glossa *: command [^ ]* failed' <<<"$log" | awk '{print $(NF-1)}' | sort -u | tr '\n' ' ')"
+    node "$(dirname "$0")/../frontend/e2e/android-journey.mjs"
     exit 0
   fi
   sleep 2

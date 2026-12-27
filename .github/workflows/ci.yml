@@ -169,3 +169,9 @@ jobs:
           arch: x86_64
           target: google_apis
           script: bash ./scripts/check-android.sh build/bin/Glossa-android-trial.apk
+      - name: Screens from the emulator
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-journey-screens
+          path: build/android-journey/*.png

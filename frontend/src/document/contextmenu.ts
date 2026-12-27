@@ -34,7 +34,8 @@ export function selectedIn(root: HTMLElement): Range | null {
 export function attachContextMenu(root: HTMLElement, actions: TextActions): void {
   root.addEventListener("contextmenu", (e) => {
     const r = selectedIn(root);
-    if (!r) return;
+    // A long press is how a finger selects; the toolbar (marking.ts) is its menu.
+    if (!r || (e as PointerEvent).pointerType === "touch") return;
     e.preventDefault();
     let x = e.clientX;
     let y = e.clientY;
