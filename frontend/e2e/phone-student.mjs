@@ -39,17 +39,35 @@ async function install(page, { kind, search, name }) {
 
 export const steps = [
   {
-    name: "1. A fresh install offers a first Bible, and downloading it works",
+    name: "1. A fresh install offers Bibles: pick three, one fails and is tried again",
     async run(s) {
       const { page, host } = s;
       await page.wait(first);
       await host.shot("first-start");
-      await page.tap(`${first} button`, { text: "^Download$" });
+      // Stands in for a dropped connection, once: the King James is refused before it reaches the core.
+      await page.ev(() => {
+        const app = window.go.main.App, real = app.Run;
+        let refused = false;
+        app.Run = (id, params) => {
+          if (id !== "bible.get" || refused || JSON.parse(params).item !== "eng_kjv") return real(id, params);
+          refused = true;
+          return Promise.reject(JSON.stringify({ code: "failed", message: "refused by the test" }));
+        };
+      });
+      await page.tap(`${first} label`, { text: "King James" });
+      await page.tap(`${first} label`, { text: "World English" });
+      await page.tap(`${first} button`, { text: "^Download 3 Bibles$" });
       await page.until("the first Bible", async () => {
         const said = await page.seen(".first-status");
         if (said && /did not work/.test(said)) throw new Error(said);
         return (await page.seen(first)) === null;
       }, 240000);
+      const count = async () => (await page.run("bible.modules")).length;
+      await page.wait(".start-tip", { text: "King James did not download", timeout: 240000 });
+      if ((await count()) !== 2) throw new Error(`Bibles after one failed: ${await count()}`);
+      await host.shot("one-failed");
+      await page.tap(".start-tip button", { text: "^Try again$" });
+      await page.until("all three Bibles", async () => (await count()) === 3, 240000);
     },
   },
   {
