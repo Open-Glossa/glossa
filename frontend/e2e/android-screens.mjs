@@ -12,8 +12,14 @@ const note = (s) => { console.log(s); appendFileSync(`${OUT}/log.txt`, s + "\n")
 let view = null;
 async function onScreen(page, { x, y }) {
   if (!view) {
-    adb("shell", "uiautomator", "dump", "/sdcard/window.xml");
-    const node = adb("shell", "cat", "/sdcard/window.xml").match(/<node [^>]*class="android\.webkit\.WebView"[^>]*>/)[0];
+    let node;
+    for (let i = 0; !node; i++, await sleep(2000)) {
+      try {
+        adb("shell", "uiautomator", "dump", "/sdcard/window.xml");
+        node = adb("shell", "cat", "/sdcard/window.xml").match(/<node [^>]*class="android\.webkit\.WebView"[^>]*>/)?.[0];
+      } catch (e) { if (i > 4) throw e; }
+      if (i > 8) throw new Error("no web view in the window dump");
+    }
     const [x1, y1, x2] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
     view = { x: x1, y: y1, scale: (x2 - x1) / (await page.ev(() => innerWidth)) };
     note(`web view at ${x1},${y1}, scale ${view.scale}, ${await page.ev(() => innerWidth + "x" + innerHeight)}`);

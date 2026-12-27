@@ -56,6 +56,8 @@ jobs:
           pip install -q pillow
           python3 -P -c 'import glob; from PIL import Image; [Image.open(f).convert("RGB").resize((540, Image.open(f).height * 540 // Image.open(f).width)).save(f[:-3] + "jpg", quality=82) for f in glob.glob("build/screens/*.png")]'
           git reset -q --hard "$GITHUB_SHA"
+          git config user.name ci
+          git config user.email ci@localhost
           mkdir -p screens
           cp build/screens/*.jpg screens/
           cp build/screens/log.txt "screens/log-$MODE.txt"
