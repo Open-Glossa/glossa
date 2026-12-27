@@ -147,26 +147,8 @@ export function helpers(app, shotName) {
 // studyList opens one of the Passage tab's lists in full: "notes", "highlights", "commentaries" or "crossrefs".
 export async function studyList(page, part) {
   await page.locator("#rightbar").getByRole("tab", { name: "Passage", exact: true }).click();
-  const back = page.locator("#rightbar .passage-back:visible");
-  if (await back.count()) await back.click();
-  const all = page.locator(`#rightbar [data-part="${part}"] .passage-all`);
-  try {
-    await all.click({ timeout: 8000 });
-  } catch (e) {
-    console.log("DIAG", JSON.stringify(await all.evaluate(async (b) => {
-      let frames = 0;
-      const rects = [];
-      const tick = () => { frames++; rects.push(JSON.stringify(b.getBoundingClientRect())); requestAnimationFrame(tick); };
-      requestAnimationFrame(tick);
-      let changes = 0;
-      new MutationObserver((m) => { changes += m.length; }).observe(document.querySelector("#rightbar"), { childList: true, subtree: true });
-      await new Promise((r) => setTimeout(r, 1500));
-      const r = b.getBoundingClientRect();
-      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-      const hidden = [];
-      for (let n = b; n; n = n.parentElement) if (n.hidden || getComputedStyle(n).display === "none" || getComputedStyle(n).visibility !== "visible") hidden.push(n.id || n.className || n.tagName);
-      return { connected: b.isConnected, rect: r, window: [innerWidth, innerHeight], hidden, top: top && (top.className || top.tagName), frames, moved: new Set(rects).size, changes };
-    }, null, { timeout: 5000 }).catch((x) => x.message)));
-    throw e;
-  }
+  // A note left open has its own way back to the list, and hides the one to the overview until it is used.
+  const back = page.locator("#rightbar .crumb-back:visible");
+  for (let i = 0; i < 2 && await back.count(); i++) await back.first().click();
+  await page.locator(`#rightbar [data-part="${part}"] .passage-all`).click();
 }
