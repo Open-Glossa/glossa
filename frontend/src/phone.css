@@ -264,7 +264,20 @@
   .work-side:not([data-view="documents"]), .work-side:not([data-unfolded]) > .work-scroll, .work-side > .work-foot, .work-kinds, .work-title { display: none; }
   .docs-back { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; margin-left: calc(-1 * var(--space-3)); }
   .work-head .work-heading { flex: 1; min-width: 0; }
-  .work-head:has(> .docs-back) { align-items: flex-start; }
+  .work-head:has(> .docs-back) { align-items: center; gap: var(--space-1); }
+  /* The heading alone, as approved: no line under it, and no icon before Bin. */
+  .work-head .work-sub, .bin-h1 > .icon { display: none; }
+  /* A note's card is its title, first line and date, with ⋯ in the corner. */
+  .work-card[data-kind="note"] { position: relative; }
+  .work-card[data-kind="note"] .card-top { position: absolute; top: var(--space-1); right: var(--space-1); margin: 0; }
+  .work-card[data-kind="note"] .kind-badge, .work-card[data-kind="note"] .card-pick { display: none; }
+  .work-card[data-kind="note"] .card-title { padding-right: var(--space-10); }
+  .docs-extras .link { color: var(--muted); font-weight: 600; text-decoration: none; }
+  /* Search results are lines, not boxes. */
+  .sq ol.results { gap: 0; }
+  .sq ol.results > li { padding: var(--space-3) 0; border-radius: 0; background: none; }
+  /* The highlighting tip belongs to the Bible text, not to a note or sermon. */
+  .shell[data-focus] .highlight-tip { display: none; }
   .work-side > .work-scroll { max-height: none; margin: var(--space-3) var(--phone-side) 0; padding: var(--space-3); border-radius: var(--radius-l); background: var(--panel); }
   .work-link { min-height: 48px; border-radius: var(--radius-m); font-size: var(--text-l); }
   .work-sec-toggle { min-height: 44px; font-size: var(--text-s); letter-spacing: 0; text-transform: none; }

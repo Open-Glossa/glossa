@@ -15,6 +15,7 @@ import { flash } from "../listpicker";
 
 const KINDS: [SavedList["kind"], string][] = [["verses", "Verses"], ["words", "Words"], ["excerpts", "Excerpts from books"]];
 export const KIND_NAME: Record<string, string> = { verses: "Verse list", words: "Word list", excerpts: "Excerpt list" };
+const countLabel = (kind: string, n: number) => `${n} ${kind.replace(/s$/, "")}${n === 1 ? "" : "s"}`;
 
 export function listsView() {
   const msg = new Message();
@@ -69,7 +70,7 @@ export function listsView() {
     clear(sidebar, making ? form : null,
       lists.length === 0 ? null : h("ul", { class: "plain" }, lists.map((l) => h("li", {},
         h("button", { type: "button", class: "list-pick", "aria-current": l.id === open ? "true" : null, onclick: () => { open = l.id; renderIndex(); showList(l.id); } },
-          h("strong", {}, l.name), h("span", { class: "hint" }, `${KIND_NAME[l.kind]} · ${l.count}`))))));
+          h("strong", {}, l.name), h("span", { class: "hint" }, countLabel(l.kind, l.count)))))));
   }
 
   async function showList(id: string) {
