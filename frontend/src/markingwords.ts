@@ -54,14 +54,15 @@ export function replaced<T extends { id: string; verse_start?: number; verse_end
 export interface Box { left: number; top: number; width: number; height: number }
 
 // toolbarPlace puts a toolbar of size bar just above the target, centred on it, kept inside the
-// view with a margin; when there is no room above it goes just below.
-export function toolbarPlace(target: Box, bar: { width: number; height: number }, view: { width: number; height: number }, gap = 8, margin = 8): { left: number; top: number; below: boolean } {
+// view with a margin; when there is no room above it goes just below. With under, it is the other way round.
+export function toolbarPlace(target: Box, bar: { width: number; height: number }, view: { width: number; height: number }, { gap = 8, margin = 8, under = false } = {}): { left: number; top: number; below: boolean } {
   const centre = target.left + target.width / 2;
   const left = Math.round(Math.min(Math.max(margin, centre - bar.width / 2), Math.max(margin, view.width - bar.width - margin)));
   const above = target.top - gap - bar.height;
-  if (above >= margin) return { left, top: Math.round(above), below: false };
-  const below = Math.min(target.top + target.height + gap, view.height - bar.height - margin);
-  return { left, top: Math.round(Math.max(margin, below)), below: true };
+  const beneath = target.top + target.height + gap;
+  const fitsBeneath = beneath + bar.height + margin <= view.height;
+  if (above >= margin && !(under && fitsBeneath)) return { left, top: Math.round(above), below: false };
+  return { left, top: Math.round(Math.max(margin, Math.min(beneath, view.height - bar.height - margin))), below: true };
 }
 
 // wordAround finds the word in text that covers offset: letters, marks, digits and inner

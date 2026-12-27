@@ -67,3 +67,20 @@ export function button(label: string, onclick: (e: Event) => void, attrs: Attrs 
 export function badge(text: string, kind = ""): HTMLElement {
   return h("span", { class: `badge ${kind}` }, text);
 }
+
+// copyText puts text on the clipboard; false when the system refuses.
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = h("textarea", { class: "sr-only" });
+    area.value = text;
+    // Inside an open dialog when there is one: nothing outside it can be selected.
+    ([...document.querySelectorAll("dialog[open]")].pop() ?? document.body).append(area);
+    area.select();
+    const done = document.execCommand("copy");
+    area.remove();
+    return done;
+  }
+}

@@ -6,6 +6,7 @@
 
 import { Message, RunError, openFile, run, saveFile, shownPath } from "./api";
 import { button, clear, h } from "./dom";
+import { inPhoneApp } from "./phone";
 import { segmented, segmentedValue, switchInput } from "./controls";
 import { flash } from "./listpicker";
 import {
@@ -98,15 +99,16 @@ export function openExport(req: ExportRequest) {
   // Actions ------------------------------------------------------------------------------------
   const printBtn = button("Open PDF to print", () => doPrint(), { class: "primary", title: "Makes a PDF and opens it in your PDF viewer, where you print it" });
   const saves = FORMATS.map((f) => button(f.label, () => doSave(f.id), { title: `Save as ${f.label}` }));
-  const head = h("div", { class: "row between" }, h("h2", { id: "ex-title" }, `Print or save: ${req.title}`),
+  const head = h("div", { class: "row between" }, h("h2", { id: "ex-title" }, `${inPhoneApp() ? "Save" : "Print or save"}: ${req.title}`),
     button("Close", () => dlg.close(), { "aria-label": "Close" }));
   dlg.append(head, msg.el,
-    h("div", { class: "row wrap export-actions" }, printBtn, h("span", { class: "hint" }, "or save as"), saves),
+    // A phone cannot open the PDF to print it from here; it saves the file, and prints from whatever opens it.
+    h("div", { class: "row wrap export-actions" }, inPhoneApp() ? [h("span", { class: "hint" }, "Save as"), saves] : [printBtn, h("span", { class: "hint" }, "or save as"), saves]),
     info, cuts, result, more, waitingList(dlg) ?? "", style, paper);
   dlg.addEventListener("close", () => dlg.remove());
   document.body.append(dlg);
   dlg.showModal();
-  printBtn.focus();
+  (inPhoneApp() ? saves[0] : printBtn).focus();
 
   let current: ExportPreview | null = null;
 

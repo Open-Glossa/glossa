@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignColumns, neighbourChapters, parseError, highlightFor, selectionRuns, pictureChange, pictureWords, summarise } from "./helpers";
+import { plainError, alignColumns, neighbourChapters, parseError, highlightFor, selectionRuns, pictureChange, pictureWords, summarise } from "./helpers";
 
 describe("parseError", () => {
   it("reads code: message strings", () => {
@@ -62,5 +62,12 @@ describe("pictures in a note's history", () => {
     expect(pictureChange(null, "text")).toBe("");
     expect(pictureWords(`Intro\n![The map](picture:${a}?w=200)\n![](picture:${b})`)).toBe("Intro\n[picture: The map]\n[picture]");
     expect(summarise(`![The map](picture:${a})`)).toBe("[picture: The map]");
+  });
+});
+
+describe("plainError", () => {
+  it("says a system error in plain words and leaves Glossa's own messages alone", () => {
+    expect(plainError({ code: "failed", message: "Berean Standard Bible: mkdir /data/local/tmp/x: permission denied" })).toBe("Something went wrong: Glossa was not allowed to write or open a file it needs.");
+    expect(plainError({ code: "bad_params", message: "choose a Bible" })).toBe("");
   });
 });
