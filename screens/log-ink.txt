@@ -1,0 +1,144 @@
+10:40:37 ink-01-first-start
+ink-01-first-start: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:41:06 ink-02-reader
+ink-02-reader: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:41:18 ink-03-menu-reader
+ink-03-menu-reader: off the side: A.skip "Skip to content"
+ink: back button on the menu: closed it
+10:41:22 ink-04-tabs
+ink-04-tabs: off the side: A.skip "Skip to content"
+10:41:24 ink-05-new-tab
+ink-05-new-tab: off the side: A.skip "Skip to content"
+ink-06-passage-picker: FAILED not showing: .place-input
+10:41:46 ink-06-passage-picker-failed
+ink-06-passage-picker-failed: off the side: A.skip "Skip to content"
+ink-07-passage-keyboard: FAILED not showing: .popover input
+10:42:15 ink-07-passage-keyboard-failed
+ink-07-passage-keyboard-failed: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:42:30 ink-08-reading-settings
+ink-08-reading-settings: off the side: A.skip "Skip to content"
+ink-09-find-keyboard: FAILED not showing: .popover input
+10:42:54 ink-09-find-keyboard-failed
+ink-09-find-keyboard-failed: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+ink-10-tab-more: FAILED 10-tab-more: nothing after 30 s
+10:43:32 ink-10-tab-more-failed
+ink-10-tab-more-failed: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:43:47 ink-11-help
+ink-11-help: off the side: A.skip "Skip to content"
+ink-12-tools-passage: FAILED not showing: .topbar .phone-study
+10:44:09 ink-12-tools-passage-failed
+ink-12-tools-passage-failed: off the side: A.skip "Skip to content"
+ink-13-tools-word: FAILED not showing: #tool-tab-word
+10:44:38 ink-13-tools-word-failed
+ink-13-tools-word-failed: off the side: A.skip "Skip to content"
+ink-14-tools-compare: FAILED not showing: #tool-tab-compare
+10:45:07 ink-14-tools-compare-failed
+ink-14-tools-compare-failed: off the side: A.skip "Skip to content"
+ink-15-tools-chat: FAILED not showing: #tool-tab-chat
+10:45:35 ink-15-tools-chat-failed
+ink-15-tools-chat-failed: off the side: A.skip "Skip to content"
+ink: back button on the study tools: closed it
+10:45:46 ink-16-search
+ink-16-search: off the side: A.skip "Skip to content"
+ink-17-search-keyboard: FAILED 17-search-keyboard: nothing after 30 s
+10:46:17 ink-17-search-keyboard-failed
+ink-17-search-keyboard-failed: off the side: A.skip "Skip to content"
+10:46:29 ink-18-search-results
+ink-18-search-results: off the side: A.skip "Skip to content"
+10:46:31 ink-19-library
+ink-19-library: off the side: A.skip "Skip to content"
+10:46:33 ink-20-documents
+ink-20-documents: off the side: A.skip "Skip to content"
+ink-21-new: FAILED not showing: .new-btn, .view button.primary "New"
+10:46:54 ink-21-new-failed
+ink-21-new-failed: off the side: A.skip "Skip to content"
+ink: back button on the New sheet: closed it
+10:47:05 ink-22-notes
+ink-22-notes: off the side: A.skip "Skip to content"
+ink-23-note: FAILED 23-note: nothing after 30 s
+10:47:36 ink-23-note-failed
+ink-23-note-failed: off the side: A.skip "Skip to content"
+ink-24-note-keyboard: FAILED not showing: .doc-page .rich-text[contenteditable=true]
+10:48:07 ink-24-note-keyboard-failed
+ink-24-note-keyboard-failed: off the side: A.skip "Skip to content"
+ink-25-note-tools: FAILED not showing: .page-head .phone-study
+10:48:37 ink-25-note-tools-failed
+ink-25-note-tools-failed: off the side: A.skip "Skip to content"
+ink: back button on the study tools over a note: closed it
+10:48:47 ink-26-sermons
+ink-26-sermons: off the side: A.skip "Skip to content"
+ink-27-sermon: FAILED 27-sermon: nothing after 30 s
+10:49:19 ink-27-sermon-failed
+ink-27-sermon-failed: off the side: A.skip "Skip to content"
+10:49:30 ink-28-highlights
+ink-28-highlights: off the side: A.skip "Skip to content"
+10:49:32 ink-29-lists
+ink-29-lists: off the side: A.skip "Skip to content"
+10:49:34 ink-30-plans
+ink-30-plans: off the side: A.skip "Skip to content"
+10:49:36 ink-31-templates
+ink-31-templates: off the side: A.skip "Skip to content"
+10:49:38 ink-32-reports
+ink-32-reports: off the side: A.skip "Skip to content"
+10:49:41 ink-33-bin
+ink-33-bin: off the side: A.skip "Skip to content"
+10:49:43 ink-34-bibles
+ink-34-bibles: off the side: A.skip "Skip to content"
+10:49:45 ink-35-timeline
+ink-35-timeline: off the side: A.skip "Skip to content"
+web view at 0,128, scale 2.621359223300971, 412x842
+10:49:52 ink-36-settings
+ink-36-settings: off the side: A.skip "Skip to content"
+ink-37-menu-settings: FAILED cannot tap .phone-bar button "Menu": covered by div.setting
+10:49:59 ink-37-menu-settings-failed
+ink-37-menu-settings-failed: off the side: A.skip "Skip to content"
+10:50:09 ink-40-set-00-appearance
+ink-40-set-00-appearance: off the side: A.skip "Skip to content"
+10:50:10 ink-40-set-00-appearance-more
+ink-40-set-00-appearance-more: off the side: A.skip "Skip to content"
+10:50:12 ink-40-set-01-writing
+ink-40-set-01-writing: off the side: A.skip "Skip to content"
+10:50:14 ink-40-set-02-sidebar
+ink-40-set-02-sidebar: off the side: A.skip "Skip to content"
+10:50:17 ink-40-set-03-search
+ink-40-set-03-search: off the side: A.skip "Skip to content"
+10:50:19 ink-40-set-04-online
+ink-40-set-04-online: off the side: A.skip "Skip to content"
+10:50:21 ink-40-set-05-freebooks
+ink-40-set-05-freebooks: off the side: A.skip "Skip to content"
+10:50:23 ink-40-set-06-citations
+ink-40-set-06-citations: off the side: A.skip "Skip to content"
+10:50:25 ink-40-set-07-data
+ink-40-set-07-data: off the side: A.skip "Skip to content"
+10:50:26 ink-40-set-07-data-more
+ink-40-set-07-data-more: off the side: A.skip "Skip to content"
+10:50:28 ink-40-set-08-storage
+ink-40-set-08-storage: off the side: A.skip "Skip to content"
+10:50:30 ink-40-set-09-sync
+ink-40-set-09-sync: off the side: A.skip "Skip to content"
+10:50:32 ink-40-set-10-privacy
+ink-40-set-10-privacy: off the side: A.skip "Skip to content"
+10:50:33 ink-40-set-10-privacy-more
+ink-40-set-10-privacy-more: off the side: A.skip "Skip to content"
+10:50:35 ink-40-set-11-model
+ink-40-set-11-model: off the side: A.skip "Skip to content"
+10:50:38 ink-40-set-12-plugins
+ink-40-set-12-plugins: off the side: A.skip "Skip to content"
+10:50:40 ink-40-set-13-plugins-browse
+ink-40-set-13-plugins-browse: off the side: A.skip "Skip to content"
+10:50:42 ink-40-set-14-apps
+ink-40-set-14-apps: off the side: A.skip "Skip to content"
+10:50:44 ink-40-set-15-updates
+ink-40-set-15-updates: off the side: A.skip "Skip to content"
+10:50:46 ink-40-set-16-commands
+ink-40-set-16-commands: off the side: A.skip "Skip to content"
+10:50:47 ink-40-set-16-commands-more
+ink-40-set-16-commands-more: off the side: A.skip "Skip to content"
+10:50:49 ink-40-set-17-about
+ink-40-set-17-about: off the side: A.skip "Skip to content"
+done
