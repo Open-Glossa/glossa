@@ -1029,7 +1029,7 @@ export function bibleDoc(host: DocHost): DocView {
       h("tbody", {}, rows.map((r) =>
         h("tr", { "data-base": r.base },
           h("th", { scope: "row" }, verseButton(r.base)),
-          r.cells.map((v, i) => h("td", { lang: "" }, v ? verseText(r.base, columns[i].module, content(v)) : "")))))),
+          r.cells.map((v, i) => h("td", { lang: "", "data-bible": names[i] }, v ? verseText(r.base, columns[i].module, content(v)) : "")))))),
     chapterButton(),
     columns.some((c) => c.attribution)
       ? h("footer", { class: "attribution" }, columns.filter((c) => c.attribution).map((c) => h("p", {}, `${c.module}: ${c.attribution}`)))
