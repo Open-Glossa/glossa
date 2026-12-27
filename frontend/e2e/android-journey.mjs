@@ -18,8 +18,13 @@ const adb = (...args) => execFileSync("adb", args, { encoding: "utf8", maxBuffer
 
 // screen lists what Android itself shows, for what is outside the app's page.
 function screen() {
-  adb("shell", "uiautomator", "dump", "/sdcard/window.xml");
-  return adb("shell", "cat", "/sdcard/window.xml").match(/<node [^>]*>/g) ?? [];
+  // uiautomator sometimes dies as it starts, mostly just after an app was stopped: an empty screen is asked again.
+  try {
+    adb("shell", "uiautomator", "dump", "/sdcard/window.xml");
+    return adb("shell", "cat", "/sdcard/window.xml").match(/<node [^>]*>/g) ?? [];
+  } catch {
+    return [];
+  }
 }
 const bounds = (node) => /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
 const tapNode = (node, hold = 0) => {

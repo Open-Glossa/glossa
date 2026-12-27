@@ -109,7 +109,8 @@ export async function drive(url, gestures) {
       await sleep(o.after ?? 800);
     },
     async type(text) {
-      await cdp.send("Input.insertText", { text });
+      // One letter at a time, as a keyboard sends them: the editor's shortcuts ("# ", "/verse") watch for that.
+      for (const ch of text) await cdp.send("Input.insertText", { text: ch });
       await sleep(200);
     },
     async key(key) {

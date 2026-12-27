@@ -55,6 +55,25 @@ export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
     return inRoot(r) && r.toString().trim() ? r : null;
   };
 
+  // A finger selects with a long press and the handles, which send no mouseup, so after a touch the selection itself
+  // says when to show the toolbar.
+  let touched = false;
+  let settle = 0;
+  root.addEventListener("pointerdown", (e) => { touched = e.pointerType === "touch"; }, true);
+  function onSelection() {
+    if (!root.isConnected) return document.removeEventListener("selectionchange", onSelection);
+    window.clearTimeout(settle);
+    if (!touched) return;
+    settle = window.setTimeout(() => {
+      const r = selection();
+      if (!r) return;
+      mode = { kind: "selection", range: r.cloneRange() };
+      show(r.getBoundingClientRect());
+    }, 350);
+  }
+  // Panes are attached before they are on the page, so the listener waits for the first touch.
+  root.addEventListener("touchstart", () => document.addEventListener("selectionchange", onSelection), { passive: true });
+
   function close() {
     if (!bar) return;
     bar.remove();
@@ -78,7 +97,10 @@ export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
   }
 
   function show(box: DOMRect) {
+    // Closing our own toolbar, as when the handles move, would forget what it is for.
+    const next = mode;
     open?.close();
+    mode = next;
     const current = mode?.kind === "mark" ? parseStyle(mode.target.style) : null;
     const text = mode?.kind === "selection" ? mode.range.toString().replace(/\s+/g, " ").trim()
       : mode?.kind === "custom" ? mode.run.text : "";
@@ -132,7 +154,9 @@ export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
     bar = h("div", { class: "mark-bar", role: "toolbar", "aria-label": mode?.kind === "mark" ? "Highlight" : "Selected text" }, kids);
     document.body.append(bar);
     const p = toolbarPlace(box, { width: bar.offsetWidth, height: bar.offsetHeight },
-      { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight });
+      { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight },
+      // Android puts its own Copy bar above a selection, and handles under it: ours goes under those.
+      touched && mode?.kind === "selection" ? { gap: 36, under: true } : {});
     bar.style.left = `${p.left}px`;
     bar.style.top = `${p.top}px`;
     bar.dataset.below = String(p.below);
