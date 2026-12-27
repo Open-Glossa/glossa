@@ -75,11 +75,11 @@ func DescribePerm(s string) string {
 	case PermAuthOAuth:
 		return "Sign you in to one online account through your web browser. It never sees your password."
 	case PermLoopbackAsk:
-		return "Talk to one program on this computer, at the address you type."
+		return "Talk to one program on this device, at the address you type."
 	case "net":
 		return "Talk to " + p.Host + "."
 	case "net:loopback":
-		return fmt.Sprintf("Talk to a program on this computer (port %d).", p.Port)
+		return fmt.Sprintf("Talk to a program on this device (port %d).", p.Port)
 	}
 	return s
 }

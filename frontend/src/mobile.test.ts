@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mobileBridge } from "./mobile";
+import { keyboardUp, mobileBridge } from "./mobile";
 
 describe("the phone bridge", () => {
   it("gives each answer to the call that asked, in any order", async () => {
@@ -30,4 +30,10 @@ describe("the phone bridge", () => {
     await b.App.Run("export.data", "{}");
     expect(out).toEqual(["/c/x.zip"]);
   });
+});
+
+it("counts the keyboard as up only while something is typed into", () => {
+  expect(keyboardUp(842, 500, true)).toBe(true);
+  expect(keyboardUp(842, 500, false)).toBe(false);
+  expect(keyboardUp(842, 790, true)).toBe(false);
 });

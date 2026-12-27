@@ -127,6 +127,12 @@ export function searchView(embed?: Embedded) {
     if (onPhone()) query.blur(); // puts the keyboard away, so the results show
     void search();
   });
+  // The form has other fields and no submit button, so Enter (the keyboard's search key) does not send it by itself.
+  query.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    form.requestSubmit();
+  });
   query.addEventListener("input", () => {
     clearTimeout(timer);
     empty.hidden = !query.value;

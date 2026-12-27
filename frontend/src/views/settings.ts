@@ -348,7 +348,7 @@ function apiBiblePage(): PageView {
         h("div", { class: "row wrap" },
           button("Check key works", () => check(true)),
           button("Remove key", async () => {
-            if (!(await ask("Remove the API.Bible key?", "The key and the text saved from it are removed from this computer. You will need to paste the key again to read Bibles online.", "Remove"))) return;
+            if (!(await ask("Remove the API.Bible key?", `The key and the text saved from it are removed from this ${onPhone() ? "device" : "computer"}. You will need to paste the key again to read Bibles online.`, "Remove"))) return;
             if (await msg.attempt(() => run("apibible.clear_key"))) {
               msg.ok("Key removed.");
               check(false);
@@ -472,9 +472,9 @@ function privacyPage(host: ManagerHost): PageView {
       meaning ? row("Search by meaning", "Downloads a small model once from Glossa’s releases on GitHub. Your searches stay here.", state(meaning.level !== "off"), "search") : null,
       row("Citation styles", "Downloads styles from the Citation Style Language project. Your searches stay here.", state(styles?.enabled), "citations"),
       ...plugins.filter((p) => !inPhoneApp() || worksOnPhone(p.id)).map((p) => sendsRow(p.name, p.sends || "Open its page to see what it asks for.", state(p.enabled), p.card || p.commands?.length ? pageId(p.id) : "plugins")),
-      api ? row("Other apps on this computer", PRIVACY_NOTE, state(api.enabled), "apps") : null,
+      api ? row(`Other apps on this ${onPhone() ? "device" : "computer"}`, onPhone() ? PRIVACY_NOTE.replace("this computer", "this device") : PRIVACY_NOTE, state(api.enabled), "apps") : null,
       row("Assistant", !aiOn ? "Nothing is sent." : `${providerLine(ai!)}. The chat shows what is sent first.`,
-        badge(!aiOn ? "Off" : ai!.local ? "On this computer" : "On", aiOn ? "ok" : ""), "model"));
+        badge(!aiOn ? "Off" : ai!.local ? (onPhone() ? "On this device" : "On this computer") : "On", aiOn ? "ok" : ""), "model"));
   }
   return { el, show };
 }

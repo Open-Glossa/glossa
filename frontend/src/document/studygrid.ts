@@ -490,6 +490,8 @@ export function studyGrid(o: StudyGridOptions) {
     // A right-click on the page where no view opened a menu of its own (a selection's text menu, ink's) gets the pane's menu.
     // Writing places keep the browser's menu for spelling and paste.
     body.addEventListener("contextmenu", (e) => {
+      // A long press is how a finger selects words (contextmenu.ts); the pane's menu is under Menu on a phone.
+      if ((e as PointerEvent).pointerType === "touch") return;
       if (e.defaultPrevented || editable(e.target instanceof Element ? e.target : null)) return;
       e.preventDefault();
       paneContextMenu(e, paneId);

@@ -161,8 +161,8 @@ The words the install screen shows for each permission above, and the same words
 - `items.write`: Read, add and edit your notes and sermons, but not delete them.
 - `links`: Remember what each note or book is linked to in the other app.
 - `net:<host>`: Talk to `<host>`.
-- `net:loopback:<port>`: Talk to a program on this computer (port N).
-- `net:loopback:ask`: Talk to one program on this computer, at the address you type.
+- `net:loopback:<port>`: Talk to a program on this device (port N).
+- `net:loopback:ask`: Talk to one program on this device, at the address you type.
 - `folder`: Read and write files in one folder you choose.
 - `folder:read`: Read files in one folder you choose.
 - `books.add`: Add books to your library.

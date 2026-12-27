@@ -141,7 +141,7 @@ func TestPermissionsAreParsed(t *testing.T) {
 
 func TestPermissionsInPlainWords(t *testing.T) {
 	got := DescribePerms([]string{"items.write", "net:api.readwise.io", "net:loopback:31009"})
-	want := []string{"Read, add and edit your notes and sermons, but not delete them.", "Talk to api.readwise.io.", "Talk to a program on this computer (port 31009)."}
+	want := []string{"Read, add and edit your notes and sermons, but not delete them.", "Talk to api.readwise.io.", "Talk to a program on this device (port 31009)."}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Errorf("%d: %q", i, got[i])
