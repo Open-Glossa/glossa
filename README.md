@@ -59,7 +59,7 @@ Search your Bibles, books and notes all at once.
 
    Your computer may warn you the first time, because Glossa is not yet signed by a company Windows or Apple knows. The [install guide](docs/installing.md) shows what to click.
 
-2. **Choose a Bible.** Glossa asks you the first time you open it. Press **Download**.
+2. **Choose a Bible.** Glossa asks you the first time you open it. Tick one or more, then press **Download**.
 
 3. **Write your first note** on any passage.
 

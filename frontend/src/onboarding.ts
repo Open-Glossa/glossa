@@ -1,9 +1,10 @@
-// What a new user sees: a screen to pick a first Bible, one reading tip, and a short "Getting started" list at the top of
+// What a new user sees: a screen to pick one or more first Bibles, one reading tip, and a short "Getting started" list at the top of
 // the Menu. People who already had a Bible when they first opened this version see none of it.
 
 import { run } from "./api";
 import { biblesChanged, installedBibles, onBibles } from "./bibles";
 import { button, clear, h } from "./dom";
+import { downloadEach } from "./firstbibles";
 import { closePopover, refitPopover } from "./popover";
 import { loadPref, savePref } from "./state";
 
@@ -25,6 +26,7 @@ const keep = (patch: Start) => savePref(KEY, { ...start(), ...patch });
 let view = "reader";
 let shell: HTMLElement | null = null;
 let tip: HTMLElement | null = null;
+let notice: HTMLElement | null = null; // Bibles still downloading, or not downloaded, after the first screen closed
 
 // startOnboarding shows the first screen when no Bible is installed.
 export function startOnboarding(root: HTMLElement): void {
@@ -50,8 +52,8 @@ export function onboardingView(id: string): void {
 
 async function showTip(): Promise<void> {
   const s = start();
-  if (!shell || tip || !s.new || s.tip || view !== "reader" || shell.querySelector(".first-run")) return;
-  if ((await installedBibles()).length === 0 || tip) return;
+  if (!shell || tip || notice || !s.new || s.tip || view !== "reader" || shell.querySelector(".first-run")) return;
+  if ((await installedBibles()).length === 0 || tip || notice) return;
   tip = h("div", { class: "start-tip", role: "status" }, h("span", {}, "Select words to highlight them."), button("Got it", closeTip));
   tip.hidden = view !== "reader";
   shell.append(tip);
@@ -67,9 +69,15 @@ function closeTip(): void {
 function firstScreen(root: HTMLElement): void {
   keep({ new: true });
   const status = h("p", { class: "first-status", role: "status" });
-  const radios = CHOICES.map(([id, name], i) => h("label", { class: "first-choice" },
-    h("input", { type: "radio", name: "first-bible", value: id, ...(i === 0 ? { checked: true } : {}) }), h("span", {}, name)));
+  const boxes = CHOICES.map(([id, name], i) => h("label", { class: "first-choice" },
+    h("input", { type: "checkbox", name: "first-bible", value: id, ...(i === 0 ? { checked: true } : {}), onchange: () => count() }), h("span", {}, name)));
   const get = button("Download", () => void download(), { class: "primary" });
+  const picked = () => [...el.querySelectorAll<HTMLInputElement>("input:checked")].map((c) => c.value);
+  function count() {
+    const n = picked().length;
+    get.textContent = n > 1 ? `Download ${n} Bibles` : "Download";
+    get.disabled = n === 0;
+  }
   const all = button("See all", () => {
     keep({ skipped: true });
     close();
@@ -77,7 +85,8 @@ function firstScreen(root: HTMLElement): void {
   }, { class: "link" });
   const el = h("section", { class: "first-run", "aria-label": "Pick a Bible" }, h("div", { class: "first-column" },
     h("h1", {}, "Pick a Bible"),
-    h("fieldset", {}, h("legend", { class: "sr-only" }, "Bible"), radios),
+    h("p", { class: "hint" }, "You can pick more than one."),
+    h("fieldset", {}, h("legend", { class: "sr-only" }, "Bibles"), boxes),
     h("p", { class: "hint" }, "Free. Download turns on Bible catalogues and gets the text from bible.helloao.org. Nothing about you is sent."),
     status, get, all));
   const behind = [...root.children] as HTMLElement[];
@@ -87,36 +96,85 @@ function firstScreen(root: HTMLElement): void {
   const stop = onBibles((list) => { if (list.length) close(); });
 
   function close() {
+    if (!el.isConnected) return;
     stop();
     el.remove();
     for (const c of behind) c.inert = false;
     void showTip();
   }
 
+  // The first Bible to arrive opens the reader; any others carry on, told about in a line at the bottom.
   async function download() {
-    const item = el.querySelector<HTMLInputElement>("input:checked")!.value;
+    const items = picked();
     const locked = [get, all, ...el.querySelectorAll("input")];
     for (const c of locked) c.disabled = true;
     clear(status, "Connecting…");
+    const failed = await fetchBibles(items, status);
+    if (!failed.length || failed.length < items.length) return;
+    clear(status, "That did not work. Check your internet connection and try again.");
+    for (const c of locked) c.disabled = false;
+    count();
+  }
+
+  // Downloads the Bibles one at a time, reporting on the first screen while it is up and in the notice after it.
+  async function fetchBibles(items: string[], first: HTMLElement | null): Promise<string[]> {
+    const nameOf = (item: string) => CHOICES.find(([id]) => id === item)![1];
+    let current = items[0];
+    const say = (text: string) => {
+      if (first?.isConnected) clear(first, text);
+      else showNotice(text);
+    };
     const poll = window.setInterval(async () => {
+      const item = current;
       const ps = await run<{ source: string; item: string; phase: string; done: number; total: number }[]>("bible.progress").catch(() => []);
       const p = ps.find((x) => x.source === SOURCE && x.item === item);
-      if (p) clear(status, p.phase !== "downloading" ? "Installing…" : p.total > 0 ? `Downloading ${Math.min(100, Math.round((100 * p.done) / p.total))}%` : "Downloading…");
+      if (!p || item !== current) return;
+      const of = items.length > 1 ? ` ${nameOf(item)}` : "";
+      say(p.phase !== "downloading" ? `Installing${of}…` : p.total > 0 ? `Downloading${of} ${Math.min(100, Math.round((100 * p.done) / p.total))}%` : `Downloading${of}…`);
     }, 400);
     try {
-      await run("bible.sources", { enable: true });
-      await run("bible.sources", { refresh: true, source: SOURCE });
-      await run("bible.get", { source: SOURCE, item, accept_licence: true });
-      await biblesChanged();
-      close();
-    } catch (e) {
-      console.error("first Bible:", e);
-      clear(status, "That did not work. Check your internet connection and try again.");
-      for (const c of locked) c.disabled = false;
+      const failed = await downloadEach(items, async () => {
+        await run("bible.sources", { enable: true });
+        await run("bible.sources", { refresh: true, source: SOURCE });
+      }, async (item) => {
+        current = item;
+        if (!first?.isConnected) showNotice(`Downloading ${nameOf(item)}…`);
+        await run("bible.get", { source: SOURCE, item, accept_licence: true });
+        await biblesChanged();
+        close();
+      });
+      if (!el.isConnected) finish(failed);
+      return failed;
     } finally {
       clearInterval(poll);
+      current = "";
     }
   }
+
+  // Once the screen is gone: name what did not arrive and offer it again, or take the notice away.
+  function finish(missing: string[]) {
+    if (!missing.length) return hideNotice();
+    const names = missing.map((item) => CHOICES.find(([id]) => id === item)![1]).join(" and ");
+    showNotice(`${names} did not download.`,
+      button("Try again", () => { showNotice("Connecting…"); void fetchBibles(missing, null); }),
+      button("Close", hideNotice));
+  }
+}
+
+function showNotice(text: string, ...actions: HTMLElement[]): void {
+  if (!notice) {
+    tip?.remove(); // one line at a time; the tip comes back afterwards
+    tip = null;
+    notice = h("div", { class: "start-tip", role: "status" });
+    shell!.append(notice);
+  }
+  clear(notice, h("span", {}, text), ...actions);
+}
+
+function hideNotice(): void {
+  notice?.remove();
+  notice = null;
+  void showTip();
 }
 
 const STEPS: { name: string; to: string; done: () => Promise<boolean> }[] = [
