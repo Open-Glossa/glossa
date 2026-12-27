@@ -42,7 +42,7 @@ func TestStartPointsTemporaryFilesAtTheCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	if got := os.TempDir(); got != cache {
+	if got := os.Getenv("TMPDIR"); got != cache {
 		t.Errorf("temporary folder = %q, want %q", got, cache)
 	}
 }
