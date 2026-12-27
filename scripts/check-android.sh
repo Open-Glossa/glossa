@@ -3,6 +3,7 @@
 # uses the app as a new student would (frontend/e2e/android-journey.mjs; it needs Node and frontend/node_modules).
 set -euo pipefail
 apk="$1"
+old="${2:-}" # an earlier version: given, updating from it is checked too
 # On x86_64 the SQLite driver (modernc.org/libc) calls lstat and its like, which Android's system call filter
 # forbids to apps. arm64, the phones' build, has no such calls. So on an x86_64 emulator the filter is turned off:
 # Android leaves it off for apps started while SELinux is permissive. This check therefore does not try the
@@ -39,6 +40,20 @@ for _ in $(seq 60); do
     if ! grep -q "Glossa *: shared saved 1" <<<"$(adb logcat -d)"; then echo "::error::shared text was not saved"; exit 1; fi
     echo "::notice::Glossa started and reached its core. Failed commands: $(grep -o 'Glossa *: command [^ ]* failed' <<<"$log" | awk '{print $(NF-1)}' | sort -u | tr '\n' ' ')"
     node "$(dirname "$0")/../frontend/e2e/android-journey.mjs"
+    if [ -n "$old" ]; then
+      # Updating: the version a person already has, with something of theirs in it, then this one installed over it.
+      adb uninstall io.github.perlsowisdom.glossa
+      adb install "$old"
+      adb logcat -c
+      adb shell am start -W -n io.github.perlsowisdom.glossa/.MainActivity
+      timeout 120 bash -c 'until adb logcat -d | grep -q "Glossa *: core ready"; do sleep 2; done'
+      sleep 5
+      adb shell "am start -W -n io.github.perlsowisdom.glossa/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'kept-from-the-old-version'"
+      timeout 60 bash -c 'until adb logcat -d | grep -q "Glossa *: shared saved 1"; do sleep 2; done'
+      adb shell am force-stop io.github.perlsowisdom.glossa
+      adb install -r "$apk"
+      node "$(dirname "$0")/../frontend/e2e/android-journey.mjs" updated
+    fi
     exit 0
   fi
   sleep 2

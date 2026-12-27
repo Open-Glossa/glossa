@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { pdf } from "./fixtures.mjs";
 import { commentary } from "./journey-steps.mjs";
 import { drive, sleep, within } from "./phone-driver.mjs";
-import { student } from "./phone-student.mjs";
+import { steps, student } from "./phone-student.mjs";
 
 const APP = "io.github.perlsowisdom.glossa";
 const OUT = "build/android-journey";
@@ -142,8 +142,22 @@ const host = {
   },
 };
 
+// updated: this version has just been installed over an earlier one that had a note in it. The note is still there,
+// and the first Bible, which the earlier version could not download, now arrives.
+async function updated(page) {
+  const notes = await page.run("note.list", { limit: 20 });
+  if (!JSON.stringify(notes).includes("kept-from-the-old-version")) throw new Error(`the note from before the update is gone: ${JSON.stringify(notes)}`);
+  await steps[0].run({ host, page });
+}
+
 let page;
 try {
+  if (process.argv[2] === "updated") {
+    page = await open();
+    await within(5 * 60000, "updating", updated(page));
+    console.log("::notice::Updating over the earlier version kept its note, and the first Bible downloaded.");
+    process.exit(0);
+  }
   adb("shell", "pm", "clear", APP);
   writeFileSync(join(OUT, BOOKS[0]), commentary());
   writeFileSync(join(OUT, BOOKS[1]), pdf(["Lecture one: assurance in Romans 8.", "Lecture two: the love of God in Christ."]));
