@@ -35,7 +35,7 @@ export function biblesView() {
   }
 
   const el = h("div", { class: "view" },
-    h("div", { class: "row between wrap" }, h("h1", {}, "Bibles"),
+    h("div", { class: "row between wrap" }, h("h1", {}, "Get Bibles"),
       h("div", { class: "tabs bible-tabs", role: "group", "aria-label": "Bibles sections" }, tabs.get, tabs.installed, tabs.file)),
     get.el, installed.el, file.el);
   for (const [k, b] of Object.entries(tabs)) b.setAttribute("aria-pressed", String(k === current));
@@ -63,6 +63,14 @@ const nouns: Record<string, string> = { bible: "Bibles", commentary: "commentari
 
 function licenceText(l: CatalogueItem["licence"], kind?: CatalogueItem["licence_kind"]): string {
   return plainName(l, kind) + (l?.spdx ? ` (${l.spdx})` : "");
+}
+
+// languageName turns a module's language code ("grc") into its name; anything else is shown with a capital.
+function languageName(code: string): string {
+  try {
+    if (code.length === 2 || code.length === 3) return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
+  } catch { /* not a code: fall through */ }
+  return code.charAt(0).toUpperCase() + code.slice(1);
 }
 
 // getBibles lists what the catalogues offer, with a language picker, search and Install buttons.
@@ -206,7 +214,7 @@ function getBibles(changed: () => void) {
     else if (!it.supported) action.append(h("small", { class: "hint" }, `Not available: ${it.reason ?? ""}`));
     else {
       const verb = it.update_available ? "Update" : "Install";
-      action.append(button(verb, () => start(it, action), { class: "primary", "aria-label": `${verb} ${it.name}` }));
+      action.append(button(verb, () => start(it, action), { "aria-label": `${verb} ${it.name}` }));
     }
     return h("tr", {},
       h("td", {}, h("strong", {}, it.name), h("br"),
@@ -310,8 +318,8 @@ function installedList(changed: () => void) {
         h("tbody", {}, ms.map((m) => h("tr", {},
           h("td", {}, h("strong", {}, m.name || m.id), h("br"), h("small", { class: "hint" }, `${m.abbreviation} · ${m.id}`)),
           h("td", {}, kindLabel(m.kind)),
-          h("td", {}, m.language),
-          h("td", {}, m.kind === "dictionary" || m.kind === "lexicon" ? "—" : m.versification),
+          h("td", {}, languageName(m.language)),
+          h("td", {}, m.kind === "dictionary" || m.kind === "lexicon" ? "—" : onPhone() ? `${languageName(m.versification)} numbering` : languageName(m.versification)),
           h("td", { class: "num" }, `${(m.verse_count ?? 0).toLocaleString()} ${m.kind === "dictionary" || m.kind === "lexicon" ? "entries" : "verses"}`),
           h("td", {}, licenceLine(m.licence, "Bible", () => clear(editor, bibleLicenceEditor(m, () => { clear(editor); show(); })), m.licence_kind)),
           h("td", {}, button("Remove", () => remove(m), { class: "danger", "aria-label": `Remove ${m.name || m.id}` })))))));

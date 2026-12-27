@@ -60,6 +60,7 @@ export interface MenuGroup {
 
 export interface PaneMenuState {
   search: boolean; // the pane's document can be searched
+  bible?: boolean; // the pane shows a Bible, so the words say "Bible" and not "book"
   print: boolean;
   link: boolean; // it has a place to link to
   splitRight: boolean; // there is room beside it
@@ -75,8 +76,8 @@ export interface PaneMenuState {
 // paneMenu is the ⋯ menu of a pane, grouped: what this pane shows, then the layout.
 export function paneMenu(s: PaneMenuState): MenuGroup[] {
   const pane: MenuItem[] = [
-    { id: "search", label: "Search in this book", keys: "Ctrl+F", disabled: !s.search },
-    { id: "print", label: "Print or export…", keys: "Ctrl+P", disabled: !s.print },
+    { id: "search", label: s.bible ? "Search in this Bible" : "Search in this book", keys: "Ctrl+F", disabled: !s.search },
+    { id: "print", label: "Print or save…", keys: "Ctrl+P", disabled: !s.print },
     { id: "copylink", label: "Copy link to this place", disabled: !s.link },
   ];
   if (s.contents) pane.unshift({ id: "contents", label: "Contents…" });

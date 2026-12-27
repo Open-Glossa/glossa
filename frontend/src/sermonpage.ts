@@ -291,7 +291,7 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
       ...conn.entries(d?.id ?? null, msg, save),
       [speaking(speech) ? "Stop reading aloud" : "Read aloud", () => (speaking(speech) ? stopIf(speech) : void toggleReading(speech))],
       ["Save as a template…", () => setTimeout(() => saveAsTemplate(b, msg, "sermon", title, editor?.getMarkdown() ?? ""), 0)],
-      ["Print or export…", () => printBtn.click()],
+      ["Print or save…", () => printBtn.click()],
       "-",
       ["Delete", () => void remove(), "danger"],
     ]);

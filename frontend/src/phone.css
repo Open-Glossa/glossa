@@ -26,6 +26,13 @@
   .phone-bar .phone-tab[aria-current="page"] > :first-child, .phone-bar .phone-tab[aria-expanded="true"] > :first-child { background: var(--fill-soft); color: var(--fill-soft-fg); }
   .phone-bar .phone-tab[aria-current="page"], .phone-bar .phone-tab[aria-expanded="true"] { color: var(--fg); font-weight: 600; }
   .phone-tab:active > :first-child { background: var(--hover); }
+
+  /* Every button answers a tap. The flash the phone would draw by itself is turned off above. */
+  button:not(.phone-tab):active:not(:disabled), summary:active, a.button:active, .work-card:active, .book-tile:active { opacity: .65; }
+
+  /* The selection toolbar wraps and the notices sit above the bottom bar. */
+  .mark-bar { max-width: calc(100vw - 16px); flex-wrap: wrap; }
+  .update-banner { left: var(--space-4); right: var(--space-4); max-width: none; bottom: calc(var(--phone-bar) + var(--space-4)); }
   .tab-count { display: grid; place-items: center; height: 24px; }
 
   /* Controls */
@@ -60,8 +67,9 @@
   .tabs[role="group"] { border: 0; gap: var(--space-2); }
   /* The parts of one page, so they do not look like the places above them. */
   .bible-tabs[role="group"] { gap: 2px; padding: var(--space-1); border-radius: var(--radius-full); background: var(--panel); }
-  .bible-tabs button { border: 0; background: none; color: var(--muted); }
-  .bible-tabs button[aria-pressed="true"] { background: var(--well); color: var(--fg); font-weight: 600; }
+  .bible-tabs { flex-wrap: nowrap; }
+  .bible-tabs button { border: 0; background: none; color: var(--muted); padding-inline: var(--space-3); white-space: nowrap; }
+  .bible-tabs button[aria-pressed="true"] { background: var(--fill); color: var(--fill-fg); font-weight: 600; }
   .view > .row:has(.bible-tabs) { margin-bottom: var(--space-3); }
   .report-form .row { display: grid; }
   .report-form .row > * { min-width: 0; }
@@ -136,7 +144,8 @@
   .phone-tab-row .phone-row[aria-current] .icon { color: inherit; }
   .sheet .menu-list button.phone-tab-close { display: grid; place-items: center; width: 52px; padding: 0; }
   .sheet .menu-list button.phone-tab-close .icon { width: 18px; height: 18px; }
-  .sheet .menu-list button.phone-main, .sheet .menu-list button.phone-main:focus-visible { background: var(--accent); color: var(--accent-fg); }
+  .sheet .menu-list button.phone-main, .sheet .menu-list button.phone-main:focus-visible,
+  .sheet .menu-list button.phone-main:hover:not(:disabled) { background: var(--accent); color: var(--accent-fg); }
   .sheet .menu-list button.phone-main { justify-content: center; width: 100%; margin-top: var(--space-3); border-radius: var(--radius-full); }
   .phone-main .icon { color: inherit !important; }
 

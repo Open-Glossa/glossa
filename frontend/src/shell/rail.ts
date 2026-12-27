@@ -56,7 +56,7 @@ function placeLabel(p: PlaceId): string {
 
 // SHORT are the words under a condensed rail's icons, where the whole label is too long. desktop.css draws them from the
 // attribute, so an item's text is its label alone.
-const SHORT: Record<string, string> = { "Find in this pane": "Find", "Reading settings": "Text", "Grid presets": "Layout", "Rail settings": "Settings", "Web browser": "Web", Documents: "Docs" };
+const SHORT: Record<string, string> = { "Find in this pane": "Find", "Reading settings": "Reading", "Grid presets": "Layout", "Rail settings": "Settings", "Web browser": "Web", Documents: "Docs" };
 const short = (label: string) => h("span", { class: "rail-short", "aria-hidden": "true", "data-short": SHORT[label] ?? label });
 
 // item is one rail entry: an icon and a label. Condensed shows a short word under the icon, and the label as a tooltip.

@@ -96,7 +96,7 @@ export default [
         // A plugin's page keeps Plugins marked in the list, and leads back to it.
         await page.evaluate((h) => { location.hash = h; }, `#settings/plugin-${ID}`);
         await page.locator(`nav.settings-nav a[href="#settings/plugins"][aria-current=page]`).waitFor();
-        await own.getByRole("button", { name: "← All plugins" }).click();
+        await own.getByRole("button", { name: "‹ Plugins" }).click();
         await row.waitFor();
         await page.evaluate(() => { location.hash = "#settings/appearance"; });
         await head("books").click();

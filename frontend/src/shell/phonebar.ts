@@ -123,7 +123,7 @@ export function phoneBar(hooks: PhoneHooks) {
       mine.length ? caption("This page") : null,
       h("div", { class: "phone-group phone-tools" }, row(icon("panel"), "Study tools", hooks.studyTools),
         [...mine].sort((a, b) => rank(a) - rank(b)).map((t) => row(t.icon ? icon(t.id === "more" ? "report" : t.icon) : h("span", { class: "rail-aa", "aria-hidden": "true" }, t.glyph ?? ""),
-          t.id === "more" ? "About this passage…" : t.id === "find" ? "Find on this page" : t.label, () => t.run(menu, () => {}))),
+          t.id === "more" ? "Passage report" : t.id === "find" ? "Find on this page" : t.label, () => t.run(menu, () => {}))),
         mine.length && paneMenu ? row(icon("more"), "More for this tab…", () => paneMenu.click()) : null,
         sync ? row(icon("sync"), sync.label, () => hooks.settings("sync")) : null),
       h("div", { class: "phone-pair" }, tile("sliders", "Settings", () => hooks.settings()),

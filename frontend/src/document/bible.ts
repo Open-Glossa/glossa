@@ -95,7 +95,7 @@ export function bibleDoc(host: DocHost): DocView {
     void loadBooks();
     togglePopover(anchor, () => h("div", { class: "pop-body" },
       h("h2", { class: "pop-title" }, "Bibles to show"),
-      h("p", { class: "hint" }, "Click a Bible to read it. Press ＋ to read it beside the others, and ✓ to take it away again."),
+      h("p", { class: "hint" }, onPhone() ? "Tap a Bible to read it. Tap ＋ to read it beside the others, and ✓ to take it away again." : "Click a Bible to read it. Press ＋ to read it beside the others, and ✓ to take it away again."),
       picker, bookBox), { label: "Bibles to show", side: "below" });
   };
   const loadBooks = async () => {

@@ -611,7 +611,7 @@ export function studyGrid(o: StudyGridOptions) {
     const folded = (x?: HTMLElement) => !!x && !x.hidden && getComputedStyle(x).display === "none";
     const spec = (): TabSpec | null => (tab ? (({ id: _id, ...rest }) => rest)(tab) : null);
     const groups = paneMenuGroups({
-      search: !!menu.search, print: !!menu.print, link: !!menu.link?.(),
+      search: !!menu.search, bible: tab?.kind === "bible", print: !!menu.print, link: !!menu.link?.(),
       splitRight: !!tab && insertTab(g, spec()!, paneId, "right") !== null,
       splitDown: !!tab && insertTab(g, spec()!, paneId, "bottom") !== null,
       bibles: !!menu.bibles && folded(ui?.tools),

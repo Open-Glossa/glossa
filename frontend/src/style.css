@@ -196,7 +196,7 @@ kbd { font-family: inherit; font-size: var(--text-s); border: 1px solid var(--li
 .shell[data-focus], .shell.autohide[data-focus] { grid-template-columns: 0 minmax(0, 1fr) 0 0; }
 .shell[data-focus] > .rail-reveal, .shell[data-focus] > .rightbar,
 .shell[data-focus] > .right-rail, .shell.autohide[data-focus]::before { display: none; }
-.reader[data-focus] .today-strip { display: none; }
+.reader[data-focus] .today-strip, .reader[data-mode="study"] .today-strip { display: none; }
 /* Right rail: the slim column at the window's right edge with the one study tools toggle. It does not follow the
    left rail's width or hiding. The sidebar sits in the column to its left, so the toggle never moves. */
 .right-rail { grid-column: 4; grid-row: 1; width: 44px; display: flex; flex-direction: column; align-items: center; padding: var(--space-2) 0; background: var(--rail-bg);
@@ -336,7 +336,6 @@ legend { font-weight: 600; padding: 0 var(--space-1); }
 .msg:empty { display: none; }
 .msg.ok { color: var(--ok); }
 .msg.error { background: var(--bad-bg); color: var(--bad); padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); }
-.msg.error code { opacity: .7; margin-left: var(--space-1); }
 .empty { color: var(--muted); font-style: italic; }
 
 /* Designed controls (controls.ts). Native inputs underneath, drawn here: tick boxes and radio dots
@@ -896,11 +895,12 @@ tr.hl.hl-o > td { background: none; box-shadow: inset 0 0 0 1.5px var(--hl); }
 
 /* Lists */
 .lists-layout { display: grid; grid-template-columns: minmax(200px, 280px) 1fr; gap: var(--space-5); align-items: start; }
-@media (max-width: 760px) { .lists-layout { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .lists-layout { grid-template-columns: minmax(0, 1fr); } }
 ul.plain { list-style: none; margin: 0; padding: 0; }
-.list-pick { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); width: 100%; min-height: 56px; text-align: left; margin: 0 0 var(--space-2);
+.list-pick { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); width: 100%; min-height: 56px; white-space: normal; overflow-wrap: anywhere; text-align: left; margin: 0 0 var(--space-2);
   padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-l); background: var(--panel); }
 .list-pick[aria-current="true"] { background: var(--fill-soft); color: var(--fill-soft-fg); }
+.list-detail h2 { min-width: 0; overflow-wrap: anywhere; }
 .list-pick[aria-current="true"] .hint { color: inherit; }
 /* Sermons and lessons */
 .doc-filters { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-2); }
@@ -1012,8 +1012,8 @@ details.more summary { cursor: pointer; color: var(--accent); }
 .settings-nav a[aria-current="page"] { background: var(--rail-on); color: var(--accent); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .settings-chevron { transition: none; } }
 .settings-section { max-width: 52rem; }
-.settings-section > h2 { margin-top: 0; font-size: var(--text-xl); }
-.settings-section > h2:focus { outline: none; }
+.settings-section > h2, .settings-section > .setting-name > h2 { margin-top: 0; font-size: var(--text-xl); }
+.settings-section > h2:focus, .settings-section > .setting-name > h2:focus { outline: none; }
 .settings-section h3 { margin-top: var(--space-4); }
 .settings-page .view { padding: 0; }
 .nib-mark { height: 1.4em; width: auto; margin-right: .4em; vertical-align: middle; color: light-dark(#14213d, #f1d023); }
@@ -1177,6 +1177,7 @@ input.card-pick { width: 16px; height: 16px; margin: 0; accent-color: var(--fill
 .more-btn .icon { width: 18px; height: 18px; }
 .work-card .more-btn { opacity: .55; }
 .work-card:hover .more-btn, .work-card.on .more-btn, .work-card .more-btn:focus-visible, .more-btn[aria-expanded="true"] { opacity: 1; }
+.card-title, .card-line { overflow-wrap: anywhere; }
 .card-title { margin: 0; font-family: var(--reading); font-size: var(--text-l); line-height: 1.3; font-weight: 600;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card-line { margin: 0; flex: 1; color: var(--muted); font-size: var(--text-m); line-height: 1.45;
@@ -1299,7 +1300,8 @@ button.danger-solid:hover:not(:disabled) { filter: brightness(1.08); border-colo
 .book-tile:hover .tile-tick, .book-tile:focus-within .tile-tick, .book-tile .tile-tick:checked, .cover-grid.has-ticks .tile-tick { opacity: 1; }
 .book-tile.ticked { background: var(--rail-on); }
 .book-tile:hover .book-cover, .book-tile.on .book-cover { transform: translateY(-2px); box-shadow: 0 2px 3px rgb(0 0 0 / .25), 0 10px 22px rgb(0 0 0 / .18); }
-.book-cover { position: relative; display: flex; flex-direction: column; align-items: center; aspect-ratio: 2 / 3; padding: 13% 13% 10% 16%; overflow: hidden;
+/* No overflow: hidden here, so a cover grows with larger text instead of slicing it. */
+.book-cover { position: relative; display: flex; flex-direction: column; align-items: center; aspect-ratio: 2 / 3; padding: 13% 13% 10% 16%;
   border-radius: var(--radius-xs) var(--radius-s) var(--radius-s) var(--radius-xs); color: hsl(var(--hue) 45% 93%); text-align: center;
   background: radial-gradient(120% 80% at 70% 0%, hsl(var(--hue) 40% 46%), transparent 70%), linear-gradient(165deg, hsl(var(--hue) 38% 38%), hsl(var(--hue) 44% 21%));
   box-shadow: 0 1px 2px rgb(0 0 0 / .25), 0 6px 14px rgb(0 0 0 / .13); transition: transform .15s ease, box-shadow .15s ease; }
@@ -1307,10 +1309,10 @@ button.danger-solid:hover:not(:disabled) { filter: brightness(1.08); border-colo
   background: linear-gradient(90deg, rgb(0 0 0 / .32), rgb(255 255 255 / .08) 70%, transparent); }
 .book-cover::after { content: ""; position: absolute; inset: 5% 6% 5% 12%; border: 1px solid hsl(var(--hue) 45% 85% / .3); border-radius: 2px; pointer-events: none; }
 .cover-type { min-height: 1em; font-size: .52rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .72; }
-.cover-title { margin-top: 14%; font-family: var(--reading); font-weight: 600; font-size: var(--text-s); line-height: 1.22; text-wrap: balance;
+.cover-title { flex: none; margin-top: 14%; font-family: var(--reading); font-weight: 600; font-size: var(--text-s); line-height: 1.22; text-wrap: balance;
   display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .cover-rule { flex: none; width: 22%; height: 1px; margin: 9% 0 7%; background: currentColor; opacity: .5; }
-.cover-author { font-size: .6rem; letter-spacing: .04em; opacity: .85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cover-author { flex: none; font-size: .6rem; letter-spacing: .04em; opacity: .85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cover-mark { margin-top: auto; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid currentColor; border-radius: 50%;
   font-family: var(--reading); font-size: .6rem; letter-spacing: .02em; opacity: .55; }
 .book-cover.big { width: 132px; flex: none; }

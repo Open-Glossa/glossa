@@ -85,7 +85,7 @@ export function browseView(msg: Message, o: { changed(): void }): { el: HTMLElem
 
   function details(it: StoreItem): HTMLElement {
     controls.hidden = true;
-    return h("div", {}, button("← All plugins and themes", () => { detail = null; draw(); }, { class: "link plugin-back store-back", "data-store-detail-back": "1" }),
+    return h("div", {}, button("‹ Plugins and themes", () => { detail = null; draw(); }, { class: "link plugin-back store-back", "data-store-detail-back": "1" }),
       h("section", { class: "settings-card plugin-card plugin-details", "data-store-detail": it.id, "aria-label": it.name },
       h("div", { class: "plugin-name" }, h("h4", {}, it.name), badge(KIND_WORDS[it.kind as Kind], ""),
         it.update ? badge("Update available", "warn") : it.installed ? badge("Installed", "") : null),

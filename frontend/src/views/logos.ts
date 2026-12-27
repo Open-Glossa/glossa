@@ -91,7 +91,7 @@ export function logosSection(): { el: HTMLElement; show: () => void } {
     h("h3", { id: "logos-h" }, "Import from Logos"),
     h("div", { class: "settings-card" },
       settingRow("Your own Logos data", "Notes, highlights, clippings, lists, reading plans and sermons. Glossa reads a copy of your Logos files, shows what it found, and imports only after you say so. Logos books cannot be imported.",
-        button("Look for my Logos data", () => void preview(), { class: "primary", id: "logos-find" })),
+        button("Look for my Logos data", () => void preview(), { id: "logos-find" })),
       h("details", { class: "more-options setting-block" }, h("summary", {}, "Use another folder"),
         h("div", { class: "row wrap" }, folder, button("Choose…", () => void choose()), button("Preview this folder", () => void preview(), { id: "logos-preview-folder" }))),
       h("div", { class: "setting-block" }, result),
