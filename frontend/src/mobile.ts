@@ -109,13 +109,4 @@ if (w?.GlossaAndroid) {
   w.runtime = bridge.runtime;
   w.glossaMobile = { done: bridge.done, emit: bridge.emit, back };
   document.documentElement.dataset.phone = "android";
-  // The keyboard shrinks the page. While it is up the bottom bar and the tips get out of the way of what is being typed.
-  let width = 0, full = 0;
-  const keyboard = () => {
-    if (window.innerWidth !== width) [width, full] = [window.innerWidth, 0]; // turned
-    full = Math.max(full, window.innerHeight);
-    document.documentElement.toggleAttribute("data-keyboard", full - window.innerHeight > 150);
-  };
-  window.addEventListener?.("resize", keyboard);
-  keyboard();
 }
