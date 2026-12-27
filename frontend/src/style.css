@@ -1275,7 +1275,6 @@ button.danger-solid:hover:not(:disabled) { filter: brightness(1.08); border-colo
 /* The Library's catalogue (views/library.ts): the Filter popover and its chips, covers or a list,
    and the detail pane. Covers are drawn: each book's colour comes from its type and title. */
 .library-view { max-width: none; padding: var(--space-5) var(--space-6) var(--space-12); }
-.library-view .lib-body { grid-template-columns: minmax(190px, 228px) minmax(0, 1fr); gap: var(--space-6); margin-top: var(--space-1); }
 .lib-catalogue { min-width: 0; }
 .lib-tools { margin-bottom: var(--space-4); }
 .lib-count { color: var(--muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -2430,3 +2429,22 @@ button.link.danger-link { color: var(--bad); }
 .hl-exchange.quiet .hint, .hl-exchange.quiet .row button:first-child { display: none; }
 .lists-layout:has(> .lists-index[hidden]) > .list-detail { grid-column: 1 / -1; }
 .first-column button.link { align-self: center; min-height: 44px; color: var(--muted); font-weight: 600; text-decoration: none; }
+
+/* The Library's Filter panel: everything but search, Add books and the books (views/library.ts). */
+.lib-filter-side > .segmented, .lib-filter-side .seg { margin-bottom: var(--space-2); }
+.lib-filter-side .collections { position: static; max-height: none; overflow: visible; padding: 0; }
+.lib-filter-side .collections h2 { font-size: var(--text-s); color: var(--muted); margin: var(--space-2) 0 var(--space-1); }
+.lib-filter-side { overflow-x: hidden; }
+.lib-filter-side fieldset { min-width: 0; padding: 0; border: 0; margin: 0; }
+.lib-filter-side .grid2 { grid-template-columns: minmax(0, 1fr); }
+.lib-filter-side fieldset .seg-group, .lib-filter-side fieldset .segmented, .lib-filter-side fieldset [role="radiogroup"] { flex-direction: column; align-items: stretch; border-radius: var(--radius-l); }
+.lib-filter-side fieldset .seg-opt > span { white-space: normal; border-radius: var(--radius-m); }
+.lib-filter-side select, .lib-filter-side input:not([type="checkbox"]):not([type="radio"]) { width: 100%; }
+.lib-tidy { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); }
+.lib-tidy h3 { margin: var(--space-2) 0 0; font-size: var(--text-s); color: var(--muted); }
+.lib-tidy button.lib-tidy-row { border: 0; background: var(--panel); text-align: left; min-height: 36px; padding: 0 var(--space-3); border-radius: var(--radius-m); }
+@media (max-width: 700px) {
+  .lib-cat-body .lib-filter-side:not([hidden]) { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 60; max-height: 82vh; overflow-y: auto; box-sizing: border-box; padding: var(--space-3) var(--space-3) calc(var(--space-4) + env(safe-area-inset-bottom)); border: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--bg); }
+  .lib-tidy button.lib-tidy-row { min-height: 48px; }
+  .lib-tidy button.lib-tidy-folders { display: none; } /* a computer's folders */
+}
