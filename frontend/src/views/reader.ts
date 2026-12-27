@@ -1,4 +1,4 @@
-// Reader: today's reading as one line, then the study grid (document/studygrid.ts). Study mode shows the whole grid, with
+// Reader: today's reading as one line (Read mode only), then the study grid (document/studygrid.ts). Study mode shows the whole grid, with
 // only the pane tabs above the panes; Read mode shows the selected pane's document alone, full width, under a slim bar with
 // that pane's place controls. Search in what is open, Bibles, reading settings, grid presets and ⋯ are tools on the left rail
 // (shell/rail.ts, set here with setRailTools). Switching keeps your place because the same view stays mounted.

@@ -252,7 +252,7 @@ export function notePage(o: NotePageOptions): NotePage {
       ...conn.entries(n?.id ?? null, msg, save),
       [speaking(speech) ? "Stop reading aloud" : "Read aloud", () => (speaking(speech) ? stopIf(speech) : void toggleReading(speech))],
       ["Save as a template…", () => setTimeout(() => saveAsTemplate(b, msg, "note", title, editor?.getMarkdown() ?? ""), 0)],
-      ["Print or export…", print],
+      ["Print or save…", print],
       ["History", () => { if (n) void drawer.open(n); else msg.info("A new note has no history yet."); }],
       "-",
       ["Delete", () => void remove(), "danger"],

@@ -97,6 +97,11 @@ Tick boxes and radios may be 18px, because tapping the label works too.
 - Tick box and switch edges: 3:1.
 - Don't rely on colour alone. A chosen chip gets a tick. The current page gets a filled shape.
 - Every keyboard control shows a focus ring.
+- Every button reacts when it is tapped or pressed.
+- Hover looks are for a mouse only. A phone keeps them on whatever was last tapped (the build does this, `hovergate.ts`).
+- Try each screen with very long names, long web addresses, large text and a 320px screen. Nothing runs off the side or is cut short without a way to see it.
+- Say what went wrong in plain words, next to where it happened, with what to do. No program codes.
+- An action keeps the same name everywhere.
 - Reduce motion turns off animation and sliding.
 - Increase contrast darkens faint text and lines.
 

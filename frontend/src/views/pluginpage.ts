@@ -26,7 +26,7 @@ const put = (el: HTMLElement, ...c: (Node | string | null)[]) => el.append(...c.
 
 // backToPlugins leads from the store or one plugin's page to the Plugins list, which is the only entry for them.
 export function backToPlugins(host: PluginHost): HTMLElement {
-  return button("← All plugins", () => host.open("plugins"), { class: "link plugin-back" });
+  return button("‹ Plugins", () => host.open("plugins"), { class: "link plugin-back" });
 }
 
 export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; show: () => void; focus: () => void } {
