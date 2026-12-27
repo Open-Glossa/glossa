@@ -96,6 +96,13 @@ export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
     return b;
   }
 
+  // A button's picture and name. A computer's thin bar shows the name only where it did before (seen); a phone's
+  // menu names every button.
+  const named = (glyph: Node | null, name: string, seen = false) =>
+    h("span", { class: "mark-label" }, glyph, h("span", { class: seen ? "mark-cap" : "mark-cap mark-phone" }, name));
+  const only = (i: Parameters<typeof icon>[0]) => h("span", { class: "mark-phone" }, icon(i));
+  const group = (kind: string, kids: Node[]) => h("span", { class: `mark-group mark-${kind}` }, kids);
+
   function show(box: DOMRect) {
     // Closing our own toolbar, as when the handles move, would forget what it is for.
     const next = mode;
@@ -106,19 +113,21 @@ export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
       : mode?.kind === "custom" ? mode.run.text : "";
     const canColour = mode?.kind === "mark" ? !!a.restyle : mode?.kind === "custom" ? !!mode.run.highlight : !!a.highlight;
     const kids: Node[] = [];
+    const actions: Node[] = [];
     if (canColour) {
       kids.push(h("span", { class: "mark-swatches", role: "group", "aria-label": "Colour" }, COLOURS.map((c) =>
         tool(`Highlight ${c.label.toLowerCase()}`, h("span", { class: `mark-dot dot-${c.id}`, "aria-hidden": "true" }), () => void colour(c.id),
           { "aria-pressed": current ? String(current.colour === c.id) : null, class: `mark-btn mark-swatch${current?.colour === c.id ? " on" : ""}` }))));
       kids.push(h("span", { class: "mark-sep", "aria-hidden": "true" }));
-      for (const l of LOOKS) {
+      kids.push(group("looks", LOOKS.map((l) => {
         const on = current?.look === l.id;
-        kids.push(tool(on ? `${l.label} (on)` : l.label, h("span", { class: `mark-look mark-${l.id}`, "aria-hidden": "true" }, l.id === "underline" ? "U" : l.id === "strikethrough" ? "S" : "O"),
-          () => void look(l.id), { "aria-pressed": current ? String(on) : null, class: `mark-btn${on ? " on" : ""}` }));
-      }
+        const glyph = h("span", { class: `mark-look mark-${l.id}`, "aria-hidden": "true" }, l.id === "underline" ? "U" : l.id === "strikethrough" ? "S" : "O");
+        return tool(on ? `${l.label} (on)` : l.label, named(glyph, l.id === "strikethrough" ? "Strike" : l.label),
+          () => void look(l.id), { "aria-pressed": current ? String(on) : null, class: `mark-btn${on ? " on" : ""}` });
+      })));
     }
     const noteFn = mode?.kind === "custom" ? mode.run.note : a.note;
-    if (noteFn) kids.push(tool("Add a note", h("span", { class: "mark-label" }, icon("pen"), "Note"), () => {
+    if (noteFn) actions.push(tool("Add a note", named(icon("pen"), "Note", true), () => {
       const m = mode;
       const r = m?.kind === "selection" ? m.range : null;
       const t = text || (m?.kind === "mark" ? (m.target.text ?? m.target.el.textContent ?? "") : "");
@@ -126,7 +135,7 @@ export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
       if (m?.kind === "custom") m.run.note?.(t, null);
       else a.note?.(t, r);
     }));
-    if (a.lookUp && mode?.kind !== "custom") kids.push(tool("Look up (Alt+click a word)", h("span", { class: "mark-label" }, icon("search"), "Look up"), () => {
+    if (a.lookUp && mode?.kind !== "custom") actions.push(tool("Look up (Alt+click a word)", named(icon("search"), "Look up", true), () => {
       const r = mode?.kind === "selection" ? mode.range : null;
       const t = text || (mode?.kind === "mark" ? (mode.target.text ?? mode.target.el.textContent ?? "") : "");
       const at = r ? r.getBoundingClientRect() : box;
@@ -135,10 +144,10 @@ export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
       document.getSelection()?.removeAllRanges();
       a.lookUp?.(t, word, at);
     }));
-    if (a.copy && text) kids.push(tool("Copy, with the credit line", icon("copy"), () => { close(); void a.copy?.(text); }));
-    if (a.share && text) kids.push(tool("Share to another app", h("span", { class: "mark-label" }, "Share"), () => { close(); void a.share?.(text); }));
+    if (a.copy && text) actions.push(tool("Copy, with the credit line", named(icon("copy"), "Copy"), () => { close(); void a.copy?.(text); }));
+    if (a.share && text) actions.push(tool("Share to another app", h("span", { class: "mark-label" }, only("share"), h("span", { class: "mark-cap" }, "Share")), () => { close(); void a.share?.(text); }));
     const listFn = mode?.kind === "custom" ? mode.run.list : a.list;
-    if (listFn && mode?.kind !== "mark") kids.push(tool("Add to a list", icon("list"), () => {
+    if (listFn && mode?.kind !== "mark") actions.push(tool("Add to a list", named(icon("list"), "List"), () => {
       const r = mode?.kind === "selection" ? mode.range : null;
       const run = mode?.kind === "custom" ? mode.run : null;
       close();
@@ -147,9 +156,10 @@ export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
     }));
     if (mode?.kind === "mark" && a.remove) {
       const id = mode.target.id;
-      kids.push(h("span", { class: "mark-sep", "aria-hidden": "true" }));
-      kids.push(tool("Remove the highlight", "Remove", () => { close(); void a.remove?.(id); }, { class: "mark-btn mark-remove" }));
+      actions.push(h("span", { class: "mark-sep", "aria-hidden": "true" }));
+      actions.push(tool("Remove the highlight", h("span", { class: "mark-label" }, only("bin"), h("span", { class: "mark-cap" }, "Remove")), () => { close(); void a.remove?.(id); }, { class: "mark-btn mark-remove" }));
     }
+    if (actions.length) kids.push(group("actions", actions));
     if (kids.length === 0) return;
     bar = h("div", { class: "mark-bar", role: "toolbar", "aria-label": mode?.kind === "mark" ? "Highlight" : "Selected text" }, kids);
     document.body.append(bar);

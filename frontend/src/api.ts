@@ -157,10 +157,18 @@ export function onEvent(name: string, fn: (...data: unknown[]) => void): void {
 }
 
 // Message is a status line under a form: errors are announced assertively, other news politely.
+const PASSING_MS = 5000;
+
 export class Message {
   el = h("p", { class: "msg", "aria-live": "polite" });
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  // passing: what went well leaves by itself, for a line that sits over what is being read.
+  constructor(private passing = false) {}
 
   ok(text: string) {
+    clearTimeout(this.timer);
+    if (this.passing) this.timer = setTimeout(() => { if (this.el.className === "msg ok") this.clear(); }, PASSING_MS);
     this.el.className = "msg ok";
     this.el.setAttribute("role", "status");
     this.el.textContent = text;
