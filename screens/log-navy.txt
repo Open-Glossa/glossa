@@ -1,0 +1,15 @@
+10:24:24 navy-01-first-start
+navy-01-first-start: off the side: A.skip "Skip to content"
+stopped: Error: Command failed: adb shell uiautomator dump /sdcard/window.xml
+    at genericNodeError (node:internal/errors:983:15)
+    at wrappedFn (node:internal/errors:537:14)
+    at checkExecSyncError (node:child_process:916:11)
+    at execFileSync (node:child_process:952:15)
+    at adb (file:///home/runner/work/glossa/glossa/frontend/e2e/android-screens.mjs:9:23)
+    at onScreen (file:///home/runner/work/glossa/glossa/frontend/e2e/android-screens.mjs:15:5)
+    at Object.tap (file:///home/runner/work/glossa/glossa/frontend/e2e/android-screens.mjs:24:63)
+    at Object.tap (file:///home/runner/work/glossa/glossa/frontend/e2e/phone-driver.mjs:106:22)
+    at async data (file:///home/runner/work/glossa/glossa/frontend/e2e/android-screens.mjs:97:3)
+    at async file:///home/runner/work/glossa/glossa/frontend/e2e/android-screens.mjs:162:3
+10:24:28 setup-stopped
+setup-stopped: off the side: A.skip "Skip to content"
