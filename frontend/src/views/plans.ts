@@ -35,8 +35,7 @@ export function plansView() {
   const newBtn = h("button", { type: "button", class: "primary new-btn" }, icon("plus"), h("span", {}, "New"));
   const startSection = h("section", { "aria-label": "Start a plan", hidden: true }, h("h2", {}, "Start a plan"), startBox);
   const el = h("div", { class: "view work-view plans-view" },
-    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Reading plans"),
-      h("p", { class: "hint work-sub" }, "Readings you follow day by day.")), newBtn),
+    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Reading plans")), newBtn),
     msg.el, startSection, h("section", { "aria-label": "Your plans" }, list));
 
   // The form for a new plan shows when New is pressed; its button is then the main one.

@@ -123,7 +123,7 @@ export function collectionsSidebar(d: SidebarDeps) {
     const own = tree.filter((n) => n.kind !== "builtin");
     clear(treeEl,
       own.length ? h("ul", { class: "coll-list" }, own.map(row))
-        : h("p", { class: "hint" }, "None yet. Tick some books and choose Add to collection, or make one with New collection."));
+        : h("p", { class: "hint" }, "None yet"));
     renderBar();
   }
 

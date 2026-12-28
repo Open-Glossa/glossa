@@ -23,8 +23,7 @@ export function listsView() {
   const detail = h("section", { class: "list-detail", "aria-label": "List" });
   const newBtn = h("button", { type: "button", class: "primary new-btn" }, icon("plus"), h("span", {}, "New"));
   const el = h("div", { class: "view work-view" },
-    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Lists"),
-      h("p", { class: "hint work-sub" }, "Saved verses, words and book excerpts.")), newBtn),
+    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Lists")), newBtn),
     msg.el, h("div", { class: "lists-layout" }, sidebar, detail));
   let making = false; // the form for a new list is showing
 

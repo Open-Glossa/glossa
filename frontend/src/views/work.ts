@@ -100,11 +100,11 @@ export function workSide(go: (target: string) => void): WorkSide {
     clear(folderList,
       tree.map((t) => folderItem(t, here)),
       editing?.kind === "new" && !editing.parent ? h("li", {}, nameBox("", (name) => create(name))) : null,
-      tree.length === 0 && editing?.kind !== "new" ? h("li", { class: "work-hint" }, button("New folder", () => startNew(), { class: "link" }), " for notes and sermons together") : null);
+      tree.length === 0 && editing?.kind !== "new" ? h("li", { class: "work-hint" }, button("New folder", () => startNew(), { class: "link" })) : null);
     // A tag being shown stays listed even when the list is short.
     const few = allTags || tags.length <= FEW_TAGS + 2 ? tags
       : tags.filter((t, i) => i < FEW_TAGS || here({ kind: "tag", tag: t.tag }));
-    clear(tagList, tags.length === 0 ? h("li", { class: "work-hint" }, "Tags you give notes show here.")
+    clear(tagList, tags.length === 0 ? h("li", { class: "work-hint" }, "None yet")
       : few.map((t) => h("li", {}, link(scopeHash({ kind: "tag", tag: t.tag }), t.tag, "tag", t.count, here({ kind: "tag", tag: t.tag }), { title: `Notes tagged ${t.tag}` }))),
     tags.length > FEW_TAGS + 2 ? h("li", {}, button(allTags ? "Fewer tags" : `${tags.length - few.length} more tags`, () => {
       allTags = !allTags;

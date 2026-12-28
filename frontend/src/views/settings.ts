@@ -288,13 +288,6 @@ function writingPage(): PageView {
   return { el };
 }
 
-const TOOL_HINTS: Record<ToolId, string> = {
-  passage: "Your notes, highlights, commentaries and cross-references for what you are reading.",
-  word: "The original word behind a word you look up.",
-  compare: "The passage in several Bibles, verse by verse.",
-  chat: "Ask questions about what you are reading.",
-};
-
 function sidebarPage(): PageView {
   const list = h("ol", { class: "tool-order" });
   const toggle = button("", () => setPrefs({ sidebar: { ...prefs.sidebar, open: !prefs.sidebar.open } }));
@@ -305,7 +298,7 @@ function sidebarPage(): PageView {
     toggle.textContent = prefs.sidebar.open ? "Hide study tools now" : "Show study tools now";
     const tools = prefs.sidebar.tools;
     clear(list, tools.map((t, i) => {
-      const box = tick({ label: toolLabel(t.id), hint: onPhone() ? undefined : TOOL_HINTS[t.id], checked: t.shown, attrs: { "data-tool": t.id },
+      const box = tick({ label: toolLabel(t.id), checked: t.shown, attrs: { "data-tool": t.id },
         onChange: (on) => {
           setPrefs({ sidebar: { ...prefs.sidebar, tools: showTool(prefs.sidebar.tools, t.id, on) } });
           render({ id: t.id, which: "box" });
@@ -586,7 +579,7 @@ function storagePage(): PageView {
 
 function syncPage(): PageView {
   const s = syncSection();
-  return { el: pageEl("Sync", null, s.el), show: s.show, focus: s.focus };
+  return { el: pageEl("Sync", "Keeps your notes, highlights, sermons, lists, plans and books the same on every device you use, through a folder you already sync.", s.el), show: s.show, focus: s.focus };
 }
 
 function citationsPage(): PageView {

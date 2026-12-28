@@ -124,6 +124,7 @@ Tick boxes and radios may be 18px, because tapping the label works too.
 - Say what went wrong in plain words, next to where it happened, with what to do. No program codes.
 - An action keeps the same name everywhere.
 - A choice is named, not described. No line of text under each theme or option; put anything that must be said behind a ?.
+- A page title has no line of explanation under it. A count may sit there; anything else goes behind a ?.
 - Reduce motion turns off animation and sliding.
 - Increase contrast darkens faint text and lines.
 

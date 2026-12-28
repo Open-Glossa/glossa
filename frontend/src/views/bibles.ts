@@ -108,8 +108,8 @@ function getBibles(changed: () => void) {
 
   const disableButton = button("Turn off catalogues", () => disable(), { hidden: true });
   const lessUsed = [licence, installableChip, button("Refresh catalogues", () => refresh()), disableButton];
-  const toolbar = h("div", { class: "row wrap" }, what, language, h("div", { class: "grow" }, search), onPhone() ? null : lessUsed);
-  const more = onPhone() ? h("details", { class: "phone-filters" }, h("summary", {}, icon("sliders"), "More"), lessUsed, orderBox) : orderBox;
+  const toolbar = h("div", { class: "row wrap" }, what, language, h("div", { class: "grow" }, search));
+  const more = h("details", { class: "shelf-more" }, h("summary", {}, icon("sliders"), "More"), h("div", { class: "row wrap" }, lessUsed), orderBox);
   // Nothing here does anything until the catalogues are on, so it shows then.
   const shelf = h("div", { hidden: true }, toolbar, more, status);
 
