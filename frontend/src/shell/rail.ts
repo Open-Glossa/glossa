@@ -5,7 +5,6 @@
 // Alt+0 or F6. Focus (a note or sermon in Read mode) hides the rail the same way, whatever the setting, and Esc puts it away. At phone width shell/phonebar.ts takes its place.
 
 import { chip, named, segmented, settingRow, tip, toggleSwitch } from "../controls";
-import { bound } from "../api";
 import { button, h } from "../dom";
 import { icon } from "../icons";
 import { closePopover, popoverOpen, togglePopover } from "../popover";
@@ -56,7 +55,7 @@ function placeLabel(p: PlaceId): string {
 
 // SHORT are the words under a condensed rail's icons, where the whole label is too long. desktop.css draws them from the
 // attribute, so an item's text is its label alone.
-const SHORT: Record<string, string> = { "Find in this pane": "Find", "Reading settings": "Reading", "Grid presets": "Layout", "Rail settings": "Settings", "Web browser": "Web", Documents: "Docs" };
+const SHORT: Record<string, string> = { "Find in this pane": "Find", "Reading settings": "Reading", "Grid presets": "Layout", "Rail settings": "Settings", Documents: "Docs" };
 const short = (label: string) => h("span", { class: "rail-short", "aria-hidden": "true", "data-short": SHORT[label] ?? label });
 
 // item is one rail entry: an icon and a label. Condensed shows a short word under the icon, and the label as a tooltip.
@@ -125,14 +124,6 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   const helpBtn = item("button", "help", "Help", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" });
   helpBtn.addEventListener("click", () => togglePopover(helpBtn, () => helpContent(hooks), { label: "Help", side: "right", onClose: afterPopover }));
 
-  // The web browser (ADR 0033), where the desktop app has it: its own window.
-  const webBtn = item("button", "globe", "Web browser", { type: "button", class: "rail-item rail-web", hidden: !bound()?.OpenWebBrowser });
-  webBtn.addEventListener("click", () => {
-    bound()?.OpenWebBrowser?.().catch((e) => togglePopover(webBtn,
-      () => h("div", { class: "pop-body" }, h("p", {}, `The web browser did not open. ${e}`)),
-      { label: "Web browser", side: "right", onClose: afterPopover }));
-  });
-
   // The small sync status: only there once sync is set up. It says how things stand and opens Settings → Sync.
   const syncBtn = item("a", "sync", "Sync", { href: "#settings/sync", class: "rail-item rail-sync", hidden: true });
   syncBtn.addEventListener("click", (e) => {
@@ -189,7 +180,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
 
   const nav = h("nav", { class: "rail", "aria-label": "Places" },
     h("div", { class: "rail-top" }, menuBtn, [...links.values()], toolsBox),
-    h("div", { class: "rail-bottom" }, updateBtn, syncBtn, webBtn, settingsBtn, helpBtn));
+    h("div", { class: "rail-bottom" }, updateBtn, syncBtn, settingsBtn, helpBtn));
   const edge = h("div", { class: "rail-edge", "aria-hidden": "true" });
   const reveal = h("button", { type: "button", class: "rail-reveal", "aria-label": "Show the rail", title: "Show the rail (Alt+0)" }, icon("rail"));
 

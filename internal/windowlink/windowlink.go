@@ -23,7 +23,6 @@ type Mode string
 const (
 	Main    Mode = ""        // the usual window, with every background service
 	Library Mode = "library" // only the library view
-	Browser Mode = "browser" // the web browser (ADR 0033): no library, no commands
 )
 
 // ParseMode reads --window <mode> or --window=<mode> from the command line (os.Args[1:]). Anything else is Main.
@@ -42,8 +41,8 @@ func ParseMode(args []string) Mode {
 		default:
 			continue
 		}
-		if m := Mode(v); m == Library || m == Browser {
-			return m
+		if v == string(Library) {
+			return Library
 		}
 		return Main
 	}
@@ -61,9 +60,9 @@ type Services struct {
 	Heart    bool // the main process's heartbeat, open-request listener and change watcher
 }
 
-// ServicesFor is the whole start-up choice. The library and browser windows start none of them.
+// ServicesFor is the whole start-up choice. The library window starts none of them.
 func ServicesFor(m Mode) Services {
-	if m == Library || m == Browser {
+	if m == Library {
 		return Services{}
 	}
 	return Services{Problems: true, Backup: true, Sync: true, Rescan: true, Updates: true, API: true, Heart: true}
