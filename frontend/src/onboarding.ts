@@ -5,12 +5,14 @@ import { run } from "./api";
 import { biblesChanged, installedBibles, onBibles } from "./bibles";
 import { button, clear, h } from "./dom";
 import { downloadEach } from "./firstbibles";
+import { addGreekHebrew } from "./wordhelp";
 import { closePopover, refitPopover } from "./popover";
 import { loadPref, savePref } from "./state";
 
-// The three offered first. All are free, public domain translations from the Free Use Bible API (bible.helloao.org).
-const SOURCE = "helloao";
-const CHOICES: [string, string][] = [["BSB", "Berean Standard"], ["eng_kjv", "King James"], ["ENGWEBP", "World English"]];
+// The three offered first, all free and public domain: [catalogue, item, name]. The King James is eBible.org's copy, which
+// has Strong's numbers; the Berean gets its Greek and Hebrew after it arrives (wordhelp.ts).
+const CHOICES: [string, string, string][] = [["helloao", "BSB", "Berean Standard"], ["ebible", "eng-kjv2006", "King James"], ["helloao", "ENGWEBP", "World English"]];
+const choice = (item: string) => CHOICES.find(([, id]) => id === item)!;
 
 interface Start {
   new?: boolean; // saw the first screen, so gets the tip and the list
@@ -69,7 +71,7 @@ function closeTip(): void {
 function firstScreen(root: HTMLElement): void {
   keep({ new: true });
   const status = h("p", { class: "first-status", role: "status" });
-  const boxes = CHOICES.map(([id, name], i) => h("label", { class: "first-choice" },
+  const boxes = CHOICES.map(([, id, name], i) => h("label", { class: "first-choice" },
     h("input", { type: "checkbox", name: "first-bible", value: id, ...(i === 0 ? { checked: true } : {}), onchange: () => count() }), h("span", {}, name)));
   const get = button("Download", () => void download(), { class: "primary" });
   const picked = () => [...el.querySelectorAll<HTMLInputElement>("input:checked")].map((c) => c.value);
@@ -87,7 +89,7 @@ function firstScreen(root: HTMLElement): void {
     h("h1", {}, "Pick a Bible"),
     h("p", { class: "hint" }, "You can pick more than one."),
     h("fieldset", {}, h("legend", { class: "sr-only" }, "Bibles"), boxes),
-    h("p", { class: "hint" }, "Free. Download turns on Bible catalogues and gets the text from bible.helloao.org. Nothing about you is sent."),
+    h("p", { class: "hint" }, "Free. Download turns on Bible catalogues and gets the text from bible.helloao.org or eBible.org. Berean and King James also get their Greek and Hebrew, with dictionaries from STEPBible on GitHub. Nothing about you is sent."),
     status, get, all));
   const behind = [...root.children] as HTMLElement[];
   for (const c of behind) c.inert = true;
@@ -118,7 +120,9 @@ function firstScreen(root: HTMLElement): void {
 
   // Downloads the Bibles one at a time, reporting on the first screen while it is up and in the notice after it.
   async function fetchBibles(items: string[], first: HTMLElement | null): Promise<string[]> {
-    const nameOf = (item: string) => CHOICES.find(([id]) => id === item)![1];
+    const nameOf = (item: string) => choice(item)[2];
+    const got: { item: string; id: string }[] = [];
+    const refreshed = new Set<string>();
     let current = items[0];
     const say = (text: string) => {
       if (first?.isConnected) clear(first, text);
@@ -127,7 +131,7 @@ function firstScreen(root: HTMLElement): void {
     const poll = window.setInterval(async () => {
       const item = current;
       const ps = await run<{ source: string; item: string; phase: string; done: number; total: number }[]>("bible.progress").catch(() => []);
-      const p = ps.find((x) => x.source === SOURCE && x.item === item);
+      const p = ps.find((x) => x.source === choice(item)[0] && x.item === item);
       if (!p || item !== current) return;
       const of = items.length > 1 ? ` ${nameOf(item)}` : "";
       say(p.phase !== "downloading" ? `Installing${of}…` : p.total > 0 ? `Downloading${of} ${Math.min(100, Math.round((100 * p.done) / p.total))}%` : `Downloading${of}…`);
@@ -135,15 +139,21 @@ function firstScreen(root: HTMLElement): void {
     try {
       const failed = await downloadEach(items, async () => {
         await run("bible.sources", { enable: true });
-        await run("bible.sources", { refresh: true, source: SOURCE });
       }, async (item) => {
         current = item;
         if (!first?.isConnected) showNotice(`Downloading ${nameOf(item)}…`);
-        await run("bible.get", { source: SOURCE, item, accept_licence: true });
+        const source = choice(item)[0];
+        if (!refreshed.has(source)) {
+          await run("bible.sources", { refresh: true, source });
+          refreshed.add(source);
+        }
+        const res = await run<{ module?: { id: string } }>("bible.get", { source, item, accept_licence: true });
+        if (res?.module) got.push({ item, id: res.module.id });
         await biblesChanged();
         close();
       });
-      if (!el.isConnected) finish(failed);
+      if (got.some((g) => g.item !== "ENGWEBP")) void greek(got.map((g) => g.id), failed);
+      else if (!el.isConnected) finish(failed);
       return failed;
     } finally {
       clearInterval(poll);
@@ -151,10 +161,24 @@ function firstScreen(root: HTMLElement): void {
     }
   }
 
+  // The Greek and Hebrew follow the text, which can be read meanwhile.
+  async function greek(ids: string[], missing: string[]) {
+    try {
+      const mods = (await installedBibles()).filter((m) => ids.includes(m.id));
+      await addGreekHebrew(mods, (text) => showNotice(text));
+      finish(missing);
+    } catch (e) {
+      console.error("Greek and Hebrew:", e);
+      showNotice("The Greek and Hebrew did not download.",
+        button("Try again", () => { showNotice("Connecting…"); void greek(ids, missing); }),
+        button("Close", () => finish(missing)));
+    }
+  }
+
   // Once the screen is gone: name what did not arrive and offer it again, or take the notice away.
   function finish(missing: string[]) {
     if (!missing.length) return hideNotice();
-    const names = missing.map((item) => CHOICES.find(([id]) => id === item)![1]).join(" and ");
+    const names = missing.map((item) => choice(item)[2]).join(" and ");
     showNotice(`${names} did not download.`,
       button("Try again", () => { showNotice("Connecting…"); void fetchBibles(missing, null); }),
       button("Close", hideNotice));

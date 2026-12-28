@@ -20,6 +20,8 @@ func Register(r *command.Registry, dir string, lib *bible.Library, opts ...Optio
 			"Marks installed, locked and unsupported items.", false, s.available),
 		command.Define("bible.get", "Download and install a Bible from a catalogue. With preview, report its size and "+
 			"licence without downloading the text.", false, s.getCmd),
+		command.Define("bible.words", "Add the Greek and Hebrew behind each word to the Berean Standard Bible or King James "+
+			"Version installed from the Free Use Bible API, so that a word can be looked up.", false, s.wordsCmd),
 		command.Define("bible.progress", "Show downloads and installs in progress, for progress bars.", false, s.progressCmd),
 		command.Define("bible.updates", "List installed Bibles whose catalogue offers a newer version (from the cache).", false, s.updates),
 	)

@@ -47,7 +47,7 @@ type GetResult struct {
 type Progress struct {
 	Source string `json:"source"`
 	Item   string `json:"item"`
-	Phase  string `json:"phase" desc:"downloading, checking or converting"`
+	Phase  string `json:"phase" desc:"downloading, checking, converting or words (Done and Total then count chapters)"`
 	Done   int64  `json:"done" desc:"Bytes downloaded"`
 	Total  int64  `json:"total" desc:"Bytes expected (0 when unknown)"`
 }
@@ -117,6 +117,11 @@ func (s *Service) getCmd(ctx context.Context, _ *command.Env, p GetParams) (GetR
 		s.mu.Unlock()
 	}()
 
+	// A Bible updated over a copy that had its words added (bible.words) gets them again.
+	hadWords := false
+	if old, err := s.lib.Get(id); err == nil && p.Replace {
+		hadWords = old.Tagged && s.plainFrom(old.Meta, "BSB")
+	}
 	opts := bible.InstallOptions{ID: id, Name: it.Name, Abbreviation: it.Abbreviation, Language: it.Language,
 		Source: it.Origin, Version: it.Version, Licence: lic, Replace: p.Replace}
 	var m bible.Meta
@@ -140,6 +145,13 @@ func (s *Service) getCmd(ctx context.Context, _ *command.Env, p GetParams) (GetR
 	}
 	if warnings != nil {
 		res.Warnings = warnings
+	}
+	if hadWords && s.plainFrom(m, "BSB") {
+		if with, err := s.addWords(ctx, key, id); err != nil {
+			res.Warnings = append(res.Warnings, "The Greek and Hebrew words could not be added again: "+err.Error())
+		} else {
+			m = with
+		}
 	}
 	res.Module = &m
 	return res, nil

@@ -20,12 +20,13 @@ import { addToList, flash } from "../listpicker";
 import { bibleTitle, booksOf, canRemove, groupBooks, matchBooks, pickBible, toggleBible } from "../bibletabwords";
 import { renderMarkup } from "../markup";
 import { chapterOsis, chapterToggle } from "../chapterwords";
-import { closePopover, togglePopover } from "../popover";
+import { closePopover, openPopover, togglePopover } from "../popover";
+import { addGreekHebrew, plainCopy } from "../wordhelp";
 import { openExport } from "../printexport";
 import { lookUpCard, wordInfo } from "../lookup";
 import { attachMarking } from "../marking";
 import { hlClasses, replaced, styleOf } from "../markingwords";
-import { onPrefs, prefs, setModules, state } from "../state";
+import { loadPref, onPrefs, prefs, savePref, setModules, state } from "../state";
 import { installFlow } from "../views/bibles";
 import { searchFor } from "../views/search";
 import { sidebar } from "../views/sidebar";
@@ -48,6 +49,8 @@ import { NodeLike, QuotePart, VerseRange, cpLength, nodeAt, paintFor, partsOf, p
 interface Hit { id: number; module: string; ref: string; text: string; snippet?: string }
 
 const FIND_LIMIT = 30;
+
+const NO_WORDS = "glossa.nowords"; // Bibles whose Greek and Hebrew offer was turned down
 
 function iconButton(name: string, label: string, onclick: (e: Event) => void, attrs: Record<string, unknown> = {}): HTMLButtonElement {
   return h("button", { type: "button", class: "icon-btn", "aria-label": label, title: label, ...attrs, onclick }, icon(name));
@@ -310,7 +313,11 @@ export function bibleDoc(host: DocHost): DocView {
   text.addEventListener("mousedown", () => clearTimeout(click));
   text.addEventListener("click", (e) => {
     const w = (e.target as Element).closest(".w");
-    if (!w || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.detail > 1 || !document.getSelection()?.isCollapsed) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.detail > 1 || !document.getSelection()?.isCollapsed) return;
+    if (!w) {
+      click = window.setTimeout(() => offerWords(e), 300);
+      return;
+    }
     // A stack of the interlinear opens the word study; it needs no setting.
     if (w.classList.contains("il-stack")) return openStack(w);
     // With the interlinear pane, a word of the text is found in the pane.
@@ -329,6 +336,34 @@ export function bibleDoc(host: DocHost): DocView {
     actionAnchor = stack;
     wordMenu(e, ws, wordActions);
   });
+  // A click on a word of a first-start Bible that was installed without its Greek and Hebrew says so, and offers them.
+  function offerWords(e: MouseEvent) {
+    const t = e.target as Element;
+    const id = t.closest<HTMLElement>(".vt")?.dataset.module;
+    const m = modules.find((x) => x.id === id);
+    const copy = plainCopy(m);
+    if (!m || !copy || !alive || !document.getSelection()?.isCollapsed || t.closest("a, button, mark, [data-hl], .vnum")) return;
+    if (loadPref<string[]>(NO_WORDS, []).includes(m.id)) return;
+    const anchor = h("span", { class: "ctx-anchor", style: `left:${e.clientX}px;top:${e.clientY + 8}px` });
+    document.body.append(anchor);
+    const status = h("p", { class: "lookup-gloss", role: "status" },
+      `This copy of ${m.abbreviation || m.name} has no Greek or Hebrew yet. Adding it downloads about ${copy === "BSB" ? 16 : 5} MB.`);
+    const add = button("Add Greek and Hebrew", async () => {
+      add.disabled = later.disabled = true;
+      try {
+        await addGreekHebrew([m], (text) => { status.textContent = text; });
+        closePopover();
+        flash("Tap any word to see its Greek or Hebrew.");
+      } catch (err) {
+        console.error("Greek and Hebrew:", err);
+        status.textContent = "That did not work. Check your internet connection and try again.";
+        add.disabled = later.disabled = false;
+      }
+    }, { class: "primary" });
+    const later = button("Not now", () => { savePref(NO_WORDS, [...loadPref<string[]>(NO_WORDS, []), m.id]); closePopover(); }, { class: "link" });
+    openPopover(anchor, h("div", { class: "lookup-card" }, status, h("div", { class: "lookup-foot" }, later, add)),
+      { label: "Greek and Hebrew", side: "below", className: "doc-pop lookup-pop", onClose: () => setTimeout(() => anchor.remove(), 0) });
+  }
   function openStack(w: Element) {
     const info = wordInfo(w, w.textContent ?? "");
     if (info) side.showWord(info);
