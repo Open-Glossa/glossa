@@ -5,6 +5,7 @@
 import { installedBibles, onBibles } from "../bibles";
 import { taggedBibles } from "../interlinearwords";
 import { getMore } from "./bibles";
+import { spreadView } from "./usage";
 import { onPhone } from "../phone";
 import { run } from "../api";
 import { button, clear, h } from "../dom";
@@ -125,7 +126,8 @@ export function wordPanel(go: (ref: string) => void) {
   // showWord looks a clicked word up in the lexicons and finds where else it occurs.
   // A word can carry several numbers ("God" is often tagged G3588 G2316, the article then the noun);
   // the last one is the word itself, and the others are offered as "also tagged".
-  async function showWord(w: WordInfo, chosen?: string) {
+  // across opens "Across the Bible" straight away, for someone who asked for that.
+  async function showWord(w: WordInfo, chosen?: string, across = false) {
     const seq = ++wordSeq;
     const numbers = w.strongs.filter((s) => !/^H9\d{3}/.test(s));
     const number = chosen ?? numbers[numbers.length - 1] ?? w.strongs[0];
@@ -148,6 +150,7 @@ export function wordPanel(go: (ref: string) => void) {
         button("Add to a word list", () => addToList("words", `“${head?.lemma || w.text}”`, {
           word: w.text, strong: number, lemma: head?.lemma ?? "", language: number.startsWith("H") ? "hbo" : "grc" }),
           { title: "Keep this word, with its Strong's number, in a list" })),
+      spreadView(number, across, (c) => void showWord({ text: c.lemma || c.strong, strongs: [c.strong] }, undefined, true)),
       others.length ? h("p", { class: "hint" }, "Also tagged: ",
         others.map((n, i) => [i ? ", " : "", button(n, () => showWord(w, n), { class: "link" })])) : null,
       entries.length === 0 ? h("div", {}, h("p", { class: "hint" }, "No lexicon installed has this word."),
