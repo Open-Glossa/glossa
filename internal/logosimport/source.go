@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/Perlsowisdom/glossa/internal/sqldriver"
 )
 
 // readOnlyURI is the SQLite URI that opens path for reading only: file:///C:/a/b.db on Windows,

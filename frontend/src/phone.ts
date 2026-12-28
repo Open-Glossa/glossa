@@ -9,8 +9,15 @@ export function onPhone(): boolean {
   return typeof matchMedia === "function" && matchMedia(PHONE).matches;
 }
 
-// inPhoneApp says whether this is the Android app (mobile.ts), which can choose files but not folders, and has no other
-// programs beside it to talk to.
+// inPhoneApp says whether this is the Android app (mobile.ts) or the web version (web.ts), which can choose files but not
+// folders, and have no other programs beside them to talk to.
 export function inPhoneApp(): boolean {
-  return typeof document !== "undefined" && !!document.documentElement.dataset.phone;
+  if (typeof document === "undefined") return false;
+  const { phone, web } = document.documentElement.dataset;
+  return !!(phone || web);
+}
+
+// inWebApp says whether this is the web version (web.ts).
+export function inWebApp(): boolean {
+  return typeof document !== "undefined" && !!document.documentElement.dataset.web;
 }

@@ -5,6 +5,7 @@
 // (api.ts); the shell itself only switches views.
 
 import "./mobile";
+import "./web-entry";
 import "./migrate-first";
 import { bound, onEvent, run } from "./api";
 import { biblesChanged } from "./bibles";

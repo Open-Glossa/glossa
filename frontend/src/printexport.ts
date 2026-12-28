@@ -6,7 +6,7 @@
 
 import { Message, RunError, openFile, run, saveFile, shownPath } from "./api";
 import { button, clear, h } from "./dom";
-import { inPhoneApp } from "./phone";
+import { inPhoneApp, inWebApp } from "./phone";
 import { segmented, segmentedValue, switchInput } from "./controls";
 import { flash } from "./listpicker";
 import {
@@ -98,7 +98,8 @@ export function openExport(req: ExportRequest) {
 
   // Actions ------------------------------------------------------------------------------------
   const printBtn = button("Open PDF to print", () => doPrint(), { class: "primary", title: "Makes a PDF and opens it in your PDF viewer, where you print it" });
-  const saves = FORMATS.map((f) => button(f.label, () => doSave(f.id), { title: `Save as ${f.label}` }));
+  // A PDF is set in the computer's own fonts, which a web page cannot read.
+  const saves = FORMATS.filter((f) => !(inWebApp() && f.id === "pdf")).map((f) => button(f.label, () => doSave(f.id), { title: `Save as ${f.label}` }));
   const head = h("div", { class: "row between" }, h("h2", { id: "ex-title" }, `${inPhoneApp() ? "Save" : "Print or save"}: ${req.title}`),
     button("Close", () => dlg.close(), { "aria-label": "Close" }));
   dlg.append(head, msg.el,

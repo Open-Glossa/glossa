@@ -39,6 +39,12 @@ It uses a temporary library, settings and book folder (it names the folder added
 the person's Documents), and stops if a book goes anywhere else. Not real in it: the Windows file dialogs and clipboard are
 stood in for, and Word itself is not opened (the .docx is read directly, and by Pandoc when that is installed).
 
+## The web version
+
+`node frontend/e2e/web.mjs` (CI job `web`, in Chrome) is the one check of the web version: the core starts in the
+page, a book is added and a note exported, both are there after a reload, and a second tab is turned away. It is the
+only check of the browser's file storage against a real browser.
+
 ## Kept (40 checks)
 
 | Area | File: check |
