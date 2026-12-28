@@ -27,7 +27,7 @@ export function needsText(error: unknown, hebrew: boolean): HTMLElement {
   const message = error instanceof Error ? error.message : String(error);
   return h("div", {}, h("p", { class: "hint" }, message),
     /Hebrew or Greek text/.test(message)
-      ? button(`Get a ${hebrew ? "Hebrew" : "Greek"} text`, () => getMore("bible", hebrew ? "TAHOT" : "TAGNT"), { class: "primary" }) : null);
+      ? button(`Get a ${hebrew ? "Hebrew" : "Greek"} text`, () => getMore("bible", hebrew ? "TAHOT" : "TAGNT", true), { class: "primary" }) : null);
 }
 
 export function repeatsView(r: Repeats, go: (ref: string) => void, study: (w: RepeatedWord) => void): HTMLElement {

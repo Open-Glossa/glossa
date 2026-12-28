@@ -44,9 +44,9 @@ export function biblesView() {
 }
 
 // getMore opens Get Bibles on one kind of text, with a name already searched for: the way out of an empty study tool.
-let wanted: { kind: string; search: string } | null = null;
-export function getMore(kind: "bible" | "commentary" | "dictionary", search = ""): void {
-  wanted = { kind, search };
+let wanted: { kind: string; search: string; anyLanguage: boolean } | null = null;
+export function getMore(kind: "bible" | "commentary" | "dictionary", search = "", anyLanguage = false): void {
+  wanted = { kind, search, anyLanguage };
   location.hash = "#bibles";
 }
 
@@ -241,6 +241,8 @@ function getBibles(changed: () => void) {
     if (asked) {
       what.value = asked.kind;
       search.value = asked.search;
+      // A Greek or Hebrew text is not listed under the reader's own language, which is picked otherwise.
+      if (asked.anyLanguage) { pickedLanguage = true; language.value = ""; }
     }
     void loadOrder();
     return asked ? load().then(fetchMissing) : load();

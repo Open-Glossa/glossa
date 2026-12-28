@@ -129,7 +129,7 @@ try {
   await check("the Get a Greek text button", async () => {
     await goTo("Romans 8");
     await page.getByRole("button", { name: /study tools/i }).first().click(); await sleep(3000); await shot("new-ask-for-greek");
-    await page.locator("#rightbar").getByText("Get a Greek text").first().click(); await sleep(15000); await shot("new-get-greek");
+    await page.locator("#rightbar").getByText("Get a Greek text").first().click(); await page.locator("table.list tbody tr").first().waitFor({ timeout: 90000 }); await shot("new-get-greek");
   });
   await check("phrase search before the Greek text", () => run("bible.grammar", { pos: "article", then: [{ mood: "participle" }], ref: "Romans 8" }).then(() => { throw new Error("searched without grammar"); }, (e) => e.message));
   await check("get the Greek text", async () => { await run("bible.get", { source: "stepbible", item: "TAGNT", accept_licence: true }); });

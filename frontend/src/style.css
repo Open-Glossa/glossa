@@ -1818,7 +1818,7 @@ button.danger-link { color: var(--bad); margin-top: var(--space-2); display: blo
 .lookup-here { margin: var(--space-1) 0 0; font-size: var(--text-m); color: var(--muted); }
 .lookup-gloss { margin: var(--space-1) 0 var(--space-2); line-height: 1.5; font-size: var(--text-m); color: var(--text); }
 .lookup-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.lookup-source { color: var(--muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lookup-source { min-width: 0; color: var(--muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-link { border: 0; background: none; padding: 2px var(--space-1); margin-right: -4px; border-radius: var(--radius-s); color: var(--accent); font-size: var(--text-s); white-space: nowrap; }
 .card-link:hover:not(:disabled) { background: var(--ghost-hover); border: 0; }
 
