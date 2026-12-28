@@ -1,0 +1,30 @@
+== Upgrade from 0.14.0
+OK   old app version: {"version":"0.14.0-alpha","schema_version":27,"device":"01MAZ8T80F68607KDT2BFEP1J4"}
+OK   old: first start downloads a Bible
+OK   old: add a note
+OK   old: bibles: "[{\"id\":\"bsb\",\"kind\":\"bible\",\"name\":\"Berean Standard Bible\",\"abbreviation\":\"BSB\",\"language\":\"en\",\"versification\":\"english\",\"licence\":{\"type\":\"public_domain\",\"commercial_allowed\":true,\"share_allowed\":true,\"store_allowed\":true,\"confirmed_by_user\":true},\"licence_kind\":{\"kind\":\"free\",\"name\":\"Free to use\",\"sentence\":\"Use it any way you like.\",\"tags\":[],\"ai\":\"allowed\",\"ai_line\":\"AI: may be sent\"},\"source\":\"https://bible.helloao.org/api/BSB/\",\"books\":[\"Gen\",\"Exod\",\"Lev\",\"Num\",\"Deut\",\"Josh\",\"Judg\",\"Ruth\",\"1Sam\",\"2Sam\",\"1Kgs\",\"2Kgs\",\"1Chr\",\"2Chr\",\"Ezra\",\"Neh\",\"Esth\",\"Job\",\"Ps\",\"Prov\",\"Eccl\",\
+OK   new app version after installing over the old one: {"version":"0.15.0-alpha","schema_version":27,"device":"01MAZ8T80F68607KDT2BFEP1J4"}
+OK   note is still there
+OK   bibles are still there: "[{\"id\":\"bsb\",\"kind\":\"bible\",\"name\":\"Berean Standard Bible\",\"abbreviation\":\"BSB\",\"language\":\"en\",\"versification\":\"english\",\"licence\":{\"type\":\"public_domain\",\"commercial_allowed\":true,\"share_allowed\":true,\"store_allowed\":true,\"confirmed_by_user\":true},\"licence_kind\":{\"kind\":\"free\",\"name\":\"Free to use\",\"sentence\":\"Use it any way you like.\",\"tags\":[],\"ai\":\"allowed\",\"ai_line\":\"AI: may be sent\"},\"source\":\"https://bible.helloao.org/api/BSB/\",\"books\":[\"Gen\",\"Exod\",\"Lev\",\"Num\",\"Deut\",\"Josh\",\"Judg\",\"Ruth\",\"1Sam\",\"2Sam\",\"1Kgs\",\"2Kgs\",\"1Chr\",\"2Chr\",\"Ezra\",\"Neh\",\"Esth\",\"Job\",\"Ps\",\"Prov\",\"Eccl\",\
+OK   upgraded: clicking a word in the old plain Berean says something
+== Fresh install of the new version
+OK   uninstall removes the app
+OK   uninstall keeps the library
+OK   first start with three Bibles
+OK   bibles installed: "[{\"id\":\"bsb\",\"kind\":\"bible\",\"name\":\"Berean Standard Bible\",\"abbreviation\":\"BSB\",\"language\":\"en\",\"versification\":\"english\",\"licence\":{\"type\":\"public_domain\",\"commercial_allowed\":true,\"share_allowed\":true,\"store_allowed\":true,\"confirmed_by_user\":true},\"licence_kind\":{\"kind\":\"free\",\"name\":\"Free to use\",\"sentence\":\"Use it any way you like.\",\"tags\":[],\"ai\":\"allowed\",\"ai_line\":\"AI: may be sent\"},\"source\":\"https://bible.helloao.org/api/BSB/\",\"books\":[\"Gen\",\"Exod\",\"Lev\",\"Num\",\"Deut\",\"Josh\",\"Judg\",\"Ruth\",\"1Sam\",\"2Sam\",\"1Kgs\",\"2Kgs\",\"1Chr\",\"2Chr\",\"Ezra\",\"Neh\",\"Esth\",\"Job\",\"Ps\",\"Prov\",\"Eccl\",\
+OK   tap a word shows the Greek
+OK   repeated words: "asks for a Greek text"
+OK   the Get a Greek text button
+OK   phrase search before the Greek text: "page.evaluate: Error: not_found: this needs a Hebrew or Greek text: get one under Bibles\n    at Object.B [as Callback] (http://wails.localhost/wails/runtime.js:2:2702)\n    at <anonymous>:1:14"
+OK   get the Greek text
+OK   repeated words with it: ["θεός 6","πᾶς 4","δικαιόω 3","Χριστός 3","προορίζω 2"]
+OK   a word across the Bible: {"module":"tagnt","count":116,"with":["πίστις","Χριστός","γνῶσις","ὑπομονή"]}
+OK   phrase search: "{\"modules\":[\"tagnt\"],\"words\":10,\"verses\":7,\"books\":[{\"book\":\"Rom\",\"name\":\"Romans\",\"words\":10}],\"hits\":[{\"module\":\"tagnt\",\"id\":45008011,\"ref\":\"Romans 8:11\",\"text\":\"εἰ δὲ τὸ πνεῦμα τοῦ ἐγείραντος τὸν Ἰησοῦν ἐκ νεκρῶν οἰκεῖ ἐν ὑμῖν, ὁ ἐγείρας Χριστὸν ἐκ νεκρῶν ζῳοποιήσει καὶ τὰ θνητὰ σώματα ὑμῶν διὰ τοῦ ἐνοικοῦντος αὐτοῦ πνεύματος ἐν ὑμῖν.¶\",\"snippet\":\"εἰ δὲ τὸ πνεῦμα <mark>τοῦ</mark> <mark>ἐγείραντος</mark> τὸν Ἰησοῦν ἐκ νεκρῶν οἰκεῖ ἐν ὑμῖν, <mark>ὁ</mark> <mark>ἐγείρας</mark> Χριστὸν ἐκ νεκρῶν ζῳοποιήσει καὶ τὰ θνητὰ σώματα ὑμῶν διὰ <mark>τοῦ</mark> <mark>ἐνοικοῦντος</mark> αὐτοῦ πνεύματος ἐν ὑμῖν.¶\",\"words\":[{\"word\":\"τοῦ\",\"lemma\":\"ὁ\",\"stro
+OK   cross-references download: "catalogue read"
+OK   study tools on screen
+OK   Audio Bibles plugin turns on: ["any:false","audio:true","bookfusion:false","calibre:false","foldersync:false","googledrive:false","obsidian:false","readwise:false","zotero:false"]
+OK   Google Drive plugin turns on
+OK   settings screens
+OK   rail: ["Search","Library","Reader","Study","Documents","Find in this pane","AaReading settings","More","Update","Sync","Web browser","Rail settings","Help"]
+OK   note saved and still there after reopening
+0 failed
