@@ -1,0 +1,37 @@
+name: Try the installer (temporary)
+on:
+  push:
+    branches: [claude/project-thread-t2tc55]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - run: choco install nsis -y --no-progress
+      - run: ./scripts/package-nsis.ps1 -Version 0.15.0-alpha
+        shell: pwsh
+      - run: gh release download v0.14.0-alpha -p '*windows-x64-setup.exe' -O old-setup.exe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: pwsh
+      - run: node frontend/e2e/try-installed.mjs old-setup.exe build/bin/Glossa-0.15.0-alpha-windows-x64-setup.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-screens
+          path: shots
