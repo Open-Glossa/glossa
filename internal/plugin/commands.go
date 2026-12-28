@@ -68,6 +68,7 @@ type Included struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Version     string `json:"version"`
+	Author      string `json:"author"`
 	Description string `json:"description,omitempty"`
 }
 
@@ -88,7 +89,7 @@ func (m *Manager) list(ctx context.Context, env *command.Env, _ struct{}) (ListO
 	}
 	for _, b := range m.builtins() {
 		if !have[b.ID] {
-			out.Included = append(out.Included, Included{ID: b.ID, Name: b.Name, Version: b.Version, Description: b.Description})
+			out.Included = append(out.Included, Included{ID: b.ID, Name: b.Name, Version: b.Version, Author: b.Author, Description: b.Description})
 		}
 	}
 	return out, nil

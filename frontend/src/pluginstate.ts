@@ -11,7 +11,7 @@ export interface Info {
   enabled: boolean; not_reviewed: boolean; built_in: boolean; permissions: string[]; status?: string; status_text?: string;
   card?: { fields?: Field[]; buttons?: unknown[] }; can_sync: boolean; commands?: { id: string; description: string; writes: boolean }[]; links: number; sync_words?: { button?: string; openLabel?: string };
 }
-export interface Included { id: string; name: string; version: string; description?: string }
+export interface Included { id: string; name: string; version: string; author: string; description?: string }
 export interface PluginList { installed: Info[]; included: Included[]; all_off: boolean }
 export interface Check {
   manifest: { id: string; name: string; version: string; author: string; licence: string; kind: Kind; description?: string };

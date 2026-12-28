@@ -48,6 +48,8 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
         button("Choose a .zip file…", () => void fromFile("file"), { "data-plugin": "install-zip" }))));
   const el = h("div", { class: "plugins" }, msg.el, installedView);
 
+  const byline = (author: string) => h("p", { class: "hint" }, `By ${author}`);
+
   // more is a row that leads to another page.
   function more(label: string, page: string, attrs: Record<string, unknown>): HTMLElement {
     return h("button", { type: "button", class: "plugin-row plugin-more", onclick: () => host.open(page), ...attrs }, h("span", { class: "plugin-text" }, label), icon("next"));
@@ -77,6 +79,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
     const gone = list.included.filter((p) => worksHere(p) && matchesText(`${p.name} ${p.description ?? ""}`, q)).map((p) =>
       h("section", { class: "plugin-row", "data-included": p.id, "aria-label": p.name },
         text(p.name, shortAbout(p, true), [badge("Removed", "")]),
+        byline(p.author),
         button("Add back", async () => { await attempt(() => run("plugin.add_back", { id: p.id })); void show(); }, { "aria-label": `Add back ${p.name}` })));
     clear(own, box("Installed", groups.own.map(row)), !none ? null
       : q.trim() ? [h("p", { class: "hint", "data-plugin": "none" }, "Nothing installed matches."),
@@ -125,6 +128,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
       }, { "data-plugin-update": p.id, "aria-label": `Update ${p.name}` }) : null,
       hasPage ? null : button("Remove", async () => { if (await removePlugin(p, msg)) void show(); }, { class: "danger", "data-plugin-remove": p.id, "aria-label": `Remove ${p.name}` }),
     ].filter((b) => b !== null);
+    words.append(byline(p.author));
     if (actions.length) words.append(h("div", { class: "row wrap plugin-row-links" }, actions));
     // The link covers the whole row; the switch and the buttons sit over it.
     return h("section", { class: `plugin-row${list.all_off ? " paused" : ""}`, "data-plugin-row": p.id, "aria-label": p.name },
