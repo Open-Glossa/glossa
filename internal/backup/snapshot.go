@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	_ "github.com/Perlsowisdom/glossa/internal/sqldriver"
 	"github.com/Perlsowisdom/glossa/internal/store"
-	_ "modernc.org/sqlite"
 )
 
 // vacuumInto writes a consistent copy of the open library to dest. VACUUM INTO reads one

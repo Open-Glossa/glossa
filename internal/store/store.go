@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/Perlsowisdom/glossa/internal/sqldriver"
 )
 
 //go:embed migrations/*.sql

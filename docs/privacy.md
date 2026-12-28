@@ -7,6 +7,13 @@ it on, with one exception: checking for updates (direct download only) is on unl
 Where this page says "system keychain", the Android app encrypts the key or sign-in with the Android keystore and keeps
 it in its own private storage, which is not backed up. Sharing to another app happens only when you choose Share.
 
+## The web version
+
+The web version (docs/web.md) makes the same requests as this page lists, for the features it has, from your browser.
+The server that hosts the site sees your IP address and which of its files you load, as with any website. Your notes
+and library stay in your browser and are never sent to it. Browsers add their own `User-Agent` and say which site a
+request comes from.
+
 ## Bible catalogues (T25)
 
 Off until you turn them on: the "Turn on Bible catalogues" button in Bibles → Get Bibles, or

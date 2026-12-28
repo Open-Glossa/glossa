@@ -78,6 +78,23 @@ jobs:
       - run: npm run build
         working-directory: frontend
 
+  web:
+    # The web version (docs/web.md): builds it and checks in Chrome that the Go core runs in the page, and that a
+    # book and a note are still there after a reload.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix frontend
+      - run: bash ./scripts/build-web.sh
+      - run: node e2e/web.mjs
+        working-directory: frontend
+
   windows-release:
     # What the release workflow needs, checked on every change: the Microsoft Store build (no updater),
     # the build tools, the signing tool and the MSIX manifest. The real-app tests stay local: they

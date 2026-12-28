@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/Perlsowisdom/glossa/internal/sqldriver"
 )
 
 // A fake Logos folder is built by the tests: no real Logos file or note is ever kept in the repo.
