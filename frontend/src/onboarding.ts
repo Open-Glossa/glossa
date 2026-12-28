@@ -5,14 +5,16 @@ import { run } from "./api";
 import { biblesChanged, installedBibles, onBibles } from "./bibles";
 import { button, clear, h } from "./dom";
 import { downloadEach } from "./firstbibles";
-import { addGreekHebrew } from "./wordhelp";
+import { addGreekHebrew, canTagKJV } from "./wordhelp";
 import { closePopover, refitPopover } from "./popover";
 import { loadPref, savePref } from "./state";
 
 // The three offered first, all free and public domain: [catalogue, item, name]. The King James is eBible.org's copy, which
 // has Strong's numbers; the Berean gets its Greek and Hebrew after it arrives (wordhelp.ts).
 const CHOICES: [string, string, string][] = [["helloao", "BSB", "Berean Standard"], ["ebible", "eng-kjv2006", "King James"], ["helloao", "ENGWEBP", "World English"]];
-const choice = (item: string) => CHOICES.find(([, id]) => id === item)!;
+// Where eBible.org cannot be read (the web version), the King James is the Free Use Bible API's, without the numbers.
+const PLAIN_KJV: [string, string, string] = ["helloao", "eng_kjv", "King James"];
+const choice = (item: string) => [...CHOICES, PLAIN_KJV].find(([, id]) => id === item)!;
 
 interface Start {
   new?: boolean; // saw the first screen, so gets the tip and the list
@@ -107,10 +109,11 @@ function firstScreen(root: HTMLElement): void {
 
   // The first Bible to arrive opens the reader; any others carry on, told about in a line at the bottom.
   async function download() {
-    const items = picked();
+    let items = picked();
     const locked = [get, all, ...el.querySelectorAll("input")];
     for (const c of locked) c.disabled = true;
     clear(status, "Connecting…");
+    if (!(await canTagKJV().catch(() => true))) items = items.map((i) => (i === "eng-kjv2006" ? PLAIN_KJV[1] : i));
     const failed = await fetchBibles(items, status);
     if (!failed.length || failed.length < items.length) return;
     clear(status, "That did not work. Check your internet connection and try again.");

@@ -34,6 +34,7 @@ Only one tab can have Glossa open, because two would save over each other.
 | Left out | Why |
 | --- | --- |
 | Bibles and data from CrossWire, eBible.org, bereanbible.com and the Church Fathers commentary | A web page may only read from a server that allows other sites to. These did not, or could not be checked. A file downloaded by hand can still be added with Get Bibles, From a file. |
+| Greek and Hebrew in the King James | The copy with Strong's numbers is eBible.org's. The Berean Standard Bible has them on the web too. |
 | Free books from CCEL and Project Gutenberg | The same reason. |
 | Sync, the assistant, API.Bible, other apps (local API), updates | Each needs a folder, a program or a server a web page does not have, or has not been made to work in one. |
 | Saving as PDF, printing | The PDF writer needs the computer's fonts. Word, HTML and Markdown work. |

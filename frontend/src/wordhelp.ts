@@ -10,6 +10,13 @@ export function plainCopy(m: { source?: string; tagged?: boolean } | undefined):
   return (/bible\.helloao\.org\/api\/(BSB|eng_kjv)\/$/.exec(m.source ?? "")?.[1] as "BSB" | "eng_kjv" | undefined) ?? "";
 }
 
+// canTagKJV says whether eBible.org, which has the King James with Strong's numbers, can be read from here: a web
+// page may not (internal/bible/repos/reach_js.go).
+export async function canTagKJV(): Promise<boolean> {
+  const r = await run<{ sources?: { id: string }[] }>("bible.sources");
+  return !!r?.sources?.some((s) => s.id === "ebible");
+}
+
 const DICTIONARIES = ["TBESG", "TBESH"]; // STEPBible's brief Greek and Hebrew dictionaries
 
 // addDictionaries installs those of the two dictionaries that are missing.
@@ -26,7 +33,7 @@ export async function addGreekHebrew(modules: Module[], say: (text: string) => v
   await run("bible.sources", { enable: true });
   for (const m of modules) {
     const item = plainCopy(m);
-    if (!item) continue;
+    if (!item || (item === "eng_kjv" && !(await canTagKJV()))) continue;
     const label = `Adding Greek and Hebrew to ${m.abbreviation || m.name}`;
     say(`${label}…`);
     const poll = window.setInterval(async () => {

@@ -21,7 +21,7 @@ import { bibleTitle, booksOf, canRemove, groupBooks, matchBooks, pickBible, togg
 import { renderMarkup } from "../markup";
 import { chapterOsis, chapterToggle } from "../chapterwords";
 import { closePopover, openPopover, togglePopover } from "../popover";
-import { addGreekHebrew, plainCopy } from "../wordhelp";
+import { addGreekHebrew, canTagKJV, plainCopy } from "../wordhelp";
 import { openExport } from "../printexport";
 import { lookUpCard, wordInfo } from "../lookup";
 import { attachMarking } from "../marking";
@@ -315,7 +315,7 @@ export function bibleDoc(host: DocHost): DocView {
     const w = (e.target as Element).closest(".w");
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.detail > 1 || !document.getSelection()?.isCollapsed) return;
     if (!w) {
-      click = window.setTimeout(() => offerWords(e), 300);
+      click = window.setTimeout(() => void offerWords(e), 300);
       return;
     }
     // A stack of the interlinear opens the word study; it needs no setting.
@@ -337,13 +337,14 @@ export function bibleDoc(host: DocHost): DocView {
     wordMenu(e, ws, wordActions);
   });
   // A click on a word of a first-start Bible that was installed without its Greek and Hebrew says so, and offers them.
-  function offerWords(e: MouseEvent) {
+  async function offerWords(e: MouseEvent) {
     const t = e.target as Element;
     const id = t.closest<HTMLElement>(".vt")?.dataset.module;
     const m = modules.find((x) => x.id === id);
     const copy = plainCopy(m);
     if (!m || !copy || !alive || !document.getSelection()?.isCollapsed || t.closest("a, button, mark, [data-hl], .vnum")) return;
     if (loadPref<string[]>(NO_WORDS, []).includes(m.id)) return;
+    if (copy === "eng_kjv" && !(await canTagKJV().catch(() => false))) return;
     const anchor = h("span", { class: "ctx-anchor", style: `left:${e.clientX}px;top:${e.clientY + 8}px` });
     document.body.append(anchor);
     const status = h("p", { class: "lookup-gloss", role: "status" },
