@@ -1,14 +1,8 @@
-// Recorded audio: a small bar over the page that plays a chapter (audio.* commands) and goes on to the next. It
-// stays while you move about the app. Recordings stream from the internet, so the bar asks before the first one.
+// The Bible audio player: a small bar over the page that plays a chapter and goes on to the next. It stays while you
+// move about the app. The recordings come from plugins (audio.* commands); with none on, Glossa offers no listening.
 
-import { Message, run } from "./api";
+import { Message, run, runQuiet } from "./api";
 import { button, clear, h, select } from "./dom";
-
-interface Settings {
-  enabled: boolean;
-  readers: { id: string; name: string }[];
-  attribution: string;
-}
 
 interface Chapter {
   ref: string;
@@ -16,18 +10,24 @@ interface Chapter {
   attribution?: string;
 }
 
-// A recording a plugin adds (audio.sources); the built-in Berean Standard Bible has the key "".
 interface Source {
   key: string;
   name: string;
-  plugin: string;
 }
 
-const READER_KEY = "glossa.audio.reader";
 const SOURCE_KEY = "glossa.audio.source";
 
 let bar: HTMLElement | null = null;
 let player: HTMLAudioElement | null = null;
+let available = false;
+
+// audioAvailable says whether a plugin that adds recordings is on, as of the last refreshAudio.
+export const audioAvailable = (): boolean => available;
+
+export async function refreshAudio(): Promise<void> {
+  available = await runQuiet<{ on: boolean }>("audio.available").then((a) => a.on, () => false);
+  if (!available) closeAudio();
+}
 
 export function closeAudio() {
   player?.pause();
@@ -44,73 +44,46 @@ export async function listenTo(ref: string) {
   const mine = bar = h("div", { class: "audio-bar", role: "region", "aria-label": "Recorded audio" },
     h("div", { class: "audio-main" }, body, msg.el), button("×", closeAudio, { "aria-label": "Close the player" }));
   document.body.append(mine);
-  const st = await msg.attempt(() => run<Settings>("audio.settings"));
-  if (!st || bar !== mine) return;
-  const more = await msg.attempt(() => run<{ sources: Source[]; problems?: string[] }>("audio.sources"));
-  if (bar !== mine) return;
-  const sources = more?.sources ?? [];
-  let enabled = st.enabled;
-  let at = ref;
-  const saved = localStorage.getItem(SOURCE_KEY) ?? "";
-  let source = sources.some((s) => s.key === saved) ? saved : "";
+  const list = await msg.attempt(() => run<{ sources: Source[]; problems?: string[] }>("audio.sources"));
+  if (!list || bar !== mine) return;
+  if (list.problems?.length) msg.info(list.problems.join(" "));
+  if (!list.sources.length) {
+    clear(body, h("p", { class: "hint" }, "There are no recordings to play."));
+    return;
+  }
+  const saved = localStorage.getItem(SOURCE_KEY);
+  const pick = select(list.sources.map((s): [string, string] => [s.key, s.name]),
+    list.sources.find((s) => s.key === saved)?.key ?? list.sources[0].key, { "aria-label": "Recording" });
+  const audio = player = h("audio", { controls: true, preload: "none" });
   const title = h("strong", {}, ref);
-  const pick = sources.length
-    ? select([["", "Berean Standard Bible"], ...sources.map((s): [string, string] => [s.key, `${s.name} (${s.plugin})`])], source,
-      { "aria-label": "Recording" })
-    : null;
-  pick?.addEventListener("change", () => {
-    source = pick.value;
-    localStorage.setItem(SOURCE_KEY, source);
-    show();
-  });
-  if (more?.problems?.length) msg.info(more.problems.join(" "));
-  show();
-
-  // A plugin's recording plays once its plugin is on; the built-in one asks before the first time.
-  function show() {
-    player?.pause();
-    if (source || enabled) return play();
-    clear(body,
-      h("p", { class: "hint" }, "Recordings of the Berean Standard Bible play from audio.bible.helloao.org, which sees your internet address and the chapter. Nothing else is sent."),
-      button("Turn on recordings", async () => {
-        const on = await msg.attempt(() => run<Settings>("audio.settings", { enable: true }));
-        if (on && bar === mine) {
-          enabled = on.enabled;
-          show();
-        }
-      }, { class: "primary" }), pick ?? "");
+  const credit = h("p", { class: "hint" });
+  let at = ref;
+  async function load(step: number) {
+    const source = pick.value;
+    const c = await msg.attempt(() => run<Chapter>("audio.chapter", { ref: at, step, source }));
+    // The bar was closed, or another recording was picked while this one was on its way.
+    if (!c || bar !== mine || pick.value !== source) return;
+    // At the end of the Bible there is no next chapter to go on to.
+    if (step !== 0 && c.ref === at) return;
+    at = c.ref;
+    title.textContent = c.ref;
+    credit.textContent = c.attribution ?? "";
+    audio.src = c.url;
+    msg.clear();
+    // A player that may not start by itself waits for its play button.
+    void audio.play().catch(() => {});
   }
-
-  function play() {
-    const audio = player = h("audio", { controls: true, preload: "none" });
-    const reader = select(st!.readers.map((r): [string, string] => [r.id, r.name]), localStorage.getItem(READER_KEY) ?? "souer",
-      { "aria-label": "Reader" });
-    const credit = h("p", { class: "hint" }, source ? "" : st!.attribution);
-    async function load(step: number) {
-      const asked = source;
-      const c = await msg.attempt(() => run<Chapter>("audio.chapter",
-        { ref: at, step, ...(asked ? { source: asked } : { reader: reader.value }) }));
-      // The bar was closed, or another recording was picked while this one was on its way.
-      if (!c || bar !== mine || player !== audio) return;
-      // At the end of the Bible there is no next chapter to go on to.
-      if (step !== 0 && c.ref === at) return;
-      at = c.ref;
-      title.textContent = c.ref;
-      if (asked) credit.textContent = c.attribution ?? "";
-      audio.src = c.url;
-      msg.clear();
-      // A player that may not start by itself waits for its play button.
-      void audio.play().catch(() => {});
-    }
-    audio.addEventListener("ended", () => void load(1));
-    audio.addEventListener("error", () => msg.info("The recording could not be played. Check the internet connection."));
-    reader.addEventListener("change", () => {
-      localStorage.setItem(READER_KEY, reader.value);
-      void load(0);
-    });
-    clear(body, title,
-      button("‹", () => void load(-1), { "aria-label": "Previous chapter" }), audio,
-      button("›", () => void load(1), { "aria-label": "Next chapter" }), source ? "" : reader, pick ?? "", credit);
+  audio.addEventListener("ended", () => void load(1));
+  audio.addEventListener("error", () => msg.info("The recording could not be played. Check the internet connection."));
+  pick.addEventListener("change", () => {
+    localStorage.setItem(SOURCE_KEY, pick.value);
+    audio.pause();
+    audio.removeAttribute("src");
+    credit.textContent = "";
     void load(0);
-  }
+  });
+  clear(body, title,
+    button("‹", () => void load(-1), { "aria-label": "Previous chapter" }), audio,
+    button("›", () => void load(1), { "aria-label": "Next chapter" }), pick, credit);
+  void load(0);
 }

@@ -140,9 +140,9 @@ type AudioCall =
   | { type: "sources" }
   | { type: "chapter"; source: string; book: string; chapter: number };
 
-/** For "sources": up to 500, each id up to 100 characters. For "chapter": the address, and the credit to show under the player. */
+/** For "sources": up to 500, each id up to 100 characters, and a sentence in `problem` when part of them could not be listed. For "chapter": the address, and the credit to show under the player. */
 type AudioReply =
-  | { sources: { id: string; name: string }[] }
+  | { sources: { id: string; name: string }[]; problem?: string }
   | { url: string; attribution?: string };
 // guide:end
 

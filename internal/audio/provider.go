@@ -1,6 +1,6 @@
 package audio
 
-// Plugins with an audio:<host> permission add recordings to the player (ADR 0034). The core asks such a plugin two
+// Plugins with an audio:<host> permission give the player its recordings (ADR 0034). The core asks such a plugin two
 // things, through its audio(call) handler: what it has ({"type":"sources"}) and where one chapter is
 // ({"type":"chapter"}). The player only ever gets an https address on a host the plugin declared.
 
@@ -96,6 +96,7 @@ func listSources(ctx context.Context, env *command.Env, r *command.Registry) Sou
 				ID   string `json:"id"`
 				Name string `json:"name"`
 			} `json:"sources"`
+			Problem string `json:"problem"`
 		}
 		if err == nil {
 			err = json.Unmarshal(raw, &reply)
@@ -103,6 +104,9 @@ func listSources(ctx context.Context, env *command.Env, r *command.Registry) Sou
 		if err != nil {
 			out.Problems = append(out.Problems, p.Name()+": "+err.Error())
 			continue
+		}
+		if reply.Problem != "" {
+			out.Problems = append(out.Problems, p.Name()+": "+clip(reply.Problem, maxCredit))
 		}
 		for i, s := range reply.Sources {
 			if i == maxSources {

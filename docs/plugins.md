@@ -72,7 +72,7 @@ Nothing is listed without that review. The store accepts the licences in its `al
 
 ## Plugins that ship with Glossa
 
-Some plugins come inside Glossa: Any, Readwise, Obsidian, Zotero, Calibre, BookFusion and Folder sync. Each is installed, turned off, the first
+Some plugins come inside Glossa: Any, Readwise, Obsidian, Zotero, Calibre, BookFusion, Audio Bibles and Folder sync. Each is installed, turned off, the first
 time a library is used on a device, with no download. The person turns it on in Settings → Plugins. Remove deletes its
 code, settings and key and, if the person agrees, keeps its links; a removed one stays removed and is offered under
 "Included with Glossa", where Add back puts it back. Their source is TypeScript in `plugins/<id>/src` in the repository,
@@ -109,7 +109,7 @@ Glossa opens and when a book's position or reading time changes, at most once a 
 
 | Field | Rule |
 | --- | --- |
-| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with Glossa (`any`, `readwise`, `obsidian`, `zotero`, `calibre`, `bookfusion`, `sync`, `foldersync`). |
+| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with Glossa (`any`, `readwise`, `obsidian`, `zotero`, `calibre`, `bookfusion`, `sync`, `foldersync`, `audio`). |
 | `name`, `author`, `description` | Plain words. No code or markup. |
 | `version` | A version number such as `1.2.0`. |
 | `licence` | An SPDX name such as `MIT` or `Apache-2.0`. The plugins that come with Glossa are Apache-2.0, and a plugin that uses only the plugin interface may use any licence (see `LICENSE-EXCEPTION.md`). |
@@ -181,8 +181,9 @@ The words the install screen shows for each permission above, and the same words
 
 ## Recordings for the audio player
 
-A plugin with an `audio:<host>` permission adds its recordings to the player (Reader, More, Listen to a recording),
-beside the built-in Berean Standard Bible. Register one handler, `audio(call)`:
+A plugin with an `audio:<host>` permission gives the Bible audio player its recordings. While any such plugin is
+on, the reader offers "Listen to a recording"; Audio Bibles, which comes with Glossa, is one. Register one handler,
+`audio(call)`:
 
 ```js
 glossa.register({

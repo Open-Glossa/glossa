@@ -14,5 +14,7 @@ permissions (`*.example.com` covers names under one host), and works out chapter
 
 ## Consequences
 
+- Glossa has no recordings of its own: the Audio Bibles plugin that ships with it holds the sources, and with no
+  audio plugin on, the reader offers no listening.
 - A plugin cannot download or play anything itself; offline copies are not part of this interface.
 - The host of a recording sees the person's internet address and the chapter, like any stream.
