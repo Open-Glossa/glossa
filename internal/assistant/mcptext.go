@@ -29,6 +29,7 @@ var textGates = map[string]func(ctx context.Context, d *Deps, params json.RawMes
 	"bible.parallel":        gateBibleParallel,
 	"bible.search":          gateBibleHits,
 	"bible.grammar":         gateGrammar,
+	"bible.repeats":         gateRepeats,
 	"search.meaning":        gateMeaningHits,
 	"lexicon.lookup":        gateLexicon,
 	"word.study":            gateWordStudy,
@@ -324,6 +325,30 @@ func gateGrammar(ctx context.Context, d *Deps, _ json.RawMessage, v any) (any, e
 	for id, hs := range by {
 		meta := mod(id)
 		g := gateEntries(hs, func(s string) Gated { return d.Gate.WorkOf(ModuleRef(meta.ID), meta.short(), meta.Licence, s) }, "snippet", "words")
+		if g.Refused || g.Shortened {
+			m["notice"] = g.Notice
+		}
+	}
+	return m, nil
+}
+
+// gateRepeats gates a passage's verses; a work that is cut loses its words too, keeping the counts.
+func gateRepeats(ctx context.Context, d *Deps, _ json.RawMessage, v any) (any, error) {
+	m, ok := v.(tree)
+	if !ok {
+		return v, nil
+	}
+	mod, err := d.moduleIndex(ctx)
+	if err != nil {
+		return nil, err
+	}
+	by := map[string][]tree{}
+	for _, h := range list(m["verses"]) {
+		by[str_(h, "module")] = append(by[str_(h, "module")], h)
+	}
+	for id, hs := range by {
+		meta := mod(id)
+		g := gateEntries(hs, func(s string) Gated { return d.Gate.WorkOf(ModuleRef(meta.ID), meta.short(), meta.Licence, s) }, "text", "words")
 		if g.Refused || g.Shortened {
 			m["notice"] = g.Notice
 		}

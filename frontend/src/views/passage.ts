@@ -1,10 +1,11 @@
-// The Passage tab of Study tools: your notes, highlights, commentaries and cross-references for what you are
-// reading, a few lines of each. "All" opens that list in full (notes.ts, highlightspanel.ts, views/study.ts),
+// The Passage tab of Study tools: your notes, highlights, commentaries, cross-references and repeated words for
+// what you are reading, a few lines of each. "All" opens that list in full (notes.ts, highlightspanel.ts, views/study.ts),
 // with a button back to the overview.
 
 import { run } from "../api";
 import { installedBibles } from "../bibles";
 import { button, clear, h } from "../dom";
+import type { WordInfo } from "../markup";
 import { icon } from "../icons";
 import { Column } from "../helpers";
 import { noteName, notesPanel } from "../notes";
@@ -13,10 +14,11 @@ import { state } from "../state";
 import { getMore } from "./bibles";
 import { firstLine } from "../workwords";
 import { peekPassage, relatedPanel } from "./study";
+import { Repeats, fetchRepeats, needsText, repeatsView } from "./usage";
 
-type Part = "notes" | "highlights" | "commentaries" | "crossrefs";
+type Part = "notes" | "highlights" | "commentaries" | "crossrefs" | "repeats";
 
-export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highlights: ReturnType<typeof highlightsPanel>; go: (ref: string) => void }) {
+export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highlights: ReturnType<typeof highlightsPanel>; go: (ref: string) => void; word: (w: WordInfo) => void }) {
   const { notes, highlights, go } = deps;
   const related = relatedPanel(go);
   const overview = h("div", { class: "passage-overview", "aria-live": "polite" });
@@ -25,10 +27,24 @@ export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highl
   const el = h("div", { class: "passage" }, overview, full);
   let part: Part | null = null;
   let seq = 0;
-  const views: Record<Part, HTMLElement> = { notes: notes.el, highlights: highlights.el, commentaries: related.el, crossrefs: related.el };
+  const repeats = h("div", { class: "study", "aria-live": "polite" });
+  const views: Record<Part, HTMLElement> = { notes: notes.el, highlights: highlights.el, commentaries: related.el, crossrefs: related.el, repeats };
 
   const load = (p: Part) => p === "notes" ? notes.refresh() : p === "highlights" ? highlights.refresh()
-    : related.showPassage(state.parsed?.osis ?? null, state.parsed?.display, p);
+    : p === "repeats" ? showRepeats() : related.showPassage(state.parsed?.osis ?? null, state.parsed?.display, p);
+
+  // Books from the 40th on are Greek; before that, Hebrew.
+  const hebrew = () => (state.parsed?.start ?? 0) < 40_000_000;
+
+  let asked = 0;
+  async function showRepeats() {
+    const n = ++asked;
+    const p = state.parsed;
+    if (!p) return void clear(repeats, h("p", { class: "hint" }, "Open a passage to see these."));
+    clear(repeats, h("p", { class: "hint" }, "Counting…"));
+    const r = await fetchRepeats(p.osis).then((x) => repeatsView(x, go, (w) => deps.word({ text: w.lemma || w.strong, strongs: [w.strong] })), (e) => needsText(e, hebrew()));
+    if (n === asked) clear(repeats, h("h3", {}, `Repeated in ${p.display}`), r);
+  }
 
   function open(p: Part) {
     part = p;
@@ -85,10 +101,20 @@ export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highl
     return r?.columns[0]?.verses[0]?.text ?? "";
   }
 
+  // repeated is the overview's line about them: the three most repeated, or how to get what counting needs.
+  function repeated(r: Repeats | Error | null): HTMLElement | null {
+    if (!r) return null;
+    if (r instanceof Error) return needsText(r, hebrew());
+    if (!r.words.length) return null;
+    return item(r.words.slice(0, 3).map((w) => `${w.lemma} ${w.count}×`).join(", "),
+      r.words.slice(0, 3).map((w) => w.gloss).join(", "), () => show("repeats"));
+  }
+
   async function draw() {
     const n = ++seq;
     const p = state.parsed;
-    const [mine, marks, found] = await Promise.all([notes.peek(), highlights.peek(), p ? peekPassage(p.osis) : null]);
+    const [mine, marks, found, again] = await Promise.all([notes.peek(), highlights.peek(), p ? peekPassage(p.osis) : null,
+      p ? fetchRepeats(p.osis).catch((e: unknown) => e as Error) : null]);
     const x = found?.crossref ?? null;
     const words = x ? await verseText(x.to) : "";
     if (n !== seq) return;
@@ -101,6 +127,8 @@ export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highl
         note ? item(noteName(note), note.body, () => { open("notes"); notes.openNote(note.id); }) : null, "No notes here yet."),
       section("Highlights", "highlights", marks.total, marks.first ? item(marks.first.where, marks.first.text, () => show("highlights")) : null,
         marks.place ? `None in ${marks.place} yet.` : "Open a Bible or a book to see these."),
+      section("Repeated words", "repeats", again && !(again instanceof Error) ? again.words.length : 0,
+        repeated(again), here || "No word of substance comes twice here."),
       section("Commentaries", "commentaries", found?.commentaries ?? 0,
         found?.commentary ? item(found.commentary.name, found.commentary.text, () => show("commentaries")) : null, here || missing("No commentary covers this passage.", "Get a commentary")),
       section("Cross-references", "crossrefs", found?.crossrefs ?? 0,
