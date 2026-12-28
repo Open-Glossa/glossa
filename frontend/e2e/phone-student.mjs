@@ -329,11 +329,11 @@ export const steps = [
       await page.tap(".phone-tab", { text: "^Menu$", exact: true });
       await page.tap(".phone-tab", { text: "^Documents$", exact: true, after: 900 });
       await page.tap(".phone-tab", { text: "^Menu$", exact: true });
-      await page.tap(".phone-tab", { text: "^Search$", exact: true, after: 900 });
+      await page.tap(".phone-tab", { text: "^Library$", exact: true, after: 900 });
       await page.tap(".phone-tab", { text: "^Reader$", exact: true, after: 900 });
       await at("Romans 9");
       await host.swipe(page, { x: 0, y: 350 }, { x: width * 0.6, y: 350 });
-      await page.wait("input[aria-label=Search]");
+      await heading("Library");
       await page.tap(".phone-tab", { text: "^Reader$", exact: true, after: 900 });
       await at("Romans 9");
 
