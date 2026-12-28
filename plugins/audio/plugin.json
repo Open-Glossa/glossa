@@ -1,0 +1,28 @@
+{
+  "id": "audio",
+  "name": "Audio Bibles",
+  "version": "1.0.0",
+  "author": "Glossa",
+  "licence": "Apache-2.0",
+  "minGlossa": "0.15.0",
+  "apiVersion": 1,
+  "kind": "tool",
+  "main": "main.js",
+  "description": "Listen to the Bible while you read: the Berean Standard Bible, and Bible Brain with your own key.",
+  "sends": "Playing a chapter streams it from the Free Use Bible API (audio.bible.helloao.org). With a Bible Brain key, Glossa also sends the key, the language and the chapter to Faith Comes By Hearing (4.dbt.io) and streams from their servers.",
+  "permissions": ["secret", "settings", "net:4.dbt.io", "audio:audio.bible.helloao.org", "audio:*.cloudfront.net", "audio:*.dbt.io"],
+  "settings": {
+    "fields": [
+      {
+        "id": "key",
+        "type": "secret",
+        "label": "Bible Brain key",
+        "help": "Only for Bible Brain. Ask for a key on the 4.dbt.io website. It is yours alone and is saved in your system keychain. By using it you agree to the Bible Brain licence."
+      },
+      { "id": "language", "type": "text", "label": "Bible Brain language", "help": "Three letters, such as eng, spa or fra. Left empty: eng." }
+    ],
+    "buttons": [
+      { "id": "test", "label": "Test Bible Brain key" }
+    ]
+  }
+}

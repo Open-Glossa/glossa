@@ -51,6 +51,10 @@ func (m *Manager) Prepare(ctx context.Context, env *command.Env) {
 		slog.Warn("could not carry Zotero over to its plugin; it will be tried again next time", "error", err)
 		delete(m.prepared, env.Store)
 	}
+	if err := m.migrateAudio(ctx, env); err != nil {
+		slog.Warn("could not turn the Audio Bibles plugin on; it will be tried again next time", "error", err)
+		delete(m.prepared, env.Store)
+	}
 	if err := m.migrateFolderSync(ctx, env); err != nil {
 		slog.Warn("could not carry folder sync over to its plugin; sync goes on through the folder and it will be tried again next time", "error", err)
 		delete(m.prepared, env.Store)
