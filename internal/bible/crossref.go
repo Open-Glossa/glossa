@@ -3,6 +3,7 @@ package bible
 import (
 	"bufio"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -106,9 +107,15 @@ type apiCrossRefs struct {
 	}
 }
 
+// crossRefEnds holds the true last verse of the ranges whose chapter the open-cross-ref dataset does not let us work out:
+// lines "from<TAB>first<TAB>last", taken from OpenBible.info's cross_references.txt of 2026-12-21 (CC BY 4.0).
+//
+//go:embed crossref_ends.tsv
+var crossRefEnds string
+
 // CrossRefLines rewrites chapters of the open-cross-ref dataset, one JSON document after another, as the lines
-// InstallCrossRefs reads. The dataset gives a range's last verse but not its chapter, so a last verse before the first
-// one is taken to be in the next chapter.
+// InstallCrossRefs reads. The dataset gives a range's last verse but not its chapter: it is taken from crossRefEnds,
+// else a last verse before the first one is in the next chapter and any other in the same chapter.
 func CrossRefLines(r io.Reader, w io.Writer) error {
 	osis := func(book string, chapter, v int) string {
 		b, ok := verse.BookByNumber(usfmBooks[book])
@@ -116,6 +123,12 @@ func CrossRefLines(r io.Reader, w io.Writer) error {
 			return book // reported as a warning by InstallCrossRefs
 		}
 		return fmt.Sprintf("%s.%d.%d", b.OSIS, chapter, v)
+	}
+	ends := map[string]string{}
+	for _, line := range strings.Split(crossRefEnds, "\n") {
+		if f := strings.Fields(line); len(f) == 3 {
+			ends[f[0]+" "+f[1]] = f[2]
+		}
 	}
 	out := bufio.NewWriter(w)
 	for dec := json.NewDecoder(r); ; {
@@ -129,7 +142,10 @@ func CrossRefLines(r io.Reader, w io.Writer) error {
 			from := osis(c.Book.ID, c.Chapter.Number, v.Verse)
 			for _, t := range v.References {
 				to := osis(t.Book, t.Chapter, t.Verse)
+				end := ends[from+" "+to]
 				switch {
+				case t.EndVerse > 0 && strings.HasSuffix(end, fmt.Sprintf(".%d", t.EndVerse)):
+					to += "-" + end
 				case t.EndVerse > t.Verse:
 					to += "-" + osis(t.Book, t.Chapter, t.EndVerse)
 				case t.EndVerse > 0 && t.EndVerse < t.Verse:

@@ -25,3 +25,6 @@ MIT OR Apache-2.0 and remain available under those terms.
 
 Third-party software built into Glossa, and the licences it comes under, is
 listed in THIRD-PARTY-NOTICES.md.
+
+internal/bible/crossref_ends.tsv is a short extract of OpenBible.info's
+cross-references (openbible.info/labs/cross-references), CC BY 4.0.
