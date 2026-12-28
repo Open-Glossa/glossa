@@ -147,11 +147,18 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         windowInfo.addWindowLayoutInfoListener(this, ContextCompat.getMainExecutor(this), folding)
+        sync() // the phone stops the core's timers while the app is out of sight
     }
 
     override fun onStop() {
         windowInfo.removeWindowLayoutInfoListener(folding)
+        sync() // send what was just done before the app is put to sleep
         super.onStop()
+    }
+
+    // Does nothing unless the person set sync up and left it automatic.
+    private fun sync() {
+        app.work.execute { runCatching { app.core().sync() }.onFailure { Log.w("Glossa", "sync could not run", it) } }
     }
 
     // A hinge counts when it parts the screen: a gap between two screens, or a fold held half open. A folding screen lying

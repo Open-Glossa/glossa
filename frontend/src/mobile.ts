@@ -65,6 +65,7 @@ export function mobileBridge(native: Native) {
       else w?.reject(text);
     },
     emit(name: string, data: string) {
+      if (name === "browser:open") return native.openURL(JSON.parse(data) as string); // a plugin's sign-in page
       for (const fn of listeners.get(name) ?? []) fn(JSON.parse(data));
     },
   };

@@ -17,7 +17,9 @@ export interface Schema {
 const KNOWN_CODES = ["bad_params", "not_found", "unknown_command", "unavailable", "failed", "bad_request", "not_allowed", "conflict", "not_paired", "refused",
   // Sync (internal/sync): shown in plain words by Settings → Sync.
   "wrong_password", "folder_missing", "locked", "corrupt", "missing_file", "newer_version", "clock_skew", "disk_full", "forgotten",
-  "weak_password", "not_initialised", "already_exists", "not_configured", "cancelled"];
+  "weak_password", "not_initialised", "already_exists", "not_configured", "cancelled",
+  // Sync through a plugin: it is off, gone or not signed in.
+  "off", "plugin_missing", "busy", "auth_needed", "auth_expired", "rate_limited"];
 
 // parseError turns whatever a rejected App.Run gives ("code: message", an Error, or an object)
 // into a code and message.

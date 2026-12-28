@@ -1,6 +1,7 @@
 // Settings → Sync: keep this library and your other devices level through a folder your own sync
-// service (OneDrive, Dropbox, Google Drive, iCloud, Syncthing) already copies. Setup asks for the
-// folder and a password, shows what will be merged, and changes nothing until you confirm. Afterwards
+// service (OneDrive, Dropbox, Google Drive, iCloud, Syncthing) already copies, or through a sync
+// plugin such as Google Drive. A phone has no such folder, so it offers only the plugins. Setup asks
+// where to keep the synced copy and a password, shows what will be merged, and changes nothing until you confirm. Afterwards
 // the page shows the state, the devices, how books are kept, and any text kept from two edits.
 // Everything calls sync.* commands; the core does the syncing (see ADR 0013).
 
@@ -33,6 +34,15 @@ async function syncPlugins(): Promise<SyncPluginInfo[]> {
   }
 }
 
+// placeName is what a sync plugin is called as a place to keep files: "Google Drive sync" is Google Drive.
+export const placeName = (name: string): string => name.replace(/ sync$/i, "");
+
+// syncPlaces lists what setup can offer: "" for a folder (not on a phone), then the sync plugins that need none.
+export function syncPlaces(plugins: { id: string; name: string }[], phone: boolean): { id: string; label: string }[] {
+  const others = plugins.filter((p) => p.id !== FOLDER_SYNC).map((p) => ({ id: p.id, label: placeName(p.name) }));
+  return phone ? others : [{ id: "", label: "A folder" }, ...others];
+}
+
 function hasData(counts: Record<string, number>): boolean {
   return countsText(counts) !== "nothing yet";
 }
@@ -46,16 +56,18 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
   async function show() {
     const s = await refreshSync();
     if (!s) return void clear(body, h("p", { class: "hint" }, "Sync is not available: no library is open."));
-    if (!s.configured && inPhoneApp()) return void clear(body, h("p", { class: "hint" }, "Sync doesn't work on Android yet. To keep a copy of your notes, use Export in Your data."),
-      button("Open Your data", () => { location.hash = "#settings/data"; }));
-    if (!s.configured) return void setup(s);
+    if (!s.configured) return void setup(s, syncPlaces(await syncPlugins(), inPhoneApp()));
     if (!s.last_sync) return void finishSetup(s);
     manage(s, await syncPlugins());
   }
 
   // Setup -----------------------------------------------------------------------------------------
 
-  function setup(s: SyncStatus, keep?: { folder: string; name: string }) {
+  function setup(s: SyncStatus, places: { id: string; label: string }[], keep?: { place: string; folder: string; name: string }) {
+    if (!places.length) {
+      return void clear(body, h("p", { class: "hint" }, "Syncing on a phone goes through a sync plugin, and none is on this device. Add Google Drive sync back in Plugins."),
+        button("Open Plugins", () => { location.hash = "#settings/plugins"; }));
+    }
     const msg = new Message();
     const folder = h("input", { type: "text", spellcheck: "false", autocomplete: "off", placeholder: "For example D:\\OneDrive\\Glossa", id: "sync-folder", value: keep?.folder ?? "" }) as HTMLInputElement;
     const cloudTip = h("small", { class: "hint cloud-tip", role: "status", "data-cloud-tip": "" });
@@ -70,8 +82,11 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     const again = h("input", { type: "password", autocomplete: "new-password", spellcheck: "false" }) as HTMLInputElement;
     const againField = field("Type the password again", again, "This folder is new, so this password will protect it. Type it once more to be sure.");
     againField.hidden = true;
-    const name = h("input", { type: "text", autocomplete: "off", spellcheck: "false", value: keep?.name ?? s.device_name }) as HTMLInputElement;
-    const remember = h("input", { type: "checkbox", role: "switch", class: "switch", id: "sync-remember" }) as HTMLInputElement;
+    // A phone calls itself "localhost", which says nothing on your other devices.
+    const ownName = inPhoneApp() && (!s.device_name || s.device_name === "localhost") ? "Phone" : s.device_name;
+    const name = h("input", { type: "text", autocomplete: "off", spellcheck: "false", value: keep?.name ?? ownName }) as HTMLInputElement;
+    // On by default on a phone, which closes apps often: the password then waits in the phone's secure storage.
+    const remember = h("input", { type: "checkbox", role: "switch", class: "switch", id: "sync-remember", checked: inPhoneApp() }) as HTMLInputElement;
     const strength = h("p", { class: "sync-strength hint", "aria-live": "polite" });
     let timer = 0;
     pw.addEventListener("input", () => {
@@ -90,24 +105,44 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     // The warning is for after a password is chosen; it shows once something is typed.
     const warning = h("div", { class: "sync-warning", role: "note", hidden: true },
       h("strong", {}, "Keep this password safe."),
-      " If you lose it, Glossa cannot read the synced copy in the folder, and nobody can recover it for you. Nothing on this device is lost: your notes, highlights and books here stay as they are.");
+      " If you lose it, Glossa cannot read the synced copy, and nobody can recover it for you. Nothing on this device is lost: your notes, highlights and books here stay as they are.");
+    let place = places.some((p) => p.id === keep?.place) ? keep!.place : places[0].id;
+    const folderField = h("div", { class: "field" },
+      h("label", { for: "sync-folder" }, "Sync folder"),
+      h("div", { class: "row" }, folder, choose),
+      cloudTip,
+      h("details", { class: "cloud-guide" },
+        h("summary", {}, "Using Google Drive, iCloud, OneDrive or Dropbox"),
+        h("ul", {}, CLOUD_GUIDE.map((g) => h("li", {}, h("strong", {}, g.name + ": "), g.steps))),
+        h("small", { class: "hint" }, CLOUD_GUIDE_NOTE)),
+      h("small", { class: "hint" }, "A folder that OneDrive, Dropbox, Google Drive, iCloud or Syncthing already copies between your devices. Glossa makes a \"Glossa Sync\" folder inside it and sends nothing over the internet itself."));
+    const pluginField = h("div", { class: "field", "data-sync": "plugin-place" });
+    const showPlace = () => {
+      const p = places.find((x) => x.id === place)!;
+      folderField.hidden = !!place;
+      pluginField.hidden = !place;
+      if (!place) return;
+      clear(pluginField,
+        h("p", { class: "hint" }, `First turn on ${p.label} sync and sign in on its page. Use the same account on every device${place === "googledrive" ? ", and the same Google client ID" : ""}.`),
+        h("div", { class: "row wrap" }, button(`Open ${p.label} sync`, () => { location.hash = `#settings/plugin-${p.id}`; })));
+    };
+    const choice = places.length > 1 ? h("div", { class: "field" },
+      h("span", {}, "Where to keep the synced copy"),
+      segmented({ label: "Where to keep the synced copy", value: place, options: places.map((p) => [p.id, p.label] as [string, string]), onChange: (v) => { place = v; againField.hidden = true; msg.clear(); showPlace(); } })) : null;
+    showPlace();
+    // where is what sync.preview and sync.setup are told: the folder, or the plugin.
+    const where = () => place ? { plugin: place } : { folder: folder.value.trim() };
     const go = h("button", { type: "submit", class: "primary" }, "Continue");
     const form = h("form", { class: "sync-setup", "aria-label": "Set up sync" },
       h("div", { class: "settings-card" },
-        h("div", { class: "field" },
-          h("label", { for: "sync-folder" }, "Sync folder"),
-          h("div", { class: "row" }, folder, choose),
-          cloudTip,
-          h("details", { class: "cloud-guide" },
-            h("summary", {}, "Using Google Drive, iCloud, OneDrive or Dropbox"),
-            h("ul", {}, CLOUD_GUIDE.map((g) => h("li", {}, h("strong", {}, g.name + ": "), g.steps))),
-            h("small", { class: "hint" }, CLOUD_GUIDE_NOTE)),
-          h("small", { class: "hint" }, "A folder that OneDrive, Dropbox, Google Drive, iCloud or Syncthing already copies between your devices. Glossa makes a \"Glossa Sync\" folder inside it and sends nothing over the internet itself.")),
-        field("Password", pw, "At least 10 characters. Everything in the folder is encrypted with it, so the sync service never sees your notes or books."),
+        choice,
+        folderField,
+        pluginField,
+        field("Password", pw, "At least 10 characters. Everything in the synced copy is encrypted with it, so the sync service never sees your notes or books."),
         strength,
         againField,
         warning,
-        settingRow("Remember on this device", "Saves the password in this computer's credential store so sync carries on after a restart. Off: Glossa asks for it each time it starts.", remember, "sync-remember"),
+        settingRow("Remember on this device", "Saves the password in this device's secure storage so sync carries on after a restart. Off: Glossa asks for it each time it starts.", remember, "sync-remember"),
         field("This device's name", name, "Shown on your other devices, for example next to a note changed on both.")),
       h("div", { class: "row wrap" }, go),
       msg.el);
@@ -116,30 +151,31 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
       e.preventDefault();
       if (busy) return;
       msg.clear();
-      if (!folder.value.trim()) return msg.info("Choose the folder first.");
+      if (!place && !folder.value.trim()) return msg.info("Choose the folder first.");
       if (!pw.value) return msg.info("Choose a password.");
       busy = true;
       go.disabled = true;
       try {
         // Looking at a folder changes nothing: a wrong password is refused here, before anything is set up.
-        const pv = await run<SyncPreview>("sync.preview", { folder: folder.value.trim(), password: pw.value });
+        const pv = await run<SyncPreview>("sync.preview", { ...where(), password: pw.value });
         if (pv.new_folder && againField.hidden) {
           againField.hidden = false;
           again.focus();
-          return msg.info("This folder has no sync data yet. Type the password again to confirm it.");
+          return msg.info("There is no sync data there yet. Type the password again to confirm it.");
         }
         if (pv.new_folder && again.value !== pw.value) return failed(msg, new Error("The two passwords are not the same."));
         preview(pv, {
           intro: pv.new_folder ? "You are starting sync in a new folder." : "You are joining a folder another device started.",
           start: async (backup) => {
             if (backup) await run("backup.create");
-            await run("sync.setup", { folder: folder.value.trim(), password: pw.value, device_name: name.value.trim(), remember: remember.checked });
+            await run("sync.setup", { ...where(), password: pw.value, device_name: name.value.trim(), remember: remember.checked });
             await run("sync.now");
           },
-          back: () => setup(s, { folder: folder.value, name: name.value }),
+          back: () => setup(s, places, { place, folder: folder.value, name: name.value }),
         });
       } catch (e2) {
         failed(msg, e2, plain(e2).code === "wrong_password" ? "Nothing was changed." : "");
+        msg.el.scrollIntoView({ block: "nearest" }); // it can sit under a phone's bottom bar
       } finally {
         busy = false;
         go.disabled = false;
@@ -267,6 +303,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
         settingRow("Folder sync is not on this device", "Glossa keeps your sync files through Folder sync, and it was removed. Nothing is lost: your library, password and history are unchanged. Add it back and choose the folder again.", back));
     }
     const current = plugins.find((p) => p.id === s.transport);
+    if (inPhoneApp()) plugins = plugins.filter((p) => p.id !== FOLDER_SYNC);
     const sel = h("select", { id: "sync-plugin", "aria-label": "Sync plugin" },
       plugins.map((p) => h("option", { value: p.id, selected: p.id === s.transport }, p.name))) as HTMLSelectElement;
     sel.addEventListener("change", async () => {
@@ -282,7 +319,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     const folderSettings = button("Open its settings", () => { location.hash = current ? `#settings/plugin-${current.id}` : "#settings/plugins"; });
     return h("div", { class: "settings-card sync-transport", "data-sync-transport": s.transport || "folder" },
       settingRow(current ? `Files kept by ${current.name}` : "Files kept in the folder",
-        plugins.length > 1 ? "Choose the sync plugin that keeps your sync files. Switching keeps your sync password and history. If the password is not remembered on this device, Glossa asks for it once." : "The sync plugin keeps the files in the folder you chose. Its folder is set in its own settings.",
+        plugins.length > 1 ? "Choose the sync plugin that keeps your sync files. Switching keeps your sync password and history. To move to a place with no synced copy yet, turn sync off and set it up again." : "The sync plugin keeps the files in the folder you chose. Its folder is set in its own settings.",
         plugins.length > 1 ? sel : folderSettings, "sync-plugin"));
   }
 
@@ -330,14 +367,16 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     const status = h("div", { class: "settings-card sync-status" },
       settingRow("Last synced", undefined, val("last", lastSyncText(s.last_sync))),
       settingRow("Waiting to be sent", undefined, val("pending", pendingText(s.pending_changes))),
-      settingRow("Folder", undefined, val(null, h("code", {}, s.folder ?? ""))),
+      s.transport && s.transport !== FOLDER_SYNC
+        ? settingRow("Kept in", undefined, val(null, placeName(s.folder ?? "")))
+        : settingRow("Folder", undefined, val(null, h("code", {}, s.folder ?? ""))),
       settingRow("Space used", undefined, val("size", sizeText(s.folder_bytes))),
       settingRow("This device", undefined, val(null, s.device_name || s.device_id)));
 
     const problem = s.folder_error ? { text: s.folder_error, code: "" } : s.last_error ? { text: s.last_error, code: s.last_error_code ?? "" } : null;
     const auto = toggleSwitch({
       label: "Sync automatically", checked: s.automatic,
-      hint: "Syncs when Glossa starts, every few minutes while it is open, and when you quit. Off: only when you press Sync now.",
+      hint: `Syncs when Glossa starts, every few minutes while it is open, and when you ${inPhoneApp() ? "leave it" : "quit"}. Off: only when you press Sync now.`,
       onChange: async (on) => {
         try {
           await run("sync.automatic", { enabled: on });

@@ -5,7 +5,8 @@ API. It is built from the TypeScript in `src/`: edit the source, run `npm run bu
 `internal/plugin/builtin/googledrive/`; a test fails when the two differ.
 
 You do not need this to sync through Google Drive: the Google Drive desktop app (or any cloud folder) works with the Folder sync
-plugin and no sign-in (see `docs/sync.md`). Use this one where there is no desktop app (Linux, later a phone) or you would rather not install it.
+plugin and no sign-in (see `docs/sync.md`). Use this one where there is no desktop app (Linux, or an Android phone) or you would rather not install it.
+A computer and a phone must both use it, with the same Google client.
 
 ## What Google can and cannot see
 

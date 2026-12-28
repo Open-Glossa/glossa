@@ -37,3 +37,10 @@ it("counts the keyboard as up only while something is typed into", () => {
   expect(keyboardUp(842, 500, false)).toBe(false);
   expect(keyboardUp(842, 790, true)).toBe(false);
 });
+
+it("opens a plugin's sign-in page in the phone's browser", () => {
+  const opened: string[] = [];
+  const b = mobileBridge({ call: () => {}, openURL: (u) => opened.push(u), pick: () => {}, savePath: () => "", saveOut: () => false });
+  b.emit("browser:open", JSON.stringify("https://accounts.google.com/o/oauth2/v2/auth?x=1"));
+  expect(opened).toEqual(["https://accounts.google.com/o/oauth2/v2/auth?x=1"]);
+});
