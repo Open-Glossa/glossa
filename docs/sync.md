@@ -7,6 +7,24 @@ Your sync password encrypts everything Glossa puts there; the service only ever 
 Choose the folder in Settings → Sync. Glossa makes a `Glossa Sync` folder inside it. A library folder of books can live in
 a cloud folder too (Library → Add books → Choose a folder).
 
+## A phone, or no cloud app
+
+A phone has no folder that a cloud app keeps in step, so it syncs through a sync plugin. Today that is Google Drive sync
+(`plugins/googledrive/README.md`), which signs in to your own Drive. Your library stays on each device, and only the
+encrypted synced copy goes to Drive.
+
+To keep a computer and a phone in step, set both up the same way:
+
+1. In Settings → Plugins, turn on Google Drive sync, enter your Google client ID and secret (its "Setup guide" shows how to
+   make them) and sign in. Use the same client on every device: with a different one, a device cannot see the others' files.
+2. In Settings → Sync, choose Google Drive under "Where to keep the synced copy", type your sync password and check what will
+   be merged.
+
+A computer that already syncs through a folder moves over by turning sync off there and setting it up again with Google
+Drive. Nothing on the computer is removed.
+
+The phone syncs when you open Glossa, every few minutes while it is on the screen, and when you leave it.
+
 ## The one thing to get right
 
 Keep the folder **on this computer**, not only in the cloud. Cloud apps can leave a stand-in ("placeholder") for a file and
