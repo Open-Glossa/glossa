@@ -51,7 +51,7 @@ async function check(name, fn) {
   catch (e) { failed++; say(`FAIL ${name}: ${String(e.message ?? e).split("\n")[0]}`); await shot(`fail-${failed}`); }
 }
 const rail = (name) => page.locator(".rail .rail-item", { hasText: new RegExp(`^${name}$`) }).first();
-const installed = async () => JSON.stringify(await run("bible.list"));
+const installed = async () => JSON.stringify(await run("bible.modules"));
 async function firstStart(all) {
   const boxes = page.locator(".first-run input[name=first-bible]");
   await boxes.first().waitFor({ timeout: 30000 });
@@ -110,7 +110,7 @@ try {
   await check("note is still there", async () => { const s = JSON.stringify(await run("note.list")); if (!s.includes("Kept from 0.14")) throw new Error(s); });
   await check("bibles are still there", installed);
   await shot("upgraded-reader");
-  await check("upgraded: clicking a word in the old plain Berean says something", async () => { await goTo("Romans 8"); await tapWord("purpose"); await shot("upgraded-tap-word"); });
+  await check("upgraded: clicking a word in the old plain Berean says something", async () => { await goTo("Romans 8"); await tapWord("condemnation"); await shot("upgraded-tap-word"); });
   await close();
 
   say("== Fresh install of the new version");
@@ -124,10 +124,18 @@ try {
   await check("first start with three Bibles", () => firstStart(true));
   const bibles = await check("bibles installed", installed);
   await shot("new-reader");
-  await check("tap a word shows the Greek", async () => { await goTo("Romans 8"); await tapWord("purpose"); await shot("new-tap-word"); await page.keyboard.press("Escape"); });
-  await check("repeated words", async () => (await run("bible.repeats", { ref: "Romans 8:28-39" })).words.slice(0, 5).map((w) => w.lemma ?? w.strong));
-  await check("a word across the Bible", () => run("bible.spread", { strong: "G26" }));
-  await check("phrase search", async () => JSON.stringify(await run("bible.grammar", { pos: "article", then: [{ mood: "participle" }], range: "Romans 8" })));
+  await check("tap a word shows the Greek", async () => { await goTo("Romans 8"); await tapWord("condemnation"); await shot("new-tap-word"); await page.keyboard.press("Escape"); });
+  await check("repeated words", async () => run("bible.repeats", { ref: "Romans 8:28-39" }).then((r) => { throw new Error(`counted without a Greek text: ${r.words.length}`); }, (e) => { if (!/Greek text/.test(e.message)) throw e; return "asks for a Greek text"; }));
+  await check("the Get a Greek text button", async () => {
+    await goTo("Romans 8");
+    await page.getByRole("button", { name: /study tools/i }).first().click(); await sleep(3000); await shot("new-ask-for-greek");
+    await page.locator("#rightbar").getByText("Get a Greek text").first().click(); await sleep(15000); await shot("new-get-greek");
+  });
+  await check("phrase search before the Greek text", () => run("bible.grammar", { pos: "article", then: [{ mood: "participle" }], ref: "Romans 8" }).then(() => { throw new Error("searched without grammar"); }, (e) => e.message));
+  await check("get the Greek text", async () => { await run("bible.get", { source: "stepbible", item: "TAGNT", accept_licence: true }); });
+  await check("repeated words with it", async () => (await run("bible.repeats", { ref: "Romans 8:28-39" })).words.slice(0, 5).map((w) => `${w.lemma} ${w.count}`));
+  await check("a word across the Bible", () => run("bible.spread", { strong: "G26" }).then((r) => ({ module: r.module, count: r.count, with: r.companions.slice(0, 4).map((c) => c.lemma) })));
+  await check("phrase search", async () => JSON.stringify(await run("bible.grammar", { pos: "article", then: [{ mood: "participle" }], ref: "Romans 8" })));
   await check("cross-references download", async () => (await run("bible.available")) && "catalogue read");
   await check("study tools on screen", async () => {
     await goTo("Romans 8");

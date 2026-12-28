@@ -177,6 +177,7 @@ type grammarPhrase struct {
 	words   []grammarQuery
 	where   []string // where[0] is unused
 	testamt int      // -1 both, 0 Old, 1 New
+	parsed  bool     // some word is asked for by its grammar, which needs a text with grammar codes
 }
 
 const maxThen = 4
@@ -207,6 +208,7 @@ func (c cmds) grammarPhrase(ctx context.Context, p GrammarParams) (grammarPhrase
 			out.testamt = q.testamt
 		}
 		out.words, out.where = append(out.words, q), append(out.where, where)
+		out.parsed = out.parsed || t.WordQuery != (WordQuery{Word: t.Word})
 	}
 	return out, nil
 }
@@ -395,9 +397,16 @@ func scriptTestament(s string) int {
 	return -1
 }
 
+// hasMorph says whether the words carry grammar codes. A translation may have only Strong's numbers (the King James),
+// or codes in the Berean tables' own form (BSBAttrMorph), and neither can say what part of speech a word is.
+func (m *Module) hasMorph() bool {
+	var one int
+	return m.db.QueryRow(`SELECT 1 FROM verses WHERE markup LIKE '% m="%' LIMIT 1`).Scan(&one) == nil
+}
+
 // grammarModules are the Bibles searched when none are named: one Hebrew and one Greek text, the STEPBible one
 // first (as bible.reverse chooses), and failing any, the Bibles with Strong's numbers (some carry grammar codes).
-func (c cmds) grammarModules(testament int) ([]string, error) {
+func (c cmds) grammarModules(testament int, parsed bool) ([]string, error) {
 	all, err := c.l.List()
 	if err != nil {
 		return nil, err
@@ -422,7 +431,7 @@ func (c cmds) grammarModules(testament int) ([]string, error) {
 		if m.Kind != KindBible {
 			continue
 		}
-		if mod, err := c.l.Get(m.ID); err == nil && mod.Tagged {
+		if mod, err := c.l.Get(m.ID); err == nil && mod.Tagged && (!parsed || mod.hasMorph()) {
 			tagged = append(tagged, m.ID)
 		}
 	}
@@ -458,7 +467,7 @@ func (c cmds) grammar(ctx context.Context, _ *command.Env, p GrammarParams) (Gra
 	}
 	ids := p.Modules
 	if len(ids) == 0 {
-		if ids, err = c.grammarModules(ph.testamt); err != nil {
+		if ids, err = c.grammarModules(ph.testamt, ph.parsed); err != nil {
 			return out, err
 		}
 	}
