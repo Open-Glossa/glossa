@@ -20,10 +20,16 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.util.Consumer
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
+import androidx.window.java.layout.WindowInfoTrackerCallbackAdapter
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
+import androidx.window.layout.WindowLayoutInfo
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -44,6 +50,11 @@ class MainActivity : ComponentActivity() {
     private var picking = 0
     private lateinit var frame: FrameLayout
     private var saving: File? = null
+
+    // Where a hinge splits the screen, for the page (frontend/src/fold.ts); empty when nothing does.
+    @Volatile private var fold = ""
+    private lateinit var windowInfo: WindowInfoTrackerCallbackAdapter
+    private val folding = Consumer<WindowLayoutInfo> { folded(it) }
     private val pickOne = registerForActivityResult(ActivityResultContracts.OpenDocument()) { picked(listOfNotNull(it)) }
     private val pickMany = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked(it) }
     private val saveAs = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { save(it) }
@@ -103,6 +114,7 @@ class MainActivity : ComponentActivity() {
             WindowInsetsCompat.CONSUMED
         }
         setContentView(frame)
+        windowInfo = WindowInfoTrackerCallbackAdapter(WindowInfoTracker.getOrCreate(this))
         app.listener = { name, data -> script("window.glossaMobile&&window.glossaMobile.emit(${quote(name)},${quote(data)})") }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             // Close what is open in the page first; with nothing left, leave the app as Home would.
@@ -129,6 +141,37 @@ class MainActivity : ComponentActivity() {
         app.work.execute {
             app.inbox.add(applicationContext, intent)
             script("window.glossaMobile&&window.glossaMobile.shared&&window.glossaMobile.shared()")
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        windowInfo.addWindowLayoutInfoListener(this, ContextCompat.getMainExecutor(this), folding)
+    }
+
+    override fun onStop() {
+        windowInfo.removeWindowLayoutInfoListener(folding)
+        super.onStop()
+    }
+
+    // A hinge counts when it parts the screen: a gap between two screens, or a fold held half open. A folding screen lying
+    // flat is one screen. The page is told in its own pixels, from the web view's corner.
+    private fun folded(layout: WindowLayoutInfo) {
+        val hinge = layout.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull { it.isSeparating }
+        // After the next layout, so the web view's place is the new one.
+        web.post {
+            fold = if (hinge == null) {
+                ""
+            } else {
+                val at = IntArray(2)
+                web.getLocationInWindow(at)
+                val dp = resources.displayMetrics.density
+                val down = hinge.orientation == FoldingFeature.Orientation.VERTICAL
+                val start = if (down) hinge.bounds.left - at[0] else hinge.bounds.top - at[1]
+                val end = if (down) hinge.bounds.right - at[0] else hinge.bounds.bottom - at[1]
+                JSONObject().put("dir", if (down) "v" else "h").put("start", start / dp).put("end", end / dp).toString()
+            }
+            script("window.glossaMobile&&window.glossaMobile.fold(${quote(fold)})")
         }
     }
 
@@ -223,6 +266,9 @@ class MainActivity : ComponentActivity() {
                 isAppearanceLightNavigationBars = light
             }
         }
+
+        @JavascriptInterface
+        fun fold(): String = this@MainActivity.fold
 
         @JavascriptInterface
         fun openURL(url: String) = runOnUiThread { open(Uri.parse(url)) }

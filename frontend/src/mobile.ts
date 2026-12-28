@@ -2,10 +2,14 @@
 // same window.go.main.App and window.runtime the desktop app provides, so no view knows it is on a phone. It does
 // nothing anywhere else.
 
+import { setFold, watchFold } from "./fold";
+
 export interface Native {
   // call runs a command ("" lists the commands) and answers later through glossaMobile.done with the same number.
   call(n: number, id: string, params: string): void;
   openURL(url: string): void;
+  // fold says where a hinge splits the screen, as JSON (fold.ts), or nothing; changes arrive through glossaMobile.fold.
+  fold?(): string;
   // pick opens Android's file chooser and answers through glossaMobile.done with a JSON list of paths to copies.
   pick(n: number, many: boolean): void;
   // savePath is where to write a file the person wants to keep; saveOut then asks them where and copies it there. It is
@@ -85,7 +89,7 @@ function back(): boolean {
     return true;
   }
   const sidebar = document.getElementById("rightbar");
-  if (sidebar && !sidebar.hidden) {
+  if (sidebar && !sidebar.hidden && !document.documentElement.dataset.fold) { // beside the page on two screens, not over it
     document.querySelector<HTMLElement>(".rrail-toggle")?.click();
     return true;
   }
@@ -133,7 +137,8 @@ if (w?.GlossaAndroid) {
   const bridge = mobileBridge(w.GlossaAndroid as Native);
   w.go = { main: { App: bridge.App } };
   w.runtime = bridge.runtime;
-  w.glossaMobile = { done: bridge.done, emit: bridge.emit, back };
+  w.glossaMobile = { done: bridge.done, emit: bridge.emit, back, fold: setFold };
   document.documentElement.dataset.phone = "android";
   watchKeyboard();
+  watchFold((w.GlossaAndroid as Native).fold?.() ?? "");
 }

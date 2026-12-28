@@ -1309,7 +1309,7 @@ button.danger-solid:hover:not(:disabled) { filter: brightness(1.08); border-colo
   .work-side { width: 214px; }
   .work-view { padding: var(--space-4) var(--space-5) var(--space-10); }
 }
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-device-width: 900px) and (min-device-aspect-ratio: 79/100) and (max-device-aspect-ratio: 5/4) and (pointer: coarse) {
   main.with-work { display: block; }
   .work-side { position: static; width: auto; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .work-scroll { max-height: 38vh; }
@@ -1759,7 +1759,7 @@ button.danger-link { color: var(--bad); margin-top: var(--space-2); display: blo
   .grid-body .doc-page { padding: 0 2px var(--space-10); }
 }
 .work-page .doc-page { padding-top: 0; }
-@media (max-width: 700px) { .doc-page { padding: 0 2px var(--space-16); } }
+@media (max-width: 700px), (max-device-width: 900px) and (min-device-aspect-ratio: 79/100) and (max-device-aspect-ratio: 5/4) and (pointer: coarse) { .doc-page { padding: 0 2px var(--space-16); } }
 
 /* A sermon page: the page alone; its outline is the editor's strip at the right (sermonpage.ts). */
 .sermon-layout { display: block; width: 100%; }
@@ -2517,7 +2517,7 @@ button.link.danger-link { color: var(--bad); }
 .start-tip[hidden] { display: none; }
 .start-tip span { flex: 1; }
 .start-tip button { border: 0; background: none; color: inherit; font-weight: 700; min-height: 44px; }
-@media (max-width: 700px) { .start-tip { bottom: calc(76px + env(safe-area-inset-bottom)); } }
+@media (max-width: 700px), (max-device-width: 900px) and (min-device-aspect-ratio: 79/100) and (max-device-aspect-ratio: 5/4) and (pointer: coarse) { .start-tip { bottom: calc(76px + env(safe-area-inset-bottom)); } }
 .start-list { flex: none; margin-bottom: var(--space-2); border-radius: var(--radius-l); background: var(--panel); text-align: left; }
 .start-list button.start-toggle { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); width: 100%; min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-l); background: var(--fill-soft); color: var(--fill-soft-fg); }
 .start-toggle span::after { content: " ›"; content: " ›" / ""; }
@@ -2546,7 +2546,7 @@ button.link.danger-link { color: var(--bad); }
 .lib-tidy { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); }
 .lib-tidy h3 { margin: var(--space-2) 0 0; font-size: var(--text-s); color: var(--muted); }
 .lib-tidy button.lib-tidy-row { border: 0; background: var(--panel); text-align: left; min-height: 36px; padding: 0 var(--space-3); border-radius: var(--radius-m); }
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-device-width: 900px) and (min-device-aspect-ratio: 79/100) and (max-device-aspect-ratio: 5/4) and (pointer: coarse) {
   .lib-cat-body .lib-filter-side:not([hidden]) { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 60; max-height: 82vh; overflow-y: auto; box-sizing: border-box; padding: var(--space-3) var(--space-3) calc(var(--space-4) + env(safe-area-inset-bottom)); border: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--bg); }
   .lib-tidy button.lib-tidy-row { min-height: 48px; }
   .lib-tidy button.lib-tidy-folders { display: none; } /* a computer's folders */

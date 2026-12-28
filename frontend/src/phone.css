@@ -1,11 +1,11 @@
-/* The phone's layout (700 px wide or less). It comes after style.css and follows docs/design.md, whose tokens it uses:
+/* The phone's layout (700 px wide or less, or a folding phone opened out: phone.ts). It comes after style.css and follows docs/design.md, whose tokens it uses:
    - sheets are --radius-xl, cards and groups --radius-l, fields and rows --radius-m, buttons and chips fully round;
    - whatever is tapped is at least 44 px high, 48 for a main action;
    - one row that slides rather than rows that wrap.
    Sizes that are not on the scale are the owner's choices, which the spec lists: the bar, the menu's gaps and corners,
    and the text of Settings.
    shell/phonebar.ts is the navigation. phone.ts says the same width to the scripts. */
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-device-width: 900px) and (min-device-aspect-ratio: 79/100) and (max-device-aspect-ratio: 5/4) and (pointer: coarse) {
   body { --phone-bar: 60px; --phone-side: var(--space-4); -webkit-tap-highlight-color: transparent; }
 
   /* The page over the bar */
@@ -370,7 +370,7 @@
   .help .pop-links .link { min-height: 48px; text-align: left; text-decoration: none; color: var(--text); }
   .privacy-more summary { white-space: normal; }
 }
-@media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 700px) and (prefers-reduced-motion: no-preference), (max-device-width: 900px) and (min-device-aspect-ratio: 79/100) and (max-device-aspect-ratio: 5/4) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
   .popover.sheet { animation: phone-rise .22s cubic-bezier(.2, .8, .2, 1); }
   .rightbar { animation: phone-side .22s cubic-bezier(.2, .8, .2, 1); }
   @keyframes phone-rise { from { transform: translateY(24px); opacity: 0; } }
