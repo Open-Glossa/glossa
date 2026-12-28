@@ -68,6 +68,11 @@ func DescribePerm(s string) string {
 		return "Sync when you press Sync now, and when Glossa opens."
 	case PermCite:
 		return "Offer sources for you to cite."
+	case "audio":
+		if rest, ok := strings.CutPrefix(p.Host, "*."); ok {
+			return "Play recordings in the Bible audio player from any address under " + rest + "."
+		}
+		return "Play recordings in the Bible audio player from " + p.Host + "."
 	case PermReading:
 		return "See and set where you are in your books, and how long you read."
 	case PermHighlightsEdit:

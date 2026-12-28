@@ -13,9 +13,18 @@ interface Settings {
 interface Chapter {
   ref: string;
   url: string;
+  attribution?: string;
+}
+
+// A recording a plugin adds (audio.sources); the built-in Berean Standard Bible has the key "".
+interface Source {
+  key: string;
+  name: string;
+  plugin: string;
 }
 
 const READER_KEY = "glossa.audio.reader";
+const SOURCE_KEY = "glossa.audio.source";
 
 let bar: HTMLElement | null = null;
 let player: HTMLAudioElement | null = null;
@@ -37,27 +46,57 @@ export async function listenTo(ref: string) {
   document.body.append(mine);
   const st = await msg.attempt(() => run<Settings>("audio.settings"));
   if (!st || bar !== mine) return;
-  if (st.enabled) return play(st);
-  clear(body,
-    h("p", { class: "hint" }, "Recordings of the Berean Standard Bible play from audio.bible.helloao.org, which sees your internet address and the chapter. Nothing else is sent."),
-    button("Turn on recordings", async () => {
-      const on = await msg.attempt(() => run<Settings>("audio.settings", { enable: true }));
-      if (on && bar === mine) play(on);
-    }, { class: "primary" }));
+  const more = await msg.attempt(() => run<{ sources: Source[]; problems?: string[] }>("audio.sources"));
+  if (bar !== mine) return;
+  const sources = more?.sources ?? [];
+  let enabled = st.enabled;
+  let at = ref;
+  const saved = localStorage.getItem(SOURCE_KEY) ?? "";
+  let source = sources.some((s) => s.key === saved) ? saved : "";
+  const title = h("strong", {}, ref);
+  const pick = sources.length
+    ? select([["", "Berean Standard Bible"], ...sources.map((s): [string, string] => [s.key, `${s.name} (${s.plugin})`])], source,
+      { "aria-label": "Recording" })
+    : null;
+  pick?.addEventListener("change", () => {
+    source = pick.value;
+    localStorage.setItem(SOURCE_KEY, source);
+    show();
+  });
+  if (more?.problems?.length) msg.info(more.problems.join(" "));
+  show();
 
-  function play(s: Settings) {
+  // A plugin's recording plays once its plugin is on; the built-in one asks before the first time.
+  function show() {
+    player?.pause();
+    if (source || enabled) return play();
+    clear(body,
+      h("p", { class: "hint" }, "Recordings of the Berean Standard Bible play from audio.bible.helloao.org, which sees your internet address and the chapter. Nothing else is sent."),
+      button("Turn on recordings", async () => {
+        const on = await msg.attempt(() => run<Settings>("audio.settings", { enable: true }));
+        if (on && bar === mine) {
+          enabled = on.enabled;
+          show();
+        }
+      }, { class: "primary" }), pick ?? "");
+  }
+
+  function play() {
     const audio = player = h("audio", { controls: true, preload: "none" });
-    const title = h("strong", {}, ref);
-    const reader = select(s.readers.map((r): [string, string] => [r.id, r.name]), localStorage.getItem(READER_KEY) ?? "souer",
+    const reader = select(st!.readers.map((r): [string, string] => [r.id, r.name]), localStorage.getItem(READER_KEY) ?? "souer",
       { "aria-label": "Reader" });
-    let at = ref;
+    const credit = h("p", { class: "hint" }, source ? "" : st!.attribution);
     async function load(step: number) {
-      const c = await msg.attempt(() => run<Chapter>("audio.chapter", { ref: at, step, reader: reader.value }));
-      if (!c || bar !== mine) return;
+      const asked = source;
+      const c = await msg.attempt(() => run<Chapter>("audio.chapter",
+        { ref: at, step, ...(asked ? { source: asked } : { reader: reader.value }) }));
+      // The bar was closed, or another recording was picked while this one was on its way.
+      if (!c || bar !== mine || player !== audio) return;
       // At the end of the Bible there is no next chapter to go on to.
       if (step !== 0 && c.ref === at) return;
       at = c.ref;
       title.textContent = c.ref;
+      if (asked) credit.textContent = c.attribution ?? "";
       audio.src = c.url;
       msg.clear();
       // A player that may not start by itself waits for its play button.
@@ -71,8 +110,7 @@ export async function listenTo(ref: string) {
     });
     clear(body, title,
       button("‹", () => void load(-1), { "aria-label": "Previous chapter" }), audio,
-      button("›", () => void load(1), { "aria-label": "Next chapter" }), reader,
-      h("p", { class: "hint" }, s.attribution));
+      button("›", () => void load(1), { "aria-label": "Next chapter" }), source ? "" : reader, pick ?? "", credit);
     void load(0);
   }
 }

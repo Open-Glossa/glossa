@@ -108,6 +108,13 @@ interface PluginHandlers {
    *  when the source is not there. */
   cite?(call: CiteCall): CiteReply | Promise<CiteReply>;
   // guide:end
+  // guide:skip
+  /** Offers recordings for the Bible audio player. Needs an `audio:<host>` permission for each host the recordings come from
+   *  (`audio:*.example.com` for any name under one). `{ type: "sources" }` asks what you have; `{ type: "chapter" }` asks where one
+   *  chapter is. Glossa plays it; the address must be https on a declared host. Throw an error with `plain = true` to give the person
+   *  a sentence. */
+  audio?(call: AudioCall): AudioReply | Promise<AudioReply>;
+  // guide:end
   /** Runs a command declared in plugin.json's "commands" when another app runs it. `args` is already checked. Return `{ text, data }` or a string (the text).
    *  Nobody is using the plugin then, so glossa.ui.dialog and glossa.ui.open throw. */
   command?(id: string, args: Record<string, unknown>, context: { via: "command" }): CommandResult | string | void | Promise<CommandResult | string | void>;
@@ -126,6 +133,18 @@ interface CommandResult {
   text?: string;
   data?: unknown;
 }
+
+// guide:skip
+/** What Glossa asks of a plugin that offers recordings. `source` is one of your own source ids; `book` is a USFM code such as "GEN". */
+type AudioCall =
+  | { type: "sources" }
+  | { type: "chapter"; source: string; book: string; chapter: number };
+
+/** For "sources": up to 500, each id up to 100 characters. For "chapter": the address, and the credit to show under the player. */
+type AudioReply =
+  | { sources: { id: string; name: string }[] }
+  | { url: string; attribution?: string };
+// guide:end
 
 // guide:skip
 /** What Glossa asks of a plugin that offers sources to cite. */

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/appdir"
+	"github.com/Perlsowisdom/glossa/internal/audio"
 	"github.com/Perlsowisdom/glossa/internal/cite"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
@@ -25,6 +26,7 @@ func Register(r *command.Registry, dir string, s secrets.Store, builtin fs.FS) *
 	m.Net.HostMap = ParseHostMap(appdir.Getenv(HostMapEnv))
 	m.Store = StoreConfigFromEnv()
 	cite.SetProviders(r, m.CiteProviders)
+	audio.SetProviders(r, m.AudioProviders)
 	r.OnClose(m.Close)
 	m.watchReading(r)
 	defer m.syncAllCommands() // the commands of the plugins that are on

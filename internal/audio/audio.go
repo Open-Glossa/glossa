@@ -50,12 +50,27 @@ func Register(r *command.Registry, dataDir string) {
 				}
 				return Settings{Enabled: on(), Readers: readers, Attribution: Attribution}, nil
 			}),
-		command.Define("audio.chapter", "Give the address of a recording of a Bible chapter (Berean Standard Bible), once recordings are turned on.", false,
-			func(_ context.Context, _ *command.Env, p ChapterParams) (Chapter, error) {
-				if !on() {
-					return Chapter{}, command.Errorf("off", "recorded audio is off; audio.settings turns it on")
+		command.Define("audio.sources", "List the recordings that plugins add to the player, besides the built-in Berean Standard Bible.", false,
+			func(ctx context.Context, env *command.Env, _ struct{}) (Sources, error) {
+				return listSources(ctx, env, r), nil
+			}),
+		command.Define("audio.chapter", "Give the address of a recording of a Bible chapter: the Berean Standard Bible's once recordings are turned on, or a plugin's (source, from audio.sources).", false,
+			func(ctx context.Context, env *command.Env, p ChapterParams) (Chapter, error) {
+				if p.Source == "" {
+					if !on() {
+						return Chapter{}, command.Errorf("off", "recorded audio is off; audio.settings turns it on")
+					}
+					return chapter(p)
 				}
-				return chapter(p)
+				ref, book, ch, err := locate(p)
+				if err != nil {
+					return Chapter{}, err
+				}
+				url, credit, err := pluginChapter(ctx, env, r, p.Source, book, ch)
+				if err != nil {
+					return Chapter{}, err
+				}
+				return Chapter{Ref: ref, URL: url, Reader: p.Source, Attribution: credit}, nil
 			}),
 	)
 }
@@ -74,19 +89,18 @@ type ChapterParams struct {
 	Ref    string `json:"ref" required:"true" desc:"A passage; its first chapter is used, e.g. \"John 3\""`
 	Reader string `json:"reader,omitempty" enum:"souer,hays,david" desc:"Whose reading (default souer)"`
 	Step   int    `json:"step,omitempty" desc:"1 for the next chapter, -1 for the one before"`
+	Source string `json:"source,omitempty" desc:"A plugin's recording, by its key from audio.sources; left out, the Berean Standard Bible"`
 }
 
 type Chapter struct {
 	Ref    string `json:"ref" desc:"The chapter, e.g. John 3"`
 	URL    string `json:"url" desc:"The recording (MP3)"`
 	Reader string `json:"reader"`
+	// Attribution is the credit a plugin gave with its recording.
+	Attribution string `json:"attribution,omitempty"`
 }
 
 func chapter(p ChapterParams) (Chapter, error) {
-	r, err := verse.Parse(p.Ref)
-	if err != nil {
-		return Chapter{}, command.Errorf("bad_params", "%v", err)
-	}
 	who := p.Reader
 	if who == "" {
 		who = readers[0].ID
@@ -98,10 +112,23 @@ func chapter(p ChapterParams) (Chapter, error) {
 	if !known {
 		return Chapter{}, command.Errorf("bad_params", "no reader %q", p.Reader)
 	}
+	ref, code, ch, err := locate(p)
+	if err != nil {
+		return Chapter{}, err
+	}
+	return Chapter{Ref: ref, Reader: who, URL: fmt.Sprintf("%s%s/%d/audio/%s.mp3", base, code, ch, who)}, nil
+}
+
+// locate finds the chapter asked for after its step: its name, its book's USFM code and its number.
+func locate(p ChapterParams) (ref, code string, ch int, err error) {
+	r, err := verse.Parse(p.Ref)
+	if err != nil {
+		return "", "", 0, command.Errorf("bad_params", "%v", err)
+	}
 	book, ch := r.Start.Book(), r.Start.Chapter()
 	b, ok := verse.BookByNumber(book)
 	if !ok || book > 66 {
-		return Chapter{}, command.Errorf("not_found", "there is no recording of %s", r)
+		return "", "", 0, command.Errorf("not_found", "there is no recording of %s", r)
 	}
 	// Step through the 66 books in order; the ends stay where they are.
 	for step := p.Step; step > 0; step-- {
@@ -124,10 +151,9 @@ func chapter(p ChapterParams) (Chapter, error) {
 		}
 	}
 	if ch > chapters(b) {
-		return Chapter{}, command.Errorf("not_found", "there is no recording of %s %d", b.Name, ch)
+		return "", "", 0, command.Errorf("not_found", "there is no recording of %s %d", b.Name, ch)
 	}
-	return Chapter{Ref: fmt.Sprintf("%s %d", b.Name, ch), Reader: who,
-		URL: fmt.Sprintf("%s%s/%d/audio/%s.mp3", base, bible.USFMCode(book), ch, who)}, nil
+	return fmt.Sprintf("%s %d", b.Name, ch), bible.USFMCode(book), ch, nil
 }
 
 // chapters is a book's chapter count in English numbering (Book.Chapters is the most in any numbering).

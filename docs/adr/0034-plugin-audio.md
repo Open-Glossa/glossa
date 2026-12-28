@@ -1,0 +1,18 @@
+# 0034: Plugins add recordings to the Bible audio player
+
+## Decision
+
+A plugin with one or more `audio:<host>` permissions answers an `audio` handler: what recordings it has, and the
+address of one chapter. Glossa's player streams it. Glossa accepts only an https address on a host named in those
+permissions (`*.example.com` covers names under one host), and works out chapter order itself.
+
+## Reasons
+
+- Audio catalogues differ in terms and keys, so each belongs in a plugin the person turns on, with their own key.
+- The player, chapter stepping and the credit line are shared, so a new catalogue needs only the two questions.
+- The host list is part of the permissions, so the install screen shows it and an update that adds a host asks again.
+
+## Consequences
+
+- A plugin cannot download or play anything itself; offline copies are not part of this interface.
+- The host of a recording sees the person's internet address and the chapter, like any stream.

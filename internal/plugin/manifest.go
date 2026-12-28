@@ -209,8 +209,8 @@ const (
 
 // Perm is a parsed permission.
 type Perm struct {
-	Kind string // one of the Perm constants, "net" or "net:loopback"
-	Host string // for net
+	Kind string // one of the Perm constants, "net", "net:loopback" or "audio"
+	Host string // for net and audio
 	Port int    // for net:loopback
 }
 
@@ -219,6 +219,13 @@ func ParsePerm(s string) (Perm, error) {
 	switch s {
 	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderRead, PermBooksAdd, PermBooksFile, PermTextRead, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermReading, PermHighlightsEdit, PermLoopbackAsk, PermAuthOAuth:
 		return Perm{Kind: s}, nil
+	}
+	// audio:<host> lets a plugin add recordings to the Bible audio player, streamed from that host (ADR 0034).
+	if rest, ok := strings.CutPrefix(s, "audio:"); ok {
+		if name := strings.TrimPrefix(rest, "*."); !hostRe.MatchString(name) || net.ParseIP(name) != nil {
+			return Perm{}, fmt.Errorf("%q: audio needs a host name such as audio.example.com or *.example.com", s)
+		}
+		return Perm{Kind: "audio", Host: rest}, nil
 	}
 	if rest, ok := strings.CutPrefix(s, "net:loopback:"); ok {
 		p, err := strconv.Atoi(rest)
@@ -448,7 +455,7 @@ func (m Manifest) validatePermissions() []string {
 
 // syncRefused are the permissions a sync plugin may not have: it sees encrypted files and their names, never the
 // person's items, and it does not take part in the item sync.
-var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, PermFolder, PermFolderRead, PermBooksAdd, PermBooksFile, PermTextRead, PermReading, PermHighlightsEdit}
+var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, "audio", PermFolder, PermFolderRead, PermBooksAdd, PermBooksFile, PermTextRead, PermReading, PermHighlightsEdit}
 
 // kindPermission says what is wrong with one permission for this kind of plugin.
 func (m Manifest) kindPermission(p Perm, s string) []string {
