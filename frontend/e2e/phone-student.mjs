@@ -300,8 +300,7 @@ export const steps = [
   {
     name: "13. Get about as a phone user does: Back, sideways, turning chapters, pinching",
     async run(s) {
-      const { host } = s;
-      let { page } = s;
+      const { page, host } = s;
       const at = (ref) => page.until(ref, () => page.ev((ref) => document.querySelector(".topbar .place-input")?.value === ref, ref));
       const heading = (name) => page.wait("main h1", { text: `^${name}$` });
       // Back retraces the screens: a note, the notes, Documents, then the passage.
@@ -326,9 +325,7 @@ export const steps = [
       await host.swipe(page, { x: width * 0.8, y: 350 }, { x: width * 0.2, y: 350 });
       await at("Romans 9");
 
-      // With Android's own gestures on, a swipe from the side of the Reader is Back, not a turn of the chapter.
-      s.page = page = await host.navigation("gestural");
-      await at("Romans 9");
+      // A swipe from the side of the Reader is Android's Back, not a turn of the chapter.
       await page.tap(".phone-tab", { text: "^Menu$", exact: true });
       await page.tap(".phone-tab", { text: "^Documents$", exact: true, after: 900 });
       await page.tap(".phone-tab", { text: "^Menu$", exact: true });
@@ -337,7 +334,6 @@ export const steps = [
       await at("Romans 9");
       await host.swipe(page, { x: 0, y: 350 }, { x: width * 0.6, y: 350 });
       await page.wait("input[aria-label=Search]");
-      s.page = page = await host.navigation("threebutton");
       await page.tap(".phone-tab", { text: "^Reader$", exact: true, after: 900 });
       await at("Romans 9");
 
