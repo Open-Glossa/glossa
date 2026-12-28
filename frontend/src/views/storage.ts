@@ -4,7 +4,7 @@
 
 import { inPhoneApp } from "../phone";
 import { Message, run } from "../api";
-import { segmented } from "../controls";
+import { named, segmented, tip } from "../controls";
 import { badge, button, clear, h } from "../dom";
 import { formatTime } from "../helpers";
 import { fetchBook, refreshSync, showProblem } from "../syncstate";
@@ -87,11 +87,11 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
     paintBooks();
   }
 
+  const [freeMark, freeLine] = inPhoneApp() ? [] : tip("Free up space removes only copies that came from your other devices, after checking the synced copy. If a cloud app carries your sync folder, make sure it has finished uploading first. Other devices are shown as they were at their last sync.", "freeing up space");
   const el = h("div", {},
     h("h3", {}, "Places"), places,
-    h("h3", {}, "Books and Bibles"),
+    named(h("h3", {}, "Books and Bibles"), freeMark), freeLine ?? null,
     h("div", { class: "row wrap" }, search, filter),
-    inPhoneApp() ? null : h("p", { class: "hint" }, "Free up space removes only copies that came from your other devices, after checking the synced copy. If a cloud app carries your sync folder, make sure it has finished uploading first. Other devices are shown as they were at their last sync."),
     msg.el, books);
   return { el, show: () => void load() };
 }

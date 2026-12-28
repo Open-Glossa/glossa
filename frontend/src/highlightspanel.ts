@@ -287,8 +287,7 @@ export function highlightsView() {
   const panel = highlightsPanel({ page: true });
   const el = h("div", { class: "view work-view" },
     h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" },
-      h("h1", { class: "work-h1" }, "Highlights"),
-      h("p", { class: "hint work-sub" }, "Every highlight in your Bibles and books, newest first. Choose one to go there."))),
+      h("h1", { class: "work-h1" }, "Highlights"))),
     panel.el);
   document.addEventListener("glossa:marks-changed", () => { if (el.offsetParent !== null) void panel.refresh(); });
   return { el, show: () => panel.refresh(), focus: panel.focus };

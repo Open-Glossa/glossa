@@ -288,7 +288,6 @@ export function reportView() {
 
   const el = h("div", { class: "view" },
     h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Reports"))),
-    h("p", { class: "hint" }, "Everything your library holds about a passage, a word or a topic, in one place."),
     form, msg.el, head, body);
 
   return {

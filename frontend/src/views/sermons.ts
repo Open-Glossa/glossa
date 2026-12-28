@@ -78,7 +78,7 @@ export function sermonsView() {
     const rows = sortSermons(docs, sort.key, sort.dir);
     const filtered = !!(query.value.trim() || kindValue);
     sub.textContent = rows.length
-      ? `${rows.length} ${rows.length === 1 ? "item" : "items"}${filtered ? " found" : ""}. ${onPhone() ? "Choose one to open it." : "Double-click one to open it in Study."}`
+      ? `${rows.length} ${rows.length === 1 ? "item" : "items"}${filtered ? " found" : ""}`
       : "";
     if (rows.length === 0) {
       clear(table, filtered ? emptyState("search", "Nothing matches", "Try other words, or choose All.")

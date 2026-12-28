@@ -145,7 +145,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
         go.disabled = false;
       }
     });
-    clear(body, h("p", { class: "hint" }, "Sync keeps your notes, highlights, sermons, lists, plans and books the same on every device you use, through a folder you already sync."), form);
+    clear(body, form);
   }
 
   // finishSetup is for a device that chose a folder but has not confirmed the first sync.

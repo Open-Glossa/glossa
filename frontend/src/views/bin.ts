@@ -39,8 +39,8 @@ export function binView() {
   function draw(n: number) {
     const got = rows;
     sub.textContent = n
-      ? `${n} ${n === 1 ? "thing" : "things"}, most recently deleted first. Restore puts each back where it was.`
-      : "Deleted notes, sermons, lists, reading plans, collections and folders wait here until you restore them.";
+      ? `${n} ${n === 1 ? "thing" : "things"}, most recently deleted first`
+      : "";
     clear(list, got.length === 0
       ? h("li", { class: "work-empty" }, emptyState("bin", "The bin is empty", "Anything you delete in Documents comes here first, so nothing is lost by mistake."))
       : [...got.map(row), ...(n > got.length ? [more(got.length, n)] : [])]);

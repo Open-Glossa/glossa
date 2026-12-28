@@ -679,11 +679,14 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
   // The detail pane -------------------------------------------------------------------------------
 
   async function openDetail(id: string, editLicence = false, editFacets = false) {
+    const opening = detail.hidden;
     const it = await msg.attempt(() => run<Item>("library.item", { id }));
     if (!it || id !== selectedId) return;
     detail.hidden = false;
     const summary = all.find((b) => b.id === id);
     clear(detail, itemDetail(it, summary, getFolders(), vocab, editLicence, editFacets, close, () => { changedBooks(); }, () => void removeBooks([it.id])));
+    // In a narrow window the details sit under the books, out of sight: bring them into view.
+    if (opening && !onPhone() && detail.offsetTop > (detail.previousElementSibling as HTMLElement).offsetTop) detail.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   function close() {

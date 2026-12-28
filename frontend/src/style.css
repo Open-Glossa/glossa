@@ -1171,7 +1171,7 @@ body.dragging-item .folder-row { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 .work-bin { padding-left: var(--space-2); }
 
 .work-view { padding: var(--space-5) var(--space-6) var(--space-12); max-width: 1240px; }
-.work-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-3); }
+.work-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-3); }
 .work-heading { min-width: 0; }
 .work-h1 { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-2xl); }
 .work-h1 .icon { width: 22px; height: 22px; color: var(--muted); }
@@ -1195,7 +1195,7 @@ button.link.small { font-size: var(--text-s); }
 .note-filters .field { margin-bottom: var(--space-2); }
 .row.center { justify-content: center; margin-top: var(--space-4); }
 
-.work-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-3); }
+.work-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: var(--space-3); }
 .work-card { display: flex; flex-direction: column; gap: var(--space-2); min-height: 158px; padding: var(--space-3) var(--space-3) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m);
   background: var(--bg); cursor: default; user-select: none; transition: border-color .15s, box-shadow .15s; }
 .work-card:hover { border-color: color-mix(in srgb, var(--fill) 55%, var(--line)); box-shadow: 0 3px 14px rgb(0 0 0 / .07); }
@@ -1324,7 +1324,10 @@ button.danger-solid:hover:not(:disabled) { filter: brightness(1.08); border-colo
 .lib-count { color: var(--muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .seg-opt > span .icon { width: 14px; height: 14px; margin-right: var(--space-1); vertical-align: -2px; }
 .lib-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
-.lib-panes:has(> .lib-detail:not([hidden])) { grid-template-columns: minmax(0, 1fr) 316px; }
+/* The book's details sit beside the books while both have room, and under them when not. */
+.lib-panes:has(> .lib-detail:not([hidden])) { display: flex; flex-wrap: wrap; }
+.lib-panes:has(> .lib-detail:not([hidden])) > .lib-main { flex: 999 1 200px; }
+.lib-panes:has(> .lib-detail:not([hidden])) > .lib-detail { flex: 1 1 280px; }
 .lib-main { min-width: 0; }
 .lib-scope { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: -4px 0 var(--space-3); }
 .scope-chip { display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-1) 2px var(--space-2); border-radius: var(--radius-full); background: var(--well); font-size: var(--text-s); }
@@ -1433,11 +1436,7 @@ button.danger-solid:hover:not(:disabled) { filter: brightness(1.08); border-colo
 .lib-folders > summary { cursor: pointer; padding: var(--space-2) 0; }
 .lib-folders-title { font-weight: 600; }
 .lib-folders-head .hint { margin: 0; max-width: 44rem; }
-@media (max-width: 1100px) {
-  .lib-panes:has(> .lib-detail:not([hidden])) { grid-template-columns: minmax(0, 1fr) 280px; }
-}
 @media (max-width: 860px) {
-  .lib-panes:has(> .lib-detail:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
   .lib-detail { position: static; max-height: none; }
   .library-view { padding: var(--space-3) var(--space-3) var(--space-8); }
 }
@@ -2135,7 +2134,7 @@ dialog.any-dialog h3 { margin: 0 0 var(--space-1); }
 .chip-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip-after { margin-top: var(--space-3); }
 .provider-row { flex-wrap: wrap; }
-.provider-row .provider-current { flex: 1 1 12rem; min-width: 0; }
+.provider-row .provider-current { min-width: 0; }
 .provider-row > button { flex: none; }
 
 
@@ -2409,6 +2408,12 @@ button.link.danger-link { color: var(--bad); }
 .filter-btn.icon-only .filter-count:not(:empty) { margin-left: var(--space-1); font-size: var(--text-s); font-weight: 600; }
 .lib-cat-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .lib-cat-body:has(> .lib-filter-side:not([hidden])) { grid-template-columns: 224px minmax(0, 1fr); }
+/* Too narrow for filters and a book's details at once: the filters step aside until the details are closed. */
+.lib-cat-body { container: catalogue / inline-size; }
+@container catalogue (max-width: 620px) {
+  .lib-filter-side:has(~ * .lib-detail:not([hidden])) { display: none; }
+  .lib-filter-side:has(~ * .lib-detail:not([hidden])) ~ * { grid-column: 1 / -1; }
+}
 .lib-filter-side { position: sticky; top: 8px; max-height: calc(100vh - 120px); overflow-y: auto; padding: var(--space-1) var(--space-3) var(--space-3) 0; border-right: 1px solid var(--line); }
 .lib-filter-side .side-head { margin-bottom: var(--space-1); }
 .lib-filter-side .side-title { margin: 0; font-size: var(--text-m); }
@@ -2587,3 +2592,7 @@ button.link.danger-link { color: var(--bad); }
 
 /* The way on at the end of compared Bibles, on a phone (document/bible.ts). */
 .next-chapter { display: block; min-height: var(--control-touch); margin: var(--space-6) auto; }
+
+.shelf-more > summary { display: flex; align-items: center; gap: var(--space-2); width: max-content; cursor: pointer; list-style: none; padding: var(--space-1) 0; color: var(--muted); }
+.shelf-more > summary::-webkit-details-marker { display: none; }
+.shelf-more > summary .icon { width: 16px; height: 16px; }
