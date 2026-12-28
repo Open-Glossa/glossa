@@ -51,6 +51,10 @@ func TestGrammarSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := cmds{lib}
+	mixed := GrammarParams{Tense: "aorist", Then: then("", WordQuery{Stem: "qal"})}
+	if _, err := c.grammar(ctx, nil, mixed); err == nil {
+		t.Error("a phrase in two languages was accepted")
+	}
 	for _, tc := range []struct {
 		name string
 		p    GrammarParams
@@ -63,6 +67,14 @@ func TestGrammarSearch(t *testing.T) {
 		{"grammar and word together", GrammarParams{Word: "λόγος", Case: "nominative"}, "Λόγος"},
 		{"grammar the word does not have", GrammarParams{Word: "λόγος", Case: "dative"}, ""},
 		{"a Hebrew stem", GrammarParams{Stem: "qal", Form: "perfect"}, "בָּרָ֣א"},
+		{"the next word", GrammarParams{POS: "preposition", Ref: "John", Then: then("", WordQuery{Case: "dative"})}, "Ἐν ἀρχῇ"},
+		{"not the next word", GrammarParams{Word: "ἐν", Then: then("next", WordQuery{Word: "λόγος"})}, ""},
+		{"a few words on", GrammarParams{Word: "ἐν", Then: then("near", WordQuery{Word: "λόγος"})}, "Ἐν Λόγος"},
+		{"only later words come after", GrammarParams{Word: "λόγος", Then: then("after", WordQuery{Word: "ἐν"})}, ""},
+		{"anywhere in the verse", GrammarParams{Word: "λόγος", Then: then("verse", WordQuery{Word: "ἐν"})}, "Ἐν Λόγος"},
+		{"a word is not used twice", GrammarParams{Word: "λόγος", Then: then("verse", WordQuery{Case: "nominative"})}, ""},
+		{"a Hebrew prefix and its word", GrammarParams{Word: "H9003", Then: then("next", WordQuery{POS: "noun"})}, "בְּרֵאשִׁ֖ית"},
+		{"a phrase across Hebrew words", GrammarParams{POS: "preposition", Then: then("next", WordQuery{POS: "verb"})}, "בְּרֵאשִׁ֖ית בָּרָ֣א"},
 		{"a run of books", GrammarParams{POS: "preposition", Ref: "Matt–Rev"}, "Ἐν"},
 	} {
 		res, err := c.grammar(ctx, nil, tc.p)
@@ -79,11 +91,20 @@ func TestGrammarSearch(t *testing.T) {
 				}
 			}
 		}
-		if strings.Join(got, " ") != tc.want || res.Words != len(got) {
+		// A phrase is counted once, however many words it has.
+		count := len(got)
+		if len(tc.p.Then) > 0 {
+			count = min(count, 1)
+		}
+		if strings.Join(got, " ") != tc.want || res.Words != count {
 			t.Errorf("%s: %q (%d), want %q", tc.name, got, res.Words, tc.want)
 		}
 	}
 	if _, err := c.grammar(ctx, nil, GrammarParams{}); err == nil {
 		t.Error("a search for nothing was accepted")
 	}
+}
+
+func then(where string, w WordQuery) []GrammarTerm {
+	return []GrammarTerm{{WordQuery: w, Where: where}}
 }
