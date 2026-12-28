@@ -186,7 +186,7 @@ func (s *Service) moduleID(it Item, p GetParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if m.Source == it.Origin {
+	if m.Source == it.Origin || (it.formerly != "" && m.Source == it.formerly) {
 		if !p.Replace {
 			return "", command.Errorf("bad_params", "%s is already installed as %q; pass replace to update it", it.Name, id)
 		}
