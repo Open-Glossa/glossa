@@ -3,13 +3,12 @@ package search
 import (
 	"bytes"
 	"compress/flate"
-	"database/sql/driver"
 	"fmt"
 	"io"
 	"strings"
 	"sync"
 
-	"modernc.org/sqlite"
+	"github.com/Perlsowisdom/glossa/internal/sqldriver"
 )
 
 // A passage's locator and text are stored together, compressed (index format 2): the locator's
@@ -96,17 +95,16 @@ func unpackText(b []byte) (string, error) {
 // text for snippets and highlighting while the table stores it compressed. Functions registered
 // here are available on every connection the driver opens.
 func init() {
-	err := sqlite.RegisterDeterministicScalarFunction("xg_unpack", 1,
-		func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
-			switch v := args[0].(type) {
-			case []byte:
-				_, text, err := unpackPassage(v)
-				return text, err
-			case nil:
-				return nil, nil
-			}
-			return nil, fmt.Errorf("xg_unpack: unexpected %T", args[0])
-		})
+	err := sqldriver.RegisterFunc("xg_unpack", func(arg any) (any, error) {
+		switch v := arg.(type) {
+		case []byte:
+			_, text, err := unpackPassage(v)
+			return text, err
+		case nil:
+			return nil, nil
+		}
+		return nil, fmt.Errorf("xg_unpack: unexpected %T", arg)
+	})
 	if err != nil {
 		panic(err)
 	}

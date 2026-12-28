@@ -19,7 +19,7 @@ import (
 	"strings"
 	"sync"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/Perlsowisdom/glossa/internal/sqldriver"
 
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )

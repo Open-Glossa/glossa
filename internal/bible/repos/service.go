@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -123,11 +124,11 @@ type state struct {
 }
 
 func (s *Service) defaults() []Source {
-	return append([]Source{
+	return slices.DeleteFunc(append([]Source{
 		{ID: "crosswire", Name: "CrossWire", Kind: KindSWORD, URL: s.crosswire},
 		{ID: "ebible", Name: "eBible.org", Kind: KindEBible, URL: s.ebible},
 		s.helloaoSource(),
-	}, s.dataSources()...)
+	}, s.dataSources()...), func(src Source) bool { return !reachable(src.ID) })
 }
 
 func (s *Service) statePath() string { return filepath.Join(s.dir, "state.json") }
@@ -152,7 +153,7 @@ func (s *Service) load() (*state, error) {
 		st.Sources = s.defaults()
 	}
 	for _, d := range append(s.dataSources(), s.helloaoSource()) {
-		if !hasSource(st.Sources, d.ID) {
+		if reachable(d.ID) && !hasSource(st.Sources, d.ID) {
 			st.Sources = append(st.Sources, d)
 		}
 	}
