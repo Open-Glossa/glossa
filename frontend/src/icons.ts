@@ -65,6 +65,7 @@ const PATHS: Record<string, string> = {
   drag: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="2.6"/>',
   sync: '<path d="M19.5 12a7.5 7.5 0 0 0-13-5.1L4.5 9"/><path d="M4.5 4.5V9H9"/><path d="M4.5 12a7.5 7.5 0 0 0 13 5.1l2-2.1"/><path d="M19.5 19.5V15H15"/>',
   download: '<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 19.5h14"/>',
+  headphones: '<path d="M4 14v-2a8 8 0 0 1 16 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 14.5h3.5v5H5.5A1.5 1.5 0 0 1 4 18zM20 14.5h-3.5v5h2A1.5 1.5 0 0 0 20 18z" fill="currentColor"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
   pause: '<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="3"/>',
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/>',

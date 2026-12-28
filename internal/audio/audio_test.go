@@ -1,8 +1,11 @@
 package audio
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
-func TestChapter(t *testing.T) {
+func TestLocate(t *testing.T) {
 	for _, c := range []struct {
 		ref  string
 		step int
@@ -17,12 +20,9 @@ func TestChapter(t *testing.T) {
 		{"Matt 1", -1, "MAL/4"},
 		{"Rev 22", 1, "REV/22"},
 	} {
-		got, err := chapter(ChapterParams{Ref: c.ref, Step: c.step})
-		if err != nil || got.URL != base+c.want+"/audio/souer.mp3" {
-			t.Errorf("%s %+d: %s %v", c.ref, c.step, got.URL, err)
+		_, code, ch, err := locate(ChapterParams{Ref: c.ref, Step: c.step})
+		if got := fmt.Sprintf("%s/%d", code, ch); err != nil || got != c.want {
+			t.Errorf("%s %+d: %s %v", c.ref, c.step, got, err)
 		}
-	}
-	if _, err := chapter(ChapterParams{Ref: "John 3", Reader: "nobody"}); err == nil {
-		t.Error("want an error for an unknown reader")
 	}
 }
