@@ -9,7 +9,13 @@
 Glossa is a free Bible study app for Windows, Mac and Linux.
 It works without the internet, and there is no account or subscription.
 
-[**Download Glossa**](https://github.com/Perlsowisdom/glossa/releases) · [Get started](#get-started) · [Privacy](docs/privacy.md) · [Write a plugin](docs/plugin-tutorial.md)
+[![Latest release](https://img.shields.io/github/v/release/Perlsowisdom/glossa?include_prereleases&label=release)](https://github.com/Perlsowisdom/glossa/releases)
+[![CI](https://github.com/Perlsowisdom/glossa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Perlsowisdom/glossa/actions/workflows/ci.yml)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#how-to-start)
+[![Licence: AGPL v3](https://img.shields.io/badge/licence-AGPLv3-blue.svg)](LICENSE)
+[![Status: early version](https://img.shields.io/badge/status-early%20version-orange.svg)](#how-to-start)
+
+[**Download Glossa**](https://github.com/Perlsowisdom/glossa/releases) · [Screenshots](#screenshots) · [Get started](#how-to-start) · [Privacy](docs/privacy.md) · [Write a plugin](docs/plugin-tutorial.md)
 
 <img src="docs/images/read.png" alt="Romans 8 in two translations side by side, with your notes on the chapter beside it" width="900">
 
@@ -22,29 +28,25 @@ It works without the internet, and there is no account or subscription.
 - **It is free.** The code is open, so anyone can see how it works or help improve it.
 - **It is private.** Glossa does not track you or show ads. [This page lists everything it sends over the internet](docs/privacy.md). The AI helper is optional, and it is off until you set it up.
 
-## Write sermons and notes
+## What you can do
 
-Plan your sermon, add Bible verses and link each point to its passage. Then print it, or save it as a Word or PDF file.
+| Study | Write | Read |
+| --- | --- | --- |
+| Search your Bibles, books and notes at once | Plan sermons and link each point to its passage | Show two or more translations side by side |
+| See the Greek and Hebrew words behind the English | Print, or save as a Word or PDF file | Listen to a passage read aloud |
+| Look up words and highlight text | Sort notes with folders, tags and lists | Follow a reading plan |
+| Add your own books and PDFs | Write by hand with a pen | Download free Bibles, dictionaries and commentaries |
 
-<img src="docs/images/sermon.png" alt="A sermon on Romans 8 with headings, a quoted verse and a list" width="900">
+You can also keep two computers in step using a shared folder, add features with plugins and change the look with themes.
 
-## Search
+## Screenshots
 
-Search your Bibles, books and notes all at once.
-
-<img src="docs/images/search.png" alt="Searching for 'no condemnation' finds two translations and a note" width="900">
-
-## What else it does
-
-- Show two or more translations side by side
-- See the Greek and Hebrew words behind the English
-- Look up words, highlight text and listen to a passage read aloud
-- Add your own books and PDFs, or download free Bibles, dictionaries and commentaries
-- Sort your notes with folders, tags and lists
-- Follow a reading plan
-- Write by hand with a pen
-- Keep two computers in step using a shared folder
-- Add extra features with plugins, and change the look with themes
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/images/sermon.png" alt="A sermon on Romans 8 with headings, a quoted verse and a list"><br><sub>Write a sermon with its passages</sub></td>
+<td align="center" width="50%"><img src="docs/images/search.png" alt="Searching for 'no condemnation' finds two translations and a note"><br><sub>Search everything at once</sub></td>
+</tr>
+</table>
 
 ## How to start
 
