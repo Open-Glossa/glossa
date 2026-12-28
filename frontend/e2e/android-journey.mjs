@@ -95,13 +95,12 @@ async function open() {
 }
 
 const host = {
-  // A tagged Bible from CrossWire, STEPBible's lexicon and a commentary: the three kinds of catalogue download.
+  // A commentary from the catalogues; the first screen has already brought a second Bible with Strong's numbers and the dictionaries.
   texts: [
-    { kind: "bible", search: "king james version (1769)", name: "King James Version (1769) with Strongs Numbers and Morphology and CatchWords" },
-    { kind: "dictionary", search: "stepbible brief", name: "Greek lexicon (STEPBible brief lexicon, Abbott-Smith)" },
     { kind: "commentary", search: "matthew henry", name: "Matthew Henry's Concise Commentary on the Whole Bible" },
   ],
-  second: "kjv",
+  second: "eng-kjv2006",
+  secondName: "KJV",
   shot: async (name) => writeFileSync(join(OUT, `${name}.png`), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20 })),
   // choose picks both books in Android's file chooser, as a finger does: hold the first, tap the second.
   async choose() {

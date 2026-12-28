@@ -48,7 +48,7 @@ func Register(r *command.Registry, keys secrets.Store, where ...Locations) {
 	}
 	r.Add(
 		command.Define("sync.password.strength", "Rate a sync password: whether it is long enough, and a hint for choosing a better one. Sends nothing anywhere.", false, passwordStrength),
-		command.Define("sync.setup", "Choose the folder to sync through and its password. Makes a new sync folder, or joins one another device made. Does not merge anything yet: run sync.preview, then sync.now.", false, m.setup),
+		command.Define("sync.setup", "Choose where to keep the synced copy (a folder, or a sync plugin such as Google Drive) and its password. Makes a new one, or joins one another device made. Does not merge anything yet: run sync.preview, then sync.now.", false, m.setup),
 		command.Define("sync.use_plugin", "Choose which installed sync plugin keeps the sync files on this device. The password and the history are kept; the folder is the one that plugin's settings name. Refused while a sync runs.", false, m.usePlugin),
 		command.Define("sync.unlock", "Enter the sync password again after starting Glossa, so syncing can continue.", false, m.unlock),
 		command.Define("sync.preview", "Show what the next sync would do on each side, without changing this library or the folder. Use it before the first sync on a device that already has data.", false, m.preview),
@@ -233,7 +233,8 @@ func passwordStrength(_ context.Context, _ *command.Env, p StrengthParams) (Stre
 }
 
 type SetupParams struct {
-	Folder     string `json:"folder" required:"true" desc:"A folder your own sync service (OneDrive, Dropbox, Google Drive, iCloud, Syncthing) already copies between your devices. Glossa makes a 'Glossa Sync' folder inside it."`
+	Folder     string `json:"folder,omitempty" desc:"A folder your own sync service (OneDrive, Dropbox, Google Drive, iCloud, Syncthing) already copies between your devices. Glossa makes a 'Glossa Sync' folder inside it. Needed unless plugin is given."`
+	Plugin     string `json:"plugin,omitempty" desc:"Keep the synced copy through this installed sync plugin (from plugin.list, kind sync) instead of a folder, for example googledrive"`
 	Password   string `json:"password" required:"true" desc:"The sync password: at least 10 characters. If it is lost, the synced copy cannot be read, though the data on each device is fine. Not stored unless remember is true."`
 	DeviceName string `json:"device_name,omitempty" desc:"A name for this device, shown to your other devices. Default: this computer's name"`
 	Remember   bool   `json:"remember,omitempty" desc:"Save the password in this computer's credential store so sync continues after a restart"`
@@ -262,6 +263,28 @@ type Status struct {
 	PluginMissing  bool          `json:"plugin_missing,omitempty" desc:"The sync plugin that keeps the files is not on this device (the person removed it). Add it back, then choose the folder"`
 }
 
+// folderSyncPlugin is the built-in plugin a folder is reached through (internal/plugin.FolderSyncID).
+const folderSyncPlugin = "foldersync"
+
+// pluginPlace is where an installed sync plugin keeps the files, and the way to reach them.
+func (m *manager) pluginPlace(ctx context.Context, env *command.Env, id string) (string, Transport, error) {
+	if m.loc.Plugins == nil {
+		return "", nil, command.Errorf("unavailable", "sync plugins are not available here")
+	}
+	m.loc.Plugins.Prepare(ctx, env)
+	loc, err := m.loc.Plugins.SyncLocation(ctx, env, id)
+	if isPluginMissing(err) {
+		return "", nil, command.Errorf("plugin_missing", "That sync plugin is not installed on this device.")
+	}
+	if err != nil {
+		return "", nil, fail(err)
+	}
+	if loc == "" {
+		return "", nil, fail(ErrFolderMissing)
+	}
+	return loc, m.loc.Plugins.SyncTransport(env, id), nil
+}
+
 // isPluginMissing says the sync plugin that keeps the files is not installed on this device.
 func isPluginMissing(err error) bool {
 	var ce *command.Error
@@ -272,15 +295,26 @@ func (m *manager) setup(ctx context.Context, env *command.Env, p SetupParams) (S
 	if err := needStore(env); err != nil {
 		return Status{}, err
 	}
-	if st, err := os.Stat(p.Folder); err != nil || !st.IsDir() {
-		return Status{}, fail(ErrFolderMissing)
+	if p.Plugin == folderSyncPlugin {
+		p.Plugin = "" // folder sync is chosen by giving its folder
+	}
+	if p.Plugin == "" {
+		if st, err := os.Stat(p.Folder); err != nil || !st.IsDir() {
+			return Status{}, fail(ErrFolderMissing)
+		}
 	}
 	// The folder is reached through the built-in folder-sync plugin. Without it on this device, setup stops and says how to
 	// add it back; a new setup must not quietly bypass the plugin (ADR 0017). With no plugin host at all (the engine's own
 	// tests), the folder is used directly.
 	var t Transport = NewFolder(p.Folder)
 	tid, undo := "", func() {}
-	if m.loc.Plugins != nil {
+	if p.Plugin != "" {
+		loc, pt, err := m.pluginPlace(ctx, env, p.Plugin)
+		if err != nil {
+			return Status{}, err
+		}
+		tid, t, p.Folder = p.Plugin, pt, loc
+	} else if m.loc.Plugins != nil {
 		m.loc.Plugins.Prepare(ctx, env)
 		id, folder, u, err := m.loc.Plugins.UseFolderSync(ctx, env, p.Folder)
 		if err != nil {
@@ -410,6 +444,7 @@ func (m *manager) unlock(ctx context.Context, env *command.Env, p UnlockParams) 
 
 type PreviewParams struct {
 	Folder   string `json:"folder,omitempty" desc:"The folder to preview. Default: the one set up"`
+	Plugin   string `json:"plugin,omitempty" desc:"Preview through this sync plugin instead of a folder"`
 	Password string `json:"password,omitempty" desc:"Its password. Default: the one already entered"`
 }
 
@@ -417,8 +452,17 @@ func (m *manager) preview(ctx context.Context, env *command.Env, p PreviewParams
 	if err := needStore(env); err != nil {
 		return Preview{}, err
 	}
-	if p.Folder != "" && p.Password != "" {
-		t := NewFolder(p.Folder)
+	if p.Plugin == folderSyncPlugin {
+		p.Plugin = ""
+	}
+	if (p.Folder != "" || p.Plugin != "") && p.Password != "" {
+		var t Transport = NewFolder(p.Folder)
+		if p.Plugin != "" {
+			var err error
+			if _, t, err = m.pluginPlace(ctx, env, p.Plugin); err != nil {
+				return Preview{}, err
+			}
+		}
 		ok, err := IsInitialised(ctx, t)
 		if err != nil {
 			return Preview{}, fail(err)

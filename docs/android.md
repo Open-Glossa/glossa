@@ -29,7 +29,10 @@ two, uninstall first. **Uninstalling deletes the notes and Bibles kept in the ap
 The interface and every command are the desktop's. Missing from the trial:
 
 - Choosing a folder. Files work: adding books, importing and exporting.
-- Sync, backups to a folder you choose, and printing.
+- Backups to a folder you choose, and printing.
+
+Sync works through Google Drive sync, not through a folder (`docs/sync.md`). The sign-in page opens in the phone's browser and
+Google's answer comes back to Glossa at `127.0.0.1`; switch back to Glossa when the page says you are done.
 - Updates: install a newer APK by hand.
 - Listening with the phone's voice, Android Auto and voice assistants (`docs/tasks/T35-android-app.md`).
 

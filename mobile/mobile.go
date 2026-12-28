@@ -6,6 +6,7 @@ package mobile
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -34,6 +35,8 @@ type Core struct {
 	reg  *command.Registry
 	env  *command.Env
 	wg   sync.WaitGroup
+	emit func(name string, data any)
+	mu   sync.Mutex // one automatic sync at a time, and none once closing
 }
 
 // memoryLimit is lower than the desktop's, because a phone ends apps that grow large (ADR 0008).
@@ -68,9 +71,17 @@ func Start(dataDir, cacheDir, timeZone string, keys Keys, events Events) (*Core,
 	}
 	if plugins != nil {
 		plugins.Emit = emit
+		// A plugin's sign-in page opens in the phone's browser; the interface asks the shell to open it (mobile.ts).
+		plugins.OpenBrowser = func(_ context.Context, url string) error {
+			if events == nil {
+				return errors.New("no screen is open to sign in from")
+			}
+			emit("browser:open", url)
+			return nil
+		}
 	}
 	ctx, stop := context.WithCancel(foldersync.WithEmitter(assistant.WithEmitter(context.Background(), emit), emit))
-	c := &Core{ctx: ctx, stop: stop, reg: reg, env: &command.Env{Store: s}}
+	c := &Core{ctx: ctx, stop: stop, reg: reg, env: &command.Env{Store: s}, emit: emit}
 	// Books added before the app was last closed may still need indexing.
 	c.wg.Add(1)
 	go func() {
@@ -79,7 +90,50 @@ func Start(dataDir, cacheDir, timeZone string, keys Keys, events Events) (*Core,
 			log.Printf("search.index: %v", err)
 		}
 	}()
+	// Sync, if the person set it up: at start and every few minutes, as on the desktop.
+	c.wg.Add(1)
+	go func() {
+		defer c.wg.Done()
+		tick := time.NewTicker(foldersync.AutoEvery)
+		defer tick.Stop()
+		for {
+			c.Sync()
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+			}
+		}
+	}()
 	return c, nil
+}
+
+// Sync syncs now if the person set sync up and left it automatic. The shell calls it when the app comes to the screen and
+// when it leaves, because a phone stops the timers of an app that is out of sight. It takes as long as the sync does.
+func (c *Core) Sync() {
+	if !c.mu.TryLock() {
+		return // one is running
+	}
+	defer c.mu.Unlock()
+	if c.ctx.Err() != nil {
+		return
+	}
+	res, err := c.run("sync.auto", nil)
+	if err != nil {
+		log.Printf("sync.auto: %v", err)
+		return
+	}
+	r, ok := res.(foldersync.AutoResult)
+	if !ok {
+		return
+	}
+	c.emit("sync:done", r)
+	if r.Ran && r.Result != nil && (r.Result.Pulled.Changes > 0 || r.Result.Blobs.Downloaded+r.Result.Blobs.Linked+r.Result.Blobs.Removed > 0) {
+		c.emit("library:changed", nil)
+		if _, err := c.run("search.index", nil); err != nil && c.ctx.Err() == nil {
+			log.Printf("search.index: %v", err)
+		}
+	}
 }
 
 // setFolders tells Go where this app may write. The shell cannot: Go reads the environment the process started with,
@@ -128,6 +182,8 @@ func (c *Core) run(id string, params json.RawMessage) (res any, err error) {
 func (c *Core) Close() {
 	c.stop()
 	c.wg.Wait()
+	c.mu.Lock() // a sync the shell asked for has ended
+	defer c.mu.Unlock()
 	if _, err := c.reg.Run(context.Background(), c.env, "search.cancel", nil); err != nil {
 		log.Printf("search.cancel: %v", err)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"slices"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 )
@@ -18,13 +19,25 @@ const (
 	syncStateTransport = "transport"
 )
 
-// SyncLocation is the folder a sync plugin was told to use ("" when it has none). It reads the plugin's own folder setting on this
-// device, so the person choosing another folder in the plugin's settings changes where the next sync looks.
+// SyncLocation says where a sync plugin keeps the files. For a plugin with a folder setting it is that folder ("" until one is
+// chosen), read on this device, so choosing another folder in the plugin's settings changes where the next sync looks. A
+// plugin without one, such as Google Drive, has a single place of its own, which is named after the plugin.
 func (m *Manager) SyncLocation(ctx context.Context, env *command.Env, id string) (string, error) {
 	if env == nil || env.Store == nil {
 		return "", nil
 	}
+	e, err := m.load(id)
+	if err != nil {
+		return "", err
+	}
+	if e.Manifest.Kind == KindSync && !hasFolderField(e.Manifest) {
+		return e.Manifest.Name, nil
+	}
 	return managerFolder{m, StoreSettings{Store: env.Store}}.Path(ctx, id)
+}
+
+func hasFolderField(m Manifest) bool {
+	return m.Settings != nil && slices.ContainsFunc(m.Settings.Fields, func(f Field) bool { return f.Type == "folder" })
 }
 
 // UseFolderSync makes the built-in folder-sync plugin the one that keeps this device's sync files, pointed at folder and turned

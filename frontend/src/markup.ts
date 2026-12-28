@@ -9,6 +9,8 @@ export interface WordInfo {
   strongs: string[];
   morph?: string;
   gloss?: string;
+  orig?: string; // the original word this one translates, when the Bible records it
+  translit?: string;
 }
 
 export interface MarkupHandlers {
@@ -66,7 +68,8 @@ function word(n: MarkupNode, hd: MarkupHandlers): Node {
   const strongs = strongNumbers(n.attrs.s);
   const children = draw(n.children, hd);
   if (!strongs.length) return h("span", {}, children);
-  return h("span", { class: "w", "data-strongs": strongs.join(" "), "data-morph": n.attrs.m || null, "data-gloss": n.attrs.g || null }, children);
+  return h("span", { class: "w", "data-strongs": strongs.join(" "), "data-morph": n.attrs.m || n.attrs.om || null, "data-gloss": n.attrs.g || null,
+    "data-orig": n.attrs.ow || null, "data-translit": n.attrs.ot || null }, children);
 }
 
 // paragraphs draws reference-work markup, where <p/> starts a new paragraph.

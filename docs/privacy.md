@@ -19,8 +19,10 @@ request comes from.
 Off until you turn them on: the "Turn on Bible catalogues" button in Bibles → Get Bibles, or
 `bible.sources {"enable": true}`. `bible.sources {"enable": false}` turns them off again; the cached
 lists stay on disk and can still be browsed offline. On a first start with no Bible, pressing Download on
-"Pick a Bible" also turns them on, as the screen says, then refreshes the Free Use Bible API list only and
-installs the chosen translation from it.
+"Pick a Bible" also turns them on, as the screen says, then refreshes the list of the Free Use Bible API (and,
+for the King James, eBible.org's) and installs the chosen translations. For the Berean Standard Bible it then adds
+the Greek and Hebrew (`bible.words`), and for it and the King James it installs STEPBible's two brief dictionaries
+from GitHub.
 
 Every request is an HTTPS `GET` (or `HEAD` for a size) with the header `User-Agent: Glossa` and no
 cookies, account, identifier, search terms or information about your library. The servers see your IP
@@ -42,6 +44,8 @@ waiting longer each time:
 | You refresh the catalogues | `https://bible.helloao.org/api/available_translations.json`, the list of translations with their licences |
 | You click Install, before anything is downloaded | `HEAD https://bible.helloao.org/api/<id>/complete.json` for the size |
 | You confirm the install | `https://bible.helloao.org/api/<id>/complete.json`, the whole translation as one JSON file |
+| Words are added to the Berean Standard Bible (`bible.words`, after a first-start download or when you ask) | `https://bible.helloao.org/api/d/bsb-interlinear/books.json`, then one file for each chapter, `…/<book>/<chapter>.json` |
+| Words are added to an installed plain King James (`bible.words`) | `https://ebible.org/Scriptures/eng-kjv2006_usfm.zip` |
 
 Only translations whose licence Glossa can match to Public Domain or Creative Commons are listed.
 
