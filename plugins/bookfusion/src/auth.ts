@@ -16,7 +16,7 @@ async function device(): Promise<Device> {
   const code = r.json && r.json.device_code;
   if (!r.ok || !code) {
     const err = String((r.json && r.json.error) || "");
-    // BookFusion has not (yet) issued Glossa its own client id.
+    // BookFusion no longer accepts the client id.
     if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 404 || /client/i.test(err)) {
       await put("blocked", true);
       throw fail("notEnabled");
@@ -57,7 +57,7 @@ export async function signIn(): Promise<void> {
   for (;;) {
     const answer = await glossa.ui.dialog({
       title: "Sign in to BookFusion",
-      intro: `${note}Open ${d.uri} in any browser and type this code: ${d.user.replace(/_/g, "-")}. Approve Glossa there, then press Check. Glossa never sees your BookFusion password.`.slice(0, 300),
+      intro: `${note}Open ${d.uri} in any browser and type this code: ${d.user.replace(/_/g, "-")}. Approve it there (it may be named KOReader), then press Check. Glossa never sees your BookFusion password.`.slice(0, 300),
       fields: [{ id: "typed", type: "checkbox", label: "I typed the code on BookFusion’s page", default: true }],
       ok: "Check",
       cancel: "Cancel",

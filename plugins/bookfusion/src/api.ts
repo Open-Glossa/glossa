@@ -1,9 +1,9 @@
 // BookFusion's web API over glossa.net, as written up in docs/sources/bookfusion-api.md (facts only: addresses, fields and behaviour).
 // Nothing here is copied from BookFusion's own KOReader plugin, which is AGPL-3.0. Every request is HTTPS to www.bookfusion.com.
 
-// BookFusion must issue this id to Glossa. NEVER use "koreader": that is another app's id, and Glossa must not pose as it.
-// Until BookFusion confirms "glossa", real sign-in may fail; the card then says so plainly (see signIn in auth.ts).
-export const CLIENT_ID = "glossa";
+// The id of BookFusion's own KOReader plugin. BookFusion has no registration for other apps yet and points developers to that
+// plugin's API, so the person chose to sign in with its id. Replace it when BookFusion issues Glossa one.
+export const CLIENT_ID = "koreader";
 
 export const HOST = "www.bookfusion.com";
 const BASE = "https://" + HOST;
@@ -26,7 +26,7 @@ export function explain(kind: Fail, detail = ""): string {
   switch (kind) {
     case "signedOut": return "BookFusion doesn’t accept this sign-in any more. Sign in to BookFusion again in this plugin’s settings.";
     case "offline": return "Glossa couldn’t reach BookFusion. Check the internet connection; it will try again later.";
-    case "notEnabled": return "BookFusion hasn’t enabled Glossa yet, so signing in isn’t possible for now.";
+    case "notEnabled": return "BookFusion refused the sign-in request, so signing in isn’t possible for now.";
   }
   return "BookFusion did not answer as expected" + (detail ? ": " + detail : ".");
 }

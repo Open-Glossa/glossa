@@ -577,7 +577,7 @@ BookFusion's own page with a code (Glossa never sees your password; the token it
 
 | You do this | Glossa sends BookFusion |
 | --- | --- |
-| Sign in | Glossa's client name, then the code BookFusion gave |
+| Sign in | The client id of BookFusion's KOReader plugin, then the code BookFusion gave |
 | Add a book from BookFusion, or search to match one | Your search words; the id of the book you chose |
 | Sync now, Glossa opens, or you read or close a linked book (at most once a minute per book) | For linked books only: highlights (the words, their place, colour, note; a deletion) and your place in the book |
 | The switch "Send reading time to BookFusion" is on | Which linked books you read, with start, end and seconds, from when you turned it on |

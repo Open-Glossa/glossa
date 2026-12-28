@@ -16,7 +16,7 @@ import (
 
 // fakeBF is a BookFusion on a free loopback port, shaped only from docs/sources/bookfusion-api.md. The plugin keeps asking for
 // www.bookfusion.com, as it does for real; the host sends that one name to this server (HostMapEnv's mechanism), so a test can never
-// reach the real BookFusion. It records every request, and fails the test for a client id other than "glossa".
+// reach the real BookFusion. It records every request, and the tests check the client id.
 
 const bfToken = "bf-token-do-not-leak"
 
@@ -201,9 +201,6 @@ func (f *fakeBF) serve(w http.ResponseWriter, r *http.Request) {
 func (f *fakeBF) device(w http.ResponseWriter, body map[string]any) {
 	id, _ := body["client_id"].(string)
 	f.clientIDs = append(f.clientIDs, id)
-	if id == "koreader" {
-		f.t.Errorf("the plugin posed as koreader")
-	}
 	if f.mode == "noclient" {
 		f.reply(w, 400, map[string]any{"error": "invalid_client"})
 		return
@@ -213,7 +210,7 @@ func (f *fakeBF) device(w http.ResponseWriter, body map[string]any) {
 
 func (f *fakeBF) token(w http.ResponseWriter, body map[string]any) {
 	f.polls++
-	if body["grant_type"] != "urn:ietf:params:oauth:grant-type:device_code" || body["device_code"] != "dev-123" || body["client_id"] != "glossa" {
+	if body["grant_type"] != "urn:ietf:params:oauth:grant-type:device_code" || body["device_code"] != "dev-123" || body["client_id"] != "koreader" {
 		f.reply(w, 400, map[string]any{"error": "invalid_request"})
 		return
 	}

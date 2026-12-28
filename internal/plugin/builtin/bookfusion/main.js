@@ -3,7 +3,7 @@
 "use strict";
 (() => {
   // bookfusion/src/api.ts
-  var CLIENT_ID = "glossa";
+  var CLIENT_ID = "koreader";
   var HOST = "www.bookfusion.com";
   var BASE = "https://" + HOST;
   var BFError = class extends Error {
@@ -21,7 +21,7 @@
       case "offline":
         return "Glossa couldn’t reach BookFusion. Check the internet connection; it will try again later.";
       case "notEnabled":
-        return "BookFusion hasn’t enabled Glossa yet, so signing in isn’t possible for now.";
+        return "BookFusion refused the sign-in request, so signing in isn’t possible for now.";
     }
     return "BookFusion did not answer as expected" + (detail ? ": " + detail : ".");
   }
@@ -146,7 +146,7 @@
     for (; ; ) {
       const answer = await glossa.ui.dialog({
         title: "Sign in to BookFusion",
-        intro: `${note2}Open ${d.uri} in any browser and type this code: ${d.user.replace(/_/g, "-")}. Approve Glossa there, then press Check. Glossa never sees your BookFusion password.`.slice(0, 300),
+        intro: `${note2}Open ${d.uri} in any browser and type this code: ${d.user.replace(/_/g, "-")}. Approve it there (it may be named KOReader), then press Check. Glossa never sees your BookFusion password.`.slice(0, 300),
         fields: [{ id: "typed", type: "checkbox", label: "I typed the code on BookFusion’s page", default: true }],
         ok: "Check",
         cancel: "Cancel"

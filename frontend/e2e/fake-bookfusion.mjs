@@ -2,7 +2,7 @@
 // docs/sources/bookfusion-api.md. The plugin keeps asking for www.bookfusion.com; the app is started with GLOSSA_PLUGIN_HOSTS so that one
 // name goes to this server, and the real BookFusion is never reached. Sign-in: the code is approved after `pending` polls (default 0).
 //
-//   requests(): every request, "METHOD path". reset(): back to the start. forbidden(): a client id other than "glossa".
+//   requests(): every request, "METHOD path". reset(): back to the start. forbidden(): a client id other than "koreader".
 
 import { createServer } from "node:http";
 import { epub } from "./fixtures.mjs";
@@ -70,7 +70,7 @@ export async function startFakeBookFusion() {
     host: `127.0.0.1:${port}`,
     requests: () => [...state.requests],
     clients: () => [...state.clients],
-    forbidden: () => state.clients.filter((c) => c !== "glossa"),
+    forbidden: () => state.clients.filter((c) => c !== "koreader"),
     setPending: (n) => { state.pending = n; },
     reset: () => { state = start(); },
     close: () => new Promise((done) => { srv.closeAllConnections?.(); srv.close(() => done()); }),
