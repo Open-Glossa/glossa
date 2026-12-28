@@ -3,6 +3,8 @@ package bible
 import (
 	"bufio"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"sort"
@@ -87,4 +89,54 @@ func (l *Library) InstallCrossRefs(ctx context.Context, o InstallOptions, r io.R
 		warnings = append(warnings[:20], fmt.Sprintf("and %d more", len(warnings)-20))
 	}
 	return m, append(warnings, w...), err
+}
+
+// apiCrossRefs is one chapter of the Free Use Bible API's open-cross-ref dataset (OpenBible.info's cross-references).
+type apiCrossRefs struct {
+	Book    struct{ ID string }
+	Chapter struct {
+		Number  int
+		Content []struct {
+			Verse      int
+			References []struct {
+				Book                            string
+				Chapter, Verse, EndVerse, Score int
+			}
+		}
+	}
+}
+
+// CrossRefLines rewrites chapters of the open-cross-ref dataset, one JSON document after another, as the lines
+// InstallCrossRefs reads. The dataset gives a range's last verse but not its chapter, so a last verse before the first
+// one is taken to be in the next chapter.
+func CrossRefLines(r io.Reader, w io.Writer) error {
+	osis := func(book string, chapter, v int) string {
+		b, ok := verse.BookByNumber(usfmBooks[book])
+		if !ok {
+			return book // reported as a warning by InstallCrossRefs
+		}
+		return fmt.Sprintf("%s.%d.%d", b.OSIS, chapter, v)
+	}
+	out := bufio.NewWriter(w)
+	for dec := json.NewDecoder(r); ; {
+		var c apiCrossRefs
+		if err := dec.Decode(&c); errors.Is(err, io.EOF) {
+			return out.Flush()
+		} else if err != nil {
+			return fmt.Errorf("the cross-references could not be read: %w", err)
+		}
+		for _, v := range c.Chapter.Content {
+			from := osis(c.Book.ID, c.Chapter.Number, v.Verse)
+			for _, t := range v.References {
+				to := osis(t.Book, t.Chapter, t.Verse)
+				switch {
+				case t.EndVerse > t.Verse:
+					to += "-" + osis(t.Book, t.Chapter, t.EndVerse)
+				case t.EndVerse > 0 && t.EndVerse < t.Verse:
+					to += "-" + osis(t.Book, t.Chapter+1, t.EndVerse)
+				}
+				fmt.Fprintf(out, "%s\t%s\t%d\n", from, to, t.Score)
+			}
+		}
+	}
 }

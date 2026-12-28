@@ -43,9 +43,9 @@ cache only and never use the network.
 
 The open datasets in Get Bibles (T27) send nothing until you install one, and then only `GET` requests
 for its files: STEPBible's from `https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/…`
-(GitHub), the SBL Greek New Testament's 27 book files from
-`https://raw.githubusercontent.com/Faithlife/SBLGNT/master/data/sblgnt/text/` (GitHub), OpenBible.info's
-`https://a.openbible.info/data/cross-references.zip`, and the Open Scriptures Hebrew lexicon's two files from
+(GitHub), OpenBible.info's
+cross-references from the Free Use Bible API (`https://bible.helloao.org/api/d/open-cross-ref/`: the list of books,
+then one file a chapter, 1,189 in all, eight at a time), and the Open Scriptures Hebrew lexicon's two files from
 `https://raw.githubusercontent.com/openscriptures/HebrewLexicon/<fixed commit>/` (GitHub), and the Church Fathers commentary,
 `https://github.com/narski00/bible-commentaries/releases/download/files/Fathers.zip` (GitHub). Their entries appear
 only while the catalogues are on.
