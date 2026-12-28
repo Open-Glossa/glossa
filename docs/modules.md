@@ -130,6 +130,11 @@ carry each Strong's number (letter suffixes dropped; a Hebrew word also counts f
 the words of the verses in modules that are already installed, so it needs no new index; a whole testament takes about
 a second or two. With no modules named it searches one Hebrew and one Greek original text.
 
+`then` adds up to four further words, making a phrase (an article followed by a participle). Each says `where` it is from the
+word before: `next` (the default), `near` (at most five words on), `after` (anywhere later) or `verse` (either side). A
+Hebrew prefix and the word it is joined to count as next. A phrase is found only within one verse, and is counted once for
+each word that can begin it.
+
 `bible.modules` lists Bibles by default; `kind` lists another kind, or `all`. `bible.search` searches
 Bibles only unless given modules.
 
