@@ -6,7 +6,7 @@ package repos
 // other sites to (CORS), and these did not, or could not be checked, when the web version was made (docs/web.md).
 func reachable(id string) bool {
 	switch id {
-	case "crosswire", "ebible", "openbible", "fathers", "berean":
+	case "crosswire", "ebible", "fathers", "berean":
 		return false
 	}
 	return true
