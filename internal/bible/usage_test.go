@@ -1,0 +1,58 @@
+package bible
+
+import (
+	"context"
+	"io"
+	"strings"
+	"testing"
+)
+
+const tagntUsage = "TAGNT test\n" +
+	"Word & Type\tGreek\tEnglish translation\tdStrongs = Grammar\tDictionary form =  Gloss\tEditions\n" +
+	"Jhn.1.1#01=NKO\tὁ (ho)\tthe\tG3588=T-NSM\tὁ=the\tNA28+NA27+SBL\n" +
+	"Jhn.1.1#02=NKO\tλόγος (logos)\tWord\tG3056=N-NSM\tλόγος=word\tNA28+NA27+SBL\n" +
+	"Jhn.1.1#03=NKO\tθεός (theos)\tGod\tG2316=N-NSM\tθεός=God\tNA28+NA27+SBL\n" +
+	"Jhn.1.2#01=NKO\tὁ (ho)\tthe\tG3588=T-NSM\tὁ=the\tNA28+NA27+SBL\n" +
+	"Jhn.1.2#02=NKO\tλόγος (logos)\tWord\tG3056=N-NSM\tλόγος=word\tNA28+NA27+SBL\n" +
+	"Jhn.1.2#03=NKO\tθεός (theos)\tGod\tG2316=N-NSM\tθεός=God\tNA28+NA27+SBL\n" +
+	"Jhn.1.3#01=NKO\tφῶς (phōs)\tlight\tG5457=N-NSN\tφῶς=light\tNA28+NA27+SBL\n" +
+	"Rom.1.1#01=NKO\tθεός (theos)\tGod\tG2316=N-NSM\tθεός=God\tNA28+NA27+SBL\n"
+
+func TestRepeatsAndSpread(t *testing.T) {
+	lib := NewLibrary(t.TempDir())
+	t.Cleanup(lib.Close)
+	ctx := context.Background()
+	o := InstallOptions{ID: "tagnt", Name: "tagnt", Source: "https://x/STEPBible-Data#TAGNT"}
+	if _, _, err := lib.InstallSTEP(ctx, o, []io.Reader{strings.NewReader(tagntUsage)}); err != nil {
+		t.Fatal(err)
+	}
+	c := cmds{lib}
+
+	r, err := c.repeats(ctx, nil, RepeatsParams{Ref: "John 1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The article comes twice too, but says nothing; the rarer of two equally repeated words leads.
+	var got []string
+	for _, w := range r.Words {
+		got = append(got, w.Lemma)
+		if w.Count != 2 || len(w.Refs) != 2 {
+			t.Errorf("%s: %d in %v", w.Lemma, w.Count, w.Refs)
+		}
+	}
+	if strings.Join(got, " ") != "λόγος θεός" || len(r.Verses) != 3 || r.Verses[0].Words[0].Strong != "" || r.Verses[0].Words[1].Strong != "G3056" {
+		t.Errorf("repeats = %v in %+v", got, r.Verses)
+	}
+
+	s, err := c.spread(ctx, nil, SpreadParams{Strong: "G2316"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Count != 3 || s.Verses != 3 || len(s.Books) != 2 || s.Books[0].Count != 2 || s.Books[1].Count != 1 {
+		t.Errorf("spread = %+v", s)
+	}
+	// λόγος shares two of its three verses, more than its two verses in four would by chance.
+	if len(s.Companions) != 1 || s.Companions[0].Lemma != "λόγος" || s.Companions[0].Together != 2 {
+		t.Errorf("companions = %+v", s.Companions)
+	}
+}

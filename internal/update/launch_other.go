@@ -1,4 +1,4 @@
-//go:build !store && !windows
+//go:build !store && !js && !windows
 
 package update
 

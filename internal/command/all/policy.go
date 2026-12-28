@@ -75,7 +75,7 @@ func applyPolicy(r *command.Registry) {
 		"book.section", "book.excerpt",
 		"search.query", "search.refs", "search.meaning",
 		"highlight.list", "highlight.export", // highlight.export: the file's text is never sent, only where it went
-		"bible.read", "bible.parallel", "bible.search", "bible.grammar",
+		"bible.read", "bible.parallel", "bible.search", "bible.grammar", "bible.repeats",
 		"lexicon.lookup", "word.study", "reference.for_passage",
 		"report.passage", "report.word", "report.topic",
 		// The page's HTML is left out of the result; the file the command writes keeps the export rules.
@@ -86,6 +86,7 @@ func applyPolicy(r *command.Registry) {
 	// tools (read_book, read_passage and the rest) cover what a model needs.
 	r.MarkTextRefused(
 		"book.file",                           // the PDF's bytes
+		"book.narration_audio",                // a recording's bytes
 		"book.verse_text",                     // text with no licence check; book.copy does that
 		"book.copy",                           // copies text out of a book against the person's export limit
 		"document.quote",                      // writes a quotation into a document under the export limit
