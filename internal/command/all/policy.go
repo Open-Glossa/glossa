@@ -86,6 +86,7 @@ func applyPolicy(r *command.Registry) {
 	// tools (read_book, read_passage and the rest) cover what a model needs.
 	r.MarkTextRefused(
 		"book.file",                           // the PDF's bytes
+		"book.narration_audio",                // a recording's bytes
 		"book.verse_text",                     // text with no licence check; book.copy does that
 		"book.copy",                           // copies text out of a book against the person's export limit
 		"document.quote",                      // writes a quotation into a document under the export limit

@@ -26,6 +26,8 @@ func register(r *command.Registry, s *service) {
 		command.Define("book.open", "Open a library book: its format, number of sections or pages, table of contents and saved reading position.", false, s.openCmd),
 		command.Define("book.section", "Read one section of a book: an EPUB chapter or a whole document as sanitised HTML, or a PDF page's size.", false, s.sectionCmd),
 		command.Define("book.file", "Read part of a PDF book's bytes, for the interface's PDF renderer.", false, s.fileCmd),
+		command.Define("book.narration", "List a narrated EPUB chapter's timings: which element of the text is read at which time of which recording.", false, s.narrationCmd),
+		command.Define("book.narration_audio", "Read part of a recording inside a narrated EPUB, for the interface's player.", false, s.narrationAudioCmd),
 		command.Define("book.locate", "Turn a search locator from search.query or search.refs into a section and paragraph to open at.", false, s.locateCmd),
 		command.Define("book.set_position", "Remember where the user is reading in a book.", true, s.setPositionCmd),
 		command.Define("book.place", "Read where the user is in a book in the terms other reading apps use: the chapter or page counted from 0 and, for an EPUB, a CFI.", false, s.placeCmd),

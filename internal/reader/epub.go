@@ -24,6 +24,7 @@ type opfPackage struct {
 		Href       string `xml:"href,attr"`
 		MediaType  string `xml:"media-type,attr"`
 		Properties string `xml:"properties,attr"`
+		Overlay    string `xml:"media-overlay,attr"`
 	} `xml:"manifest>item"`
 	Spine struct {
 		Toc   string `xml:"toc,attr"`
@@ -38,13 +39,15 @@ type epub struct {
 	zr    *zip.ReadCloser
 	files map[string]*zip.File // by lower-case path
 	spine []spineItem
-	nav   string // path of the EPUB 3 navigation document
-	ncx   string // path of the EPUB 2 NCX
+	nav   string            // path of the EPUB 3 navigation document
+	ncx   string            // path of the EPUB 2 NCX
+	audio map[string]string // media type of each recording in the manifest, by lower-case path
 }
 
 type spineItem struct {
 	idref, href, path string
 	html              bool
+	overlay           string // path of the chapter's narration timings (SMIL), if it is narrated
 }
 
 const maxEntry = 64 << 20 // the largest zip entry read, in bytes
@@ -54,7 +57,7 @@ func openEPUB(file string) (*epub, error) {
 	if err != nil {
 		return nil, err
 	}
-	e := &epub{zr: zr, files: map[string]*zip.File{}}
+	e := &epub{zr: zr, files: map[string]*zip.File{}, audio: map[string]string{}}
 	for _, f := range zr.File {
 		e.files[strings.ToLower(f.Name)] = f
 	}
@@ -84,10 +87,13 @@ func (e *epub) load() error {
 	if err := e.readXML(opf, &pkg); err != nil {
 		return err
 	}
-	type entry struct{ href, media string }
+	type entry struct{ href, media, overlay string }
 	byID := map[string]entry{}
 	for _, it := range pkg.Manifest {
-		byID[it.ID] = entry{it.Href, it.MediaType}
+		byID[it.ID] = entry{it.Href, it.MediaType, it.Overlay}
+		if strings.HasPrefix(it.MediaType, "audio/") {
+			e.audio[strings.ToLower(resolve(opf, it.Href))] = it.MediaType
+		}
 		if strings.Contains(" "+it.Properties+" ", " nav ") {
 			e.nav = resolve(opf, it.Href)
 		}
@@ -97,8 +103,12 @@ func (e *epub) load() error {
 	}
 	for _, ref := range pkg.Spine.Items {
 		m := byID[ref.IDRef]
-		e.spine = append(e.spine, spineItem{idref: ref.IDRef, href: m.href, path: resolve(opf, m.href),
-			html: m.href != "" && strings.Contains(m.media, "html")})
+		it := spineItem{idref: ref.IDRef, href: m.href, path: resolve(opf, m.href),
+			html: m.href != "" && strings.Contains(m.media, "html")}
+		if o, ok := byID[m.overlay]; ok && it.html {
+			it.overlay = resolve(opf, o.href)
+		}
+		e.spine = append(e.spine, it)
 	}
 	return nil
 }
