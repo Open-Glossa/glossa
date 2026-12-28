@@ -158,7 +158,7 @@ export function wordPanel(go: (ref: string) => void) {
           e.attribution ? h("p", { class: "attribution" }, e.attribution) : null)),
       study && study.bibles.length ? h("div", { class: "occurrences" },
         h("h4", {}, `Where it occurs (${study.occurrences.toLocaleString()} times)`),
-        study.bibles.map((b) => h("details", { open: study.bibles.length === 1 },
+        study.bibles.map((b, i) => h("details", { open: i === 0 },
           h("summary", {}, `${b.name}: ${b.occurrences.toLocaleString()} in ${b.verses.toLocaleString()} verses`),
           h("ul", { class: "renderings" }, b.renderings.slice(0, 15).map((r) => h("li", {},
             h("strong", {}, r.text), ` ${r.count}× `,
