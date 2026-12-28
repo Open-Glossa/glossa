@@ -88,6 +88,8 @@ Tick boxes and radios may be 18px, because tapping the label works too.
 | 1200px and up | rail, page and study tools side by side |
 
 - The break is at 700px because the rail and panels don't fit below it.
+- A phone held sideways (a touch screen up to 500px high) keeps the phone layout, and so does a folding phone opened out.
+- On a phone, Back retraces the screens, two fingers resize the page, and a swipe across a Bible turns the chapter.
 - Page padding: 16px on a phone. On desktop, 24px top and 32px sides.
 - Reading text: 46rem wide at most, unless the reader picks full width.
 - Forms and search: 52rem wide at most.

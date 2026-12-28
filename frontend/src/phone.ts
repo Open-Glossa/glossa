@@ -1,8 +1,9 @@
 // onPhone says whether the page is at phone width, where phone.css lays it out and shell/phonebar.ts is the navigation.
 
 // A folding phone opened out is still a phone: a touch screen whose shape is near square, up to 900 px. The screen's shape is
-// asked about, not the page's, so the keyboard coming up does not change the layout.
-export const PHONE = "(max-width: 700px), (max-device-width: 900px) and (min-device-aspect-ratio: 79/100) and (max-device-aspect-ratio: 5/4) and (pointer: coarse)";
+// asked about, not the page's, so the keyboard coming up does not change the layout. A phone held sideways is wider than
+// 700 px and no more than 500 px high.
+export const PHONE = "(max-width: 700px), (max-device-width: 900px) and (min-device-aspect-ratio: 79/100) and (max-device-aspect-ratio: 5/4) and (pointer: coarse), (max-device-height: 500px) and (pointer: coarse)";
 
 export function onPhone(): boolean {
   return typeof matchMedia === "function" && matchMedia(PHONE).matches;

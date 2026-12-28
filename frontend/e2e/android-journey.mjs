@@ -131,6 +131,12 @@ const host = {
     adb("shell", "input", "keyevent", "4");
     await sleep(700);
   },
+  // swipe draws a finger across the glass, between two of the page's points.
+  async swipe(page, from, to) {
+    const a = await onScreen(page, from), b = await onScreen(page, to);
+    adb("shell", "input", "swipe", ...a, ...b, "200");
+    await sleep(1500);
+  },
   async rotate(side) {
     adb("shell", "settings", "put", "system", "accelerometer_rotation", "0");
     adb("shell", "settings", "put", "system", "user_rotation", side ? "1" : "0");
@@ -171,6 +177,9 @@ try {
     process.exit(0);
   }
   adb("shell", "pm", "clear", APP);
+  // Swiping from the side for Back, as most phones do now. Set before the app starts, because a change restarts its window.
+  adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "com.android.internal.systemui.navbar.gestural");
+  await sleep(10000);
   writeFileSync(join(OUT, BOOKS[0]), commentary());
   writeFileSync(join(OUT, BOOKS[1]), pdf(["Lecture one: assurance in Romans 8.", "Lecture two: the love of God in Christ."]));
   for (const f of BOOKS) adb("push", join(OUT, f), `/sdcard/Download/${f}`);
@@ -182,8 +191,10 @@ try {
   page = e.page ?? page;
   await host.shot("failed").catch(() => {});
   const said = page ? await within(10000, "reading the page", page.ev(() => [...document.querySelectorAll(".msg.error, .first-status")].map((m) => m.textContent).join("\n"))).catch(() => "") : "";
+  // Where the page was, since the screenshot cannot be read from the log.
+  const where = page ? await within(10000, "reading the page", page.ev(() => JSON.stringify({ at: location.hash, size: [innerWidth, innerHeight], keyboard: document.documentElement.hasAttribute("data-keyboard"), bar: !!document.querySelector(".phone-bar")?.checkVisibility(), text: document.body.innerText.slice(0, 300) }))).catch((x) => x.message) : "";
   const log = adb("logcat", "-d").split("\n").filter((l) => /Glossa|GoLog|AndroidRuntime|FATAL/.test(l) && !/s_gl|elf_dynamic/.test(l)).slice(-20);
-  const report = [`Android journey failed at "${e.step ?? "start"}": ${e.message}`, said, ...log].filter(Boolean).join("\n");
+  const report = [`Android journey failed at "${e.step ?? "start"}": ${e.message}`, where, said, ...log].filter(Boolean).join("\n");
   console.log(`::error::${report.replace(/%/g, "%25").replace(/\r?\n/g, "%0A")}`);
   process.exit(1);
 }

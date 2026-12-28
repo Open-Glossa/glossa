@@ -16,6 +16,7 @@ import { button, h } from "./dom";
 import { closePopover } from "./popover";
 import { flash } from "./listpicker";
 import { inPhoneApp, onPhone } from "./phone";
+import { watchPinch } from "./touchgestures";
 import { closeMarking } from "./marking";
 import { keepNativeMenuForWriting } from "./spellcheck";
 import { helpContent, rail } from "./shell/rail";
@@ -181,6 +182,7 @@ function show(target: string, focus = false) {
   onboardingView(id);
   document.title = `${viewLabel(id)} · Glossa`;
   main.scrollTop = 0;
+  document.dispatchEvent(new Event("glossa:place"));
   void v.show(again);
   if (focus) (v.focus ? v.focus() : main.focus());
 }
@@ -264,6 +266,7 @@ function bootMain(app: HTMLElement) {
   shell.append(theRail.edge, theRail.reveal, theRail.el, main, scrim, side.el, rightRail(() => side.toggle()), thePhoneBar.el);
   app.replaceChildren(shell);
   startOnboarding(shell);
+  watchPinch(document);
   setNavigator((id) => show(id));
   receiveShared((v) => show(v, true));
   onPrefs(() => theRail.setContext(placeOf(current).id, prefs.reading.mode));

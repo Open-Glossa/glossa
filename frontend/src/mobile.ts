@@ -3,6 +3,7 @@
 // nothing anywhere else.
 
 import { setFold, watchFold } from "./fold";
+import { trailBack, watchTrail } from "./phonetrail";
 
 export interface Native {
   // call runs a command ("" lists the commands) and answers later through glossaMobile.done with the same number.
@@ -93,10 +94,17 @@ function back(): boolean {
     document.querySelector<HTMLElement>(".rrail-toggle")?.click();
     return true;
   }
-  // A place's own way back: the store's list, Settings' list of pages, and the passage a jump in the Reader came from.
-  const step = document.querySelector<HTMLElement>(".settings:not([hidden]) .settings-section:not([hidden]) .store-back") ?? [...document.querySelectorAll<HTMLElement>(".settings-back, .topbar .passage-back:not([hidden])")].find((b) => !b.closest("[hidden]") && (b.matches(".passage-back") || b.checkVisibility()));
+  // A place's own way back: the store's list and Settings' list of pages.
+  const step = document.querySelector<HTMLElement>(".settings:not([hidden]) .settings-section:not([hidden]) .store-back") ?? [...document.querySelectorAll<HTMLElement>(".settings-back")].find((b) => b.checkVisibility());
   if (step) {
     step.click();
+    return true;
+  }
+  // The screen before this one; with none kept (the app has just started), the passage a jump came from.
+  if (trailBack()) return true;
+  const passage = [...document.querySelectorAll<HTMLElement>(".topbar .passage-back:not([hidden])")].find((b) => !b.closest("[hidden]"));
+  if (passage) {
+    passage.click();
     return true;
   }
   if (location.hash && !/^#reader(\/|$)/.test(location.hash)) {
@@ -140,5 +148,6 @@ if (w?.GlossaAndroid) {
   w.glossaMobile = { done: bridge.done, emit: bridge.emit, back, fold: setFold };
   document.documentElement.dataset.phone = "android";
   watchKeyboard();
+  watchTrail();
   watchFold((w.GlossaAndroid as Native).fold?.() ?? "");
 }
