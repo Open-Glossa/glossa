@@ -71,7 +71,7 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	search.Register(r, dataDir)
 	meaning.Register(r, dataDir, bibles)
 	atlas.Register(r, dataDir)
-	audio.Register(r, dataDir)
+	audio.Register(r)
 	backup.Register(r, dataDir)
 	reader.Register(r)
 	export.Register(r, dataDir, bibles)

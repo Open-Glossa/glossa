@@ -37,3 +37,4 @@ Each decision is final until a later record replaces it.
 | [0031](0031-templates.md) | Templates are the person's own: Glossa ships none, and they are shared as `.glossa-template` files | Accepted |
 | [0032](0032-storage-view.md) | Storage view: each device publishes which shared files it holds; `storage.free` removes only copies sync downloaded, after reading the synced copy back | Proposed |
 | [0033](0033-web-browser.md) | A web browser in its own window (Windows first); no web page can reach Glossa's commands | Proposed |
+| [0034](0034-plugin-audio.md) | Plugins add recordings to the Bible audio player, streamed only from hosts named in their permissions | Proposed |

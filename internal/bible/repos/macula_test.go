@@ -37,7 +37,7 @@ func setupMacula(t *testing.T) *env {
 	bible.RegisterLibrary(e.reg, e.lib)
 	Register(e.reg, filepath.Join(e.dir, "catalogues"), e.lib, WithHTTPClient(f.srv.Client()),
 		WithURLs(f.srv.URL+"/master.conf", f.srv.URL+"/sword/raw", f.srv.URL+"/ebible"),
-		WithDataURLs(f.srv.URL+"/step", f.srv.URL+"/ob"), WithSBLGNTURL(f.srv.URL+"/sbl"),
+		WithDataURLs(f.srv.URL+"/step", f.srv.URL+"/ob"),
 		WithMaculaURLs(f.srv.URL+"/macg", f.srv.URL+"/mach"),
 		WithHelloAOURL(f.srv.URL+"/helloao/api"), WithRetryDelays(time.Millisecond, time.Millisecond))
 	return e
