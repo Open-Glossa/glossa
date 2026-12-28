@@ -17,10 +17,11 @@ import (
 
 func registerGrammar(r *command.Registry, c cmds) {
 	r.Add(command.Define("bible.grammar", "Find Hebrew, Aramaic or Greek words by dictionary form and grammar (for example every aorist "+
-		"passive participle of a word), with how often they occur in each book.", false, c.grammar))
+		"passive participle of a word), or a phrase of several such words, with how often they occur in each book.", false, c.grammar))
 }
 
-type GrammarParams struct {
+// WordQuery is what one word must be: its dictionary form, its grammar, or both.
+type WordQuery struct {
 	Word   string `json:"word,omitempty" desc:"The word to find: its Greek or Hebrew dictionary form (accents and vowel points are ignored), a Strong's number, or, with a lexicon installed, its transliteration. Any word when omitted"`
 	POS    string `json:"pos,omitempty" enum:"noun,verb,adjective,article,pronoun,preposition,conjunction,adverb,particle,interjection,suffix" desc:"Part of speech"`
 	Tense  string `json:"tense,omitempty" enum:"present,imperfect,future,aorist,perfect,pluperfect" desc:"Greek tense"`
@@ -33,6 +34,17 @@ type GrammarParams struct {
 	Number string `json:"number,omitempty" enum:"singular,plural,dual" desc:"Grammatical number"`
 	Case   string `json:"case,omitempty" enum:"nominative,genitive,dative,accusative,vocative" desc:"Greek case"`
 	State  string `json:"state,omitempty" enum:"absolute,construct,determined" desc:"Hebrew or Aramaic state"`
+}
+
+// GrammarTerm is a further word of a phrase, placed against the word before it.
+type GrammarTerm struct {
+	WordQuery
+	Where string `json:"where,omitempty" enum:"next,near,after,verse" desc:"Where this word is, counted from the one before: next (the very next word, the default), near (later, at most five words on), after (anywhere later in the verse) or verse (anywhere in the verse, before or after). A Hebrew prefix and the word it is joined to count as next"`
+}
+
+type GrammarParams struct {
+	WordQuery
+	Then []GrammarTerm `json:"then,omitempty" desc:"More words that must go with the first, for a phrase such as an article followed by a participle; at most four. A phrase is found only within one verse"`
 
 	Modules       []string `json:"modules,omitempty" desc:"Bibles to search; the installed Hebrew and Greek texts when omitted"`
 	Ref           string   `json:"ref,omitempty" desc:"Only verses in this reference, e.g. \"Rom\" or \"John 3-5\""`
@@ -68,7 +80,7 @@ type BookCount struct {
 
 type GrammarResult struct {
 	Modules []string     `json:"modules" desc:"The Bibles searched"`
-	Words   int          `json:"words" desc:"Matching words in all of them"`
+	Words   int          `json:"words" desc:"Matching words in all of them; for a phrase, how many times its first word occurs with the others"`
 	Verses  int          `json:"verses" desc:"Verses with a match"`
 	Books   []BookCount  `json:"books" desc:"Matching words by book, in Bible order"`
 	Hits    []GrammarHit `json:"hits" desc:"The first verses, in Bible order"`
@@ -86,26 +98,40 @@ type grammarQuery struct {
 
 func (q grammarQuery) word() bool { return q.lemma != "" || len(q.strongs) > 0 }
 
-// match returns the parsing to show for a word that matches.
-func (q grammarQuery) match(w markupWord) (string, bool) {
+// parts lists where in a word the query fits: nowhere, the whole word (-1), or each part of it that does.
+func (q grammarQuery) parts(w markupWord) []int {
 	if q.word() && !q.sameWord(w) {
-		return "", false
+		return nil
 	}
-	parts := parseMorph(w.attrs["m"])
+	var out []int
 	if q.grammar {
-		ok := false
-		for _, p := range parts {
-			ok = ok || q.fits(p)
+		for i, p := range parseMorph(w.attrs["m"]) {
+			if q.fits(p) {
+				out = append(out, i)
+			}
 		}
-		if !ok {
-			return "", false
+		return out
+	}
+	// A number can be one part's: the article's, say, in a word that is the article and a noun.
+	for i, n := range strings.Split(w.attrs["p"], "/") {
+		if q.strongs[baseStrong(normStrong(n))] {
+			out = append(out, i)
 		}
 	}
+	if len(out) == 0 {
+		out = []int{-1}
+	}
+	return out
+}
+
+// parsed says a word's grammar in words.
+func parsed(w markupWord) string {
+	parts := parseMorph(w.attrs["m"])
 	said := make([]string, len(parts))
 	for i, p := range parts {
 		said[i] = p.String()
 	}
-	return strings.Join(said, " + "), true
+	return strings.Join(said, " + ")
 }
 
 func (q grammarQuery) sameWord(w markupWord) bool {
@@ -146,7 +172,121 @@ func (q grammarQuery) fits(p parsing) bool {
 	return true
 }
 
-func (c cmds) grammarQuery(ctx context.Context, p GrammarParams) (grammarQuery, error) {
+// grammarPhrase is the words asked for, and where each is from the one before.
+type grammarPhrase struct {
+	words   []grammarQuery
+	where   []string // where[0] is unused
+	testamt int      // -1 both, 0 Old, 1 New
+}
+
+const maxThen = 4
+
+func (c cmds) grammarPhrase(ctx context.Context, p GrammarParams) (grammarPhrase, error) {
+	out := grammarPhrase{testamt: -1}
+	if len(p.Then) > maxThen {
+		return out, command.Errorf("bad_params", "bible.grammar: a phrase has at most %d words", maxThen+1)
+	}
+	terms := append([]GrammarTerm{{WordQuery: p.WordQuery}}, p.Then...)
+	for i, t := range terms {
+		where := strings.ToLower(strings.TrimSpace(t.Where))
+		switch where {
+		case "":
+			where = "next"
+		case "next", "near", "after", "verse":
+		default:
+			return out, command.Errorf("bad_params", "bible.grammar: where is next, near, after or verse, not %q", t.Where)
+		}
+		q, err := c.grammarQuery(ctx, t.WordQuery)
+		if err != nil {
+			return out, err
+		}
+		if i > 0 && q.testamt >= 0 && out.testamt >= 0 && q.testamt != out.testamt {
+			return out, command.Errorf("bad_params", "bible.grammar: the words of a phrase must be in one language, Greek or Hebrew")
+		}
+		if q.testamt >= 0 {
+			out.testamt = q.testamt
+		}
+		out.words, out.where = append(out.words, q), append(out.where, where)
+	}
+	return out, nil
+}
+
+// wordAt is one place a word of the phrase can be: a word of the verse and, in a Hebrew word with prefixes or
+// suffixes, which part of it (-1 for the whole word).
+type wordAt struct{ word, part int }
+
+// follows says whether at may be the next word of a phrase, after the ones already placed. Two words of a phrase
+// share a word of the text only when they are different parts of it.
+func follows(where string, at wordAt, placed []wordAt) bool {
+	for _, p := range placed {
+		if p.word == at.word && (p.part < 0 || at.part < 0 || p.part == at.part) {
+			return false
+		}
+	}
+	prev := placed[len(placed)-1]
+	later := at.word > prev.word || at.word == prev.word && at.part > prev.part
+	switch where {
+	case "next":
+		return later && at.word-prev.word <= 1
+	case "near":
+		return later && at.word-prev.word <= 5
+	case "after":
+		return later
+	}
+	return true
+}
+
+// find returns the words of a verse that make up the phrase, and how many times it is there.
+func (ph grammarPhrase) find(words []markupWord) (used []bool, count int) {
+	places := make([][]wordAt, len(ph.words))
+	for t, q := range ph.words {
+		for i, w := range words {
+			for _, part := range q.parts(w) {
+				places[t] = append(places[t], wordAt{i, part})
+			}
+		}
+		if len(places[t]) == 0 {
+			return nil, 0
+		}
+	}
+	var placed []wordAt
+	var rest func(t int) bool
+	rest = func(t int) bool {
+		if t == len(places) {
+			return true
+		}
+		for _, at := range places[t] {
+			if !follows(ph.where[t], at, placed) {
+				continue
+			}
+			placed = append(placed, at)
+			if rest(t + 1) {
+				return true
+			}
+			placed = placed[:len(placed)-1]
+		}
+		return false
+	}
+	used = make([]bool, len(words))
+	last := -1
+	for _, at := range places[0] {
+		if at.word == last {
+			continue
+		}
+		placed = append(placed[:0], at)
+		if !rest(1) {
+			continue
+		}
+		last = at.word
+		count++
+		for _, p := range placed {
+			used[p.word] = true
+		}
+	}
+	return used, count
+}
+
+func (c cmds) grammarQuery(ctx context.Context, p WordQuery) (grammarQuery, error) {
 	low := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 	q := grammarQuery{testamt: -1, strongs: map[string]bool{}, folded: map[string]string{}, want: parsing{pos: low(p.POS), stem: low(p.Stem), tense: low(p.Tense),
 		voice: low(p.Voice), mood: low(p.Mood), form: low(p.Form), person: low(p.Person), gender: low(p.Gender),
@@ -303,7 +443,7 @@ func (c cmds) grammarModules(testament int) ([]string, error) {
 
 func (c cmds) grammar(ctx context.Context, _ *command.Env, p GrammarParams) (GrammarResult, error) {
 	out := GrammarResult{Modules: []string{}, Books: []BookCount{}, Hits: []GrammarHit{}}
-	q, err := c.grammarQuery(ctx, p)
+	ph, err := c.grammarPhrase(ctx, p)
 	if err != nil {
 		return out, err
 	}
@@ -318,7 +458,7 @@ func (c cmds) grammar(ctx context.Context, _ *command.Env, p GrammarParams) (Gra
 	}
 	ids := p.Modules
 	if len(ids) == 0 {
-		if ids, err = c.grammarModules(q.testamt); err != nil {
+		if ids, err = c.grammarModules(ph.testamt); err != nil {
 			return out, err
 		}
 	}
@@ -332,7 +472,7 @@ func (c cmds) grammar(ctx context.Context, _ *command.Env, p GrammarParams) (Gra
 		if p.Ref != "" {
 			scope = m.ToModuleRange(ctx, r, system(p.Versification))
 		}
-		if err := m.grammarSearch(ctx, q, scope, p.Limit, &out, books); err != nil {
+		if err := m.grammarSearch(ctx, ph, scope, p.Limit, &out, books); err != nil {
 			return out, command.Errorf("failed", "%s: %v", id, err)
 		}
 		out.Modules = append(out.Modules, id)
@@ -350,7 +490,7 @@ func (c cmds) grammar(ctx context.Context, _ *command.Env, p GrammarParams) (Gra
 }
 
 // grammarSearch adds one module's matches to out. It keeps up to limit verses of this module; every match is counted.
-func (m *Module) grammarSearch(ctx context.Context, q grammarQuery, r verse.Range, limit int, out *GrammarResult, books map[int]int) error {
+func (m *Module) grammarSearch(ctx context.Context, ph grammarPhrase, r verse.Range, limit int, out *GrammarResult, books map[int]int) error {
 	rows, err := m.db.QueryContext(ctx, `SELECT id, text, markup FROM verses WHERE id <= ? AND end_id >= ? ORDER BY id`,
 		int64(r.End), int64(r.Start))
 	if err != nil {
@@ -365,23 +505,20 @@ func (m *Module) grammarSearch(ctx context.Context, q grammarQuery, r verse.Rang
 			return err
 		}
 		words := wordsOf(markup)
-		var found []GrammarWord
-		marked := make([]bool, len(words))
-		for i, w := range words {
-			said, ok := q.match(w)
-			if !ok {
-				continue
-			}
-			marked[i] = true
-			found = append(found, GrammarWord{Word: w.text, Lemma: w.attrs["l"], Strong: w.attrs["s"], Morph: w.attrs["m"],
-				Parsing: said, Gloss: w.attrs["g"]})
-		}
-		if len(found) == 0 {
+		marked, count := ph.find(words)
+		if count == 0 {
 			continue
 		}
-		out.Words += len(found)
+		var found []GrammarWord
+		for i, w := range words {
+			if marked[i] {
+				found = append(found, GrammarWord{Word: w.text, Lemma: w.attrs["l"], Strong: w.attrs["s"], Morph: w.attrs["m"],
+					Parsing: parsed(w), Gloss: w.attrs["g"]})
+			}
+		}
+		out.Words += count
 		out.Verses++
-		books[id.Book()] += len(found)
+		books[id.Book()] += count
 		if kept < limit {
 			kept++
 			out.Hits = append(out.Hits, GrammarHit{Module: m.ID, ID: id, Ref: id.String(), Text: text,

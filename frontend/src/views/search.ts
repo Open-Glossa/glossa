@@ -288,7 +288,7 @@ export function searchView(embed?: Embedded) {
     clear(results,
       tab === "languages" ? [
         h("p", { class: "hint" }, "Type a Greek or Hebrew word, or what it means in English."),
-        tile("Search by grammar", "Every aorist passive, say", () => openWord(null)),
+        tile("Search by grammar", "Every aorist passive, or a phrase", () => openWord(null)),
       ] : group("Try", h("ul", { class: "plain sq-tries" }, tries)));
   }
 
@@ -407,7 +407,7 @@ export function searchView(embed?: Embedded) {
       said.textContent = "";
       clear(results, none ? emptyState("search", "No lexicon yet", "Looking words up needs a Greek or Hebrew lexicon.",
         h("button", { type: "button", class: "primary", onclick: () => { location.hash = "#bibles"; } }, "Get a lexicon"))
-        : [words.length ? words.map(wordCard) : nothing("No Greek or Hebrew word found."), tile("Search by grammar", "Every aorist passive, say", () => openWord(null))]);
+        : [words.length ? words.map(wordCard) : nothing("No Greek or Hebrew word found."), tile("Search by grammar", "Every aorist passive, or a phrase", () => openWord(null))]);
     }
   }
 

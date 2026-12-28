@@ -2398,6 +2398,10 @@ button.link.danger-link { color: var(--bad); }
 .sq .sq-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
 .sq .sq-pills[hidden], .sq .sq-pills [hidden] { display: none; }
 .sq .sq-pills :is(select, input, .sq-more) { width: auto; border: 1px solid var(--line); border-radius: var(--radius-full); background-color: var(--bg); font-weight: 600; }
+.sq .sq-pills select[aria-label] { padding-right: var(--space-8); }
+.sq-then { padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.sq .sq-add { margin-bottom: var(--space-3); }
+.sq .sq-add[hidden] { display: none; }
 .il-editions { flex: 1 1 100%; }
 
 /* The library window (ADR 0026): the Library alone, with no rail or sidebar. */
