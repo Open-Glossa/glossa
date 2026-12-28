@@ -14,6 +14,7 @@ It works without the internet, and there is no account or subscription.
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#how-to-start)
 [![Licence: AGPL v3](https://img.shields.io/badge/licence-AGPLv3-blue.svg)](LICENSE)
 [![Status: early version](https://img.shields.io/badge/status-early%20version-orange.svg)](#how-to-start)
+[![Part of the Free Use Ecosystem](https://bible.helloao.org/docs/badges/free-use-ecosystem-readme-black.svg)](https://bible.helloao.org)
 
 [**Download Glossa**](https://github.com/Perlsowisdom/glossa/releases) · [Screenshots](#screenshots) · [Get started](#how-to-start) · [Privacy](docs/privacy.md) · [Write a plugin](docs/plugin-tutorial.md)
 

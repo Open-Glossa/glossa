@@ -244,11 +244,6 @@ func main() {
 		runLibraryWindow(libraryPath())
 		return
 	}
-	if mode == windowlink.Browser {
-		// The web browser (ADR 0033): web pages only. It does not open the library or bind any command.
-		runBrowserWindow(filepath.Dir(libraryPath()))
-		return
-	}
 	migrateWebViewData()
 	lib := libraryPath()
 	s, err := store.Open(lib)
