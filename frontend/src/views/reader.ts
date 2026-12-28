@@ -3,9 +3,9 @@
 // that pane's place controls. Search in what is open, Bibles, reading settings, grid presets and ⋯ are tools on the left rail
 // (shell/rail.ts, set here with setRailTools). Switching keeps your place because the same view stays mounted.
 
-import { listenTo } from "../audioplayer";
+import { audioAvailable, listenTo, refreshAudio } from "../audioplayer";
 import { showTimelineFor } from "./timeline";
-import { Message } from "../api";
+import { Message, afterCommand } from "../api";
 import { segmented, settingRow } from "../controls";
 import { button, h } from "../dom";
 import { icon } from "../icons";
@@ -80,7 +80,7 @@ export function readerView() {
       onPhone() ? null : button("Passage report", () => state.parsed && openReport("passage", state.parsed.osis),
         { title: "Everything your library holds about this passage, in one place" }),
       button("Notes on this passage", () => side.notesHere()),
-      button("Listen to a recording", () => { closePopover(); if (state.parsed) void listenTo(state.parsed.display); }),
+      audioAvailable() ? button("Listen to a recording", () => { closePopover(); listen(); }) : null,
       button("People, places and events", () => state.parsed && showTimelineFor(state.parsed.display)),
       printItem(),
       gridButtonPlace(prefs.reading.mode, prefs.rail) === "toolbar" ? button("Grid presets", () => { closePopover(); queueMicrotask(() => gridPresets(anchor)); }) : null,
@@ -102,12 +102,23 @@ export function readerView() {
     if (gridButtonPlace(prefs.reading.mode, prefs.rail) === "rail") {
       list.push({ id: "grid", group: "layout", icon: "grid", label: "Grid presets", popup: "dialog", className: "rail-grid", run: (a) => gridPresets(a) });
     }
+    // With an audio plugin on, listening is one tap away beside a Bible. A phone's bar is full: there it is in More.
+    if (audioAvailable() && !onPhone() && grid.selectedKind() === "bible") {
+      list.push({ id: "listen", group: "find", icon: "headphones", label: "Listen", run: listen });
+    }
     list.push({ id: "more", group: "layout", icon: "more", label: "More", popup: "menu", run: more });
     return list;
   }
   function syncTools() {
     setRailTools(railTools());
   }
+  function listen() {
+    if (state.parsed) void listenTo(state.parsed.display);
+  }
+  // Turning a plugin on or off adds or takes away listening.
+  const audioChanged = () => void refreshAudio().then(syncTools);
+  afterCommand(audioChanged);
+  queueMicrotask(audioChanged);
 
   // Print or save in ⋯ is there but off, with the reason, when the selected pane has nothing to print.
   function printItem(): HTMLElement {

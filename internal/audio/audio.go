@@ -1,107 +1,69 @@
-// Package audio gives the addresses of recorded Bible chapters: the Berean Standard Bible's narrations, which
-// Berean dedicates to the public domain, served by the Free Use Bible API's audio host. Glossa downloads nothing
-// itself; the interface's player streams a chapter when the person presses play, and only once recordings are on.
+// Package audio works out which Bible chapter to play and asks a plugin where its recording is. Glossa itself has no
+// recordings and downloads none: plugins give addresses (see Provider), and the interface's player streams them.
 package audio
 
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 
 	"github.com/Perlsowisdom/glossa/internal/bible"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
-const base = "https://audio.bible.helloao.org/api/BSB/"
-
-// Attribution names the recordings and their terms.
-const Attribution = "Berean Standard Bible audio, dedicated to the public domain (berean.bible/terms.htm), from the Free Use Bible API."
-
-// readers are the narrations offered, by the names the server uses.
-var readers = []Reader{{"souer", "Souer"}, {"hays", "Hays"}, {"david", "David"}}
-
-type Reader struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-// Register adds the recording commands; whether they are on is kept in dataDir.
-func Register(r *command.Registry, dataDir string) {
-	// The setting is a marker file: recordings are on while it exists. It stays on this device.
-	marker := filepath.Join(dataDir, "audio-on")
-	on := func() bool { _, err := os.Stat(marker); return err == nil }
+// Register adds the recording commands.
+func Register(r *command.Registry) {
 	r.Add(
-		command.Define("audio.settings", "Show or choose whether recorded Bible chapters may be played. They are streamed from audio.bible.helloao.org, so this is off until turned on.", false,
-			func(_ context.Context, _ *command.Env, p SettingsParams) (Settings, error) {
-				if p.Enable != nil {
-					var err error
-					if *p.Enable {
-						if err = os.MkdirAll(dataDir, 0o755); err == nil {
-							err = os.WriteFile(marker, nil, 0o644)
-						}
-					} else if err = os.Remove(marker); os.IsNotExist(err) {
-						err = nil
-					}
-					if err != nil {
-						return Settings{}, err
-					}
-				}
-				return Settings{Enabled: on(), Readers: readers, Attribution: Attribution}, nil
+		command.Define("audio.available", "Say whether a plugin that adds Bible recordings is on. Asks the plugin nothing.", false,
+			func(ctx context.Context, env *command.Env, _ struct{}) (Available, error) {
+				return Available{On: len(providers(ctx, env, r)) > 0}, nil
 			}),
-		command.Define("audio.chapter", "Give the address of a recording of a Bible chapter (Berean Standard Bible), once recordings are turned on.", false,
-			func(_ context.Context, _ *command.Env, p ChapterParams) (Chapter, error) {
-				if !on() {
-					return Chapter{}, command.Errorf("off", "recorded audio is off; audio.settings turns it on")
+		command.Define("audio.sources", "List the Bible recordings that the plugins that are on offer.", false,
+			func(ctx context.Context, env *command.Env, _ struct{}) (Sources, error) {
+				return listSources(ctx, env, r), nil
+			}),
+		command.Define("audio.chapter", "Give the address of a plugin's recording of a Bible chapter.", false,
+			func(ctx context.Context, env *command.Env, p ChapterParams) (Chapter, error) {
+				ref, book, ch, err := locate(p)
+				if err != nil {
+					return Chapter{}, err
 				}
-				return chapter(p)
+				url, credit, err := pluginChapter(ctx, env, r, p.Source, book, ch)
+				if err != nil {
+					return Chapter{}, err
+				}
+				return Chapter{Ref: ref, URL: url, Source: p.Source, Attribution: credit}, nil
 			}),
 	)
 }
 
-type SettingsParams struct {
-	Enable *bool `json:"enable,omitempty" desc:"true to allow recordings, false to stop; left out, nothing changes"`
-}
-
-type Settings struct {
-	Enabled     bool     `json:"enabled"`
-	Readers     []Reader `json:"readers"`
-	Attribution string   `json:"attribution"`
+type Available struct {
+	On bool `json:"on"`
 }
 
 type ChapterParams struct {
 	Ref    string `json:"ref" required:"true" desc:"A passage; its first chapter is used, e.g. \"John 3\""`
-	Reader string `json:"reader,omitempty" enum:"souer,hays,david" desc:"Whose reading (default souer)"`
+	Source string `json:"source" required:"true" desc:"The recording's key, from audio.sources"`
 	Step   int    `json:"step,omitempty" desc:"1 for the next chapter, -1 for the one before"`
 }
 
 type Chapter struct {
-	Ref    string `json:"ref" desc:"The chapter, e.g. John 3"`
-	URL    string `json:"url" desc:"The recording (MP3)"`
-	Reader string `json:"reader"`
+	Ref         string `json:"ref" desc:"The chapter, e.g. John 3"`
+	URL         string `json:"url" desc:"The recording's address"`
+	Source      string `json:"source"`
+	Attribution string `json:"attribution,omitempty" desc:"The credit the plugin gave with it"`
 }
 
-func chapter(p ChapterParams) (Chapter, error) {
+// locate finds the chapter asked for after its step: its name, its book's USFM code and its number.
+func locate(p ChapterParams) (ref, code string, ch int, err error) {
 	r, err := verse.Parse(p.Ref)
 	if err != nil {
-		return Chapter{}, command.Errorf("bad_params", "%v", err)
-	}
-	who := p.Reader
-	if who == "" {
-		who = readers[0].ID
-	}
-	known := false
-	for _, x := range readers {
-		known = known || x.ID == who
-	}
-	if !known {
-		return Chapter{}, command.Errorf("bad_params", "no reader %q", p.Reader)
+		return "", "", 0, command.Errorf("bad_params", "%v", err)
 	}
 	book, ch := r.Start.Book(), r.Start.Chapter()
 	b, ok := verse.BookByNumber(book)
 	if !ok || book > 66 {
-		return Chapter{}, command.Errorf("not_found", "there is no recording of %s", r)
+		return "", "", 0, command.Errorf("not_found", "there is no recording of %s", r)
 	}
 	// Step through the 66 books in order; the ends stay where they are.
 	for step := p.Step; step > 0; step-- {
@@ -124,10 +86,9 @@ func chapter(p ChapterParams) (Chapter, error) {
 		}
 	}
 	if ch > chapters(b) {
-		return Chapter{}, command.Errorf("not_found", "there is no recording of %s %d", b.Name, ch)
+		return "", "", 0, command.Errorf("not_found", "there is no recording of %s %d", b.Name, ch)
 	}
-	return Chapter{Ref: fmt.Sprintf("%s %d", b.Name, ch), Reader: who,
-		URL: fmt.Sprintf("%s%s/%d/audio/%s.mp3", base, bible.USFMCode(book), ch, who)}, nil
+	return fmt.Sprintf("%s %d", b.Name, ch), bible.USFMCode(book), ch, nil
 }
 
 // chapters is a book's chapter count in English numbering (Book.Chapters is the most in any numbering).

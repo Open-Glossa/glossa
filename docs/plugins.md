@@ -72,7 +72,7 @@ Nothing is listed without that review. The store accepts the licences in its `al
 
 ## Plugins that ship with Glossa
 
-Some plugins come inside Glossa: Any, Readwise, Obsidian, Zotero, Calibre, BookFusion and Folder sync. Each is installed, turned off, the first
+Some plugins come inside Glossa: Any, Readwise, Obsidian, Zotero, Calibre, BookFusion, Audio Bibles and Folder sync. Each is installed, turned off, the first
 time a library is used on a device, with no download. The person turns it on in Settings → Plugins. Remove deletes its
 code, settings and key and, if the person agrees, keeps its links; a removed one stays removed and is offered under
 "Included with Glossa", where Add back puts it back. Their source is TypeScript in `plugins/<id>/src` in the repository,
@@ -109,7 +109,7 @@ Glossa opens and when a book's position or reading time changes, at most once a 
 
 | Field | Rule |
 | --- | --- |
-| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with Glossa (`any`, `readwise`, `obsidian`, `zotero`, `calibre`, `bookfusion`, `sync`, `foldersync`). |
+| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with Glossa (`any`, `readwise`, `obsidian`, `zotero`, `calibre`, `bookfusion`, `sync`, `foldersync`, `audio`). |
 | `name`, `author`, `description` | Plain words. No code or markup. |
 | `version` | A version number such as `1.2.0`. |
 | `licence` | An SPDX name such as `MIT` or `Apache-2.0`. The plugins that come with Glossa are Apache-2.0, and a plugin that uses only the plugin interface may use any licence (see `LICENSE-EXCEPTION.md`). |
@@ -141,6 +141,7 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | `folder:read` | Like `folder`, for reading only, and files of any kind. |
 | `books.add` | `glossa.books.add`: add a book; never change or remove one. |
 | `books.file` | `glossa.books.file`: get a handle to a book's original file, to send it with `net.fetch`. Only a book the library holds as a file, and only if its licence lets a copy leave the computer (see the notes under the API list). |
+| `audio:<host>` | Add recordings to the Bible audio player, streamed from that host; `audio:*.example.com` covers any name under one. The plugin answers the `audio` handler (see "Recordings for the audio player"). |
 | `text.read` | `glossa.text.passage` and `glossa.text.book`: read a Bible passage or part of a book, only what the book's licence lets other programs read. |
 | `folder:sync` | **Only a `sync` plugin.** Make, replace and delete Glossa's encrypted sync files in one folder the person picks: `glossa.syncFolder`. No `..`, no links followed, never outside that folder. A sync plugin may not ask for `folder`. |
 | `reading` | `glossa.reading`: where the person is in a book, moving it, and reading sessions; the `readingChanged` handler. Kept on this device. See "Reading position and time". |
@@ -167,6 +168,7 @@ The words the install screen shows for each permission above, and the same words
 - `folder:read`: Read files in one folder you choose.
 - `books.add`: Add books to your library.
 - `books.file`: Read your book files and send them. Glossa asks you before it sends a personal copy, and never sends one the licence says you can't keep.
+- `audio:<host>`: Play recordings in the Bible audio player from `<host>`. (For `audio:*.example.com`: from any address under example.com.)
 - `text.read`: Read Bible and book text in your library, where the licence allows it.
 - `folder:sync`: Add, replace and delete Glossa's encrypted sync files in one folder you choose. It can't read what is in them.
 - `highlights.edit`: Edit your highlights and move them to the bin.
@@ -176,6 +178,25 @@ The words the install screen shows for each permission above, and the same words
 - `sync`: Sync when you press Sync now, and when Glossa opens.
 - `cite`: Offer sources for you to cite.
 - `reading`: See and set where you are in your books, and how long you read.
+
+## Recordings for the audio player
+
+A plugin with an `audio:<host>` permission gives the Bible audio player its recordings. While any such plugin is
+on, the reader offers "Listen to a recording"; Audio Bibles, which comes with Glossa, is one. Register one handler,
+`audio(call)`:
+
+```js
+glossa.register({
+  audio({ type, source, book, chapter }) {
+    if (type === "sources") return { sources: [{ id: "en", name: "My reading (English)" }] };
+    return { url: `https://audio.example.com/${source}/${book}/${chapter}.mp3`, attribution: "Read by me, CC BY 4.0" };
+  },
+});
+```
+
+`book` is a USFM code (`GEN`, `JHN`). Glossa works out the next and previous chapter and only asks for one at a time.
+The address must be https on a host named in an `audio:` permission. To ask your service for the address, declare
+`net:<host>` as well. A handler has no timers and nothing plays unless the person presses play or a chapter ends.
 
 ## The JavaScript level
 
