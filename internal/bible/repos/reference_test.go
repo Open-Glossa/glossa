@@ -1,6 +1,7 @@
 package repos
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +12,7 @@ import (
 )
 
 // addReferenceFiles serves a tiny SWORD commentary and Strong's dictionary, STEPBible files and
-// an OpenBible.info archive, in the published layouts.
+// the cross-references, in the published layouts.
 func addReferenceFiles(t *testing.T, f *fake) {
 	t.Helper()
 	com := t.TempDir()
@@ -33,6 +34,9 @@ func addReferenceFiles(t *testing.T, f *fake) {
 	}
 	lexicon := "header\nG0026\tG0026 =\tG0026\tἀγάπη\tagapē\tG:N-F\tlove\t<b>ἀγάπη</b>, love\n"
 	text := "Jhn.3.16#01=NKO\tἠγάπησεν (ēgapēsen)\tloved\tG0025=V-AAI-3S\tἀγαπάω=to love\n"
+	f.files["/ob/books.json"] = []byte(`{"books":[{"id":"JHN","numberOfChapters":1}]}`)
+	f.files["/ob/JHN/1.json"] = []byte(`{"book":{"id":"JHN"},"chapter":{"number":3,"content":[{"verse":16,"references":[` +
+		`{"book":"ROM","chapter":5,"verse":8,"score":10},{"book":"HEB","chapter":6,"verse":20,"endVerse":3,"score":5}]}]}}`)
 	for _, d := range datasets {
 		for i, name := range d.files {
 			body := ""
@@ -41,15 +45,6 @@ func addReferenceFiles(t *testing.T, f *fake) {
 				body = lexicon
 			case d.id == "TAGNT" && i == 0:
 				body = text
-			case d.id == "SBLGNT":
-				// Made-up text in the layout of the SBLGNT book files (a title line, then "Book C:V<TAB>text"), with the
-				// signs that point to the apparatus, and the brackets of the Pericope Adulterae.
-				body = "ΚΑΤΑ ΙΩΑΝΝΗΝ\nJohn 3:16\tοὕτως γὰρ ⸀ἠγάπησεν ὁ θεὸς ⸂τὸν κόσμον⸃, \nJohn 7:53\t⟦καὶ ἐπορεύθη ἕκαστος· \nJohn 8:1\tἸησοῦς δὲ ἐπορεύθη.⟧ \n"
-				if name != "John.txt" {
-					body = "TITLE\n"
-				}
-				f.files["/sbl/"+name] = []byte(body)
-				continue
 			case d.id == "BSB":
 				data, err := os.ReadFile("../testdata/bsb_tables_sample.tsv")
 				if err != nil {
@@ -57,37 +52,9 @@ func addReferenceFiles(t *testing.T, f *fake) {
 				}
 				f.files["/berean/"+name] = data
 				continue
-			case d.id == "cross-references":
-				f.files["/ob/"+name] = zipOf(t, map[string]string{"cross_references.txt": "From Verse\tTo Verse\tVotes\nJohn.3.16\tRom.5.8\t10\n"})
-				continue
 			}
 			f.files["/step/"+name] = []byte(body)
 		}
-	}
-}
-
-func TestInstallSBLGNT(t *testing.T) {
-	e := setup(t)
-	e.enable()
-	it := e.item("sblgnt", "SBLGNT")
-	if it.Licence.SPDX != "CC-BY-4.0" || it.Licence.URL == "" || !strings.Contains(it.Rights, "© Society of Biblical Literature and Logos Bible Software 2010") {
-		t.Fatalf("licence shown before the install: %+v / %s", it.Licence, it.Rights)
-	}
-	var res GetResult
-	e.must("bible.get", map[string]any{"source": "sblgnt", "item": "SBLGNT", "accept_licence": true}, &res)
-	if res.Module == nil || res.Module.Language != "grc" || !res.Module.Licence.Confirmed {
-		t.Fatalf("module: %+v", res.Module)
-	}
-	var read struct {
-		Verses []bible.Verse `json:"verses"`
-	}
-	e.must("bible.read", map[string]any{"module": "sblgnt", "ref": "John 3:16"}, &read)
-	if len(read.Verses) != 1 || read.Verses[0].Text != "οὕτως γὰρ ἠγάπησεν ὁ θεὸς τὸν κόσμον," {
-		t.Errorf("John 3:16: %+v", read.Verses)
-	}
-	e.must("bible.read", map[string]any{"module": "sblgnt", "ref": "John 7:53-8:1"}, &read)
-	if len(read.Verses) != 2 || !strings.HasPrefix(read.Verses[0].Text, "⟦") || !strings.HasSuffix(read.Verses[1].Text, "⟧") {
-		t.Errorf("Pericope Adulterae: %+v", read.Verses)
 	}
 }
 
@@ -132,7 +99,7 @@ func TestInstallReferenceWorks(t *testing.T) {
 	}
 	var refs bible.ForPassageResult
 	e.must("reference.for_passage", map[string]any{"ref": "John 3:16"}, &refs)
-	if len(refs.Commentaries) != 1 || len(refs.CrossRefs) != 1 || refs.CrossRefs[0].To != "Rom.5.8" {
+	if len(refs.Commentaries) != 1 || len(refs.CrossRefs) != 2 || refs.CrossRefs[0].To != "Rom.5.8" {
 		t.Errorf("for passage: %+v", refs)
 	}
 	var entries []bible.LookupEntry
@@ -151,5 +118,34 @@ func TestInstallReferenceWorks(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(os.Getenv("TMP"), "glossa-*")); len(left) != 0 {
 		t.Errorf("temporary files left: %v", left)
+	}
+}
+
+// Copies installed before a source moved or was removed: the cross-references stay the installed item, and the SBL
+// source disappears from a saved list without touching the library.
+func TestEarlierInstalls(t *testing.T) {
+	e := setup(t)
+	e.enable()
+	if _, _, err := e.lib.InstallCrossRefs(context.Background(), bible.InstallOptions{ID: "cross-references", Name: "Cross-references",
+		Source: "https://a.openbible.info/data#cross-references"}, strings.NewReader("John.3.16\tRom.5.8\t10\n"), 25); err != nil {
+		t.Fatal(err)
+	}
+	if it := e.item("openbible", "cross-references"); !it.Installed || it.Module != "cross-references" {
+		t.Errorf("earlier copy: %+v", it)
+	}
+	e.must("bible.get", map[string]any{"source": "openbible", "item": "cross-references", "accept_licence": true, "replace": true}, nil)
+	if ms, err := e.lib.List(); err != nil || len(ms) != 1 || ms[0].ID != "cross-references" {
+		t.Errorf("modules after replacing: %+v %v", ms, err)
+	}
+	s := New(t.TempDir(), e.lib)
+	if err := os.WriteFile(s.statePath(), []byte(`{"sources":[{"id":"sblgnt","kind":"data"},{"id":"openbible","kind":"data","url":"old"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, err := s.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hasSource(st.Sources, "sblgnt") || st.Sources[0].URL != DefaultOpenBible {
+		t.Errorf("saved sources: %+v", st.Sources)
 	}
 }

@@ -345,7 +345,11 @@ func (s *Service) allItems() ([]Item, bool, bool, error) {
 		}
 		cached = cached || (items != nil && src.Kind != KindData)
 		for _, it := range items {
-			if m, ok := bySource[it.Origin]; ok {
+			m, ok := bySource[it.Origin]
+			if !ok && it.formerly != "" {
+				m, ok = bySource[it.formerly]
+			}
+			if ok {
 				it.Installed, it.Module, it.Update = true, m.ID, newer(it.Version, m.Version)
 			}
 			all = append(all, it)
