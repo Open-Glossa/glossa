@@ -34,8 +34,9 @@ It works without the internet, and there is no account or subscription.
 | --- | --- | --- |
 | Search your Bibles, books and notes at once | Plan sermons and link each point to its passage | Show two or more translations side by side |
 | See the Greek and Hebrew words behind the English | Print, or save as a Word or PDF file | Listen to a passage read aloud |
-| Look up words and highlight text | Sort notes with folders, tags and lists | Follow a reading plan |
-| Add your own books and PDFs | Write by hand with a pen | Download free Bibles, dictionaries and commentaries |
+| Look up words and highlight text | Sort notes with folders, tags and lists | Follow narrated e-books, highlighted as they play |
+| Add your own books and PDFs | Write by hand with a pen | Follow a reading plan |
+| | | Download free Bibles, dictionaries and commentaries |
 
 You can also keep two computers in step using a shared folder, add features with plugins and change the look with themes.
 
