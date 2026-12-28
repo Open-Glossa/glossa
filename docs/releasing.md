@@ -190,7 +190,8 @@ release workflow warns.
    very commit being released, and runs them when they did not. The student journey runs on the pull requests
    that change screens (docs/e2e-scope.md), not at release time; if its last run failed, look before releasing.
    The other real-app tests stay local (`cd frontend; npm run e2e`): they need a desktop session.
-2. **Write the release notes** in plain words (what changed, what to know). They go in the GitHub release.
+2. **Write the release notes** in plain words (what changed, what to know) in `docs/releases/<version>.md`. The
+   workflow puts that file on the GitHub release; without it, GitHub lists the changes.
 3. **Tag the commit and push the tag.** There is nothing to bump:
 
    ```powershell

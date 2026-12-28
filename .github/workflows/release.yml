@@ -404,7 +404,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $flags = @('--verify-tag', '--generate-notes', '--title', "Glossa ${{ needs.prepare.outputs.version }}")
+          $flags = @('--verify-tag', '--title', "Glossa ${{ needs.prepare.outputs.version }}")
+          # Notes written for this version go on the release page; without them GitHub lists the changes.
+          $notes = "docs/releases/${{ needs.prepare.outputs.version }}.md"
+          if (Test-Path $notes) { $flags += '--notes-file', $notes } else { $flags += '--generate-notes' }
           switch ('${{ needs.prepare.outputs.kind }}') {
             'draft' { $flags += '--draft' }
             'prerelease' { $flags += '--prerelease' }
