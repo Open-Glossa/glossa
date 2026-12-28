@@ -236,6 +236,9 @@ func ebibleItem(src Source, get func(string) string) (Item, bool) {
 		Abbreviation: abbreviation(get("shortTitle"), id), Kind: "bible", Version: get("UpdateDate"),
 		Licence: lic.Licence, LicenceClear: lic.Clear, Rights: lic.Rights, About: get("description"),
 		Origin: src.URL + "/" + id + "/", base: src.URL}
+	if id == taggedKJV {
+		it.Abbreviation = "KJV" // offered at first start, so its short title would be the first a person reads
+	}
 	it.Language, it.LanguageName = lang(get("languageCode"), get("languageNameInEnglish"))
 	switch {
 	case !strings.EqualFold(get("downloadable"), "true"):

@@ -57,7 +57,7 @@ export const steps = [
         const app = window.go.main.App, real = app.Run;
         let refused = false;
         app.Run = (id, params) => {
-          if (id !== "bible.get" || refused || JSON.parse(params).item !== "eng_kjv") return real(id, params);
+          if (id !== "bible.get" || refused || JSON.parse(params).item !== "eng-kjv2006") return real(id, params);
           refused = true;
           return Promise.reject(JSON.stringify({ code: "failed", message: "refused by the test" }));
         };
@@ -86,16 +86,19 @@ export const steps = [
       const text = await page.wait(verse("bsb", 1));
       if (!/condemnation/i.test(text)) throw new Error(`Romans 8:1 reads: ${text}`);
       await host.shot("reading");
-      // None of the first Bibles has word lookup, so the Word tool offers one that does, and finds it.
-      await page.tap(".topbar .phone-study");
-      await page.tap("#rightbar [role=tab]", { text: "^Word$", exact: true });
-      await page.tap("#rightbar button", { text: "word lookup" });
-      await page.wait(`${bibles} button`, { text: "^Install .*Strongs", timeout: 240000 });
-      await host.shot("get-word-lookup");
+      // The first Bible gets its Greek and Hebrew after its text: then a tap on a word shows the Greek behind it.
+      await page.until("Greek and Hebrew, with their dictionaries", async () => {
+        const all = await page.run("bible.modules", { kind: "all" });
+        return all.some((m) => m.id === "bsb" && m.tagged) && all.some((m) => m.id === "tbesh");
+      }, 600000);
+      await page.tap(`${verse("bsb", 1)} [data-strongs*=G2631]`);
+      await page.wait(".lookup-card", { text: "κατάκριμα" });
+      await host.shot("word-tapped");
+      await host.back(page);
     },
   },
   {
-    name: "3. Get a second Bible, a Greek lexicon and a commentary",
+    name: "3. Get a commentary",
     async run(s) {
       const { page, host } = s;
       await page.run("bible.sources", { refresh: true });
@@ -120,7 +123,7 @@ export const steps = [
       const { page, host } = s;
       await goTo(page, "Romans 8");
       await page.tap(".topbar button", { text: "BSB" });
-      await page.tap(".bible-add", { text: `^Show ${host.second.toUpperCase()} side by side$`, exact: true });
+      await page.tap(".bible-add", { text: `^Show ${host.secondName} side by side$`, exact: true });
       await host.back(page);
       await page.wait(verse(host.second, 29));
       await page.wait(verse("bsb", 29));
@@ -152,7 +155,6 @@ export const steps = [
       await host.back(page);
       await host.back(page);
       await page.until("Back to return to Romans 8", () => page.ev(() => document.querySelector(".place-input").value === "Romans 8"));
-      // A word in a Bible without Strong's numbers has no way to the Greek yet, on any system (journey.mjs, KNOWN).
     },
   },
   {

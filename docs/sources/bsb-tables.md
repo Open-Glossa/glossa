@@ -35,3 +35,12 @@ the words are the BSB's. (An open question for the owner.)
 
 `https://berean.bible/downloads.htm` also says "All download files are now Public Domain". `https://berean.bible/licensing.htm`:
 "Licensing is not required for any use."
+
+## Word data for the plain BSB
+
+The Free Use Bible API also serves the tables as a dataset, `api/d/bsb-interlinear` (public domain, the same licence words),
+one file for each chapter. A comparison on 28 December 2026 found all 31,102 verses and 443,625 words, with the same original
+words, order, parsing, Strong's numbers and English phrases, but no headings, footnotes or punctuation. So it cannot build the
+BSB by itself. `bible.words` ties its phrases to the API's own BSB text, which keeps that text, its notes and every highlight
+in place. The King James offered at first start is eBible.org's `eng-kjv2006`, which carries Strong's numbers; its text matched
+the API's `eng_kjv` in all 31,102 verses.

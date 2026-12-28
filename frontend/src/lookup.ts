@@ -8,6 +8,7 @@ import { button, h } from "./dom";
 import { WordInfo } from "./markup";
 import { closePopover, openPopover } from "./popover";
 import { searchFor } from "./views/search";
+import { addDictionaries } from "./wordhelp";
 
 interface LexEntry {
   module: string; name: string; key: string; strong?: string; lemma?: string; transliteration?: string;
@@ -24,7 +25,8 @@ export function wordInfo(el: Element | null, text: string): WordInfo | null {
   const s = el?.getAttribute("data-strongs");
   if (!el || !s) return null;
   return { text: el.textContent?.trim() || text, strongs: s.split(" ").filter(Boolean),
-    morph: el.getAttribute("data-morph") ?? undefined, gloss: el.getAttribute("data-gloss") ?? undefined };
+    morph: el.getAttribute("data-morph") ?? undefined, gloss: el.getAttribute("data-gloss") ?? undefined,
+    orig: el.getAttribute("data-orig") ?? undefined, translit: el.getAttribute("data-translit") ?? undefined };
 }
 
 // short is the first sentence or so of a lexicon's text.
@@ -52,13 +54,32 @@ export async function lookUpCard(text: string, word: Element | null, at: DOMRect
   const more = info && hooks.showWord
     ? button("More in the Word tool →", () => { closePopover(); hooks.showWord!(info); }, { class: "card-link" })
     : button("Search the library →", () => { closePopover(); searchFor(q, "library"); }, { class: "card-link" });
+  const getDictionaries = button("Add Greek and Hebrew dictionaries", async () => {
+    getDictionaries.disabled = true;
+    getDictionaries.textContent = "Downloading…";
+    try {
+      await run("bible.sources", { enable: true });
+      await addDictionaries();
+      closePopover();
+      void lookUpCard(text, word, at, hooks);
+    } catch (err) {
+      console.error("dictionaries:", err);
+      getDictionaries.disabled = false;
+      getDictionaries.textContent = "That did not work. Try again";
+    }
+  }, { class: "link" });
   const card = h("div", { class: "lookup-card" },
     h("div", { class: "lookup-top" },
-      h("span", { class: "lookup-lemma", lang: strong?.startsWith("H") ? "he" : strong?.startsWith("G") ? "grc" : null }, e?.lemma || info?.text || q),
-      e?.transliteration ? h("span", { class: "lookup-translit" }, e.transliteration) : null,
+      h("span", { class: "lookup-lemma", lang: strong?.startsWith("H") ? "he" : strong?.startsWith("G") ? "grc" : null }, e?.lemma || info?.orig || info?.text || q),
+      e?.transliteration || (!e && info?.translit) ? h("span", { class: "lookup-translit" }, e?.transliteration || info?.translit) : null,
       h("span", { class: "spacer" }),
       strong ? h("span", { class: "lookup-num" }, strong) : null),
+    // The dictionary form heads the card; this is the word as the verse has it.
+    e?.lemma && info?.orig && info.orig !== e.lemma
+      ? h("p", { class: "lookup-here" }, "Here: ", h("span", { lang: strong?.startsWith("H") ? "he" : "grc" }, info.orig), info.translit ? ` (${info.translit})` : "")
+      : null,
     h("p", { class: "lookup-gloss" }, e ? short(e) || info?.gloss || "" : info?.gloss || "No entry for this word in your lexicons and dictionaries."),
+    !e && info ? getDictionaries : null,
     h("div", { class: "lookup-foot" }, h("span", { class: "lookup-source" }, e?.name ?? (info ? "Tagged word" : "")), more));
   openPopover(anchor, card, { label: `Look up ${info?.text || q}`, side: "below", className: "doc-pop lookup-pop",
     onClose: () => setTimeout(() => anchor.remove(), 0) });
