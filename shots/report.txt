@@ -1,0 +1,26 @@
+== Upgrade from 0.14.0
+OK   old app version: {"version":"0.14.0-alpha","schema_version":27,"device":"01MAZ7Y50TY9ZQV43SSM7KZT1S"}
+FAIL old: first start downloads a Bible: page.evaluate: Error: unknown_command: no command "bible.list"
+OK   old: add a note
+FAIL old: bibles: page.evaluate: Error: unknown_command: no command "bible.list"
+OK   new app version after installing over the old one: {"version":"0.15.0-alpha","schema_version":27,"device":"01MAZ7Y50TY9ZQV43SSM7KZT1S"}
+OK   note is still there
+FAIL bibles are still there: page.evaluate: Error: unknown_command: no command "bible.list"
+FAIL upgraded: clicking a word in the old plain Berean says something: "purpose" not on screen
+== Fresh install of the new version
+OK   uninstall removes the app
+OK   uninstall keeps the library
+FAIL first start with three Bibles: page.evaluate: Error: unknown_command: no command "bible.list"
+FAIL bibles installed: page.evaluate: Error: unknown_command: no command "bible.list"
+FAIL tap a word shows the Greek: "purpose" not on screen
+OK   repeated words: []
+OK   a word across the Bible: {"module":"bsb","strong":"G26","count":116,"verses":106,"books":[{"book":"Matt","name":"Matthew","count":1,"total":15179},{"book":"Mark","name":"Mark","count":0,"total":9168},{"book":"Luke","name":"Luke","count":1,"total":15970},{"book":"John","name":"John","count":7,"total":13059},{"book":"Acts","name":"Acts","count":0,"total":15188},{"book":"Rom","name":"Romans","count":9,"total":5991},{"book":"1Cor","name":"1 Corinthians","count":14,"total":5804},{"book":"2Cor","name":"2 Corinthians","count":9,"total":3731},{"book":"Gal","name":"Galatians","count":3,"total":1936},{"book":"Eph","name":"Ephesians","count":10,"total":2095},{"book":"Phil","name":"Philippians","count":4,"total":1410},{"book":"
+FAIL phrase search: page.evaluate: Error: bad_params: bible.grammar: json: unknown field "range"
+OK   cross-references download: "catalogue read"
+OK   study tools on screen
+OK   Audio Bibles plugin turns on: ["any:false","audio:true","bookfusion:false","calibre:false","foldersync:false","googledrive:false","obsidian:false","readwise:false","zotero:false"]
+OK   Google Drive plugin turns on
+OK   settings screens
+OK   rail: ["Search","Library","Reader","Study","Documents","Find in this pane","AaReading settings","More","Update","Sync","Web browser","Rail settings","Help"]
+OK   note saved and still there after reopening
+8 failed
