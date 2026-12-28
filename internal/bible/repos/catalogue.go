@@ -65,9 +65,10 @@ type Item struct {
 	Update       bool             `json:"update_available,omitempty"`
 	DuplicateOf  *ItemRef         `json:"duplicate_of,omitempty" desc:"Set with include_duplicates: a more preferred source offers the same Bible, and this copy is normally hidden"`
 
-	conf *sword.Conf
-	base string // SWORD repository URL, eBible.org site or Free Use Bible API folder
-	kind string // the source's kind, set where the item is installed in its own way (KindHelloAO)
+	conf     *sword.Conf
+	base     string // SWORD repository URL, eBible.org site or Free Use Bible API folder
+	formerly string // an earlier Origin of the same item (a dataset that moved)
+	kind     string // the source's kind, set where the item is installed in its own way (KindHelloAO)
 }
 
 // parseMasterList reads CrossWire's masterRepoList.conf: lines "id=Type=Name|host|path" in a

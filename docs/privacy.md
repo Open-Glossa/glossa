@@ -7,6 +7,13 @@ it on, with one exception: checking for updates (direct download only) is on unl
 Where this page says "system keychain", the Android app encrypts the key or sign-in with the Android keystore and keeps
 it in its own private storage, which is not backed up. Sharing to another app happens only when you choose Share.
 
+## The web version
+
+The web version (docs/web.md) makes the same requests as this page lists, for the features it has, from your browser.
+The server that hosts the site sees your IP address and which of its files you load, as with any website. Your notes
+and library stay in your browser and are never sent to it. Browsers add their own `User-Agent` and say which site a
+request comes from.
+
 ## Bible catalogues (T25)
 
 Off until you turn them on: the "Turn on Bible catalogues" button in Bibles → Get Bibles, or
@@ -43,9 +50,9 @@ cache only and never use the network.
 
 The open datasets in Get Bibles (T27) send nothing until you install one, and then only `GET` requests
 for its files: STEPBible's from `https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/…`
-(GitHub), the SBL Greek New Testament's 27 book files from
-`https://raw.githubusercontent.com/Faithlife/SBLGNT/master/data/sblgnt/text/` (GitHub), OpenBible.info's
-`https://a.openbible.info/data/cross-references.zip`, and the Open Scriptures Hebrew lexicon's two files from
+(GitHub), OpenBible.info's
+cross-references from the Free Use Bible API (`https://bible.helloao.org/api/d/open-cross-ref/`: the list of books,
+then one file a chapter, 1,189 in all, eight at a time), and the Open Scriptures Hebrew lexicon's two files from
 `https://raw.githubusercontent.com/openscriptures/HebrewLexicon/<fixed commit>/` (GitHub), and the Church Fathers commentary,
 `https://github.com/narski00/bible-commentaries/releases/download/files/Fathers.zip` (GitHub). Their entries appear
 only while the catalogues are on.
@@ -58,12 +65,17 @@ only while the catalogues are on.
 Each is kept only if its size and SHA-256 match the ones built into Glossa. Browsing the timeline afterwards uses no network.
 The data is Theographic Bible Metadata, CC BY-SA 4.0.
 
-## Recorded audio
+## Plugin: Audio Bibles
 
-**Off until you press "Turn on recordings"** in the player (Reader → More → Listen to a recording; `audio.settings`).
-Playing a chapter then streams `https://audio.bible.helloao.org/api/BSB/<book>/<chapter>/audio/<reader>.mp3`, run by AO Lab,
-with whatever headers the app's web view sends. The server sees your IP address and which chapter you play. Nothing
-about your library is sent. When a chapter ends, the next one is requested. Recordings are not saved.
+Off until you turn it on in Settings → Plugins (it is on if you had turned recordings on before it was a plugin). Playing
+a chapter streams it from the plugin's source; recordings are not saved, and when a chapter ends the next is requested.
+
+- **Berean Standard Bible:** `https://audio.bible.helloao.org/api/BSB/<book>/<chapter>/audio/<reader>.mp3`, run by AO Lab.
+  The server sees your IP address and which chapter you play.
+- **Bible Brain**, only if you save a key: your key, the language and the chapter go to `4.dbt.io` (Faith Comes By
+  Hearing), and the recording streams from their servers, which see your IP address.
+
+Nothing about your library is sent.
 
 ## Free books from CCEL (ccel.org)
 

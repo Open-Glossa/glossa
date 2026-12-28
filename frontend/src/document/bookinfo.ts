@@ -13,6 +13,7 @@ export interface BookInfo {
   reflowable: boolean;
   sections: number;
   toc: TOCEntry[];
+  narrated?: boolean;
   licence: string;
   attribution?: string;
   position?: { section: number; para?: number } | null;

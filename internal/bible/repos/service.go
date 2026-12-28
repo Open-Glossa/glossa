@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -44,7 +45,6 @@ type Service struct {
 	apiMu                     sync.Mutex      // one Free Use Bible API download at a time
 	stepbible                 string
 	openbible                 string
-	sblgnt                    string
 	berean                    string
 	maculaGreek, maculaHebrew string
 	openscriptures, fathers   string
@@ -78,7 +78,7 @@ func WithHelloAOURL(u string) Option { return func(s *Service) { s.helloao = u }
 // means no retries.
 func WithRetryDelays(d ...time.Duration) Option { return func(s *Service) { s.delays = d } }
 
-// WithDataURLs replaces the STEPBible and OpenBible.info download folders.
+// WithDataURLs replaces the STEPBible and cross-reference download folders.
 func WithDataURLs(stepbible, openbible string) Option {
 	return func(s *Service) { s.stepbible, s.openbible = stepbible, openbible }
 }
@@ -88,9 +88,6 @@ func WithOpenScripturesURL(u string) Option { return func(s *Service) { s.opensc
 
 // WithFathersURL replaces the folder the Church Fathers commentary is downloaded from.
 func WithFathersURL(u string) Option { return func(s *Service) { s.fathers = u } }
-
-// WithSBLGNTURL replaces the folder the SBLGNT book files are downloaded from.
-func WithSBLGNTURL(u string) Option { return func(s *Service) { s.sblgnt = u } }
 
 // WithBereanURL replaces the folder the Berean Standard Bible's translation tables are downloaded from.
 func WithBereanURL(u string) Option { return func(s *Service) { s.berean = u } }
@@ -105,7 +102,7 @@ func New(dir string, lib *bible.Library, opts ...Option) *Service {
 	s := &Service{dir: dir, lib: lib, http: &http.Client{Timeout: 10 * time.Minute},
 		masterURL: DefaultMasterList, crosswire: DefaultCrossWire, ebible: DefaultEBible,
 		helloao: DefaultHelloAO, delays: []time.Duration{2 * time.Second, 6 * time.Second, 18 * time.Second},
-		stepbible: DefaultSTEPBible, openbible: DefaultOpenBible, sblgnt: DefaultSBLGNT, berean: DefaultBerean, maculaGreek: DefaultMaculaGreek, maculaHebrew: DefaultMaculaHebrew,
+		stepbible: DefaultSTEPBible, openbible: DefaultOpenBible, berean: DefaultBerean, maculaGreek: DefaultMaculaGreek, maculaHebrew: DefaultMaculaHebrew,
 		openscriptures: DefaultOpenScriptures, fathers: DefaultFathers,
 		now: time.Now, memo: map[string]memoEntry{}, progress: map[string]*Progress{}}
 	for _, o := range opts {
@@ -123,11 +120,11 @@ type state struct {
 }
 
 func (s *Service) defaults() []Source {
-	return append([]Source{
+	return slices.DeleteFunc(append([]Source{
 		{ID: "crosswire", Name: "CrossWire", Kind: KindSWORD, URL: s.crosswire},
 		{ID: "ebible", Name: "eBible.org", Kind: KindEBible, URL: s.ebible},
 		s.helloaoSource(),
-	}, s.dataSources()...)
+	}, s.dataSources()...), func(src Source) bool { return !reachable(src.ID) })
 }
 
 func (s *Service) statePath() string { return filepath.Join(s.dir, "state.json") }
@@ -151,8 +148,18 @@ func (s *Service) load() (*state, error) {
 	if len(st.Sources) == 0 {
 		st.Sources = s.defaults()
 	}
+	// The SBL Greek New Testament's own source was removed: MACULA's copy has the same text with word data.
+	// A Bible installed from it stays in the library.
+	st.Sources = slices.DeleteFunc(st.Sources, func(x Source) bool { return x.ID == "sblgnt" && x.Kind == KindData })
+	for i, x := range st.Sources {
+		for _, d := range s.dataSources() {
+			if x.ID == d.ID && x.Kind == KindData {
+				st.Sources[i].URL = d.URL // a saved source keeps no old address
+			}
+		}
+	}
 	for _, d := range append(s.dataSources(), s.helloaoSource()) {
-		if !hasSource(st.Sources, d.ID) {
+		if reachable(d.ID) && !hasSource(st.Sources, d.ID) {
 			st.Sources = append(st.Sources, d)
 		}
 	}

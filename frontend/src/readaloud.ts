@@ -201,6 +201,7 @@ function speakUnit(i: number, offset = 0) {
   parts = chunks(offset ? u.text.slice(offset) : u.text);
   partAt = 0;
   state = "playing";
+  document.dispatchEvent(new Event("glossa:sound"));
   notify();
   if (!parts.length) return void (mine === token && advance(1));
   // Some engines drop a speak() sent in the same turn as a cancel(); one turn later is safe.

@@ -57,6 +57,9 @@ func needed(m Manifest) []neededHandler {
 			out = append(out, neededHandler{"button", "plugin.json declares buttons"})
 		}
 	}
+	if slices.ContainsFunc(m.Permissions, func(s string) bool { return strings.HasPrefix(s, "audio:") }) {
+		out = append(out, neededHandler{"audio", "plugin.json asks to add recordings"})
+	}
 	if slices.Contains(m.Permissions, PermSync) {
 		out = append(out, neededHandler{"sync", "it asks for the sync permission"})
 	}

@@ -1,0 +1,69 @@
+// Checks the web version (scripts/build-web.sh first) in a real browser: the Go core starts, a book can be added and a
+// note exported, and both are still there after a reload. It uses no network beyond its own server.
+//
+//   node e2e/web.mjs          # uses the installed Chrome
+//   CHROMIUM=/path node e2e/web.mjs
+
+import assert from "node:assert/strict";
+import { readFile, stat } from "node:fs/promises";
+import { createServer } from "node:http";
+import { dirname, extname, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+const site = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "build", "web");
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
+
+const server = createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname));
+  const file = join(site, path.endsWith("/") ? path + "index.html" : path);
+  try {
+    await stat(file);
+    res.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream" }).end(await readFile(file));
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+// Served from a folder, as on GitHub Pages or not, the page must find its files: all its addresses are relative.
+const url = `http://127.0.0.1:${server.address().port}/`;
+
+const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: "chrome" });
+try {
+  const context = await browser.newContext({ acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const ready = () => page.waitForSelector("#web-notice", { state: "detached", timeout: 120_000 });
+  const run = (id, params = {}) => page.evaluate(async ([id, params]) => JSON.parse(await window.go.main.App.Run(id, JSON.stringify(params))), [id, params]);
+
+  await page.goto(url);
+  await ready();
+
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.evaluate(() => { window.picked = window.go.main.App.PickFiles("Add"); })]);
+  await chooser.setFiles({ name: "grace.md", mimeType: "text/markdown", buffer: Buffer.from("# Grace\n\nBy grace you have been saved through faith.\n") });
+  await run("library.add", { paths: await page.evaluate(() => window.picked) });
+  await run("search.index");
+  const note = await run("note.create", { title: "Idea", body: "Grace first." });
+
+  const download = page.waitForEvent("download"); download.catch(() => {});
+  await page.evaluate(async (id) => {
+    const path = await window.go.main.App.SaveFile("Save", "idea.docx", "docx");
+    await window.go.main.App.Run("export.make", JSON.stringify({ sources: [{ kind: "note", id }], format: "docx", path, replace: true }));
+  }, note.id);
+  assert.equal((await download).suggestedFilename(), "idea.docx");
+
+  await page.reload();
+  await ready();
+  assert.deepEqual((await run("note.list")).map((n) => n.title), ["Idea"]);
+  assert.match(JSON.stringify(await run("search.query", { query: "faith" })), /saved through/);
+
+  const second = await context.newPage();
+  await second.goto(url);
+  await second.getByText("Glossa is open in another tab").waitFor();
+  assert.deepEqual(errors, []);
+  console.log("web: ok");
+} finally {
+  await browser.close();
+  server.close();
+}

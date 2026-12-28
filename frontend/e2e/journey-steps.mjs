@@ -19,7 +19,7 @@ const SERMON = "Nothing Can Separate Us";
 export const QUOTE = "God bends all things toward good";
 
 // The hosts the texts come from: public-domain and openly licensed Bibles, lexicons and commentaries, as a student gets them.
-export const HOSTS = ["crosswire.org", "ebible.org", "bible.helloao.org", "raw.githubusercontent.com", "media.githubusercontent.com", "a.openbible.info", "bereanbible.com"];
+export const HOSTS = ["crosswire.org", "ebible.org", "bible.helloao.org", "raw.githubusercontent.com", "media.githubusercontent.com", "bereanbible.com"];
 
 const xhtml = (body) => `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${body}</body></html>`;
 const paras = (n, text) => Array.from({ length: n }, (_, i) => `<p>${i + 1}. ${text}</p>`).join("");

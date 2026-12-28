@@ -14,6 +14,7 @@ import { stripHeadingNumber } from "../speechwords";
 import { wireMarks } from "./bookmarks";
 import { wireInk } from "./bookink";
 import { wireLinks } from "./booklinks";
+import { wireNarration } from "./booknarration";
 import { bookMenu, choose } from "./bookmenu";
 import { trackReading } from "./bookreading";
 
@@ -26,6 +27,7 @@ export function bookDoc(host: DocHost): DocView {
     wireMarks(c);
     wireInk(c);
     const untrack = trackReading(c);
+    const narration = wireNarration(c);
   const menu = bookMenu(c);
 
   // Read aloud: the paragraphs and headings of a text book, as shown. Pages: at the end of the section the next one is shown;
@@ -77,6 +79,7 @@ if (t.locator || t.anchor) queueMicrotask(() => host.update({ locator: undefined
       c.unwireMarks();
       c.unwireInk();
       untrack();
+      narration.destroy();
       destroy(c);
     },
   };

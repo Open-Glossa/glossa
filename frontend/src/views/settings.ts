@@ -3,7 +3,7 @@
 // Plugins (Plugins, Find new plugins, Other apps, each plugin's own page) and Advanced (Updates, Commands, About). Pages are
 // addressed as #settings/<page>, so Help and the sidebar can link straight to one.
 
-import { inPhoneApp, onPhone } from "../phone";
+import { inPhoneApp, inWebApp, onPhone } from "../phone";
 import { ask } from "../ask";
 import { Message, RunError, onEvent, run } from "../api";
 import { AssistantConfig, CLIInfo, CLIStatus, LOCAL_CHOICES, ONLINE_CHOICES, SUBSCRIPTIONS, providerLine, subscriptionView } from "../assistantwords";
@@ -77,6 +77,8 @@ export function settingsView() {
   let current = "appearance";
   let fold = normalizeFold(loadPref<unknown>(FOLD_KEY, {}));
   let hideUpdates = false;
+  // Pages for things a web page cannot do: there is no folder to sync, no model it may call and no app beside it.
+  const hidden = (id: string) => (id === "updates" && hideUpdates) || (inWebApp() && ["updates", "sync", "model", "apps", "online"].includes(id));
 
   const pageOf = (id: string) => staticPages.find((p) => p.id === id)!;
   const link = (p: Page) => {
@@ -87,7 +89,7 @@ export function settingsView() {
     });
     links.set(p.id, a);
     if (p.id === navId(current)) a.setAttribute("aria-current", "page");
-    return h("li", { hidden: p.id === "updates" && hideUpdates }, a);
+    return h("li", { hidden: hidden(p.id) }, a);
   };
 
   // One group of the page list: a heading that is a button (it folds the group) over the pages.
@@ -123,7 +125,7 @@ export function settingsView() {
 
   function paintSelect() {
     clear(select, NAV_GROUPS.map((g) => h("optgroup", { label: g.label },
-      groupPages(g).filter((p) => !(p.id === "updates" && hideUpdates)).map((p) => h("option", { value: p.id, selected: p.id === navId(current) }, p.label)))));
+      groupPages(g).filter((p) => !hidden(p.id)).map((p) => h("option", { value: p.id, selected: p.id === navId(current) }, p.label)))));
     select.value = navId(current);
   }
 
@@ -391,11 +393,12 @@ function freeBooksPage(): PageView {
       onChange: async (v) => { await set(v); void show(); },
     });
     clear(card,
-      switchFor("Bible catalogues", "Lists of Bibles to download (CrossWire, eBible.org and others), and the downloads you choose. Turning it on fetches the lists. Find Bibles in Library → Get Bibles.", cat?.enabled, async (on) => {
+      switchFor("Bible catalogues", `Lists of Bibles to download${inWebApp() ? "" : " (CrossWire, eBible.org and others)"}, and the downloads you choose. Turning it on fetches the lists. Find Bibles in Library → Get Bibles.`, cat?.enabled, async (on) => {
         if ((await msg.attempt(() => run("bible.sources", { enable: on }))) === undefined || !on) return;
         await msg.attempt(() => run("bible.sources", { refresh: true }));
       }),
-      switchFor("Christian Classics Ethereal Library (ccel.org)", "When on, Glossa asks ccel.org for its list of books (once a week at most) and, for a book you choose, its rights note and file. Nothing else is sent.", ccel?.enabled, async (on) => {
+      // Neither site lets a web page read from it.
+      ...(inWebApp() ? [] : [switchFor("Christian Classics Ethereal Library (ccel.org)", "When on, Glossa asks ccel.org for its list of books (once a week at most) and, for a book you choose, its rights note and file. Nothing else is sent.", ccel?.enabled, async (on) => {
         if ((await msg.attempt(() => run("ccel.settings", { enable: on }))) === undefined || !on) return;
         // Turning it on fetches CCEL's list of books once; the cache is kept for a week.
         await msg.attempt(() => run("ccel.refresh"));
@@ -403,7 +406,7 @@ function freeBooksPage(): PageView {
       switchFor("Project Gutenberg (gutenberg.org)", "When on, Glossa asks gutenberg.org for its catalogue file (once a week at most) and, for a book you choose, its file. Nothing else is sent.", gut?.enabled, async (on) => {
         if ((await msg.attempt(() => run("gutenberg.settings", { enable: on }))) === undefined || !on) return;
         await msg.attempt(() => run("gutenberg.refresh"));
-      }));
+      })]));
   }
   return { el, show };
 }
@@ -458,15 +461,15 @@ function privacyPage(host: ManagerHost): PageView {
     };
     clear(card,
       row("Bible catalogues", "Lists of Bibles to download, and the downloads you choose.", state(cat?.enabled), "freebooks"),
-      row("Christian Classics Ethereal Library", "Asks ccel.org for its book list, and for the books you choose.", state(ccel?.enabled), "freebooks"),
-      row("Project Gutenberg", "Asks gutenberg.org for its catalogue, and for the books you choose.", state(gut?.enabled), "freebooks"),
-      row("Bibles online", "Reads Bibles from API.Bible with your own key.", state(key?.key_set), "online"),
+      inWebApp() ? null : row("Christian Classics Ethereal Library", "Asks ccel.org for its book list, and for the books you choose.", state(ccel?.enabled), "freebooks"),
+      inWebApp() ? null : row("Project Gutenberg", "Asks gutenberg.org for its catalogue, and for the books you choose.", state(gut?.enabled), "freebooks"),
+      inWebApp() ? null : row("Bibles online", "Reads Bibles from API.Bible with your own key.", state(key?.key_set), "online"),
       upd ? row("Updates", "Looks at GitHub’s releases page once a day. Nothing else is sent.", state(upd.enabled), "updates") : null,
       meaning ? row("Search by meaning", "Downloads a small model once from Glossa’s releases on GitHub. Your searches stay here.", state(meaning.level !== "off"), "search") : null,
       row("Citation styles", "Downloads styles from the Citation Style Language project. Your searches stay here.", state(styles?.enabled), "citations"),
       ...plugins.filter((p) => !inPhoneApp() || worksOnPhone(p.id)).map((p) => sendsRow(p.name, p.sends || "Open its page to see what it asks for.", state(p.enabled), p.card || p.commands?.length ? pageId(p.id) : "plugins")),
-      api ? row(`Other apps on this ${onPhone() ? "device" : "computer"}`, onPhone() ? PRIVACY_NOTE.replace("this computer", "this device") : PRIVACY_NOTE, state(api.enabled), "apps") : null,
-      row("Assistant", !aiOn ? "Nothing is sent." : `${providerLine(ai!)}. The chat shows what is sent first.`,
+      api && !inWebApp() ? row(`Other apps on this ${onPhone() ? "device" : "computer"}`, onPhone() ? PRIVACY_NOTE.replace("this computer", "this device") : PRIVACY_NOTE, state(api.enabled), "apps") : null,
+      inWebApp() ? null : row("Assistant", !aiOn ? "Nothing is sent." : `${providerLine(ai!)}. The chat shows what is sent first.`,
         badge(!aiOn ? "Off" : ai!.local ? (onPhone() ? "On this device" : "On this computer") : "On", aiOn ? "ok" : ""), "model"));
   }
   return { el, show };
@@ -918,7 +921,7 @@ function aboutPage(): PageView {
       settingRow("Licence", undefined, text("AGPL-3.0-only, with a plugin exception")));
     clear(problems,
       toggleSwitch({
-        label: inPhoneApp() ? "Keep a problem log on this phone" : "Keep a problem log on this computer", checked: !!log?.enabled,
+        label: document.documentElement.dataset.phone ? "Keep a problem log on this phone" : "Keep a problem log on this computer", checked: !!log?.enabled,
         hint: "Nothing is sent by itself. Turning it off stops the log and deletes it.",
         onChange: async (on) => {
           await msg.attempt(() => run("problems.settings", { enabled: on }));

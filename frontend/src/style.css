@@ -559,6 +559,9 @@ td.actions button { margin: 0 2px 2px 0; }
 .book-nav { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .book-nav[hidden] { display: none; }
 .book-byline { margin: 0 0 var(--space-1); }
+.narration-bar { display: flex; align-items: center; gap: var(--space-1); flex: none; margin: 0 0 var(--space-1); }
+.narration-bar[hidden] { display: none; }
+.book-text .narrating { background: var(--mark); border-radius: var(--radius-s); }
 .grid-gutter { flex: 0 0 8px; position: relative; touch-action: none; }
 .grid-gutter.col { cursor: col-resize; }
 .grid-gutter.row { cursor: row-resize; }
