@@ -14,7 +14,7 @@ const DICTIONARIES = ["TBESG", "TBESH"]; // STEPBible's brief Greek and Hebrew d
 
 // addDictionaries installs those of the two dictionaries that are missing.
 export async function addDictionaries(): Promise<void> {
-  const have = await run<Module[]>("bible.modules");
+  const have = await run<Module[]>("bible.modules", { kind: "all" }); // Bibles alone by default
   for (const item of DICTIONARIES) {
     if (have.some((m) => m.source?.endsWith(`#${item}`))) continue;
     await run("bible.get", { source: "stepbible", item, accept_licence: true });
