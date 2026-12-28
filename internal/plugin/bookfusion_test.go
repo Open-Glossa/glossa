@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -44,9 +43,9 @@ func TestBookFusionSignInWaitsForTheCodeToBeApprovedAndKeepsTheTokenOnlyInThePas
 	if !strings.Contains(g.dialogs[1].Intro, "hasn’t confirmed yet") {
 		t.Fatal(g.dialogs[1].Intro)
 	}
-	// The client id is Glossa's own, every time.
+	// The same client id every time.
 	for _, id := range f.clientIDs {
-		if id != "glossa" {
+		if id != "koreader" {
 			t.Fatalf("client id %q", id)
 		}
 	}
@@ -100,10 +99,10 @@ func TestBookFusionSignInSaysSoWhenBookFusionHasNotEnabledGlossa(t *testing.T) {
 	f.mode = "noclient"
 	g := newBFRig(t, f)
 	_, err := g.signIn()
-	if err == nil || !strings.Contains(err.Error(), "BookFusion hasn’t enabled Glossa yet") {
+	if err == nil || !strings.Contains(err.Error(), "BookFusion refused the sign-in request") {
 		t.Fatalf("%v", err)
 	}
-	if s := g.status(); !strings.Contains(s, "BookFusion hasn’t enabled Glossa yet") {
+	if s := g.status(); !strings.Contains(s, "BookFusion refused the sign-in request") {
 		t.Fatal(s)
 	}
 }
@@ -1080,32 +1079,4 @@ func bfPDF(pages ...string) []byte {
 	}
 	fmt.Fprintf(&b, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets)+1, xref)
 	return b.Bytes()
-}
-
-// The client id is in one place, and the plugin is not another app: no source line names KOReader's id, and nothing but the one constant says "glossa".
-func TestBookFusionTheClientIdIsOneConstantAndNeverKoreaders(t *testing.T) {
-	dir := filepath.Join("..", "..", "plugins", "bookfusion", "src")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	constants := 0
-	for _, e := range entries {
-		raw, _ := os.ReadFile(filepath.Join(dir, e.Name()))
-		for _, line := range strings.Split(string(raw), "\n") {
-			code, _, _ := strings.Cut(line, "//")
-			if strings.Contains(strings.ToLower(code), "koreader") {
-				t.Errorf("%s names koreader in code: %s", e.Name(), line)
-			}
-			if strings.Contains(code, `"glossa"`) {
-				constants++
-				if !strings.Contains(code, `CLIENT_ID = "glossa"`) {
-					t.Errorf("%s: the client id written out in more than one place: %s", e.Name(), line)
-				}
-			}
-		}
-	}
-	if constants != 1 {
-		t.Fatalf("%d places write the client id", constants)
-	}
 }

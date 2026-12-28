@@ -80,7 +80,7 @@ bundled to the one file Glossa embeds by `npm run build` in `plugins/` (esbuild)
 
 **BookFusion** (T68b, `plugins/bookfusion/`) adds books from the person's BookFusion library, links books by title (the person always picks), and keeps highlights,
 the reading position and, only if switched on, reading time in step. It declares `net:www.bookfusion.com`, `secret`, `settings`, `links`, `items.write`, `highlights.edit`, `books.add`,
-`reading` and `sync`. It signs in with BookFusion's device code (the password never reaches Glossa), uses the client id `glossa` (BookFusion must issue it), and syncs on Sync now, when
+`reading` and `sync`. It signs in with BookFusion's device code (the password never reaches Glossa), uses the client id of BookFusion's KOReader plugin (BookFusion does not register other apps yet), and syncs on Sync now, when
 Glossa opens and when a book's position or reading time changes, at most once a minute per book. A highlight deleted in BookFusion goes to Glossa's bin. See its README.
 
 ## plugin.json

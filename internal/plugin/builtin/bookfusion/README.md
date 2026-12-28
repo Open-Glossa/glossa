@@ -2,11 +2,11 @@
 
 Add books from your BookFusion library to Glossa, and keep the highlights, notes and place in each book in step between Glossa and BookFusion. Sending your reading time is off unless you turn it on.
 
-**Not tested against the real BookFusion.** It was built from BookFusion's written API notes and checked only against a fake. **BookFusion must issue Glossa its own client id** (`glossa`). Until it does, signing in may fail, and the card then says "BookFusion hasn't enabled Glossa yet".
+**Not tested against the real BookFusion.** It was built from the API that BookFusion's KOReader plugin uses, which BookFusion says will be in its official docs, and checked only against a fake. BookFusion does not register other apps yet, so **Glossa signs in with the KOReader plugin's client id**. BookFusion may name the app KOReader when you approve it, and could stop accepting it; the card then says "BookFusion refused the sign-in request".
 
 ## Signing in
 
-Press "Sign in to BookFusion" in the plugin's settings. Glossa shows BookFusion's address and a code. Type the code there, approve Glossa, then press Check. Glossa never sees your BookFusion password; the access token it gets is kept in your system keychain. "Sign out" deletes it. (Glossa can't wait on a timer, so each press of Check asks BookFusion once, and never sooner than BookFusion's interval.)
+Press "Sign in to BookFusion" in the plugin's settings. Glossa shows BookFusion's address and a code. Type the code there, approve it, then press Check. Glossa never sees your BookFusion password; the access token it gets is kept in your system keychain. "Sign out" deletes it. (Glossa can't wait on a timer, so each press of Check asks BookFusion once, and never sooner than BookFusion's interval.)
 
 ## What it does
 

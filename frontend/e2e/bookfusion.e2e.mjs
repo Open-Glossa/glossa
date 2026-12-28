@@ -55,7 +55,7 @@ export default [
       t.assert.ok(text.includes("Your reading time is not sent to BookFusion.") && text.includes("Send reading time to BookFusion"), text);
       t.assert.equal(await card.locator("[data-plugin-button=signout]").count(), 1, "no Sign out");
       await both(t, "card");
-      t.assert.deepEqual(fake.clients(), ["glossa"], "the plugin used a client id that is not Glossa's");
+      t.assert.deepEqual(fake.clients(), ["koreader"], "the plugin used another client id");
 
       // Add a book from BookFusion.
       await page.evaluate(() => { location.hash = "#notes"; });

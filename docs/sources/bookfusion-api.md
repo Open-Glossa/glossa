@@ -19,7 +19,11 @@ only facts about the service: addresses, fields and behaviour. Check them agains
 2. Poll `POST /api/user/auth/token` with `{ grant_type: "urn:ietf:params:oauth:grant-type:device_code", client_id, device_code }`
    every `interval` seconds. `authorization_pending` means keep waiting; success returns `access_token`.
 
-The KOReader plugin uses `client_id: "koreader"`. **Glossa needs its own client id from BookFusion**; it must not pose as KOReader.
+The KOReader plugin uses `client_id: "koreader"`. BookFusion does not register other apps yet and points developers to this API, so on 28 December 2026 the
+user chose to have Glossa send `koreader` too. Replace it when BookFusion issues Glossa its own id.
+
+The Calibre plugin's API (`/calibre-api/v1`, the person's API key as the Basic user name) only reads upload limits, looks up
+uploaded books and uploads books, so it cannot stand in for this sign-in.
 
 ## Books
 

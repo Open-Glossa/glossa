@@ -41,7 +41,7 @@
         "help": "Tells BookFusion which linked books you read, when, and for how long. It starts from when you turn it on."
       },
       { "id": "who", "type": "text", "label": "Signed in as", "hidden": true },
-      { "id": "blocked", "type": "text", "label": "BookFusion has not enabled Glossa", "hidden": true },
+      { "id": "blocked", "type": "text", "label": "BookFusion refused the sign-in", "hidden": true },
       { "id": "last", "type": "text", "label": "What the last check said", "hidden": true },
       { "id": "rt", "type": "text", "label": "Reading time already sent", "hidden": true },
       { "id": "rtFrom", "type": "text", "label": "Reading time is sent from", "hidden": true },
