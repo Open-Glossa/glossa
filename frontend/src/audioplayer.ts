@@ -39,6 +39,7 @@ export function closeAudio() {
 
 export async function listenTo(ref: string) {
   closeAudio();
+  document.dispatchEvent(new Event("glossa:sound"));
   const msg = new Message();
   const body = h("div", { class: "row wrap" });
   const mine = bar = h("div", { class: "audio-bar", role: "region", "aria-label": "Recorded audio" },
