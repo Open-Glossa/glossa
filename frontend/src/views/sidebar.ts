@@ -90,7 +90,7 @@ function makeSidebar() {
     scope: () => (selectedMarkScope() as MarkScope | null) ?? (state.parsed ? { kind: "bible", book: bookOf(state.parsed.display) } : null),
     footer: h("div", { class: "hl-foot" }, allLink),
   });
-  const passage = passagePanel({ notes, highlights: hls, go });
+  const passage = passagePanel({ notes, highlights: hls, word: (w) => { open("word"); void word.showWord(w, undefined, true); }, go });
   const chat = chatPanel();
   const tools: Record<ToolId, Tool> = {
     // The chat checks the assistant's settings each time it is shown.
