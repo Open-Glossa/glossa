@@ -1,7 +1,6 @@
 package repos
 
 import (
-	"archive/zip"
 	"context"
 	"fmt"
 	"io"
@@ -21,9 +20,8 @@ const KindData = "data"
 
 const (
 	DefaultSTEPBible = "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master"
-	DefaultOpenBible = "https://a.openbible.info/data"
-	// DefaultSBLGNT is the folder of the SBL Greek New Testament's book files in Faithlife's repository (CC BY 4.0).
-	DefaultSBLGNT = "https://raw.githubusercontent.com/Faithlife/SBLGNT/master/data/sblgnt/text"
+	// DefaultOpenBible is OpenBible.info's cross-references as the Free Use Bible API serves them.
+	DefaultOpenBible = DefaultHelloAO + "/d/open-cross-ref"
 	// DefaultBerean is where the Berean Standard Bible's translation tables are (public domain since 30 April 2023).
 	DefaultBerean = "https://bereanbible.com"
 	// DefaultMaculaGreek and DefaultMaculaHebrew are Clear Bible's MACULA repositories at a fixed commit (not the moving
@@ -47,7 +45,11 @@ type dataset struct {
 	licenceURL                         string // where a public-domain item says so, when not the Berean terms
 	files                              []string
 	size                               int64
-	install                            func(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error)
+	// formerly is the Origin a copy installed from this item's earlier home has, so that it still counts as installed.
+	formerly string
+	// fetch downloads an item that is not a fixed list of files, and returns what install reads.
+	fetch   func(ctx context.Context, s *Service, key string, it Item, dir string) ([]string, error)
+	install func(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error)
 }
 
 // stepAttribution is what the file headers of STEPBible's data ask for: credit to Tyndale House and STEPBible.org, with
@@ -102,8 +104,6 @@ const fathersRights = "Fathers.zip (github.com/narski00/bible-commentaries): \"P
 	"copyright has expired, and translations by AI (marked) that the Historical Christian Faith project has given to the " +
 	"public domain. Selected and arranged by verse from its Commentaries Database and Writings Database.\" Excerpts whose " +
 	"source or rights were unclear were left out by the packager. Glossa leaves out the AI translations and those dated after 1930."
-
-const sblgntCopyright = "© Society of Biblical Literature and Logos Bible Software 2010"
 
 var datasets = []dataset{
 	{source: "stepbible", id: "TAHOT", name: "Hebrew Old Testament with Strong's numbers (STEPBible TAHOT)", abbr: "TAHOT",
@@ -171,23 +171,15 @@ var datasets = []dataset{
 		rights: fathersRights, attribution: "Historical Christian Faith Commentaries Database, arranged by verse by narski00/bible-commentaries. Public domain",
 		public: true, licenceURL: "https://github.com/HistoricalChristianFaith/Commentaries-Database/blob/master/LICENSE",
 		files: []string{"Fathers.zip"}, size: 54227894, install: installFathers},
-	{source: "sblgnt", id: "SBLGNT", name: "The Greek New Testament: SBL Edition (SBLGNT)", abbr: "SBLGNT",
-		lang: "grc", kind: "bible",
-		about: "The Greek New Testament edited by Michael W. Holmes (2010), with its own spelling, accents and punctuation, " +
-			"including the Pericope Adulterae (John 7:53-8:11) in its brackets. Plain text from Faithlife's repository: the " +
-			"signs that point to the apparatus are left out, and there are no Strong's numbers or grammar.",
-		rights: sblgntCopyright + ". The SBLGNT is licensed under a Creative Commons Attribution 4.0 International " +
-			"Licence (creativecommons.org/licenses/by/4.0/). Source: github.com/Faithlife/SBLGNT.",
-		attribution:  "The Greek New Testament: SBL Edition. " + sblgntCopyright + ". CC BY 4.0. github.com/Faithlife/SBLGNT",
-		rightsHolder: "Society of Biblical Literature and Logos Bible Software",
-		files:        bible.SBLGNTBookFiles(), size: 1768791, install: installSBLGNT},
 	{source: "openbible", id: "cross-references", name: "Cross-references (OpenBible.info)", abbr: "OBXR",
 		lang: "en", kind: "commentary",
 		about: "About 340,000 cross-references between Bible verses, ranked by readers' votes. Glossa keeps the 25 " +
 			"best for each verse.",
-		rights:      "OpenBible.info cross-references: \"licensed under a Creative Commons Attribution License\" (CC BY 4.0).",
-		attribution: "Cross-references from OpenBible.info, CC BY 4.0",
-		files:       []string{"cross-references.zip"}, size: 1983632, install: installOpenBible},
+		rights: "OpenBible.info cross-references: \"licensed under a Creative Commons Attribution License\" (CC BY 4.0). " +
+			"From the Free Use Bible API (bible.helloao.org), which changed the data to fit its format.",
+		attribution: "Cross-references from OpenBible.info, CC BY 4.0, via the Free Use Bible API",
+		formerly:    "https://a.openbible.info/data#cross-references",
+		size:        3200000, fetch: fetchCrossRefs, install: installOpenBible},
 	{source: "berean", id: "BSB", name: "Berean Standard Bible with original-language alignment", abbr: "BSB",
 		lang: "en", kind: "bible", public: true,
 		about: "The Berean Standard Bible (2023), with every English phrase tied to the Hebrew, Aramaic or Greek word it " +
@@ -232,7 +224,6 @@ func (s *Service) dataSources() []Source {
 		{ID: "openbible", Name: "OpenBible.info", Kind: KindData, URL: s.openbible},
 		{ID: "openscriptures", Name: "Open Scriptures", Kind: KindData, URL: s.openscriptures},
 		{ID: "fathers", Name: "Historical Christian Faith", Kind: KindData, URL: s.fathers},
-		{ID: "sblgnt", Name: "SBL Greek New Testament (Faithlife)", Kind: KindData, URL: s.sblgnt},
 		{ID: "berean", Name: "Berean Bible", Kind: KindData, URL: s.berean},
 		{ID: "macula-greek", Name: "MACULA Greek (Clear Bible)", Kind: KindData, URL: s.maculaGreek},
 		{ID: "macula-hebrew", Name: "MACULA Hebrew (Clear Bible)", Kind: KindData, URL: s.maculaHebrew},
@@ -249,8 +240,6 @@ func (s *Service) dataItems(src Source) []Item {
 		src.URL = s.openscriptures
 	case "fathers":
 		src.URL = s.fathers
-	case "sblgnt":
-		src.URL = s.sblgnt
 	case "berean":
 		src.URL = s.berean
 	case "macula-greek":
@@ -278,7 +267,7 @@ func (s *Service) dataItems(src Source) []Item {
 		lic = lic.WithAIWords(d.rights)
 		it := Item{Source: src.ID, SourceName: src.Name, ID: d.id, Name: d.name, Abbreviation: d.abbr, Kind: d.kind,
 			Size: d.size, Licence: lic, LicenceClear: true, Rights: d.rights, About: d.about, Supported: true,
-			Origin: strings.TrimRight(src.URL, "/") + "#" + d.id, base: src.URL}
+			Origin: strings.TrimRight(src.URL, "/") + "#" + d.id, base: src.URL, formerly: d.formerly}
 		it.Language, it.LanguageName = lang(d.lang, "")
 		if d.lang == "hbo" {
 			it.LanguageName = "Hebrew"
@@ -312,6 +301,11 @@ func (s *Service) installData(ctx context.Context, key string, it Item, o bible.
 	}
 	defer os.RemoveAll(dir)
 	var paths []string
+	if d.fetch != nil {
+		if paths, err = d.fetch(ctx, s, key, it, dir); err != nil {
+			return bible.Meta{}, nil, err
+		}
+	}
 	var total int64
 	for i, f := range d.files {
 		p := filepath.Join(dir, fmt.Sprintf("%d%s", i, filepath.Ext(f)))
@@ -375,16 +369,6 @@ func installBSB(ctx context.Context, s *Service, o bible.InstallOptions, paths [
 	return s.lib.InstallBSB(ctx, o, f)
 }
 
-func installSBLGNT(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error) {
-	rs, done, err := openAll(paths)
-	if err != nil {
-		return bible.Meta{}, nil, err
-	}
-	defer done()
-	o.Versification = "english"
-	return s.lib.InstallSBLGNT(ctx, o, rs)
-}
-
 // installMacula installs a MACULA table (docs/adr/0022 addendum): the Greek ones as English-numbered New Testaments, the
 // Hebrew one in the Hebrew numbering of the Westminster Leningrad Codex.
 func installMacula(hebrew bool) func(context.Context, *Service, bible.InstallOptions, []string) (bible.Meta, []string, error) {
@@ -445,60 +429,21 @@ func installBDB(ctx context.Context, s *Service, o bible.InstallOptions, paths [
 }
 
 func installOpenBible(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error) {
-	dir := filepath.Join(filepath.Dir(paths[0]), "unzipped")
-	if err := unzipTo(paths[0], dir, ".txt"); err != nil {
-		return bible.Meta{}, nil, err
-	}
-	matches, _ := filepath.Glob(filepath.Join(dir, "*.txt"))
-	if len(matches) == 0 {
-		return bible.Meta{}, nil, fmt.Errorf("the download holds no cross-reference list")
-	}
-	f, err := os.Open(matches[0])
+	in, err := os.Open(paths[0])
 	if err != nil {
 		return bible.Meta{}, nil, err
 	}
-	defer f.Close()
-	return s.lib.InstallCrossRefs(ctx, o, f, 25)
-}
-
-// unzipTo extracts the files of a zip archive with the given extension into dir, flat, refusing
-// archives that expand beyond maxDownload.
-func unzipTo(path, dir, ext string) error {
-	zr, err := zip.OpenReader(path)
+	defer in.Close()
+	lines, err := os.Create(paths[0] + ".tsv")
 	if err != nil {
-		return fmt.Errorf("the download is not a zip archive: %w", err)
+		return bible.Meta{}, nil, err
 	}
-	defer zr.Close()
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+	defer lines.Close()
+	if err := bible.CrossRefLines(in, lines); err != nil {
+		return bible.Meta{}, nil, err
 	}
-	var total int64
-	for _, f := range zr.File {
-		if f.FileInfo().IsDir() || !strings.EqualFold(filepath.Ext(f.Name), ext) {
-			continue
-		}
-		if err := extract(f, filepath.Join(dir, filepath.Base(f.Name)), &total); err != nil {
-			return err
-		}
+	if _, err := lines.Seek(0, io.SeekStart); err != nil {
+		return bible.Meta{}, nil, err
 	}
-	return nil
-}
-
-func extract(f *zip.File, dest string, total *int64) error {
-	r, err := f.Open()
-	if err != nil {
-		return err
-	}
-	defer r.Close()
-	out, err := os.Create(dest)
-	if err != nil {
-		return err
-	}
-	defer out.Close()
-	n, err := io.Copy(out, io.LimitReader(r, maxDownload-*total+1))
-	*total += n
-	if err == nil && *total > maxDownload {
-		err = fmt.Errorf("the archive expands beyond %d bytes", int64(maxDownload))
-	}
-	return err
+	return s.lib.InstallCrossRefs(ctx, o, lines, 25)
 }

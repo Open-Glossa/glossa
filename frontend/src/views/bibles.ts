@@ -185,7 +185,7 @@ function getBibles(changed: () => void) {
       h("p", {}, "Commentaries and lexicons too. Turn this on to get the lists. Nothing about you is sent."),
       button("Turn on Bible catalogues", enable, { class: "primary" }),
       h("details", { class: "more" }, h("summary", {}, "Where they come from"),
-        h("p", { class: "hint" }, "CrossWire (crosswire.org), eBible.org, the Free Use Bible API (bible.helloao.org), STEPBible (stepbible.org), the SBL Greek New Testament (Faithlife, on GitHub) and OpenBible.info.")));
+        h("p", { class: "hint" }, "CrossWire (crosswire.org), eBible.org, the Free Use Bible API (bible.helloao.org), STEPBible (stepbible.org) and the publishers of its other datasets.")));
     if (fillLanguages(r)) return load();
     status.textContent = r.cached ? `${r.total.toLocaleString()} ${nouns[what.value] ?? "items"}${r.total > r.items.length ? `, showing ${r.items.length}` : ""}.` :
       r.enabled ? "No catalogue downloaded yet. Choose Refresh catalogues." : "";
