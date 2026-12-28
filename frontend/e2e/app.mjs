@@ -59,7 +59,8 @@ function sh(cmd, args, cwd) {
 // app are unchanged.
 function workspace() {
   const mod = "github.com/wailsapp/go-webview2";
-  const info = JSON.parse(execFileSync("go", ["list", "-m", "-json", mod], { cwd: repo, encoding: "utf8" }));
+  // Downloaded, not only listed: a runner with a fresh module cache has no folder for it yet.
+  const info = JSON.parse(execFileSync("go", ["mod", "download", "-json", mod], { cwd: repo, encoding: "utf8" }));
   const copy = join(WORK, "go-webview2");
   rmSync(copy, { recursive: true, force: true });
   cpSync(info.Dir, copy, { recursive: true });
