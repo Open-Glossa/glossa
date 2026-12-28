@@ -436,7 +436,7 @@ func (c cmds) grammarModules(testament int) ([]string, error) {
 		out = tagged
 	}
 	if len(out) == 0 {
-		return nil, command.Errorf("not_found", "searching by grammar needs a Hebrew or Greek text: get one under Bibles")
+		return nil, command.Errorf("not_found", "this needs a Hebrew or Greek text: get one under Bibles")
 	}
 	return out, nil
 }

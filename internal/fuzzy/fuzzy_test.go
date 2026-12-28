@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"testing"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/Perlsowisdom/glossa/internal/sqldriver"
 )
 
 func TestStemJoinsForms(t *testing.T) {

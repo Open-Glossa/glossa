@@ -41,6 +41,7 @@ type Book struct {
 	TOC         []TOCEntry `json:"toc" desc:"Table of contents; for PDF the interface reads the outline itself"`
 	Licence     string     `json:"licence" desc:"The licence type that governs copying"`
 	Attribution string     `json:"attribution,omitempty" desc:"The credit added to copied text"`
+	Narrated    bool       `json:"narrated,omitempty" desc:"EPUB with recorded narration timed to the text (book.narration)"`
 	Position    *Position  `json:"position,omitempty" desc:"The saved reading position"`
 }
 
@@ -65,6 +66,9 @@ func (s *service) openCmd(ctx context.Context, env *command.Env, p BookParams) (
 		}
 		defer e.Close()
 		out.Sections = len(e.spine)
+		for _, it := range e.spine {
+			out.Narrated = out.Narrated || it.overlay != ""
+		}
 		if out.TOC = e.toc(); len(out.TOC) == 0 {
 			out.TOC = e.chapterTOC()
 		}

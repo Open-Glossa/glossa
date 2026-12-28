@@ -135,6 +135,12 @@ word before: `next` (the default), `near` (at most five words on), `after` (anyw
 Hebrew prefix and the word it is joined to count as next. A phrase is found only within one verse, and is counted once for
 each word that can begin it.
 
+`bible.repeats` (`ref`) lists the Greek or Hebrew words that come more than once in a passage, with how often each comes in
+the whole of its books, and gives the verses word by word. Only nouns, verbs, adjectives and adverbs count, and "to be" does
+not; a Hebrew word is counted without its prefixes and suffixes. `bible.spread` (`strong`) counts one word in each book of its
+testament and by kind of book (Old) or writer (New), and lists the words that share its verses more often than chance would
+have it. Both read the same Hebrew and Greek texts as `bible.grammar`.
+
 `bible.modules` lists Bibles by default; `kind` lists another kind, or `all`. `bible.search` searches
 Bibles only unless given modules.
 

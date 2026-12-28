@@ -1,4 +1,4 @@
-//go:build !store
+//go:build !store && !js
 
 // Package update is the direct download's own auto-update (ADR 0009: off until the user turns it on).
 // It reads latest.json from the repository's public GitHub Releases, downloads a newer installer,
