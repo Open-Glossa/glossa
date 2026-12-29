@@ -18,7 +18,7 @@ export class ZoteroError extends Error {
   constructor(kind: Fail, message: string) {
     super(message);
     this.kind = kind;
-    if (kind === "notFound") this.code = "not_found"; // Glossa's words for "that source is not there"
+    if (kind === "notFound") this.code = "not_found"; // OpenGlossa's words for "that source is not there"
   }
 }
 
@@ -30,7 +30,7 @@ export function explain(kind: Fail, detail = ""): string {
     case "notRunning": return "Zotero is not running. Open Zotero on this computer, or add a Zotero key to use zotero.org instead.";
     case "localOff": return "Zotero is open but is not letting other programs in. In Zotero, open Settings → Advanced and tick “Allow other applications on this computer to communicate with Zotero”, or add a Zotero key to use zotero.org instead.";
     case "badKey": return "zotero.org did not accept this key. Check that it was copied whole and that it may read your library.";
-    case "rateLimited": return "zotero.org asked Glossa to slow down. Try again in a minute.";
+    case "rateLimited": return "zotero.org asked OpenGlossa to slow down. Try again in a minute.";
     case "notFound": return "Zotero has no such item.";
   }
   return "Zotero did not answer as expected" + (detail ? ": " + detail : ".");
@@ -118,10 +118,10 @@ function parseItems(body: string): Entry[] {
   try {
     v = JSON.parse(body);
   } catch (e) {
-    throw fail("other", "it sent something Glossa could not read");
+    throw fail("other", "it sent something OpenGlossa could not read");
   }
   const list = Array.isArray(v) ? v : v && typeof v === "object" && Array.isArray((v as { items?: unknown }).items) ? (v as { items: unknown[] }).items : null;
-  if (!list) throw fail("other", "it sent something Glossa could not read");
+  if (!list) throw fail("other", "it sent something OpenGlossa could not read");
   const out: Entry[] = [];
   for (const it of list) {
     if (it && typeof it === "object" && (it as Record<string, unknown>).id && (it as Record<string, unknown>).type) out.push(toEntry(it as Record<string, unknown>));
@@ -193,7 +193,7 @@ export async function collections(s: Source): Promise<Collection[]> {
       raw = JSON.parse(r.body);
       if (!Array.isArray(raw)) throw new Error("not a list");
     } catch (e) {
-      throw fail("other", "it sent something Glossa could not read");
+      throw fail("other", "it sent something OpenGlossa could not read");
     }
     for (const x of raw) {
       out.push({ key: String(x.key ?? ""), name: String(x.data?.name ?? ""), parent: typeof x.data?.parentCollection === "string" ? x.data.parentCollection : "", items: x.meta?.numItems ?? 0 });

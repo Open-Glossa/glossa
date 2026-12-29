@@ -2,14 +2,14 @@
   "id": "zotero",
   "name": "Zotero",
   "version": "1.0.0",
-  "author": "Glossa",
+  "author": "OpenGlossa",
   "licence": "Apache-2.0",
   "minGlossa": "0.7.0",
   "apiVersion": 1,
   "kind": "connection",
   "main": "main.js",
   "description": "Lets you cite sources from your Zotero library as you write.",
-  "sends": "Glossa asks the Zotero app on this computer for your sources. If you add a key and the app isn't open, it sends the key and your search to zotero.org instead.",
+  "sends": "OpenGlossa asks the Zotero app on this computer for your sources. If you add a key and the app isn't open, it sends the key and your search to zotero.org instead.",
   "permissions": ["cite", "secret", "settings", "net:api.zotero.org", "net:loopback:23119"],
   "settings": {
     "fields": [

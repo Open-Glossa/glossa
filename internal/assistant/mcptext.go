@@ -166,7 +166,7 @@ func stripFields(names ...string) func(context.Context, *Deps, json.RawMessage, 
 				delete(m, n)
 			}
 			if left {
-				m["notice"] = "The text itself is not sent to this app: it is in the file the command wrote, if it wrote one. Read it in Glossa."
+				m["notice"] = "The text itself is not sent to this app: it is in the file the command wrote, if it wrote one. Read it in OpenGlossa."
 			}
 		}
 		return v, nil

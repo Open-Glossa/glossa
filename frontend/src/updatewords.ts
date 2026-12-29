@@ -31,21 +31,21 @@ export const NO_KEY_LINE = "This build does not have its update key yet, so it c
 // installFailure says in one plain sentence that an install did not happen, and why: no command name, no code.
 export function installFailure(message: string): string {
   const why = message.replace(/^[a-z_]+\.[a-z_.]+: /, "").replace(/\.$/, "");
-  return `Glossa could not install the update: ${why}.`;
+  return `OpenGlossa could not install the update: ${why}.`;
 }
 
 // noticeTitle is the line at the top of the notice that a newer version is ready (or, when this
 // build cannot install it, simply out).
 export function noticeTitle(version: string, noKey?: boolean): string {
-  return noKey ? `Glossa ${version} is out.` : `Glossa ${version} is ready.`;
+  return noKey ? `OpenGlossa ${version} is out.` : `OpenGlossa ${version} is ready.`;
 }
 
 // noticeHelp says what the button will do.
 export function noticeHelp(manual?: boolean, noKey?: boolean, platform?: string): string {
   if (manual && platform === "linux") return "Download it and install the new package (or unpack the new archive over the old one). Your library is not touched.";
-  if (manual) return "Download it, open the disk image and drag Glossa to Applications. Your library is not touched.";
+  if (manual) return "Download it, open the disk image and drag OpenGlossa to Applications. Your library is not touched.";
   if (noKey) return "Open the download page to get it. Your library is not touched.";
-  return "It installs in a moment and Glossa opens again. Your library is not touched.";
+  return "It installs in a moment and OpenGlossa opens again. Your library is not touched.";
 }
 
 // shortNotes trims a release's notes to a few plain lines for the notice: no headings or bullets
@@ -101,7 +101,7 @@ export function releasePage(version: string): string {
 
 // helpVersionLine says which version is running, at the top of the Help popover.
 export function helpVersionLine(current: string): string {
-  return `You have Glossa ${current}.`;
+  return `You have OpenGlossa ${current}.`;
 }
 
 export const CHECKS_OFF_LINE = "Update checks are off.";

@@ -24,7 +24,7 @@ var v11nFiles embed.FS
 
 // Book is one book of a numbering with the verse count of each chapter.
 type Book struct {
-	Number int    // book number in internal/verse; 0 for a book Glossa does not know, which is skipped
+	Number int    // book number in internal/verse; 0 for a book OpenGlossa does not know, which is skipped
 	OSIS   string // the book's ID in the numbering
 	Verses []int
 }
@@ -32,7 +32,7 @@ type Book struct {
 // Versification is a verse numbering: the books of each testament in index order.
 type Versification struct {
 	Name   string
-	System verse.System // the numbering Glossa records for modules in it
+	System verse.System // the numbering OpenGlossa records for modules in it
 	OT, NT []Book
 }
 
@@ -114,7 +114,7 @@ func parseCounts(name string, sys verse.System, data string) (*Versification, er
 		if b, ok := verse.LookupBook(f[0]); ok {
 			book.Number = b.Number
 			if len(f)-1 > b.Chapters {
-				return nil, fmt.Errorf("sword: %s numbering: %s has %d chapters, more than Glossa allows",
+				return nil, fmt.Errorf("sword: %s numbering: %s has %d chapters, more than OpenGlossa allows",
 					name, f[0], len(f)-1)
 			}
 		}

@@ -80,7 +80,7 @@ func TestManifestRulesForTheNewFields(t *testing.T) {
 
 // A small plugin that reaches whatever address it was allowed. body is the code of its sync handler.
 func addressPlugin(body string) map[string]string {
-	m := `{"id":"addr-test","name":"Address test","version":"1.0.0","author":"Glossa tests","licence":"MIT","minGlossa":"0.7.0","apiVersion":1,
+	m := `{"id":"addr-test","name":"Address test","version":"1.0.0","author":"OpenGlossa tests","licence":"MIT","minGlossa":"0.7.0","apiVersion":1,
 	"kind":"connection","main":"main.js","description":"Tests the typed address.","permissions":["settings","sync","net:loopback:ask"],
 	"menus":[{"id":"sync","label":"Sync with it now","where":["work"],"when":"ready","action":"sync"}],
 	"settings":{"fields":[{"id":"address","type":"loopback","label":"Address of the program"},{"id":"paired","type":"checkbox","label":"Paired","hidden":true}],
@@ -254,7 +254,7 @@ func TestAMappingRowCanOfferItsOwnChoices(t *testing.T) {
 
 func TestASyncCanSkipRemoveAndSayWhatChanged(t *testing.T) {
 	g := newMgr(t, nil)
-	files := addressPlugin(`if (c.reason === "start") return { skipped: "Any wasn't open when Glossa started." };
+	files := addressPlugin(`if (c.reason === "start") return { skipped: "Any wasn't open when OpenGlossa started." };
 	    return { checked: 3, updatedThere: 1, updatedHere: 1, changed: [{ kind: "note", itemId: "n1" }],
 	      conflicts: [{ kind: "note", itemId: "n2", title: "Gone page", glossaExcerpt: "mine", theirsExcerpt: "Page removed in Any", removed: true }] };`)
 	if err := g.run(t, "plugin.install", InstallParams{Path: zipOf(t, files), Approved: true}, nil); err != nil {
@@ -264,7 +264,7 @@ func TestASyncCanSkipRemoveAndSayWhatChanged(t *testing.T) {
 	s := pluginSyncer{g.m, "addr-test"}
 	ctx := context.Background()
 	out, err := s.Sync(ctx, g.env, connect.SyncStart)
-	if err != nil || out.Skipped != "Any wasn't open when Glossa started." || out.Checked != 0 {
+	if err != nil || out.Skipped != "Any wasn't open when OpenGlossa started." || out.Checked != 0 {
 		t.Fatalf("%v %+v", err, out)
 	}
 	out, err = s.Sync(ctx, g.env, connect.SyncNow)

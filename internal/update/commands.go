@@ -32,7 +32,7 @@ type Settings struct {
 	Latest      string `json:"latest,omitempty" desc:"The newest version the last check found on this channel"`
 	Notes       string `json:"notes,omitempty" desc:"What changed in that version, as its release says"`
 	LastError   string `json:"last_error,omitempty" desc:"Why the last check failed; empty after a good one"`
-	SkipUntil   string `json:"skip_until,omitempty" desc:"GitHub asked Glossa to wait; no check is made before this time (RFC 3339)"`
+	SkipUntil   string `json:"skip_until,omitempty" desc:"GitHub asked OpenGlossa to wait; no check is made before this time (RFC 3339)"`
 }
 
 // Register adds the update commands with the real configuration.
@@ -42,7 +42,7 @@ func Register(r *command.Registry) { RegisterWith(r, DefaultConfig()) }
 func RegisterWith(r *command.Registry, cfg Config) {
 	var mu sync.Mutex // one check at a time: the app's timer and the interface may ask together
 	r.Add(
-		command.Define("update.settings.get", "Show the update settings: whether Glossa checks for new versions (on unless you turn it off), the channel, when it last checked, and this version.", false,
+		command.Define("update.settings.get", "Show the update settings: whether OpenGlossa checks for new versions (on unless you turn it off), the channel, when it last checked, and this version.", false,
 			func(ctx context.Context, env *command.Env, _ struct{}) (SettingsInfo, error) {
 				return settingsInfo(ctx, env, cfg)
 			}),
@@ -210,7 +210,7 @@ func runCheck(ctx context.Context, env *command.Env, cfg Config) (CheckResult, e
 	}
 	if wait, ok := waiting(st, cfg); ok {
 		res := cachedResult(st, cfg)
-		res.Message = "GitHub asked Glossa to wait before looking again. It will try again " + wait + "."
+		res.Message = "GitHub asked OpenGlossa to wait before looking again. It will try again " + wait + "."
 		return res, nil
 	}
 	res, err := check(ctx, env, cfg, st)
@@ -246,7 +246,7 @@ func check(ctx context.Context, env *command.Env, cfg Config, st Settings) (Chec
 			return CheckResult{}, serr
 		}
 		res := cachedResult(st, cfg)
-		res.Message = "GitHub asked Glossa to wait before looking again. It will try again later."
+		res.Message = "GitHub asked OpenGlossa to wait before looking again. It will try again later."
 		return res, nil
 	case errors.Is(err, errNoRelease):
 		m = Manifest{} // nothing published yet: a good check that found nothing
@@ -301,7 +301,7 @@ func runInstall(ctx context.Context, env *command.Env, cfg Config) (InstallResul
 		return InstallResult{}, command.Errorf("failed", "could not check for updates: %v", err)
 	}
 	if err != nil || !Newer(m.Version, cfg.Current) {
-		return InstallResult{}, command.Errorf("not_found", "Glossa %s is the newest version", cfg.Current)
+		return InstallResult{}, command.Errorf("not_found", "OpenGlossa %s is the newest version", cfg.Current)
 	}
 	if cfg.Manual || cfg.Placeholder {
 		// No installer is run (the Mac and Linux builds cannot replace themselves; a placeholder key cannot verify one): the

@@ -155,7 +155,7 @@ export async function syncHighlights(b: BookLink, tk: string): Promise<Counts> {
     const bNow = bPrint(h);
     if (!rec) {
       const g = ann.get(ANN + id);
-      if (g) save.push(row(b, id, { ann: ANN + id, gid: gid.get(ANN + id)?.id, g: gPrint(g), b: bNow, bc: h.color })); // known to Glossa already: adopt it as it is
+      if (g) save.push(row(b, id, { ann: ANN + id, gid: gid.get(ANN + id)?.id, g: gPrint(g), b: bNow, bc: h.color })); // known to OpenGlossa already: adopt it as it is
       else fresh.push(h);
       continue;
     }

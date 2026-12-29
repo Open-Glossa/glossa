@@ -2,13 +2,13 @@
   "id": "any",
   "name": "Any",
   "version": "1.0.0",
-  "author": "Glossa",
+  "author": "OpenGlossa",
   "licence": "Apache-2.0",
   "minGlossa": "0.7.0",
   "apiVersion": 1,
   "kind": "connection",
   "main": "main.js",
-  "description": "Copies notes and sermons between Glossa and the Any app on this computer, and keeps both sides up to date.",
+  "description": "Copies notes and sermons between OpenGlossa and the Any app on this computer, and keeps both sides up to date.",
   "sends": "The notes and sermons you pick go to the Any app on this computer, and it asks Any for the pages you pick or have linked. Nothing goes online.",
   "permissions": [
     "items.read",
@@ -34,7 +34,7 @@
         "id": "address",
         "type": "loopback",
         "label": "Address of the Any app",
-        "help": "Leave this empty unless Any uses its own address. Glossa tries 127.0.0.1:31310, then 127.0.0.1:31009."
+        "help": "Leave this empty unless Any uses its own address. OpenGlossa tries 127.0.0.1:31310, then 127.0.0.1:31009."
       },
       { "id": "found", "type": "text", "label": "Where Any was found", "hidden": true },
       { "id": "paired", "type": "text", "label": "Paired", "hidden": true },

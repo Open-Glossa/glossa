@@ -214,7 +214,7 @@ export function settingsView() {
 
 function pluginsPage(host: ManagerHost): PageView {
   const sec = pluginsSection(host);
-  return { el: pageEl("Plugins", "Connect other apps to Glossa, or change how it looks.", sec.el), show: sec.show, focus: sec.focus };
+  return { el: pageEl("Plugins", "Connect other apps to OpenGlossa, or change how it looks.", sec.el), show: sec.show, focus: sec.focus };
 }
 
 function browsePage(host: ManagerHost): PageView {
@@ -398,12 +398,12 @@ function freeBooksPage(): PageView {
         await msg.attempt(() => run("bible.sources", { refresh: true }));
       }),
       // Neither site lets a web page read from it.
-      ...(inWebApp() ? [] : [switchFor("Christian Classics Ethereal Library (ccel.org)", "When on, Glossa asks ccel.org for its list of books (once a week at most) and, for a book you choose, its rights note and file. Nothing else is sent.", ccel?.enabled, async (on) => {
+      ...(inWebApp() ? [] : [switchFor("Christian Classics Ethereal Library (ccel.org)", "When on, OpenGlossa asks ccel.org for its list of books (once a week at most) and, for a book you choose, its rights note and file. Nothing else is sent.", ccel?.enabled, async (on) => {
         if ((await msg.attempt(() => run("ccel.settings", { enable: on }))) === undefined || !on) return;
         // Turning it on fetches CCEL's list of books once; the cache is kept for a week.
         await msg.attempt(() => run("ccel.refresh"));
       }),
-      switchFor("Project Gutenberg (gutenberg.org)", "When on, Glossa asks gutenberg.org for its catalogue file (once a week at most) and, for a book you choose, its file. Nothing else is sent.", gut?.enabled, async (on) => {
+      switchFor("Project Gutenberg (gutenberg.org)", "When on, OpenGlossa asks gutenberg.org for its catalogue file (once a week at most) and, for a book you choose, its file. Nothing else is sent.", gut?.enabled, async (on) => {
         if ((await msg.attempt(() => run("gutenberg.settings", { enable: on }))) === undefined || !on) return;
         await msg.attempt(() => run("gutenberg.refresh"));
       })]));
@@ -428,7 +428,7 @@ function changeLink(host: ManagerHost, page: string, what: string): HTMLElement 
 function privacyPage(host: ManagerHost): PageView {
   const card = h("div", { class: "settings-card privacy-list" });
   const el = pageEl("Privacy",
-    "Glossa sends nothing about you: no tracking and no usage statistics. Only these features use the internet, and each stays off until you turn it on.",
+    "OpenGlossa sends nothing about you: no tracking and no usage statistics. Only these features use the internet, and each stays off until you turn it on.",
     card);
 
   async function show() {
@@ -465,7 +465,7 @@ function privacyPage(host: ManagerHost): PageView {
       inWebApp() ? null : row("Project Gutenberg", "Asks gutenberg.org for its catalogue, and for the books you choose.", state(gut?.enabled), "freebooks"),
       inWebApp() ? null : row("Bibles online", "Reads Bibles from API.Bible with your own key.", state(key?.key_set), "online"),
       upd ? row("Updates", "Looks at GitHub’s releases page once a day. Nothing else is sent.", state(upd.enabled), "updates") : null,
-      meaning ? row("Search by meaning", "Downloads a small model once from Glossa’s releases on GitHub. Your searches stay here.", state(meaning.level !== "off"), "search") : null,
+      meaning ? row("Search by meaning", "Downloads a small model once from OpenGlossa’s releases on GitHub. Your searches stay here.", state(meaning.level !== "off"), "search") : null,
       row("Citation styles", "Downloads styles from the Citation Style Language project. Your searches stay here.", state(styles?.enabled), "citations"),
       ...plugins.filter((p) => !inPhoneApp() || worksOnPhone(p.id)).map((p) => sendsRow(p.name, p.sends || "Open its page to see what it asks for.", state(p.enabled), p.card || p.commands?.length ? pageId(p.id) : "plugins")),
       api && !inWebApp() ? row(`Other apps on this ${onPhone() ? "device" : "computer"}`, onPhone() ? PRIVACY_NOTE.replace("this computer", "this device") : PRIVACY_NOTE, state(api.enabled), "apps") : null,
@@ -521,7 +521,7 @@ function updatesPage(): PageView {
   const msg = new Message();
   const body = h("div", {});
   const el = pageEl("Updates",
-    "Glossa can look for new versions on its public releases page on GitHub, once a day. It sends only that web request: no account, no identifier.",
+    "OpenGlossa can look for new versions on its public releases page on GitHub, once a day. It sends only that web request: no account, no identifier.",
     body, msg.el);
 
   async function setOn(on: boolean) {
@@ -559,7 +559,7 @@ function updatesPage(): PageView {
     checkRow.querySelector("small")?.classList.add("update-status");
     clear(body,
       h("div", { class: "settings-card" },
-        toggleSwitch({ label: "Check for updates automatically", hint: "Looks at GitHub once a day while Glossa is open.", checked: info.enabled, onChange: (on) => void setOn(on) }),
+        toggleSwitch({ label: "Check for updates automatically", hint: "Looks at GitHub once a day while OpenGlossa is open.", checked: info.enabled, onChange: (on) => void setOn(on) }),
         settingRow("Channel", channelHint(info.channel), segmented<Channel>({ label: "Channel", options: CHANNELS, value: info.channel, onChange: (c) => void setChannel(c) })),
         checkRow),
       info.last_error ? h("p", { class: "hint update-error" }, lastErrorText(info.last_error)) : null,
@@ -691,7 +691,7 @@ function modelPage(): PageView {
       h("div", { class: "row wrap" }, action,
         h("a", { class: "refresh-link", href: "#", onclick: (e: Event) => { e.preventDefault(); void loadStatus(id); } }, "Refresh")),
       v.note ? h("p", { class: "hint" }, v.note) : null,
-      h("p", { class: "hint" }, "These tools send what they read from your library to their own service. Glossa never sees your sign-in."),
+      h("p", { class: "hint" }, "These tools send what they read from your library to their own service. OpenGlossa never sees your sign-in."),
       status.el);
   }
 
@@ -862,16 +862,16 @@ function appsPage(host: ManagerHost): PageView {
   // Android keeps apps apart, so there an app reaches Glossa through Share, not through the local API below.
   if (inPhoneApp()) return { el: underPluginsEl(host, "Other apps", null,
     h("div", { class: "settings-card" },
-      settingRow("Share to Glossa", "Text becomes a note. Books go in your library.", h("span", {}), undefined, true),
-      settingRow("Share from Glossa", "Select text, or open a note's menu.", h("span", {}), undefined, true))) };
+      settingRow("Share to OpenGlossa", "Text becomes a note. Books go in your library.", h("span", {}), undefined, true),
+      settingRow("Share from OpenGlossa", "Select text, or open a note's menu.", h("span", {}), undefined, true))) };
   const msg = new Message();
   const card = h("div", { class: "settings-card" });
   const list = h("div", { class: "settings-card" });
-  const el = underPluginsEl(host, "Other apps", "Let apps on this computer open passages in Glossa and use your library.", card, h("h3", {}, "Allowed apps"), list, msg.el);
+  const el = underPluginsEl(host, "Other apps", "Let apps on this computer open passages in OpenGlossa and use your library.", card, h("h3", {}, "Allowed apps"), list, msg.el);
 
   async function setOn(on: boolean) {
     if ((await msg.attempt(() => run("localapi.settings", { enable: on }))) === undefined) return void show();
-    msg.info(on ? "Other apps can now ask to connect." : "Off. No other app can reach Glossa. Your allowed apps stay in the list.");
+    msg.info(on ? "Other apps can now ask to connect." : "Off. No other app can reach OpenGlossa. Your allowed apps stay in the list.");
     void show();
   }
   async function remove(a: AppInfo) {
@@ -933,7 +933,7 @@ function aboutPage(): PageView {
           inPhoneApp() ? null : button("Open the log folder", () => void openLogFolder(msg)),
           button("Report a problem…", () => void reportProblem()))));
   }
-  const el = pageEl("About Glossa", "A free, open-source Bible study app that works offline.", info, h("h3", {}, "Problems"), problems, msg.el);
+  const el = pageEl("About OpenGlossa", "A free, open-source Bible study app that works offline.", info, h("h3", {}, "Problems"), problems, msg.el);
   el.querySelector("h2")!.prepend(nibMark());
   return { el, show };
 }

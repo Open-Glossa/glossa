@@ -62,7 +62,7 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 	port := s.port
 	s.mu.Unlock()
 	if !hostOK(r.Host, port) {
-		writeErr(w, &apiError{http.StatusForbidden, "bad_host", "Use 127.0.0.1, [::1] or localhost with the port Glossa listens on."})
+		writeErr(w, &apiError{http.StatusForbidden, "bad_host", "Use 127.0.0.1, [::1] or localhost with the port OpenGlossa listens on."})
 		return
 	}
 	// No CORS headers are ever sent and no preflight is answered: a web page cannot use this API.
@@ -359,7 +359,7 @@ func (s *Service) openAddress(ctx context.Context, req map[string]any) (map[stri
 		}
 		raw, _ := json.Marshal(map[string]string{"ref": ref})
 		if _, err := s.reg.Run(ctx, s.env, "verse.parse", raw); err != nil {
-			return bad("that is not a passage Glossa knows: " + ref)
+			return bad("that is not a passage OpenGlossa knows: " + ref)
 		}
 		return map[string]any{"address": "#passage/" + url.PathEscape(ref)}, nil
 	case "book":

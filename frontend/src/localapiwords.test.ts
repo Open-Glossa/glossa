@@ -3,7 +3,7 @@ import { appOfChange, levelWords, parseAsk, parseOpen } from "./localapiwords";
 
 describe("local API events", () => {
   it("lists what an app may do in the fixed order, without repeats", () => {
-    expect(levelWords(["write", "open", "open"])).toEqual(["open passages and books in Glossa", "add and change notes, highlights and lists"]);
+    expect(levelWords(["write", "open", "open"])).toEqual(["open passages and books in OpenGlossa", "add and change notes, highlights and lists"]);
     expect(levelWords([])).toEqual([]);
   });
 

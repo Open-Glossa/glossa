@@ -139,7 +139,7 @@ func (s *Service) Start() error {
 	_ = os.WriteFile(filepath.Join(s.dir, runningName), []byte(s.now().UTC().Format(time.RFC3339)), 0o644)
 	s.mu.Unlock()
 	if markerErr == nil { // the last run never removed its marker
-		s.Record("crash", "Glossa did not close properly the last time it ran.", prior)
+		s.Record("crash", "OpenGlossa did not close properly the last time it ran.", prior)
 	}
 	return nil
 }
@@ -325,8 +325,8 @@ func (s *Service) Guard(name string, fn func() error) (err error) {
 
 // Panicked records a recovered panic and returns the error to show the person: no stack, no value.
 func (s *Service) Panicked(name string, v any, stack []byte) error {
-	s.Record("panic", fmt.Sprintf("Glossa stopped in %s: %v", name, v), string(stack))
-	return command.Errorf("failed", "Glossa ran into a problem and stopped that. It is in the problem log; Help → Report a problem lets you review a report.")
+	s.Record("panic", fmt.Sprintf("OpenGlossa stopped in %s: %v", name, v), string(stack))
+	return command.Errorf("failed", "OpenGlossa ran into a problem and stopped that. It is in the problem log; Help → Report a problem lets you review a report.")
 }
 
 // FrontendResult says what became of an error the interface reported.

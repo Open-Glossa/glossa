@@ -240,7 +240,7 @@ func ParsePerm(s string) (Perm, error) {
 		}
 		return Perm{Kind: "net", Host: rest}, nil
 	}
-	return Perm{}, fmt.Errorf("%q is not a permission Glossa knows", s)
+	return Perm{}, fmt.Errorf("%q is not a permission OpenGlossa knows", s)
 }
 
 // Perms is what a plugin was granted, ready to ask.
@@ -332,7 +332,7 @@ func (m Manifest) Validate(o CheckOptions) []string {
 	case !idRe.MatchString(m.ID) || len(m.ID) > 40:
 		bad("The id %q is not allowed: use lowercase letters, digits and single dashes, up to 40 characters.", m.ID)
 	case !o.BuiltIn && isBuiltIn(m.ID):
-		bad("The id %q belongs to a plugin that comes with Glossa. Choose another.", m.ID)
+		bad("The id %q belongs to a plugin that comes with OpenGlossa. Choose another.", m.ID)
 	}
 	if strings.TrimSpace(m.Name) == "" {
 		bad("plugin.json has no name.")
@@ -351,10 +351,10 @@ func (m Manifest) Validate(o CheckOptions) []string {
 	if m.MinGlossa == "" || !semverRe.MatchString(m.MinGlossa) {
 		bad("minGlossa %q is not a version number like 0.7.0.", m.MinGlossa)
 	} else if runningTooOld(m.MinGlossa) {
-		bad("This plugin needs Glossa %s or newer. This is Glossa %s.", m.MinGlossa, core.Version)
+		bad("This plugin needs OpenGlossa %s or newer. This is OpenGlossa %s.", m.MinGlossa, core.Version)
 	}
 	if m.APIVersion != APIVersion {
-		bad("This plugin was written for plugin API %d. This Glossa uses API %d.", m.APIVersion, APIVersion)
+		bad("This plugin was written for plugin API %d. This OpenGlossa uses API %d.", m.APIVersion, APIVersion)
 	}
 	if m.Description != "" {
 		if msg := CheckWords("The description", m.Description, 300); msg != "" {
@@ -391,7 +391,7 @@ func (m Manifest) Validate(o CheckOptions) []string {
 	case "":
 		bad("plugin.json has no kind (connection, tool, sync or theme).")
 	default:
-		bad("The kind %q is not one Glossa knows (connection, tool, sync or theme).", m.Kind)
+		bad("The kind %q is not one OpenGlossa knows (connection, tool, sync or theme).", m.Kind)
 	}
 	for _, f := range []string{m.Main, m.Theme, m.Icon} {
 		if f != "" && !safeFileName(f) {
@@ -436,9 +436,9 @@ func (m Manifest) validatePermissions() []string {
 		if p.Kind == PermCite {
 			switch {
 			case cite.ReservedPrefix(m.ID):
-				out = append(out, fmt.Sprintf("A plugin that offers sources to cite uses its id as the start of their keys, and %q is already used for Glossa's own sources. Choose another id.", m.ID))
+				out = append(out, fmt.Sprintf("A plugin that offers sources to cite uses its id as the start of their keys, and %q is already used for OpenGlossa's own sources. Choose another id.", m.ID))
 			case !cite.CanOffer(m.ID):
-				out = append(out, "Glossa can cite sources only from the plugins its writing format knows (Zotero), so a plugin cannot offer sources yet.")
+				out = append(out, "OpenGlossa can cite sources only from the plugins its writing format knows (Zotero), so a plugin cannot offer sources yet.")
 			}
 		}
 		out = append(out, m.kindPermission(p, s)...)
@@ -461,7 +461,7 @@ var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, P
 func (m Manifest) kindPermission(p Perm, s string) []string {
 	switch {
 	case m.Kind == KindSync && slices.Contains(syncRefused, p.Kind):
-		return []string{fmt.Sprintf("A sync plugin only sees Glossa's encrypted sync files and their names, so it cannot ask for %q.", s)}
+		return []string{fmt.Sprintf("A sync plugin only sees OpenGlossa's encrypted sync files and their names, so it cannot ask for %q.", s)}
 	case m.Kind != KindSync && p.Kind == PermFolderSync:
 		return []string{"Only a sync plugin can ask for \"folder:sync\"."}
 	}

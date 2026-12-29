@@ -16,7 +16,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
-// newSermonHarness is a Glossa library with the sermon commands and stand-in Bibles ("ESV" may not
+// newSermonHarness is a OpenGlossa library with the sermon commands and stand-in Bibles ("ESV" may not
 // be copied, "NRSV" is public domain here) and a fake Logos folder with sermons only.
 func newSermonHarness(t *testing.T, installed ...string) *harness {
 	t.Helper()
@@ -113,7 +113,7 @@ func TestSermonPreviewChangesNothing(t *testing.T) {
 	if pv.Folders != 2 { // Romans 8 and Sermons from Logos
 		t.Errorf("folders = %d", pv.Folders)
 	}
-	if !strings.Contains(strings.Join(pv.Notes, "\n"), "ESV is not installed in Glossa (1)") {
+	if !strings.Contains(strings.Join(pv.Notes, "\n"), "ESV is not installed in OpenGlossa (1)") {
 		t.Errorf("notes = %v", pv.Notes)
 	}
 	var unmapped int
@@ -151,7 +151,7 @@ func TestSermonImportRerunUndo(t *testing.T) {
 	if len(d.Points) != 3 || d.Points[0].H != "God works for good" || d.Points[0].Ref != "Romans 8:28" || d.Points[1].Level != 2 {
 		t.Errorf("points = %+v", d.Points)
 	}
-	// ESV is installed but its licence does not let Glossa keep its text: a plain quote. NRSV's is
+	// ESV is installed but its licence does not let OpenGlossa keep its text: a plain quote. NRSV's is
 	// copied with its credit line.
 	for _, want := range []string{
 		"> [Romans 8:28](#passage/Rom.8.28) (ESV)\n", // plain
@@ -165,7 +165,7 @@ func TestSermonImportRerunUndo(t *testing.T) {
 	}
 	notes := strings.Join(rep.Notes, "\n")
 	if !strings.Contains(notes, "the licence of ESV does not allow quoting that text here (1)") ||
-		!strings.Contains(notes, "ESVCE is not installed in Glossa (1)") {
+		!strings.Contains(notes, "ESVCE is not installed in OpenGlossa (1)") {
 		t.Errorf("notes = %v", rep.Notes)
 	}
 	// In its series folder, and the plain sermon in the default one.

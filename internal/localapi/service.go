@@ -44,7 +44,7 @@ const (
 // Service is the local API. Create it with New, give it the running app's parts with Attach, and turn it on
 // and off with SetEnabled. The zero values of the timing fields are the real ones.
 type Service struct {
-	Dir string // Glossa's settings folder (holds localapi.json and the port file)
+	Dir string // OpenGlossa's settings folder (holds localapi.json and the port file)
 	// Port is the first port to try (DefaultPort); 0 lets the system choose (tests).
 	Port int
 	// ApproveTimeout is how long a connection request waits for the person (default 2 minutes), CallTimeout

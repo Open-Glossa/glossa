@@ -191,7 +191,7 @@ export default [
       const { page, app } = j;
       await page.locator(".reader:visible").waitFor();
       const first = page.getByRole("region", { name: "Pick a Bible" });
-      j.see("first-start-says-what-to-do", await first.isVisible(), "an empty Glossa says what to do first");
+      j.see("first-start-says-what-to-do", await first.isVisible(), "an empty OpenGlossa says what to do first");
       await j.look("first-start");
       await first.getByRole("button", { name: "See all" }).click();
       await page.getByRole("button", { name: "Turn on Bible catalogues" }).click();
@@ -507,7 +507,7 @@ export default [
     },
   },
   {
-    name: "9. Close Glossa and open it again: everything is there, in the same place",
+    name: "9. Close OpenGlossa and open it again: everything is there, in the same place",
     async run(j) {
       const before = j.page;
       await rail(before, "Reader").click();
@@ -530,7 +530,7 @@ export default [
       const back = await page.locator(verse("bsb", 28)).waitFor({ timeout: 10000 }).then(() => true, () => false);
       await j.look("after-reopening");
       const now = { place: await place(page).catch(() => ""), size: await page.evaluate(() => [innerWidth, innerHeight]), tabs: await page.locator(".grid-tab").allInnerTexts() };
-      j.see("reopen-place", back && now.place === was.place, `Glossa opens at ${was.place} again (it shows ${now.place || "something else"})`);
+      j.see("reopen-place", back && now.place === was.place, `OpenGlossa opens at ${was.place} again (it shows ${now.place || "something else"})`);
       j.see("reopen-both-bibles", await page.locator(verse("kjv", 28)).count() > 0, "both translations are still side by side");
       j.see("reopen-tabs", now.tabs.join() === was.tabs.join(), `the open tabs are the same (${was.tabs.length} before, ${now.tabs.length} after)`);
       j.see("reopen-size", Math.abs(now.size[0] - was.size[0]) < 20 && Math.abs(now.size[1] - was.size[1]) < 20, `the window has the size it was left at (${was.size} before, ${now.size} after)`);

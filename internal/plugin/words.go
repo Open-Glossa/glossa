@@ -39,7 +39,7 @@ func DescribePerms(list []string) []string {
 func DescribePerm(s string) string {
 	p, err := ParsePerm(s)
 	if err != nil {
-		return "Something Glossa doesn't know (" + s + ")."
+		return "Something OpenGlossa doesn't know (" + s + ")."
 	}
 	switch p.Kind {
 	case PermItemsRead:
@@ -55,17 +55,17 @@ func DescribePerm(s string) string {
 	case PermBooksAdd:
 		return "Add books to your library."
 	case PermBooksFile:
-		return "Read your book files and send them. Glossa asks you before it sends a personal copy, and never sends one the licence says you can't keep."
+		return "Read your book files and send them. OpenGlossa asks you before it sends a personal copy, and never sends one the licence says you can't keep."
 	case PermTextRead:
 		return "Read Bible and book text in your library, where the licence allows it."
 	case PermFolderSync:
-		return "Add, replace and delete Glossa's encrypted sync files in one folder you choose. It can't read what is in them."
+		return "Add, replace and delete OpenGlossa's encrypted sync files in one folder you choose. It can't read what is in them."
 	case PermSecret:
 		return "Save one key or password in your device's password store."
 	case PermSettings:
 		return "Save its own settings."
 	case PermSync:
-		return "Sync when you press Sync now, and when Glossa opens."
+		return "Sync when you press Sync now, and when OpenGlossa opens."
 	case PermCite:
 		return "Offer sources for you to cite."
 	case "audio":

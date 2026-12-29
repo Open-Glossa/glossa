@@ -152,7 +152,7 @@ var sourceKeyRe = regexp.MustCompile(`^[A-Za-z0-9_](?:[A-Za-z0-9_.-]{0,62}[A-Za-
 // check turns what a plugin said about one source into an Entry whose id is "<prefix>:<key>", or says why it cannot.
 func check(prefix string, w wireItem) (Entry, error) {
 	if !sourceKeyRe.MatchString(w.Key) {
-		return Entry{}, fmt.Errorf("it sent a source with a key Glossa cannot use")
+		return Entry{}, fmt.Errorf("it sent a source with a key OpenGlossa cannot use")
 	}
 	it, err := csljson.Sanitize(w.CSL)
 	if err != nil {
@@ -165,7 +165,7 @@ func check(prefix string, w wireItem) (Entry, error) {
 
 func decode(raw json.RawMessage, out any) error {
 	if err := json.Unmarshal(raw, out); err != nil {
-		return errors.New("it answered in a way Glossa could not read")
+		return errors.New("it answered in a way OpenGlossa could not read")
 	}
 	return nil
 }

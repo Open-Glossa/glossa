@@ -21,7 +21,7 @@ export function dockFailText(err: unknown, undocking = false): string {
 
 export const FULL_SCREEN_WHILE_DOCKED = "Go back to the full window first";
 
-export const STRIP_TITLE = "Glossa notes";
+export const STRIP_TITLE = "OpenGlossa notes";
 
 export function swapLabel(s: DockSide): string {
   return `Move to the ${otherSide(s)} edge`;

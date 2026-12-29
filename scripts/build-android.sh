@@ -37,7 +37,7 @@ if [ -n "${GLOSSA_ANDROID_KEY:-}" ]; then
   # Another key would make an app that phones refuse to install over the one they have.
   apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner"
   "$apksigner" verify --print-certs build/bin/Glossa-android-trial.apk | grep -q "SHA-256 digest: $(cat android/signing-cert.sha256)" ||
-    { echo "The APK is not signed with Glossa's key (android/signing-cert.sha256)." >&2; exit 1; }
-  echo "Signed with Glossa's key."
+    { echo "The APK is not signed with OpenGlossa's key (android/signing-cert.sha256)." >&2; exit 1; }
+  echo "Signed with OpenGlossa's key."
 fi
 ls -lh build/bin/Glossa-android-trial.apk

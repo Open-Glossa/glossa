@@ -34,7 +34,7 @@ async function pair(): Promise<void> {
   const spaces = await f.client.spaces(); // Any must answer the one question pairing allows
   await put("paired", { paired: true, account: f.account });
   glossa.ui.stateChanged();
-  say("Glossa is paired with Any.");
+  say("OpenGlossa is paired with Any.");
   if (spaces.length === 1) await put("space", { id: spaces[0].id, name: spaces[0].name });
   else if (spaces.length > 1) await chooseSpace(f.client);
 }
@@ -55,8 +55,8 @@ async function status(): Promise<StatusLine[]> {
   const p = await get<{ paired: boolean; account?: string }>("paired");
   if (!p || !p.paired) {
     return [
-      { text: `Any is running (${count(spaces.length)}), but Glossa is not paired with it yet.`, tone: "warn" },
-      { text: "Pairing lets Glossa read the pages you pick and send the notes and sermons you choose.", tone: "warn" },
+      { text: `Any is running (${count(spaces.length)}), but OpenGlossa is not paired with it yet.`, tone: "warn" },
+      { text: "Pairing lets OpenGlossa read the pages you pick and send the notes and sermons you choose.", tone: "warn" },
       { text: "Any doesn’t check yet which apps connect, so other programs on this computer can reach it too.", tone: "warn" },
     ];
   }
@@ -86,7 +86,7 @@ glossa.register({
       case "unpair":
         await forgetPairing();
         glossa.ui.stateChanged();
-        return say("Glossa is no longer paired with Any.");
+        return say("OpenGlossa is no longer paired with Any.");
       case "space": {
         const f = await find();
         if (f.status !== 200) throw fail("refused");

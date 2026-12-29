@@ -41,7 +41,7 @@ async function addBook(t) {
 
 export default [
   {
-    row: "Plugins: a plugin asking for a personal copy of a book gets Glossa's own question (Escape = Don't send, Send this time, Always, Forget books you allowed)",
+    row: "Plugins: a plugin asking for a personal copy of a book gets OpenGlossa's own question (Escape = Don't send, Send this time, Always, Forget books you allowed)",
     shot: "t102-personal-copy-1536x816.png",
     timeout: 240000,
     async run(t) {
@@ -57,7 +57,7 @@ export default [
       const install = page.locator("dialog.plugin-install");
       await install.waitFor();
       const text = await install.innerText();
-      t.assert.ok(text.includes("Install File sender?") && /personal copy goes only after Glossa asks/i.test(text), text);
+      t.assert.ok(text.includes("Install File sender?") && /personal copy goes only after OpenGlossa asks/i.test(text), text);
       await install.getByRole("button", { name: "Install", exact: true }).click();
       await page.locator(`[data-plugin-row=${ID}]`).waitFor({ timeout: 15000 });
 

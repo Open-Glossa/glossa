@@ -212,7 +212,7 @@ func TestFreeSourcesInTheList(t *testing.T) {
 	}
 }
 
-// A book the user already has in the library, from any source, shows as already in Glossa.
+// A book the user already has in the library, from any source, shows as already in OpenGlossa.
 func TestAlreadyInTheLibrary(t *testing.T) {
 	root := libraryFixture(t)
 	h := newLibHarness(t, nil)

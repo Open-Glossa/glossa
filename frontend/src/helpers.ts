@@ -52,8 +52,8 @@ const CODE_TITLES: Record<string, string> = {
 // What the system says when something outside Glossa fails, and what that means to a person.
 const PLAIN: [RegExp, string][] = [
   [/no space left|disk quota|not enough space/i, "There is not enough free space."],
-  [/permission denied|operation not permitted|read-only file system|access is denied/i, "Glossa was not allowed to write or open a file it needs."],
-  [/no such host|dial tcp|network is unreachable|connection (refused|reset)|i\/o timeout|TLS handshake|deadline exceeded/i, "Glossa could not reach the internet. Check your connection and try again."],
+  [/permission denied|operation not permitted|read-only file system|access is denied/i, "OpenGlossa was not allowed to write or open a file it needs."],
+  [/no such host|dial tcp|network is unreachable|connection (refused|reset)|i\/o timeout|TLS handshake|deadline exceeded/i, "OpenGlossa could not reach the internet. Check your connection and try again."],
 ];
 
 // plainError is the sentence to show in place of a system error's text, or "" when the text can stand as it is.

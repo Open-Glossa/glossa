@@ -22,7 +22,7 @@ func TestMain(m *testing.M) { goleak.VerifyTestMain(m) }
 // newService is a service on a temporary data folder, started and stopped with the test.
 func newService(t *testing.T) *Service {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "Glossa")
+	dir := filepath.Join(t.TempDir(), "OpenGlossa")
 	s := &Service{dir: dir, logDir: filepath.Join(dir, logsDirName), now: time.Now, seen: map[string]bool{},
 		roots: Roots{Home: filepath.Join(t.TempDir(), "home"), Data: dir, Library: filepath.Join(dir, "library.db")}}
 	if err := os.MkdirAll(dir, 0o755); err != nil {

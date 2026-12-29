@@ -21,7 +21,7 @@ export async function syncAll(reason: "now" | "start" | "all"): Promise<SyncResu
   try {
     cl = await session();
   } catch (e) {
-    if (reason === "start" && isKind(e, "notRunning")) return { skipped: "Any wasn’t open when Glossa started.", updatedThere: 0, updatedHere: 0 };
+    if (reason === "start" && isKind(e, "notRunning")) return { skipped: "Any wasn’t open when OpenGlossa started.", updatedThere: 0, updatedHere: 0 };
     throw e;
   }
   const out: SyncResult = { checked: 0, updatedThere: 0, updatedHere: 0, conflicts: [], changed: [] };
@@ -35,7 +35,7 @@ export async function syncAll(reason: "now" | "start" | "all"): Promise<SyncResu
     try {
       doc = await loadDoc(link.kind, link.id);
     } catch (e) {
-      if (isMissing(e)) continue; // in Glossa's bin or deleted: skipped, and the page is never touched
+      if (isMissing(e)) continue; // in OpenGlossa's bin or deleted: skipped, and the page is never touched
       failed = failed || e;
       continue;
     }

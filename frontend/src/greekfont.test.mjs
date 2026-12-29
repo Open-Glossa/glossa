@@ -4,9 +4,9 @@ const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
 
 // T86: Greek Extended letters must be drawn by a font that has them, not split into letter + accent.
 describe("Greek reading font", () => {
-  const faces = [...css.matchAll(/@font-face\s*\{[^}]*\}/g)].map((m) => m[0]).filter((f) => f.includes('"Glossa Greek"'));
+  const faces = [...css.matchAll(/@font-face\s*\{[^}]*\}/g)].map((m) => m[0]).filter((f) => f.includes('"OpenGlossa Greek"'));
 
-  it("defines Glossa Greek for the Greek ranges only, from system fonts", () => {
+  it("defines OpenGlossa Greek for the Greek ranges only, from system fonts", () => {
     expect(faces.length).toBeGreaterThanOrEqual(1);
     for (const f of faces) {
       expect(f).toMatch(/unicode-range:\s*U\+0370-03FF,\s*U\+1F00-1FFF\s*;/);
@@ -20,7 +20,7 @@ describe("Greek reading font", () => {
     const m = css.match(/--reading:\s*([^;]+);/);
     expect(m).not.toBeNull();
     const fonts = m[1].split(",").map((x) => x.trim());
-    expect(fonts[0]).toBe('"Glossa Greek"');
+    expect(fonts[0]).toBe('"OpenGlossa Greek"');
     expect(fonts).toContain("Georgia");
   });
 

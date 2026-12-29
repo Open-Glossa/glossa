@@ -22,10 +22,10 @@ export const isKind = (e: unknown, k: Fail): boolean => !!e && (e as CalibreErro
 
 export function explain(kind: Fail, detail = ""): string {
   switch (kind) {
-    case "notRunning": return "Glossa couldn’t reach Calibre’s content server. Open Calibre, choose Connect/share, then Start the content server. If it uses another address, type it in this plugin’s settings.";
+    case "notRunning": return "OpenGlossa couldn’t reach Calibre’s content server. Open Calibre, choose Connect/share, then Start the content server. If it uses another address, type it in this plugin’s settings.";
     case "needsPassword": return "Calibre’s content server asks for a user name and password. Add them in this plugin’s settings.";
     case "wrongPassword": return "Calibre didn’t accept the user name and password. Check them in this plugin’s settings.";
-    case "unreadable": return "Calibre’s content server answered, but not in a form Glossa can read. This version of Calibre may not offer its catalogue the way Glossa asks.";
+    case "unreadable": return "Calibre’s content server answered, but not in a form OpenGlossa can read. This version of Calibre may not offer its catalogue the way OpenGlossa asks.";
     case "noHighlights": return "This Calibre content server doesn’t share highlights, so only books come across.";
   }
   return "Calibre did not answer as expected" + (detail ? ": " + detail : ".");

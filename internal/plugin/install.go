@@ -52,7 +52,7 @@ func safeEntry(name string) (string, error) {
 func UnzipSafely(zipPath, dest string) error {
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
-		return errors.New("that is not a zip file Glossa can read")
+		return errors.New("that is not a zip file OpenGlossa can read")
 	}
 	defer zr.Close()
 	if len(zr.File) > MaxFiles*2 {

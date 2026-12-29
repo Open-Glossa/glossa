@@ -154,7 +154,7 @@ func TestBooksAddRefusesWhatItShould(t *testing.T) {
 	epub := testEPUB("Small", "A", "Words.")
 	h := newBooksHost(t, map[string][]byte{"/a.epub": epub, "/junk": []byte("this is not a zip file at all")}, "books.add")
 
-	if _, err := h.add("/a.epub", map[string]any{"name": "tool.exe"}); err == nil || !strings.Contains(err.Error(), "not a kind of book Glossa can read") {
+	if _, err := h.add("/a.epub", map[string]any{"name": "tool.exe"}); err == nil || !strings.Contains(err.Error(), "not a kind of book OpenGlossa can read") {
 		t.Fatalf("an unknown format: %v", err)
 	}
 	if _, err := h.add("/junk", map[string]any{"name": "fake.epub"}); err == nil || !strings.Contains(err.Error(), "not really EPUB") {
@@ -198,7 +198,7 @@ func TestBooksAddNeedsItsPermissionCannotChangeBooksAndHandlesDoNotOutliveTheCal
 	if _, err := h.rt.Call(context.Background(), "keep", map[string]any{"url": h.web.URL + "/a.epub"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.rt.Call(context.Background(), "reuse", nil); err == nil || !strings.Contains(err.Error(), "not data Glossa gave this plugin") {
+	if _, err := h.rt.Call(context.Background(), "reuse", nil); err == nil || !strings.Contains(err.Error(), "not data OpenGlossa gave this plugin") {
 		t.Fatalf("a handle outlived its call: %v", err)
 	}
 }
@@ -268,7 +268,7 @@ func TestFolderReadAndBooksAddAreRefusedForAPluginThatKeepsSyncFiles(t *testing.
 	m.Kind = KindSync
 	for _, p := range []string{"folder:read", "books.add"} {
 		m.Permissions = []string{p}
-		if probs := m.Validate(CheckOptions{}); !has(probs, "only sees Glossa's encrypted sync files") {
+		if probs := m.Validate(CheckOptions{}); !has(probs, "only sees OpenGlossa's encrypted sync files") {
 			t.Errorf("%s: %v", p, probs)
 		}
 	}

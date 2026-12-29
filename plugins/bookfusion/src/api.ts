@@ -25,7 +25,7 @@ export const isKind = (e: unknown, k: Fail): boolean => !!e && (e as BFError).ki
 export function explain(kind: Fail, detail = ""): string {
   switch (kind) {
     case "signedOut": return "BookFusion doesn’t accept this sign-in any more. Sign in to BookFusion again in this plugin’s settings.";
-    case "offline": return "Glossa couldn’t reach BookFusion. Check the internet connection; it will try again later.";
+    case "offline": return "OpenGlossa couldn’t reach BookFusion. Check the internet connection; it will try again later.";
     case "notEnabled": return "BookFusion refused the sign-in request, so signing in isn’t possible for now.";
   }
   return "BookFusion did not answer as expected" + (detail ? ": " + detail : ".");

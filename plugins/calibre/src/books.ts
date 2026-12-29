@@ -56,7 +56,7 @@ export async function addFlow(): Promise<void> {
     });
     const answer = await glossa.ui.dialog({
       title: "Choose books to add",
-      intro: "Choose a file for each book you want in Glossa. Books left out stay only in Calibre. A book with no EPUB or PDF can’t be added.",
+      intro: "Choose a file for each book you want in OpenGlossa. Books left out stay only in Calibre. A book with no EPUB or PDF can’t be added.",
       fields: [
         { id: "books", type: "mapping", label: "Books", emptyLabel: "Leave out", rows },
         ...(list.next ? [{ id: "more", type: "checkbox" as const, label: "Show the next books instead", default: false }] : []),
@@ -80,7 +80,7 @@ export async function addFlow(): Promise<void> {
       else had++;
       done.push({ bookId: r.bookId, e, fmt: f.fmt });
     }
-    say(`${added === 1 ? "1 book was" : added + " books were"} added to Glossa` + (had ? `; ${had === 1 ? "1 was" : had + " were"} already there.` : "."));
+    say(`${added === 1 ? "1 book was" : added + " books were"} added to OpenGlossa` + (had ? `; ${had === 1 ? "1 was" : had + " were"} already there.` : "."));
     // the highlights Calibre has for the books just added come across straight away
     if (cat && (await highlightMode()) !== "off") {
       const out: SyncResult = { checked: 0, updatedThere: 0, updatedHere: 0, conflicts: [], changed: [] };

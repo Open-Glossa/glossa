@@ -73,7 +73,7 @@ func (f *fakeStore) add(id string, kind Kind, version string, perms []string, zi
 	f.files[name] = zip
 	sum := sha256.Sum256(zip)
 	return map[string]any{
-		"id": id, "name": "Fixture connection", "kind": string(kind), "version": version, "author": "Glossa tests", "licence": "MIT",
+		"id": id, "name": "Fixture connection", "kind": string(kind), "version": version, "author": "OpenGlossa tests", "licence": "MIT",
 		"description": "A small plugin the tests install.", "permissions": perms, "url": f.srv.URL + name,
 		"sha256": hex.EncodeToString(sum[:]), "size": len(zip), "minGlossa": "0.7.0",
 	}
@@ -168,7 +168,7 @@ func TestStoreIndexFormatAndSizeAreEnforced(t *testing.T) {
 	f.mu.Lock()
 	f.index = `{"format": 2, "plugins": []}`
 	f.mu.Unlock()
-	if _, err := g.m.storeIndex(context.Background(), g.env, struct{}{}); err == nil || !strings.Contains(err.Error(), "Update Glossa") {
+	if _, err := g.m.storeIndex(context.Background(), g.env, struct{}{}); err == nil || !strings.Contains(err.Error(), "Update OpenGlossa") {
 		t.Fatalf("a newer format: %v", err)
 	}
 	f.mu.Lock()
@@ -341,7 +341,7 @@ func TestAnEntryThatNeedsANewerGlossaCannotBeInstalled(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 	if len(f.reqsFor("/dl/")) != 0 {
-		t.Fatal("downloaded a file this Glossa cannot use")
+		t.Fatal("downloaded a file this OpenGlossa cannot use")
 	}
 	// A development build counts as the newest.
 	core.Version = "0.0.0-dev"

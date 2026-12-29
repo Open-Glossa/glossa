@@ -382,7 +382,7 @@ func (r *Remote) Insert(c Change) (bool, error) {
 	}
 	tb, ok := r.s.tables[c.ObjectType]
 	if !ok || localOnlyTable(c.ObjectType) {
-		return false, fmt.Errorf("change %s is for %q, which this version of Glossa does not have", c.ID, c.ObjectType)
+		return false, fmt.Errorf("change %s is for %q, which this version of OpenGlossa does not have", c.ID, c.ObjectType)
 	}
 	switch c.Op {
 	case "create":
@@ -392,12 +392,12 @@ func (r *Remote) Insert(c Change) (bool, error) {
 		}
 		for col := range row {
 			if !tb.columns[col] {
-				return false, fmt.Errorf("change %s sets %s.%s, which this version of Glossa does not have", c.ID, c.ObjectType, col)
+				return false, fmt.Errorf("change %s sets %s.%s, which this version of OpenGlossa does not have", c.ID, c.ObjectType, col)
 			}
 		}
 	case "update":
 		if !tb.columns[c.Field] || isKey(tb, c.Field) {
-			return false, fmt.Errorf("change %s sets %s.%s, which this version of Glossa does not have", c.ID, c.ObjectType, c.Field)
+			return false, fmt.Errorf("change %s sets %s.%s, which this version of OpenGlossa does not have", c.ID, c.ObjectType, c.Field)
 		}
 	case "delete":
 	default:

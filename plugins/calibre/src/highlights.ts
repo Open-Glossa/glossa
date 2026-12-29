@@ -165,7 +165,7 @@ export async function syncBook(cl: Client, b: BookLink, mode: Highlights, out: S
     const g = there.get(c.uuid);
     const rec = recs.get(c.uuid);
     if (!g) {
-      if (!rec) fresh.push(c); // a highlight Glossa has never seen; one the person removed from Glossa is not brought back
+      if (!rec) fresh.push(c); // a highlight OpenGlossa has never seen; one the person removed from OpenGlossa is not brought back
       continue;
     }
     const gNow = glossaPrint(g), cNow = calibrePrint(c), m = marks(rec);
@@ -183,16 +183,16 @@ export async function syncBook(cl: Client, b: BookLink, mode: Highlights, out: S
       }
       continue;
     }
-    if (act === "keepOwn") continue; // only Glossa changed, and sending highlights to Calibre is off
+    if (act === "keepOwn") continue; // only OpenGlossa changed, and sending highlights to Calibre is off
     // Calibre changed it (Glossa cannot take a change to a highlight it has: a plugin only adds highlights), or both did
     const note = String(g.body?.value || "").trim();
     out.conflicts!.push({
       kind: "highlight", itemId: b.bookId + "/" + c.uuid, title: plain(`${b.title}: ${c.highlighted_text || "a highlight"}`, 100),
       glossaExcerpt: describe(note, String(g.body?.color || "yellow")), theirsExcerpt: describe(String(c.notes || "").trim(), colourOf(c.style)),
       choices: {
-        glossa: { label: "Keep Glossa’s", hint: "Send this highlight as it is in Glossa to Calibre." },
-        theirs: { label: "Keep Calibre’s", hint: "Leave Glossa’s highlight as it is. Glossa can’t change a highlight it has, so nothing is copied." },
-        both: { label: "Keep both", hint: "Also save Calibre’s note as a new note in Glossa." },
+        glossa: { label: "Keep OpenGlossa’s", hint: "Send this highlight as it is in OpenGlossa to Calibre." },
+        theirs: { label: "Keep Calibre’s", hint: "Leave OpenGlossa’s highlight as it is. OpenGlossa can’t change a highlight it has, so nothing is copied." },
+        both: { label: "Keep both", hint: "Also save Calibre’s note as a new note in OpenGlossa." },
       },
     });
   }
@@ -249,7 +249,7 @@ export async function resolveHighlight(cl: Client, b: BookLink, uuid: string, ch
   let sentPrint = calibrePrint(c);
   if (choice === "glossa") {
     const sent = fromAnnotation(g, m.cs);
-    if (!sent) throw fail("other", "Glossa can’t send this highlight, because it has no place in the chapter");
+    if (!sent) throw fail("other", "OpenGlossa can’t send this highlight, because it has no place in the chapter");
     await writeHighlights(cl, b.lib, b.id, FORMAT, [{ ...c, ...sent }]);
     sentPrint = calibrePrint(sent);
     m.cs = sent.style;

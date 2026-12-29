@@ -1,7 +1,7 @@
 # Signs a COPY of the MSIX with a throwaway self-signed certificate so it can be installed on a test
 # PC. This is only for trying the package; the Store signs the real one at certification, and the
 # unsigned .msix is what you upload to Partner Center.
-#   scripts\test-sign-msix.ps1 -Package build\bin\Glossa-1.2.3-windows-x64.msix
+#   scripts\test-sign-msix.ps1 -Package build\bin\OpenGlossa-1.2.3-windows-x64.msix
 # Then, in an administrator PowerShell, trust the certificate and install:
 #   Import-Certificate build\bin\glossa-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
 #   Add-AppxPackage build\bin\Glossa-test-signed.msix
@@ -31,7 +31,7 @@ function Find-SignTool {
 $tool = Find-SignTool
 # A one-off key: the password only protects the .pfx file lying next to the package.
 $pass = [Guid]::NewGuid().ToString('N')
-$cert = New-SelfSignedCertificate -Type Custom -Subject $Publisher -KeyUsage DigitalSignature -FriendlyName 'Glossa test signing' `
+$cert = New-SelfSignedCertificate -Type Custom -Subject $Publisher -KeyUsage DigitalSignature -FriendlyName 'OpenGlossa test signing' `
   -CertStoreLocation 'Cert:\CurrentUser\My' -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
 try {
   Export-PfxCertificate -Cert $cert -FilePath $pfx -Password (ConvertTo-SecureString $pass -AsPlainText -Force) | Out-Null

@@ -50,7 +50,7 @@ export default [
       await page.evaluate(() => { location.hash = "#settings/plugin-readwise"; });
       const c = card(page);
       await c.waitFor({ timeout: 15000 });
-      t.assert.ok((await c.innerText()).includes("Included"), "shipped with Glossa");
+      t.assert.ok((await c.innerText()).includes("Included"), "shipped with OpenGlossa");
       await page.waitForTimeout(400);
       t.assert.equal(fake.requests().length, 0, "nothing is asked of Readwise while it is off");
 
@@ -84,7 +84,7 @@ export default [
       t.assert.equal(notes.length, 4, "one note per source");
       const mc = notes.find((n) => n.title.startsWith("Mere Christianity"));
       t.assert.equal(mc.item_id, book.id, "the matched source's note is on the library book");
-      t.assert.ok(fake.requests().every((r) => r.startsWith("GET ")), "Glossa only reads from Readwise");
+      t.assert.ok(fake.requests().every((r) => r.startsWith("GET ")), "OpenGlossa only reads from Readwise");
 
       // A note edited in Glossa is never overwritten: it goes to the list, with Readwise's own words for the choices.
       const mine = `${mc.body}\n\nMy own thought.`;

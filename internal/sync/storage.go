@@ -46,7 +46,7 @@ type StoragePlace struct {
 	Kind   string `json:"kind" enum:"folder,bibles,sync,device" desc:"folder: a library folder here; bibles: this device's Bibles; sync: the synced copy; device: another device"`
 	Name   string `json:"name"`
 	Path   string `json:"path,omitempty"`
-	Online bool   `json:"online" desc:"Reachable now. For another device this is always false: Glossa cannot tell"`
+	Online bool   `json:"online" desc:"Reachable now. For another device this is always false: OpenGlossa cannot tell"`
 	Note   string `json:"note,omitempty" desc:"Why it is not reachable"`
 	Count  int    `json:"count" desc:"Books and Bibles known to be there"`
 	Bytes  int64  `json:"bytes"`
@@ -253,7 +253,7 @@ func (e *Engine) Free(ctx context.Context, itemID string) (Freed, error) {
 		return out, err
 	}
 	if len(copies) == 0 {
-		return out, command.Errorf("not_allowed", "Glossa only removes copies it downloaded itself. A file you added stays where you put it.")
+		return out, command.Errorf("not_allowed", "OpenGlossa only removes copies it downloaded itself. A file you added stays where you put it.")
 	}
 	// Check every file before removing any.
 	for _, c := range copies {

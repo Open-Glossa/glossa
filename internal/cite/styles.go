@@ -473,7 +473,7 @@ func (d *Downloader) remove(_ context.Context, _ *command.Env, p RemoveParams) (
 		return struct{}{}, command.Errorf("bad_params", "%q is not a style id", p.ID)
 	}
 	if _, err := csl.BundledStyle(p.ID); err == nil {
-		return struct{}{}, command.Errorf("bad_params", "The styles that come with Glossa cannot be removed.")
+		return struct{}{}, command.Errorf("bad_params", "The styles that come with OpenGlossa cannot be removed.")
 	}
 	if err := os.Remove(filepath.Join(d.userStyles, p.ID+".csl")); err != nil {
 		if os.IsNotExist(err) {

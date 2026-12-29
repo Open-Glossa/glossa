@@ -71,7 +71,7 @@ export const newCounts = (): ImportCounts => ({ created: 0, updated: 0, unchange
 const sameFold = (a: string, b: string) => fold(a) === fold(b);
 
 // The words of a file that was left alone because its note was deleted.
-export const DELETED_IN_GLOSSA = "it was deleted in Glossa, so it is left alone";
+export const DELETED_IN_GLOSSA = "it was deleted in OpenGlossa, so it is left alone";
 
 export class Run {
   private claimed = new Set<string>();
@@ -235,7 +235,7 @@ export class Run {
         if (!l) return { link: { kind: fv.kind, itemId: fv.id, path: fv.rel, glossaHash: "", fileHash: "" } }; // found by its id: no baseline yet
         const own = { ...l };
         if (!sameFold(own.path, fv.rel)) {
-          if (await this.vault.exists(own.path)) return { why: `it has the same Glossa id as ${own.path} (a copy?), so it is left alone` };
+          if (await this.vault.exists(own.path)) return { why: `it has the same OpenGlossa id as ${own.path} (a copy?), so it is left alone` };
           own.path = fv.rel; // renamed or moved in Obsidian
         }
         return { link: own };
@@ -330,7 +330,7 @@ export class Run {
       throw plain(`${fv.rel}: ${explainFile(e)}`);
     }
     await this.save(it, fv.rel, itemHash(it), fileHash(w));
-    return { copyId, message: copyId ? "Glossa’s text is in the file, and the text that was in the file is in a new note." : "The file now has Glossa’s text." };
+    return { copyId, message: copyId ? "OpenGlossa’s text is in the file, and the text that was in the file is in a new note." : "The file now has OpenGlossa’s text." };
   }
 }
 
@@ -350,7 +350,7 @@ export const reasonOf = (e: unknown): string => {
 
 function noteUnattached(n: ImportCounts, rel: string, bad: string[]): void {
   if (bad.length && n.notes.length < 20) {
-    n.notes.push(`${rel}: ${bad.length === 1 ? "1 passage was" : bad.length + " passages were"} not attached (a note holds one passage that Glossa can read)`);
+    n.notes.push(`${rel}: ${bad.length === 1 ? "1 passage was" : bad.length + " passages were"} not attached (a note holds one passage that OpenGlossa can read)`);
   }
 }
 

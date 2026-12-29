@@ -19,7 +19,7 @@
       case "signedOut":
         return "BookFusion doesn’t accept this sign-in any more. Sign in to BookFusion again in this plugin’s settings.";
       case "offline":
-        return "Glossa couldn’t reach BookFusion. Check the internet connection; it will try again later.";
+        return "OpenGlossa couldn’t reach BookFusion. Check the internet connection; it will try again later.";
       case "notEnabled":
         return "BookFusion refused the sign-in request, so signing in isn’t possible for now.";
     }
@@ -146,7 +146,7 @@
     for (; ; ) {
       const answer = await glossa.ui.dialog({
         title: "Sign in to BookFusion",
-        intro: `${note2}Open ${d.uri} in any browser and type this code: ${d.user.replace(/_/g, "-")}. Approve it there (it may be named KOReader), then press Check. Glossa never sees your BookFusion password.`.slice(0, 300),
+        intro: `${note2}Open ${d.uri} in any browser and type this code: ${d.user.replace(/_/g, "-")}. Approve it there (it may be named KOReader), then press Check. OpenGlossa never sees your BookFusion password.`.slice(0, 300),
         fields: [{ id: "typed", type: "checkbox", label: "I typed the code on BookFusion’s page", default: true }],
         ok: "Check",
         cancel: "Cancel"
@@ -154,7 +154,7 @@
       if (!answer) return;
       if (Date.now() > until) return say("The code ran out of time. Press “Sign in to BookFusion” for a new one.");
       if (last && Date.now() - last < gap) {
-        note2 = `BookFusion asks Glossa to check no more than every ${Math.ceil(gap / 1e3)} seconds. Wait a moment. `;
+        note2 = `BookFusion asks OpenGlossa to check no more than every ${Math.ceil(gap / 1e3)} seconds. Wait a moment. `;
         continue;
       }
       last = Date.now();
@@ -166,7 +166,7 @@
         glossa.ui.stateChanged();
         return say("Signed in to BookFusion.");
       }
-      if (p.s === "refused") return say("BookFusion said no, so Glossa is not signed in.");
+      if (p.s === "refused") return say("BookFusion said no, so OpenGlossa is not signed in.");
       if (p.s === "expired") return say("The code ran out of time. Press “Sign in to BookFusion” for a new one.");
       if (p.slower) gap += 5e3;
       note2 = "BookFusion hasn’t confirmed yet. ";
@@ -560,7 +560,7 @@
     const tk = await token();
     if (!tk) return { ...empty, skipped: "Sign in to BookFusion in this plugin’s settings first." };
     const books = await linkedBooks();
-    if (!books.length) return { ...empty, skipped: "No book in Glossa is linked to BookFusion yet. Add one with “Add a book from BookFusion…” or find one with “Find in BookFusion…”." };
+    if (!books.length) return { ...empty, skipped: "No book in OpenGlossa is linked to BookFusion yet. Add one with “Add a book from BookFusion…” or find one with “Find in BookFusion…”." };
     const out = { checked: 0, updatedThere: 0, updatedHere: 0, conflicts: [], changed: [] };
     const started = Date.now();
     let failed = null;
@@ -581,7 +581,7 @@
       failed = failed || e;
     }
     if (failed) {
-      if (reason === "start" && isKind(failed, "offline")) return { ...empty, skipped: "BookFusion couldn’t be reached when Glossa started." };
+      if (reason === "start" && isKind(failed, "offline")) return { ...empty, skipped: "BookFusion couldn’t be reached when OpenGlossa started." };
       if (!out.checked || isKind(failed, "signedOut")) throw failed instanceof Error ? failed : fail("other");
     }
     return out;
@@ -634,7 +634,7 @@
     const url = r.ok && r.json && String(r.json.url || "");
     if (!url) throw bad(r, "BookFusion didn’t give a download address");
     const host = hostOf(url);
-    if (host !== HOST) throw fail("other", `the file is kept at ${host || "an address Glossa can’t read"}, which this plugin hasn’t been allowed to use`);
+    if (host !== HOST) throw fail("other", `the file is kept at ${host || "an address OpenGlossa can’t read"}, which this plugin hasn’t been allowed to use`);
     const got = await glossa.net.download(url, { headers: { Authorization: "Bearer " + tk } });
     if (!got.ok || !got.bytes) throw fail("other", `the download gave status ${got.status}`);
     return got.bytes;
@@ -661,12 +661,12 @@
           id: String(b.id),
           label: byline(b),
           value: "",
-          options: here ? [{ value: NONE, label: "Already in Glossa" }] : f.length ? f.map((x) => ({ value: x, label: "Add the " + x.toUpperCase() })) : [{ value: NONE, label: "No EPUB or PDF, so it can’t be added" }]
+          options: here ? [{ value: NONE, label: "Already in OpenGlossa" }] : f.length ? f.map((x) => ({ value: x, label: "Add the " + x.toUpperCase() })) : [{ value: NONE, label: "No EPUB or PDF, so it can’t be added" }]
         };
       });
       const answer = await glossa.ui.dialog({
         title: "Choose books to add",
-        intro: "Choose a file for each book you want in Glossa. Books left out stay only in BookFusion. A book with no EPUB or PDF can’t be added.",
+        intro: "Choose a file for each book you want in OpenGlossa. Books left out stay only in BookFusion. A book with no EPUB or PDF can’t be added.",
         fields: [
           { id: "books", type: "mapping", label: "Books", emptyLabel: "Leave out", rows },
           ...more || page > 1 ? [{ id: "more", type: "checkbox", label: more ? "Show the next books instead" : "Back to the first books instead", default: false }] : []
@@ -702,7 +702,7 @@
         await saveBook(link);
         done.push(link);
       }
-      say(`${added === 1 ? "1 book was" : added + " books were"} added to Glossa` + (had ? `; ${had === 1 ? "1 was" : had + " were"} already there and is now linked.` : "."));
+      say(`${added === 1 ? "1 book was" : added + " books were"} added to OpenGlossa` + (had ? `; ${had === 1 ? "1 was" : had + " were"} already there and is now linked.` : "."));
       const out = { checked: 0, updatedThere: 0, updatedHere: 0, conflicts: [], changed: [] };
       for (const l of done) {
         try {
@@ -731,7 +731,7 @@
     if (have) {
       const a = await glossa.ui.dialog({
         title: "This book is linked to BookFusion",
-        intro: "Its highlights and your place in it are kept in step. You can stop that; nothing in BookFusion or in Glossa is deleted.",
+        intro: "Its highlights and your place in it are kept in step. You can stop that; nothing in BookFusion or in OpenGlossa is deleted.",
         fields: [{ id: "unlink", type: "checkbox", label: "Stop syncing this book with BookFusion", default: false }],
         ok: "OK"
       });
@@ -745,7 +745,7 @@
     const title = await titleOf(bookId);
     const ask = await glossa.ui.dialog({
       title: "Find this book in BookFusion",
-      intro: "Glossa searches your BookFusion library for this title. You choose the match; nothing is matched on its own.",
+      intro: "OpenGlossa searches your BookFusion library for this title. You choose the match; nothing is matched on its own.",
       fields: [{ id: "query", type: "text", label: "Search", default: title }],
       ok: "Search"
     });
@@ -774,7 +774,7 @@
       const b = books.find((x) => String(x.id) === id);
       if (!b) return;
       const taken = (await linkedBooks()).find((l) => l.bfId === id);
-      if (taken) return say("That BookFusion book is already linked to another book in Glossa.");
+      if (taken) return say("That BookFusion book is already linked to another book in OpenGlossa.");
       const shown = await glossa.reading.position(bookId);
       const fmt = shown && shown.format === "pdf" ? "pdf" : shown && shown.format === "epub" ? "epub" : formatsOf(b)[0] || "epub";
       const link = { bookId, bfId: id, fmt, title: b.title || title, lastSync: 0 };

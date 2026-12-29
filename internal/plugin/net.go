@@ -41,7 +41,7 @@ type FetchInit struct {
 	// first when it has run out, or once after a 401. The plugin never sees the token. Only to the hosts the sign-in names (apiHosts).
 	Auth bool `json:"auth"`
 
-	bodyRaw   []byte   // BodyBytes resolved by the caller (apis.go) to the bytes Glossa holds
+	bodyRaw   []byte   // BodyBytes resolved by the caller (apis.go) to the bytes OpenGlossa holds
 	parts     []mpPart // Multipart resolved the same way
 	wantBytes bool     // glossa.net.download: the reply is a file, kept as bytes (FetchReply.raw) and never as text
 }
@@ -131,7 +131,7 @@ func newNetClient(p Perms, version string, cfg NetConfig) *netClient {
 	var rt http.RoundTripper = cfg.Transport
 	if rt == nil {
 		rt = &http.Transport{
-			Proxy:               nil, // a plugin never goes through a proxy the person did not choose for Glossa
+			Proxy:               nil, // a plugin never goes through a proxy the person did not choose for OpenGlossa
 			DialContext:         (&net.Dialer{Timeout: 10 * time.Second, Control: c.checkDial}).DialContext,
 			TLSHandshakeTimeout: 10 * time.Second,
 			MaxIdleConns:        4,
@@ -233,7 +233,7 @@ func (c *netClient) fetch(ctx context.Context, rawURL string, in FetchInit) (Fet
 		method = "GET"
 	}
 	if !methods[method] {
-		return FetchReply{}, fmt.Errorf("%q is not a request method Glossa allows", in.Method)
+		return FetchReply{}, fmt.Errorf("%q is not a request method OpenGlossa allows", in.Method)
 	}
 	if int64(len(in.Body)) > c.cfg.MaxRequest {
 		return FetchReply{}, errors.New("what was to be sent is too big")
@@ -391,7 +391,7 @@ func (c *netClient) once(ctx context.Context, method string, u *url.URL, in Fetc
 	}
 	req.Header.Set("User-Agent", "Glossa/"+c.version)
 	if ctype != "" {
-		req.Header.Set("Content-Type", ctype) // Glossa writes the boundary, so it also writes this
+		req.Header.Set("Content-Type", ctype) // OpenGlossa writes the boundary, so it also writes this
 	}
 	if err := c.lim.wait(ctx); err != nil {
 		return FetchReply{}, err

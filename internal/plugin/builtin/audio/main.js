@@ -16,7 +16,7 @@
     try {
       return JSON.parse(res.body);
     } catch {
-      throw plain("Bible Brain sent an answer Glossa could not read.");
+      throw plain("Bible Brain sent an answer OpenGlossa could not read.");
     }
   }
   async function savedKey() {

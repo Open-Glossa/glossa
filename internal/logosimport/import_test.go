@@ -23,7 +23,7 @@ type harness struct {
 	src Source
 }
 
-// newHarness builds a fake Logos folder with a bit of everything and an empty Glossa library.
+// newHarness builds a fake Logos folder with a bit of everything and an empty OpenGlossa library.
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	src := notesFixture(t)

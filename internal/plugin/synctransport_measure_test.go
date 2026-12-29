@@ -41,8 +41,8 @@ func peakHeapAbove(fn func()) uint64 {
 	return peak - base.HeapAlloc
 }
 
-// Why a file's bytes are held by Glossa and a plugin gets a handle (see apis_syncfolder.go): the same 50 MB sent to a plugin as a
-// base64 string and back costs several times the file's size in memory and takes far longer; as a handle it costs the one copy Glossa
+// Why a file's bytes are held by OpenGlossa and a plugin gets a handle (see apis_syncfolder.go): the same 50 MB sent to a plugin as a
+// base64 string and back costs several times the file's size in memory and takes far longer; as a handle it costs the one copy OpenGlossa
 // already holds. The test keeps the handle way bounded; it only reports the other, which is what the host does not offer.
 func TestFiftyMegabytesAsAHandleOrAsAString(t *testing.T) {
 	if testing.Short() {

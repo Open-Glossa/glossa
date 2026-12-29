@@ -26,7 +26,7 @@ type RemoveParams struct {
 // no app can reach them through the API, MCP or run_command.
 func Register(r *command.Registry, s *Service) {
 	r.Add(
-		command.Define("localapi.settings", "Show whether other apps on this computer may use the running Glossa, and where it listens; turn it on or off. Never uses the internet.", false,
+		command.Define("localapi.settings", "Show whether other apps on this computer may use the running OpenGlossa, and where it listens; turn it on or off. Never uses the internet.", false,
 			func(_ context.Context, _ *command.Env, p SettingsParams) (Status, error) {
 				if p.Enable != nil {
 					if err := s.SetEnabled(*p.Enable); err != nil {
@@ -35,7 +35,7 @@ func Register(r *command.Registry, s *Service) {
 				}
 				return s.Status(), nil
 			}),
-		command.Define("localapi.apps", "List the apps that were allowed to use Glossa, with what each may do and when it connected.", false,
+		command.Define("localapi.apps", "List the apps that were allowed to use OpenGlossa, with what each may do and when it connected.", false,
 			func(context.Context, *command.Env, struct{}) ([]AppInfo, error) { return s.Apps(), nil }),
 		command.Define("localapi.remove", "Remove a connected app: its token stops working at once.", false,
 			func(_ context.Context, _ *command.Env, p RemoveParams) (struct{}, error) {

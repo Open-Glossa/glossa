@@ -89,7 +89,7 @@ function getBibles(changed: () => void) {
   const language = select([["", "All languages"]], "", { "aria-label": "Language" });
   const search = h("input", { type: "search", placeholder: "Search names", "aria-label": "Search Bibles" });
   const licence = select([["", "Any licence"], ...CHOICES.map(([k, name]) => [k, name] as [string, string])], "", { "aria-label": "Licence" });
-  const installableChip = chip({ label: "Only ones Glossa can install", checked: true });
+  const installableChip = chip({ label: "Only ones OpenGlossa can install", checked: true });
   const installable = installableChip.querySelector("input")!;
   const status = h("p", { class: "hint", role: "status" });
   const list = h("div", { class: "table-wrap" });
@@ -123,7 +123,7 @@ function getBibles(changed: () => void) {
 
   async function disable() {
     if ((await msg.attempt(() => run("bible.sources", { enable: false }))) !== undefined) {
-      msg.ok("Bible catalogues are off. Installed Bibles stay, and Glossa stops downloading the lists.");
+      msg.ok("Bible catalogues are off. Installed Bibles stay, and OpenGlossa stops downloading the lists.");
       load();
     }
   }

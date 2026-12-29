@@ -323,7 +323,7 @@ func helloaoToUSFM(path, dir string) ([]string, error) {
 	wrote := 0
 	for i, bk := range c.Books {
 		if !bible.KnownUSFMBook(bk.ID) || !haoBookID.MatchString(bk.ID) {
-			warnings = append(warnings, fmt.Sprintf("book %q is not one Glossa can place; skipped", bk.ID))
+			warnings = append(warnings, fmt.Sprintf("book %q is not one OpenGlossa can place; skipped", bk.ID))
 			continue
 		}
 		var w strings.Builder

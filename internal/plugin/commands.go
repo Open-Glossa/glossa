@@ -31,13 +31,13 @@ func Register(r *command.Registry, dir string, s secrets.Store, builtin fs.FS) *
 	m.watchReading(r)
 	defer m.syncAllCommands() // the commands of the plugins that are on
 	r.Add(
-		command.Define("plugin.list", "List the installed plugins and themes with their switches, what each can do in plain words, and the ones that come with Glossa and can be added back.", false, m.list),
+		command.Define("plugin.list", "List the installed plugins and themes with their switches, what each can do in plain words, and the ones that come with OpenGlossa and can be added back.", false, m.list),
 		command.Define("plugin.check_file", "Check a plugin folder or .zip the person chose, and say what it is, what it asks for, what is wrong with it, and whether it is an update. Installs nothing.", false, m.checkFile),
 		command.Define("plugin.install", "Install a plugin or theme from a folder or .zip after the person has seen what it asks for. It is installed turned off. Needs approved: true.", false, m.install),
-		command.Define("store.index", "List the plugins and themes in the reviewed store, with whether each is installed, has an update, asks for more permissions in an update, or needs a newer Glossa. Fetches the store's list from GitHub; sends nothing about you.", false, m.storeIndex),
+		command.Define("store.index", "List the plugins and themes in the reviewed store, with whether each is installed, has an update, asks for more permissions in an update, or needs a newer OpenGlossa. Fetches the store's list from GitHub; sends nothing about you.", false, m.storeIndex),
 		command.Define("store.check", "Download one plugin or theme from the store, check its size and fingerprint against the reviewed list, and say what it is and what it asks for. Installs nothing.", false, m.storeCheck),
 		command.Define("store.install", "Install or update a plugin or theme from the store after the person has seen what it asks for. It is installed turned off (an update keeps its switch, settings, key and links). Needs approved: true and the sha256 from store.check.", false, m.storeInstall),
-		command.Define("plugin.add_back", "Put back a plugin that comes with Glossa and was removed. Nothing is downloaded.", false, m.addBack),
+		command.Define("plugin.add_back", "Put back a plugin that comes with OpenGlossa and was removed. Nothing is downloaded.", false, m.addBack),
 		command.Define("plugin.all_off", "Turn every plugin and theme off at once, or back on as each was. Each plugin's own switch is kept. While they are off no plugin runs.", false, m.allOff),
 		command.Define("plugin.enable", "Turn an installed plugin or theme on.", false, m.enable),
 		command.Define("plugin.disable", "Turn an installed plugin or theme off. Its settings, key and links are kept.", false, m.disable),
@@ -77,7 +77,7 @@ type Included struct {
 // ListOut is plugin.list's result.
 type ListOut struct {
 	Installed []Info     `json:"installed"`
-	Included  []Included `json:"included" desc:"Came with Glossa and removed; Add back reinstalls with no download"`
+	Included  []Included `json:"included" desc:"Came with OpenGlossa and removed; Add back reinstalls with no download"`
 	AllOff    bool       `json:"all_off" desc:"Every plugin and theme is turned off at once; their own switches are kept"`
 }
 
@@ -250,10 +250,10 @@ type IDParams struct {
 
 func (m *Manager) addBack(ctx context.Context, env *command.Env, p IDParams) (Info, error) {
 	if m.builtin == nil {
-		return Info{}, command.Errorf("not_found", "no plugin comes with Glossa under that name")
+		return Info{}, command.Errorf("not_found", "no plugin comes with OpenGlossa under that name")
 	}
 	if _, err := fs.Stat(m.builtin, p.ID+"/plugin.json"); err != nil || !idRe.MatchString(p.ID) {
-		return Info{}, command.Errorf("not_found", "no plugin comes with Glossa under that name")
+		return Info{}, command.Errorf("not_found", "no plugin comes with OpenGlossa under that name")
 	}
 	if os.MkdirAll(m.dir, 0o755) != nil {
 		return Info{}, command.Errorf("failed", "could not make the plugins folder")
@@ -787,7 +787,7 @@ type InvokeParams struct {
 type CallOut struct {
 	Call    string          `json:"call,omitempty" desc:"Set while a question waits; answer it with plugin.reply"`
 	Dialog  *DialogRequest  `json:"dialog,omitempty"`
-	Confirm *ConfirmRequest `json:"confirm,omitempty" desc:"Set while Glossa asks whether a personal copy of a book may be sent; answer it with plugin.reply (confirm and choice)"`
+	Confirm *ConfirmRequest `json:"confirm,omitempty" desc:"Set while OpenGlossa asks whether a personal copy of a book may be sent; answer it with plugin.reply (confirm and choice)"`
 	Notices []string        `json:"notices" desc:"Short notices the plugin made, in order"`
 	Done    bool            `json:"done"`
 	Result  json.RawMessage `json:"result,omitempty"`
@@ -883,7 +883,7 @@ func (m *Manager) pump(ctx context.Context, id string) (CallOut, error) {
 type ReplyParams struct {
 	Call    string          `json:"call" required:"true" desc:"The id of the plugin call that asked the question"`
 	Dialog  int             `json:"dialog,omitempty" desc:"The question's number (for a plugin's form)"`
-	Confirm int             `json:"confirm,omitempty" desc:"The number of the question Glossa asked about a personal copy"`
+	Confirm int             `json:"confirm,omitempty" desc:"The number of the question OpenGlossa asked about a personal copy"`
 	Choice  string          `json:"choice,omitempty" enum:"once,always,no" desc:"The answer to that question; leave out for no"`
 	Values  json.RawMessage `json:"values,omitempty" desc:"The answers by field id; leave out to close the question without answering"`
 }

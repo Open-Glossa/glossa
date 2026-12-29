@@ -110,7 +110,7 @@ func (g *anyRig) setting(key string, v any) {
 type script struct {
 	supertag string            // the supertag to choose, by its label
 	space    string            // the space to choose, by its label
-	mapping  map[string]string // property label -> Glossa field label ("Leave empty" for none); others keep their suggestion
+	mapping  map[string]string // property label -> OpenGlossa field label ("Leave empty" for none); others keep their suggestion
 	keep     string            // glossa, any or copy
 	query    string            // the words typed to find a page
 	page     string            // the page to bring in, by part of its label
@@ -318,7 +318,7 @@ func (g *anyRig) resolve(kind, id, choice string) error {
 	return err
 }
 
-// Glossa's side ---------------------------------------------------------------------------------------
+// OpenGlossa's side ---------------------------------------------------------------------------------------
 
 func (g *anyRig) run(id string, params any, out any) {
 	g.t.Helper()

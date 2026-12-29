@@ -137,13 +137,13 @@
   function explain(kind, detail = "") {
     switch (kind) {
       case "notRunning":
-        return "Glossa couldn’t reach Calibre’s content server. Open Calibre, choose Connect/share, then Start the content server. If it uses another address, type it in this plugin’s settings.";
+        return "OpenGlossa couldn’t reach Calibre’s content server. Open Calibre, choose Connect/share, then Start the content server. If it uses another address, type it in this plugin’s settings.";
       case "needsPassword":
         return "Calibre’s content server asks for a user name and password. Add them in this plugin’s settings.";
       case "wrongPassword":
         return "Calibre didn’t accept the user name and password. Check them in this plugin’s settings.";
       case "unreadable":
-        return "Calibre’s content server answered, but not in a form Glossa can read. This version of Calibre may not offer its catalogue the way Glossa asks.";
+        return "Calibre’s content server answered, but not in a form OpenGlossa can read. This version of Calibre may not offer its catalogue the way OpenGlossa asks.";
       case "noHighlights":
         return "This Calibre content server doesn’t share highlights, so only books come across.";
     }
@@ -615,9 +615,9 @@
         glossaExcerpt: describe(note, String(g.body?.color || "yellow")),
         theirsExcerpt: describe(String(c.notes || "").trim(), colourOf(c.style)),
         choices: {
-          glossa: { label: "Keep Glossa’s", hint: "Send this highlight as it is in Glossa to Calibre." },
-          theirs: { label: "Keep Calibre’s", hint: "Leave Glossa’s highlight as it is. Glossa can’t change a highlight it has, so nothing is copied." },
-          both: { label: "Keep both", hint: "Also save Calibre’s note as a new note in Glossa." }
+          glossa: { label: "Keep OpenGlossa’s", hint: "Send this highlight as it is in OpenGlossa to Calibre." },
+          theirs: { label: "Keep Calibre’s", hint: "Leave OpenGlossa’s highlight as it is. OpenGlossa can’t change a highlight it has, so nothing is copied." },
+          both: { label: "Keep both", hint: "Also save Calibre’s note as a new note in OpenGlossa." }
         }
       });
     }
@@ -666,7 +666,7 @@
     let sentPrint = calibrePrint(c);
     if (choice === "glossa") {
       const sent = fromAnnotation(g, m.cs);
-      if (!sent) throw fail("other", "Glossa can’t send this highlight, because it has no place in the chapter");
+      if (!sent) throw fail("other", "OpenGlossa can’t send this highlight, because it has no place in the chapter");
       await writeHighlights(cl, b.lib, b.id, FORMAT, [{ ...c, ...sent }]);
       sentPrint = calibrePrint(sent);
       m.cs = sent.style;
@@ -746,7 +746,7 @@
       });
       const answer = await glossa.ui.dialog({
         title: "Choose books to add",
-        intro: "Choose a file for each book you want in Glossa. Books left out stay only in Calibre. A book with no EPUB or PDF can’t be added.",
+        intro: "Choose a file for each book you want in OpenGlossa. Books left out stay only in Calibre. A book with no EPUB or PDF can’t be added.",
         fields: [
           { id: "books", type: "mapping", label: "Books", emptyLabel: "Leave out", rows },
           ...list.next ? [{ id: "more", type: "checkbox", label: "Show the next books instead", default: false }] : []
@@ -770,7 +770,7 @@
         else had++;
         done.push({ bookId: r.bookId, e, fmt: f.fmt });
       }
-      say(`${added === 1 ? "1 book was" : added + " books were"} added to Glossa` + (had ? `; ${had === 1 ? "1 was" : had + " were"} already there.` : "."));
+      say(`${added === 1 ? "1 book was" : added + " books were"} added to OpenGlossa` + (had ? `; ${had === 1 ? "1 was" : had + " were"} already there.` : "."));
       if (cat && await highlightMode() !== "off") {
         const out = { checked: 0, updatedThere: 0, updatedHere: 0, conflicts: [], changed: [] };
         for (const d of done) {
@@ -795,12 +795,12 @@
     const mode = await highlightMode();
     if (mode === "off") return { ...empty, skipped: "Syncing highlights is turned off in this plugin’s settings." };
     const books = (await glossa.links.list("book")).map(bookLink).filter((b) => !!b && b.fmt === "EPUB");
-    if (!books.length) return { ...empty, skipped: "No book in Glossa is from Calibre yet. Add one with “Add books from Calibre…”." };
+    if (!books.length) return { ...empty, skipped: "No book in OpenGlossa is from Calibre yet. Add one with “Add books from Calibre…”." };
     const cl = await server();
     try {
       await new Catalogue(cl).check();
     } catch (e) {
-      if (reason === "start" && isKind(e, "notRunning")) return { ...empty, skipped: "Calibre’s content server wasn’t running when Glossa started." };
+      if (reason === "start" && isKind(e, "notRunning")) return { ...empty, skipped: "Calibre’s content server wasn’t running when OpenGlossa started." };
       throw e;
     }
     const out = { checked: 0, updatedThere: 0, updatedHere: 0, conflicts: [], changed: [] };
@@ -823,7 +823,7 @@
   }
   async function resolveLink(itemId, choice) {
     const slash = itemId.indexOf("/");
-    if (slash < 0) throw fail("other", "that is not a highlight Glossa knows");
+    if (slash < 0) throw fail("other", "that is not a highlight OpenGlossa knows");
     const rec = await glossa.links.get("book", itemId.slice(0, slash));
     const b = rec && bookLink(rec);
     if (!b) throw fail("other", "that book is not linked to Calibre any more");
@@ -837,7 +837,7 @@
       if (!info.chosen) return [{ text: "Choose your Calibre library folder in this plugin’s settings.", tone: "warn" }];
       if (info.problem) return [{ text: info.problem, tone: "problem" }];
       return [
-        { text: `Reading books from the folder ${info.name}. Glossa only reads there and never changes it.`, tone: "ok" },
+        { text: `Reading books from the folder ${info.name}. OpenGlossa only reads there and never changes it.`, tone: "ok" },
         { text: "Highlights need Calibre’s content server, so only books come across this way.", tone: "warn" }
       ];
     }
@@ -852,7 +852,7 @@
     const mode = await highlightMode();
     return [
       { text: "Connected to Calibre’s content server.", tone: "ok" },
-      { text: mode === "off" ? "Highlights are not synced." : mode === "both" ? "Highlights go both ways." : "Calibre’s highlights come into Glossa; Glossa’s are not sent.", tone: "ok" }
+      { text: mode === "off" ? "Highlights are not synced." : mode === "both" ? "Highlights go both ways." : "Calibre’s highlights come into OpenGlossa; OpenGlossa’s are not sent.", tone: "ok" }
     ];
   }
   glossa.register({

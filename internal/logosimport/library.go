@@ -49,11 +49,11 @@ type LibraryBook struct {
 	PublicDomain bool        `json:"public_domain" desc:"True when the rights field, or the date with no rights claim, clearly says so"`
 	PDBasis      string      `json:"pd_basis,omitempty" enum:"rights,date" desc:"What the public-domain call rests on: the catalogue's rights field, or only a publication before 1900"`
 	Link         string      `json:"link" desc:"Opens the book in Logos"`
-	State        string      `json:"state,omitempty" enum:"already,free,none" desc:"already: in Glossa already; free: a free copy is available; none: no free copy found"`
-	Free         *FreeMatch  `json:"free,omitempty" desc:"The preferred free copy Glossa can get"`
+	State        string      `json:"state,omitempty" enum:"already,free,none" desc:"already: in OpenGlossa already; free: a free copy is available; none: no free copy found"`
+	Free         *FreeMatch  `json:"free,omitempty" desc:"The preferred free copy OpenGlossa can get"`
 	Others       []FreeMatch `json:"others,omitempty" desc:"Other free copies, from other sources"`
-	InLibrary    *FreeMatch  `json:"in_library,omitempty" desc:"A book in your Glossa library that is the same book"`
-	ArchiveLink  string      `json:"archive_link,omitempty" desc:"An archive.org search for the book, for a browser; Glossa itself sends nothing there"`
+	InLibrary    *FreeMatch  `json:"in_library,omitempty" desc:"A book in your OpenGlossa library that is the same book"`
+	ArchiveLink  string      `json:"archive_link,omitempty" desc:"An archive.org search for the book, for a browser; OpenGlossa itself sends nothing there"`
 }
 
 // FreeMatch is a free copy Glossa knows of for a public-domain book.
@@ -63,7 +63,7 @@ type FreeMatch struct {
 	Name       string `json:"name"`
 	Kind       string `json:"kind" desc:"bible, commentary, dictionary or book"`
 	Confidence string `json:"confidence" enum:"certain,likely" desc:"Certain when the titles are the same; likely when they are close or only the short name agrees"`
-	Installed  bool   `json:"installed" desc:"Already in Glossa"`
+	Installed  bool   `json:"installed" desc:"Already in OpenGlossa"`
 	Size       int64  `json:"size,omitempty" desc:"Bytes to download, when the source says (Bible modules do; CCEL and Project Gutenberg do not until the book is chosen)"`
 }
 
@@ -328,8 +328,8 @@ type LibraryParams struct {
 	Sort         string `json:"sort,omitempty" enum:"title,author,type,published,id" desc:"Order by (default title)"`
 	Desc         bool   `json:"desc,omitempty" desc:"Reverse the order"`
 	PublicDomain bool   `json:"public_domain,omitempty" desc:"Only public-domain books"`
-	FreeCopy     bool   `json:"free_copy,omitempty" desc:"Only books with a free copy Glossa can get"`
-	State        string `json:"state,omitempty" enum:"free,already,none" desc:"Only books in this state: free (a free copy is available to get), already (in Glossa already) or none (no free copy found)"`
+	FreeCopy     bool   `json:"free_copy,omitempty" desc:"Only books with a free copy OpenGlossa can get"`
+	State        string `json:"state,omitempty" enum:"free,already,none" desc:"Only books in this state: free (a free copy is available to get), already (in OpenGlossa already) or none (no free copy found)"`
 	Limit        int    `json:"limit,omitempty" desc:"Most books to return (default 100)"`
 	Offset       int    `json:"offset,omitempty" desc:"How many books to skip, for paging"`
 }
@@ -351,8 +351,8 @@ type LibraryResult struct {
 	PublicDomain int           `json:"public_domain" desc:"Public-domain books in the list"`
 	Certain      int           `json:"certain" desc:"Books with a certain free copy"`
 	Likely       int           `json:"likely" desc:"Books with a possible free copy (check it)"`
-	FreeCopies   int           `json:"free_copies" desc:"Books with a free copy, whether or not it is in Glossa yet: the coverage"`
-	Already      int           `json:"already" desc:"Books that are in Glossa already"`
+	FreeCopies   int           `json:"free_copies" desc:"Books with a free copy, whether or not it is in OpenGlossa yet: the coverage"`
+	Already      int           `json:"already" desc:"Books that are in OpenGlossa already"`
 	NotFree      int           `json:"not_free" desc:"Books with no free copy found"`
 	Types        []TypeCount   `json:"types" desc:"Books of each kind, for a filter"`
 }

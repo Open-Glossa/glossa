@@ -12,7 +12,7 @@ import (
 // Roots are the folders whose names must not appear in a report. Empty ones are ignored.
 type Roots struct {
 	Home    string // the user's home folder
-	Data    string // Glossa's data folder
+	Data    string // OpenGlossa's data folder
 	Library string // the library file (library.db)
 }
 

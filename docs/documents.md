@@ -28,7 +28,7 @@ Rows that hold only an array of points (`[{"h": "One"}]`) are still read.
 | `template.export`, `template.import` | Write a template to a `.glossa-template` file to share, or add one someone shared |
 
 Templates come from the user's own request (bug list item 10). Each is one row of `settings` (`template.<id>`), so it has history
-and syncs like other settings, with no table of its own. Glossa ships none (ADR 0031). A shared file is JSON with `format`
+and syncs like other settings, with no table of its own. OpenGlossa ships none (ADR 0031). A shared file is JSON with `format`
 (`glossa-template`), `version` (1), `kind`, `name` and `body`. A template's text is given to `document.create` or `note.create` as `body`.
 
 Every write goes through `store.Write` and is in the change history. Documents are exported with
@@ -64,6 +64,6 @@ date preached, and as theme the series (or else the topic tags). The outline is 
 is the body: paragraphs, lists, quotes, illustrations and questions, clippings as quotes with their source,
 and the notes written inside the sermon under "Notes". A sermon in a series goes in a folder named for the
 series; others go in "Sermons from Logos". Verse quotes are made with `document.quote` from the Bible
-Logos showed them in, when that Bible is installed in Glossa and its licence allows it, with its credit
+Logos showed them in, when that Bible is installed in OpenGlossa and its licence allows it, with its credit
 line; otherwise they stay plain quotes with their reference, and the report says which and why. Templates
 and empty documents are listed as not imported.

@@ -151,7 +151,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
     const u = updateReady();
     updateBtn.hidden = !u;
     if (!u) return;
-    const label = `Glossa ${u.version} is ready. Open Settings, Updates.`;
+    const label = `OpenGlossa ${u.version} is ready. Open Settings, Updates.`;
     updateBtn.title = label;
     updateBtn.setAttribute("aria-label", label);
   };
@@ -333,7 +333,7 @@ export function helpContent(hooks: Pick<RailHooks, "settings">): HTMLElement {
     h("h2", { class: "pop-title" }, "Keyboard shortcuts"),
     h("dl", { class: "keys" }, keys.map(([k, what]) => [h("dt", {}, h("kbd", {}, k)), h("dd", {}, what)])),
     h("div", { class: "pop-links" },
-      button("Every command Glossa has…", () => { closePopover(); hooks.settings("commands"); }, { class: "link help-commands" }),
+      button("Every command OpenGlossa has…", () => { closePopover(); hooks.settings("commands"); }, { class: "link help-commands" }),
       button("Report a problem…", () => void reportProblem(), { class: "link" }),
-      button("About Glossa", () => { closePopover(); hooks.settings("about"); }, { class: "link" })));
+      button("About OpenGlossa", () => { closePopover(); hooks.settings("about"); }, { class: "link" })));
 }

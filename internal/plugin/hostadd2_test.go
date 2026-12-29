@@ -157,7 +157,7 @@ func TestAConnectionThatOnlyBringsThingsInSaysSoInItsManifest(t *testing.T) {
 	m := good()
 	m.Permissions = []string{"settings", "sync"}
 	off := false
-	m.Sync = &SyncWords{Button: "Import from It now", OpenLabel: "Import from It when Glossa opens", OnOpen: &off}
+	m.Sync = &SyncWords{Button: "Import from It now", OpenLabel: "Import from It when OpenGlossa opens", OnOpen: &off}
 	m.Settings = &Card{Buttons: []Button{{ID: "again", Label: "Import everything again", Action: "syncAll"}}}
 	if p := m.Validate(CheckOptions{}); len(p) != 0 {
 		t.Fatal(p)

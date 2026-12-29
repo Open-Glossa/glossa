@@ -94,7 +94,7 @@ type rateLimitError struct {
 }
 
 func (e *rateLimitError) Error() string {
-	return fmt.Sprintf("%s asked Glossa to wait until %s", e.Host, e.Until.Local().Format("15:04"))
+	return fmt.Sprintf("%s asked OpenGlossa to wait until %s", e.Host, e.Until.Local().Format("15:04"))
 }
 
 // maxWait is the longest Glossa honours a request to wait.

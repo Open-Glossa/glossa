@@ -18,7 +18,7 @@ export function bootLibraryWindow(app: HTMLElement, makeLibrary: () => LibraryVi
   const main = h("main", { id: "main", tabindex: "-1" });
   const shell = h("div", { class: "shell lib-window" }, main);
   app.replaceChildren(shell);
-  document.title = "Library · Glossa";
+  document.title = "Library · OpenGlossa";
   const lib = makeLibrary();
   main.append(lib.el);
   // A book opens in the main window, which comes forward. If that window is gone the library window ends with it.

@@ -44,7 +44,7 @@ export function explainFile(e: unknown): string {
       case "notText": return "it was left alone because it is not valid UTF-8 text.";
       case "notFile": return "it was left alone because it is not an ordinary file (it may be a link).";
       case "outside": return "that path is outside the vault, so it was not used.";
-      case "denied": return "Glossa is not allowed to change it.";
+      case "denied": return "OpenGlossa is not allowed to change it.";
       case "missing": return "it is not there.";
     }
   }

@@ -2,7 +2,7 @@
   "id": "fixture-connection",
   "name": "Fixture connection",
   "version": "1.0.0",
-  "author": "Glossa tests",
+  "author": "OpenGlossa tests",
   "licence": "MIT",
   "minGlossa": "0.7.0",
   "apiVersion": 1,

@@ -62,10 +62,10 @@ export async function restartToUpdate(msg: Message): Promise<void> {
     }
     if (r?.open_url) {
       openDownload(r.open_url);
-      msg.ok("The download page is open in your browser. Open the new disk image and drag Glossa to Applications, replacing the old one.");
+      msg.ok("The download page is open in your browser. Open the new disk image and drag OpenGlossa to Applications, replacing the old one.");
       return;
     }
-    msg.ok("Updating. Glossa will close and open again in a moment.");
+    msg.ok("Updating. OpenGlossa will close and open again in a moment.");
   } catch (e) {
     // One plain sentence, not the raw error and its code.
     msg.el.className = "msg error";

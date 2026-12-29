@@ -9,7 +9,7 @@
     const info = await glossa.syncFolder.info();
     if (!info.chosen) return [{ text: "Choose the folder your sync service copies between your devices.", tone: "warn" }];
     if (info.problem) return [{ text: info.problem, tone: "problem" }];
-    return [{ text: `Glossa keeps its encrypted files in the “${ROOT}” folder inside this folder.`, tone: "ok" }];
+    return [{ text: `OpenGlossa keeps its encrypted files in the “${ROOT}” folder inside this folder.`, tone: "ok" }];
   }
   glossa.register({
     status,

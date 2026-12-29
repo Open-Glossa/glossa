@@ -121,9 +121,9 @@ func Register(r *command.Registry, keys secrets.Store, opts ...Option) {
 		command.Define("assistant.cli.detect", "Look for the Claude Code and Codex command-line tools on this computer and give their versions. "+
 			"Runs each with --version; uses no network.", false, s.cliDetect),
 		command.Define("assistant.cli.status", "Ask Claude Code or Codex whether it is signed in, and as whom (id: claude-code or codex). Runs the tool's own status command; "+
-			"Glossa uses no network and reads none of the tool's saved sign-in.", false, s.cliStatus),
+			"OpenGlossa uses no network and reads none of the tool's saved sign-in.", false, s.cliStatus),
 		command.Define("assistant.cli.sign_in", "Start Claude Code's or Codex's own sign-in (opens your browser), wait up to 5 minutes and give the new status. "+
-			"Glossa runs only the installed tool and never handles your password or token.", true, s.cliSignIn),
+			"OpenGlossa runs only the installed tool and never handles your password or token.", true, s.cliSignIn),
 		command.Define("assistant.cli.sign_out", "Sign out of Claude Code or Codex with the tool's own logout command and give the new status.", true, s.cliSignOut),
 		command.Define("assistant.cli.cancel", "Stop a sign-in that assistant.cli.sign_in is waiting on.", false, s.cliCancel),
 		command.Define("assistant.ai_usage", "How much of a work's text went to online AI models in the last days, against its cap. Uses no network.", false, s.aiUsage),

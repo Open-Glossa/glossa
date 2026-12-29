@@ -64,7 +64,7 @@ export function afterCommand(fn: (id: string) => void): void { commandListeners.
 // run calls a command and returns its parsed result. Failures throw RunError.
 export async function run<T = unknown>(id: string, params: object = {}): Promise<T> {
   const app = bound();
-  if (!app) throw new RunError({ code: "unavailable", message: "the Glossa app is not connected" });
+  if (!app) throw new RunError({ code: "unavailable", message: "the OpenGlossa app is not connected" });
   busy(1);
   try {
     const out = await app.Run(id, JSON.stringify(params));
@@ -80,7 +80,7 @@ export async function run<T = unknown>(id: string, params: object = {}): Promise
 // runQuiet is run without the busy indicator, for background reads such as covers loading as you scroll.
 export async function runQuiet<T = unknown>(id: string, params: object = {}): Promise<T> {
   const app = bound();
-  if (!app) throw new RunError({ code: "unavailable", message: "the Glossa app is not connected" });
+  if (!app) throw new RunError({ code: "unavailable", message: "the OpenGlossa app is not connected" });
   try {
     const out = await app.Run(id, JSON.stringify(params));
     return (out ? JSON.parse(out) : null) as T;
@@ -92,7 +92,7 @@ export async function runQuiet<T = unknown>(id: string, params: object = {}): Pr
 // runRaw passes JSON text through unchanged, for the command console.
 export async function runRaw(id: string, params: string): Promise<string> {
   const app = bound();
-  if (!app) throw new RunError({ code: "unavailable", message: "the Glossa app is not connected" });
+  if (!app) throw new RunError({ code: "unavailable", message: "the OpenGlossa app is not connected" });
   busy(1);
   try {
     return await app.Run(id, params);

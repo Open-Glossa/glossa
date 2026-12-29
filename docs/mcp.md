@@ -1,14 +1,14 @@
-# Using Glossa from an MCP client
+# Using OpenGlossa from an MCP client
 
 `glossa mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io) server on standard
 input and output. It offers 14 core tools for the most common tasks, one call each, and two tools
-that reach every other Glossa command: `find_command` and `run_command`. A command added later
+that reach every other OpenGlossa command: `find_command` and `run_command`. A command added later
 appears through `find_command` without any change to the server.
 
 Supported protocol versions: 2025-06-18, 2025-03-26 and 2024-11-05 (the server answers with the
 client's version when it knows it, and with 2025-06-18 otherwise). It offers the `tools` capability.
 
-An app that needs to reach the Glossa window that is already open, rather than the library file, uses the local API instead. See `docs/local-api.md`.
+An app that needs to reach the OpenGlossa window that is already open, rather than the library file, uses the local API instead. See `docs/local-api.md`.
 
 ## Add it to a client
 
@@ -89,18 +89,18 @@ To find commands about reading plans first:
 
 A plugin can add commands (`plugin.<plugin>.<name>`). They show up in `find_command` and run with `run_command` like any other, but only
 while the plugin is installed and on. A plugin that can change the library counts as writing, and one that can read text has its results
-passed through the licence check. A plugin command is never marked secret or only for Glossa's own window. See `docs/plugins.md`.
+passed through the licence check. A plugin command is never marked secret or only for OpenGlossa's own window. See `docs/plugins.md`.
 
 ### What is never offered over MCP
 
 `find_command` does not list these, and `run_command` refuses them with a plain message.
 
 - **Commands that take a key, token or password**, such as `apibible.set_key`, `sync.unlock`,
-  `plugin.set_secret` and `dbl.set_credentials`. Type those in Glossa's Settings. Through MCP the secret
+  `plugin.set_secret` and `dbl.set_credentials`. Type those in OpenGlossa's Settings. Through MCP the secret
   would pass through the other app's model.
-- **Commands only Glossa's own interface uses**, such as `app.*`, `assistant.*`, `problems.*`,
+- **Commands only OpenGlossa's own interface uses**, such as `app.*`, `assistant.*`, `problems.*`,
   installing plugins or turning them on or off, and changing a book's or a Bible's licence (`library.set_licence`,
-  `bible.set_licence`). Those are the person's decisions, made on Glossa's screens.
+  `bible.set_licence`). Those are the person's decisions, made on OpenGlossa's screens.
 - **Six commands whose book or Bible text cannot be limited by its licence**: `book.file`,
   `book.verse_text`, `book.copy`, `document.quote`, `apibible.passage` and `apibible.search`. The core tools
   cover what a model needs.
@@ -124,7 +124,7 @@ serves a different, fixed list of 14 tools: the assistant's 12 read-only tools (
 `list_highlights`, `passage_report`, `word_report`, `look_up_word`), and two that help write a plugin or
 theme (`plugin_authoring_guide` and `check_plugin_draft`). None writes, no other command is reachable, and
 every text it returns passes the licence gate as for an online model: quoting limits apply and personal
-copies of books are withheld. It has no `find_command` or `run_command`. Glossa starts it for Claude Code
+copies of books are withheld. It has no `find_command` or `run_command`. OpenGlossa starts it for Claude Code
 and Codex when you choose them as the assistant; set `GLOSSA_ASSISTANT_BIBLE` to name the Bible used when a
 call names none.
 
@@ -134,5 +134,5 @@ call names none.
 echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_passage","arguments":{"ref":"John 3:16"}}}' | glossa mcp
 ```
 
-`glossa help` lists the commands, without the ones only Glossa's interface uses (`glossa help --all` lists
+`glossa help` lists the commands, without the ones only OpenGlossa's interface uses (`glossa help --all` lists
 those too). `glossa describe <id>` shows one command's parameters.

@@ -53,7 +53,7 @@ async function download(tk: string, b: BFBook, fmt: string): Promise<SyncBytes> 
   const url = r.ok && r.json && String(r.json.url || "");
   if (!url) throw bad(r, "BookFusion didn’t give a download address");
   const host = hostOf(url);
-  if (host !== HOST) throw fail("other", `the file is kept at ${host || "an address Glossa can’t read"}, which this plugin hasn’t been allowed to use`);
+  if (host !== HOST) throw fail("other", `the file is kept at ${host || "an address OpenGlossa can’t read"}, which this plugin hasn’t been allowed to use`);
   const got = await glossa.net.download(url, { headers: { Authorization: "Bearer " + tk } });
   if (!got.ok || !got.bytes) throw fail("other", `the download gave status ${got.status}`);
   return got.bytes;
@@ -79,12 +79,12 @@ export async function addFlow(): Promise<void> {
       const here = linked.has(String(b.id));
       return {
         id: String(b.id), label: byline(b), value: "",
-        options: here ? [{ value: NONE, label: "Already in Glossa" }] : f.length ? f.map((x) => ({ value: x, label: "Add the " + x.toUpperCase() })) : [{ value: NONE, label: "No EPUB or PDF, so it can’t be added" }],
+        options: here ? [{ value: NONE, label: "Already in OpenGlossa" }] : f.length ? f.map((x) => ({ value: x, label: "Add the " + x.toUpperCase() })) : [{ value: NONE, label: "No EPUB or PDF, so it can’t be added" }],
       };
     });
     const answer = await glossa.ui.dialog({
       title: "Choose books to add",
-      intro: "Choose a file for each book you want in Glossa. Books left out stay only in BookFusion. A book with no EPUB or PDF can’t be added.",
+      intro: "Choose a file for each book you want in OpenGlossa. Books left out stay only in BookFusion. A book with no EPUB or PDF can’t be added.",
       fields: [
         { id: "books", type: "mapping", label: "Books", emptyLabel: "Leave out", rows },
         ...(more || page > 1 ? [{ id: "more", type: "checkbox" as const, label: more ? "Show the next books instead" : "Back to the first books instead", default: false }] : []),
@@ -115,7 +115,7 @@ export async function addFlow(): Promise<void> {
       await saveBook(link);
       done.push(link);
     }
-    say(`${added === 1 ? "1 book was" : added + " books were"} added to Glossa` + (had ? `; ${had === 1 ? "1 was" : had + " were"} already there and is now linked.` : "."));
+    say(`${added === 1 ? "1 book was" : added + " books were"} added to OpenGlossa` + (had ? `; ${had === 1 ? "1 was" : had + " were"} already there and is now linked.` : "."));
     // what BookFusion already has for the books just added (highlights and the place in the book) comes across straight away
     const out: SyncResult = { checked: 0, updatedThere: 0, updatedHere: 0, conflicts: [], changed: [] };
     for (const l of done) {
@@ -149,7 +149,7 @@ export async function findFlow(bookId: string | undefined): Promise<void> {
   if (have) {
     const a = await glossa.ui.dialog({
       title: "This book is linked to BookFusion",
-      intro: "Its highlights and your place in it are kept in step. You can stop that; nothing in BookFusion or in Glossa is deleted.",
+      intro: "Its highlights and your place in it are kept in step. You can stop that; nothing in BookFusion or in OpenGlossa is deleted.",
       fields: [{ id: "unlink", type: "checkbox", label: "Stop syncing this book with BookFusion", default: false }],
       ok: "OK",
     });
@@ -163,7 +163,7 @@ export async function findFlow(bookId: string | undefined): Promise<void> {
   const title = await titleOf(bookId);
   const ask = await glossa.ui.dialog({
     title: "Find this book in BookFusion",
-    intro: "Glossa searches your BookFusion library for this title. You choose the match; nothing is matched on its own.",
+    intro: "OpenGlossa searches your BookFusion library for this title. You choose the match; nothing is matched on its own.",
     fields: [{ id: "query", type: "text", label: "Search", default: title }],
     ok: "Search",
   });
@@ -192,8 +192,8 @@ export async function findFlow(bookId: string | undefined): Promise<void> {
     const b = books.find((x) => String(x.id) === id);
     if (!b) return;
     const taken = (await linkedBooks()).find((l) => l.bfId === id);
-    if (taken) return say("That BookFusion book is already linked to another book in Glossa.");
-    const shown = await glossa.reading.position(bookId); // what the library book is, when Glossa knows; else the format BookFusion has
+    if (taken) return say("That BookFusion book is already linked to another book in OpenGlossa.");
+    const shown = await glossa.reading.position(bookId); // what the library book is, when OpenGlossa knows; else the format BookFusion has
     const fmt: "epub" | "pdf" = shown && shown.format === "pdf" ? "pdf" : shown && shown.format === "epub" ? "epub" : formatsOf(b)[0] || "epub";
     const link: BookLink = { bookId, bfId: id, fmt, title: b.title || title, lastSync: 0 };
     await saveBook(link);

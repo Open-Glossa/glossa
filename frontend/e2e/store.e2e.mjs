@@ -67,7 +67,7 @@ export default [
         const detail = page.locator(`[data-store-detail=${ID}]`);
         await detail.waitFor();
         const facts = await detail.innerText();
-        t.assert.ok(facts.includes("Licence") && facts.includes("Needs Glossa") && facts.includes("Read your notes, sermons, documents and book highlights"), facts);
+        t.assert.ok(facts.includes("Licence") && facts.includes("Needs OpenGlossa") && facts.includes("Read your notes, sermons, documents and book highlights"), facts);
         await shot1536(t, "t63a-details-1536x816.png");
         await shot800(t, "t63a-details-800px.png");
         await detail.getByRole("button", { name: /^‹ Plugins/ }).click();

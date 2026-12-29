@@ -60,7 +60,7 @@ try {
 
   const second = await context.newPage();
   await second.goto(url);
-  await second.getByText("Glossa is open in another tab").waitFor();
+  await second.getByText("OpenGlossa is open in another tab").waitFor();
   assert.deepEqual(errors, []);
   console.log("web: ok");
 } finally {

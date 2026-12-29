@@ -1,6 +1,6 @@
 # Performance: the 10,000-book test (T12)
 
-How Glossa copes with a real-sized library: 10,000 books and 8,000 notes, added through the import
+How OpenGlossa copes with a real-sized library: 10,000 books and 8,000 notes, added through the import
 path people use (`library.add`), indexed in the background as the app does, and driven only through the
 command registry.
 

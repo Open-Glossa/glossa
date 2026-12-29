@@ -14,10 +14,10 @@ CREATE TABLE logos_import_log (
     kind         TEXT NOT NULL,                 -- note, highlight, clipping, passage_list, word_list, prayer_list, reading_plan, folder
     logos_key    TEXT NOT NULL,                 -- the thing's ID in Logos, with its kind
     changed      TEXT NOT NULL,                 -- when it last changed in Logos, as Logos wrote it
-    object_type  TEXT NOT NULL,                 -- the Glossa table it became: notes, highlights, lists, reading_plans, folders
+    object_type  TEXT NOT NULL,                 -- the OpenGlossa table it became: notes, highlights, lists, reading_plans, folders
     object_id    TEXT NOT NULL,
     run_id       TEXT NOT NULL REFERENCES logos_import_runs(id),
-    detail_json  TEXT,                          -- what Glossa has no column for, such as a highlight's original style name
+    detail_json  TEXT,                          -- what OpenGlossa has no column for, such as a highlight's original style name
     created_at   INTEGER NOT NULL,
     PRIMARY KEY (kind, logos_key)
 );

@@ -65,7 +65,7 @@ func needed(m Manifest) []neededHandler {
 	}
 	if m.Kind == KindSync {
 		for _, n := range []string{"list", "read", "create", "replace", "remove", "removeAll"} {
-			out = append(out, neededHandler{n, "a sync plugin keeps Glossa's files through it"})
+			out = append(out, neededHandler{n, "a sync plugin keeps OpenGlossa's files through it"})
 		}
 	}
 	return out

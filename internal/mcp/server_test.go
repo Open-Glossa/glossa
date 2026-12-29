@@ -229,11 +229,11 @@ func TestRunCommand(t *testing.T) {
 func TestRunCommandRefusesSecretAndInternal(t *testing.T) {
 	c := start(t)
 	_, text, isErr := callTool(t, c, "run_command", `{"id":"test.set_key","params":{"key":"sk-123"}}`)
-	if !isErr || !strings.Contains(text, "Type this in Glossa's Settings; it isn't sent through other apps.") {
+	if !isErr || !strings.Contains(text, "Type this in OpenGlossa's Settings; it isn't sent through other apps.") {
 		t.Fatalf("secret: %s", text)
 	}
 	_, text, isErr = callTool(t, c, "run_command", `{"id":"test.layout"}`)
-	if !isErr || !strings.Contains(text, "only for Glossa's own interface") {
+	if !isErr || !strings.Contains(text, "only for OpenGlossa's own interface") {
 		t.Fatalf("internal: %s", text)
 	}
 	// Only the desktop, which asks first, may overwrite a file with an export.

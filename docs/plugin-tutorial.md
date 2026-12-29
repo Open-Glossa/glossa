@@ -1,4 +1,4 @@
-# Your first Glossa plugin
+# Your first OpenGlossa plugin
 
 You will build **Tag finder**: a menu entry on a note that says how many other notes share its tags, and a command
 that scripts and AI tools can run to list the notes with a tag. It takes two files and no build tools. The finished
@@ -26,7 +26,7 @@ Make a folder called `tag-finder` and put this in `plugin.json`:
 ```
 
 `permissions` is the whole of what your code can reach. This plugin asks to read, so it cannot change a note even by
-mistake. `menus` puts an entry on every note; Glossa draws it, and your code runs when someone chooses it.
+mistake. `menus` puts an entry on every note; OpenGlossa draws it, and your code runs when someone chooses it.
 
 ## 2. Write the code
 
@@ -57,7 +57,7 @@ glossa.register({
 });
 ```
 
-`glossa.register` is how Glossa learns which questions you answer. Call it once, while the file loads. `call.id` is the
+`glossa.register` is how OpenGlossa learns which questions you answer. Call it once, while the file loads. `call.id` is the
 menu entry's id and `call.itemId` is the note it was chosen on.
 
 ## 3. Install and try it
@@ -67,7 +67,7 @@ menu entry's id and `call.itemId` is the note it was chosen on.
 3. Turn the plugin on. It starts off, and is marked **Not reviewed**.
 4. Make two notes with the same tag, open the menu on one and choose your entry.
 
-After changing a file, install the folder again. Glossa treats it as an update and keeps the switch, settings and links.
+After changing a file, install the folder again. OpenGlossa treats it as an update and keeps the switch, settings and links.
 
 ## 4. Add a command
 
@@ -93,7 +93,7 @@ async command(id, args) {
 },
 ```
 
-Glossa checks the arguments before your code runs. The command appears as `plugin.tag-finder.find_by_tag`.
+OpenGlossa checks the arguments before your code runs. The command appears as `plugin.tag-finder.find_by_tag`.
 
 ## 5. Work faster from a terminal
 

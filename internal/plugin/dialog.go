@@ -29,7 +29,7 @@ type DialogField struct {
 	Type    string   `json:"type"` // select, text, checkbox, date, mapping
 	Label   string   `json:"label"`
 	Help    string   `json:"help,omitempty"`
-	Options []Option `json:"options,omitempty"` // select; for mapping, the Glossa fields to pick from
+	Options []Option `json:"options,omitempty"` // select; for mapping, the OpenGlossa fields to pick from
 	Rows    []MapRow `json:"rows,omitempty"`    // mapping
 	// EmptyLabel is what a mapping row says for "match it to nothing" (default "Don’t use").
 	EmptyLabel string `json:"emptyLabel,omitempty"`

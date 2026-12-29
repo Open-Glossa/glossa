@@ -232,7 +232,7 @@ func TestAModelCanWriteAndCheckADraftInOneChat(t *testing.T) {
 		switch {
 		case role == "user":
 			return step{calls: [][2]string{{"plugin_authoring_guide", `{"kind":"plugin"}`}}}
-		case strings.HasPrefix(content, "# Writing a Glossa plugin"):
+		case strings.HasPrefix(content, "# Writing a OpenGlossa plugin"):
 			return step{calls: [][2]string{{"check_plugin_draft", string(args)}}}
 		}
 		return step{text: []string{"It checks out.\n\n```plugin\n=== plugin.json ===\n{}\n```\n"}}

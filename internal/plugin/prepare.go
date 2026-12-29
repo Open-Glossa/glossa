@@ -98,7 +98,7 @@ func (m *Manager) ensureBuiltIns(ctx context.Context, env *command.Env) {
 	for _, b := range m.builtins() {
 		if seen[b.ID] {
 			if err := m.refreshBuiltIn(ctx, env, b); err != nil {
-				slog.Warn("could not update a plugin that ships with Glossa", "plugin", b.ID, "error", err)
+				slog.Warn("could not update a plugin that ships with OpenGlossa", "plugin", b.ID, "error", err)
 			}
 			continue
 		}
@@ -107,7 +107,7 @@ func (m *Manager) ensureBuiltIns(ctx context.Context, env *command.Env) {
 			continue // already installed (by Add back, or an earlier version)
 		}
 		if _, err := m.addBack(ctx, env, IDParams{ID: b.ID}); err != nil {
-			slog.Warn("could not install a plugin that ships with Glossa", "plugin", b.ID, "error", err)
+			slog.Warn("could not install a plugin that ships with OpenGlossa", "plugin", b.ID, "error", err)
 			delete(seen, b.ID)
 		}
 	}

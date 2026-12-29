@@ -32,7 +32,7 @@ func register(r *command.Registry, s *service) {
 		command.Define("book.set_position", "Remember where the user is reading in a book.", true, s.setPositionCmd),
 		command.Define("book.place", "Read where the user is in a book in the terms other reading apps use: the chapter or page counted from 0 and, for an EPUB, a CFI.", false, s.placeCmd),
 		command.Define("book.set_place", "Move the saved reading position to a chapter, a CFI or a page counted from 0, as book.set_position does.", true, s.setPlaceCmd),
-		command.Define("book.reading_beat", "Say that the book is open, the window is in front and the user is reading. Glossa adds the time since the last beat to the book's reading session.", true, s.beatCmd),
+		command.Define("book.reading_beat", "Say that the book is open, the window is in front and the user is reading. OpenGlossa adds the time since the last beat to the book's reading session.", true, s.beatCmd),
 		command.Define("book.reading_sessions", "List the reading sessions kept on this device: book, start, end and seconds. They never leave the device on their own.", false, s.sessionsCmd),
 		command.Define("book.copy", "Copy text from a book within its licence: the per-copy and per-day export limit applies and the attribution line is added.", true, s.copyCmd),
 		command.Define("book.excerpt", "Read part of a book for printing or exporting: a selection or whole sections, with its licence and length.", false, s.excerptCmd),

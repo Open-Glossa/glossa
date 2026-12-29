@@ -17,7 +17,7 @@ import (
 func Register(r *command.Registry, userStyles string) {
 	s := &service{userStyles: userStyles}
 	r.Add(
-		command.Define("csl.styles", "List the citation styles available: the ones that ship with Glossa and any the "+
+		command.Define("csl.styles", "List the citation styles available: the ones that ship with OpenGlossa and any the "+
 			"user has added.", false, s.styles),
 		command.Define("csl.render", "Render citations and a bibliography in a citation style, for sources given as "+
 			"CSL-JSON and citations given in document order. Returns the text or HTML of each citation (a note "+

@@ -2,7 +2,7 @@
   "id": "tag-finder",
   "name": "Tag finder",
   "version": "1.0.0",
-  "author": "Glossa",
+  "author": "OpenGlossa",
   "licence": "Apache-2.0",
   "minGlossa": "0.7.0",
   "apiVersion": 1,

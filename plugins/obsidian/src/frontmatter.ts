@@ -36,7 +36,7 @@ export function items(v: Value | undefined, sep: string): string[] {
 export interface Parsed {
   hasFM: boolean;
   fields: Map<string, Value>;
-  extra: string; // the lines of keys Glossa does not write, as they were (each ends with a newline)
+  extra: string; // the lines of keys OpenGlossa does not write, as they were (each ends with a newline)
   body: string; // the text after the front matter, with line ends as \n
 }
 

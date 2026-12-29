@@ -18,7 +18,7 @@ export interface Item {
   title: string;
   body: string;
   docKind: string; // sermon, lesson or study (sermons only)
-  passages: string[]; // plain references, as Glossa writes them
+  passages: string[]; // plain references, as OpenGlossa writes them
   tags: string[];
   created: number; // Unix milliseconds
   updated: number;

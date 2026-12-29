@@ -25,7 +25,7 @@ func RegisterService(r *command.Registry, s *Service) {
 			func(_ context.Context, _ *command.Env, p ReportParams) (ReportResult, error) {
 				return ReportResult{Text: s.Report(ReportOptions{Note: p.Note, Lines: p.Lines})}, nil
 			}),
-		command.Define("problems.issue_url", "Make the address of a pre-filled new issue on Glossa's public GitHub page holding the report text, cut to fit a web address if it is long. It only builds the address: the app opens it in the browser and the person submits it.", false,
+		command.Define("problems.issue_url", "Make the address of a pre-filled new issue on OpenGlossa's public GitHub page holding the report text, cut to fit a web address if it is long. It only builds the address: the app opens it in the browser and the person submits it.", false,
 			func(_ context.Context, _ *command.Env, p IssueParams) (IssueResult, error) {
 				link, cut := IssueURL(p.Text)
 				return IssueResult{URL: link, Shortened: cut, Limit: MaxIssueURL}, nil
@@ -50,7 +50,7 @@ func RegisterService(r *command.Registry, s *Service) {
 }
 
 type StatusResult struct {
-	Enabled bool     `json:"enabled" desc:"Glossa keeps a problem log on this computer"`
+	Enabled bool     `json:"enabled" desc:"OpenGlossa keeps a problem log on this computer"`
 	Folder  string   `json:"folder" desc:"The folder that holds the log"`
 	Pending *Problem `json:"pending,omitempty" desc:"The latest problem the person has not been told about"`
 }

@@ -22,7 +22,7 @@ export function fileConfirmText(q: FileConfirm): FileConfirmText {
     title: `Send “${q.book}” to ${q.plugin}?`,
     lines: [
       `${q.plugin} wants to send the file of “${q.book}”. It may send to: ${listHosts(q.hosts)}.`,
-      "This is your personal copy. Send it only to your own account. Glossa can’t check where it ends up.",
+      "This is your personal copy. Send it only to your own account. OpenGlossa can’t check where it ends up.",
     ],
     once: "Send this time",
     always: `Always for this book with ${q.plugin}`,

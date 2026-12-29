@@ -17,14 +17,14 @@ import (
 
 // The Any plugin against a fake Any (T49 step 2): everything the Go connection did, ported.
 
-const notFoundWords = "Glossa couldn’t find the Any app on this computer. Open Any, or type its address in this plugin’s settings."
+const notFoundWords = "OpenGlossa couldn’t find the Any app on this computer. Open Any, or type its address in this plugin’s settings."
 
 // What the person sees --------------------------------------------------------------------------------
 
 func TestOffUntilPairedAndNothingAskedBeforeThat(t *testing.T) {
 	g := newAnyRig(t)
 	g.fake.forget()
-	// Any is running and Glossa is not paired: no entry in any menu, only the Pair button, and the card says so.
+	// Any is running and OpenGlossa is not paired: no entry in any menu, only the Pair button, and the card says so.
 	for _, where := range []string{"note", "sermon", "work"} {
 		if l := g.labels(where); l != "" {
 			t.Fatalf("%s shows %q before pairing", where, l)
@@ -34,7 +34,7 @@ func TestOffUntilPairedAndNothingAskedBeforeThat(t *testing.T) {
 		t.Fatal(b)
 	}
 	st := g.statusText()
-	if !strings.Contains(st, "Any is running (2 spaces are available), but Glossa is not paired with it yet.") || !strings.Contains(st, "other programs on this computer can reach it too") {
+	if !strings.Contains(st, "Any is running (2 spaces are available), but OpenGlossa is not paired with it yet.") || !strings.Contains(st, "other programs on this computer can reach it too") {
 		t.Fatal(st)
 	}
 	if g.usable() {
@@ -47,7 +47,7 @@ func TestOffUntilPairedAndNothingAskedBeforeThat(t *testing.T) {
 		}
 	}
 	n := g.note("A note", "text", "")
-	if _, err := g.menu("send", "note", n, nil); err == nil || !strings.Contains(err.Error(), "Pair Glossa with Any first") {
+	if _, err := g.menu("send", "note", n, nil); err == nil || !strings.Contains(err.Error(), "Pair OpenGlossa with Any first") {
 		t.Fatalf("a send went ahead before pairing: %v", err)
 	}
 	if g.fake.count("POST", ".") != 0 {
@@ -56,7 +56,7 @@ func TestOffUntilPairedAndNothingAskedBeforeThat(t *testing.T) {
 
 	// Pair: the entries appear, the buttons change, a space is chosen.
 	notes := g.mustButton("pair", &script{space: "Study"})
-	if !anyHas(notes, "Glossa is paired with Any.") {
+	if !anyHas(notes, "OpenGlossa is paired with Any.") {
 		t.Fatal(notes)
 	}
 	if got := g.labels("note"); got != "Send to Any | Change supertag and properties…" {
@@ -92,7 +92,7 @@ func TestOffUntilPairedAndNothingAskedBeforeThat(t *testing.T) {
 	if g.labels("note") != "" || g.labels("work") != "" {
 		t.Fatal("entries stayed after unpairing")
 	}
-	if _, err := g.menu("send", "note", n, nil); err == nil || !strings.Contains(err.Error(), "Pair Glossa with Any first") {
+	if _, err := g.menu("send", "note", n, nil); err == nil || !strings.Contains(err.Error(), "Pair OpenGlossa with Any first") {
 		t.Fatal(err)
 	}
 	if g.linkCount() != 1 {
@@ -138,16 +138,16 @@ func TestTurningTheSwitchOffUnpairsAndKeepsTheLinks(t *testing.T) {
 func TestAnyThatRefusesAndADifferentAccount(t *testing.T) {
 	g := newAnyRig(t)
 	g.fake.refuse = true
-	if _, err := g.button("pair", nil); err == nil || msgOf(err) != "Any refused Glossa. Check Any’s own settings, then try again." {
+	if _, err := g.button("pair", nil); err == nil || msgOf(err) != "Any refused OpenGlossa. Check Any’s own settings, then try again." {
 		t.Fatal(err)
 	}
-	if st := g.statusText(); !strings.Contains(st, "Any refused Glossa") {
+	if st := g.statusText(); !strings.Contains(st, "Any refused OpenGlossa") {
 		t.Fatal(st)
 	}
 	g.fake.refuse = false
 	g.pair("Study")
 	n := g.note("Two accounts", "text", "")
-	// Another account is open in Any: Glossa treats itself as not paired, says so, and sends nothing.
+	// Another account is open in Any: OpenGlossa treats itself as not paired, says so, and sends nothing.
 	g.fake.account = "acct-2"
 	g.fake.forget()
 	_, err := g.menu("send", "note", n, &script{})
@@ -290,7 +290,7 @@ func TestSendASermonWithItsPassages(t *testing.T) {
 	if l := g.link("sermon", id); l == nil {
 		t.Fatal("no link")
 	}
-	// A change of passages alone counts as a change in Glossa.
+	// A change of passages alone counts as a change in OpenGlossa.
 	g.run("document.update", map[string]any{"id": id, "passage": "John 3:16-17"}, nil)
 	g.fake.forget()
 	n := g.mustMenu("send", "sermon", id, nil)
@@ -352,23 +352,23 @@ func TestWhenBothSidesChangedTheSendAsksAndChangesNothingUntilTold(t *testing.T)
 	t.Run("asks and changes nothing", func(t *testing.T) {
 		g, n, id := setup()
 		g.dialogs = nil
-		g.mustMenu("send", "note", n, &script{close: "This note changed in both Glossa and Any"})
+		g.mustMenu("send", "note", n, &script{close: "This note changed in both OpenGlossa and Any"})
 		d := g.dialogs[0]
-		if d.Title != "This note changed in both Glossa and Any" || !strings.Contains(d.Intro, "glossa edit") || !strings.Contains(d.Intro, "any edit") || d.Cancel != "Not now" {
+		if d.Title != "This note changed in both OpenGlossa and Any" || !strings.Contains(d.Intro, "glossa edit") || !strings.Contains(d.Intro, "any edit") || d.Cancel != "Not now" {
 			t.Fatalf("%+v", d)
 		}
 		labels := []string{}
 		for _, o := range d.Fields[0].Options {
 			labels = append(labels, o.Label)
 		}
-		if strings.Join(labels, "|") != "Keep Glossa’s version|Keep Any’s version|Keep both" {
+		if strings.Join(labels, "|") != "Keep OpenGlossa’s version|Keep Any’s version|Keep both" {
 			t.Fatal(labels)
 		}
 		if g.fake.page(id).Markdown != "any edit" || g.getNote(n).Body != "glossa edit" {
 			t.Fatal("something changed while asking")
 		}
 	})
-	t.Run("keep Glossa's", func(t *testing.T) {
+	t.Run("keep OpenGlossa's", func(t *testing.T) {
 		g, n, id := setup()
 		g.mustMenu("send", "note", n, &script{keep: "glossa"})
 		if g.fake.page(id).Markdown != "glossa edit" || g.getNote(n).Body != "glossa edit" {
@@ -442,7 +442,7 @@ func TestAPageThatChangedWhileUpdatingSaysSoInPlainWords(t *testing.T) {
 	g.setNote(n, map[string]any{"body": "two"})
 	g.fake.conflictNext = true
 	_, err := g.menu("send", "note", n, nil)
-	if err == nil || msgOf(err) != "That page changed in Any since Glossa read it. Try again." {
+	if err == nil || msgOf(err) != "That page changed in Any since OpenGlossa read it. Try again." {
 		t.Fatal(err)
 	}
 	g.mustMenu("send", "note", n, nil) // a retry goes through
@@ -459,7 +459,7 @@ func TestSendWithASupertagAndMappedProperties(t *testing.T) {
 	n := g.note("Rom note", "Some words in a body", "Rom 8:1", "Faith", "Despair")
 	s := &script{supertag: "Sermon notes", mapping: map[string]string{"Passages": "Passages", "Topics": "Tags", "Preached": "Date created", "Words": "Word count", "Kind": "Leave empty"}}
 	notes := g.mustMenu("send", "note", n, s)
-	// The form: each property offered only the Glossa fields that fit its kind, with "Leave empty"; booleans and
+	// The form: each property offered only the OpenGlossa fields that fit its kind, with "Leave empty"; booleans and
 	// links to other pages are not offered at all.
 	var form DialogSpec
 	for _, d := range g.dialogs {
@@ -509,7 +509,7 @@ func TestSendWithASupertagAndMappedProperties(t *testing.T) {
 		t.Fatal("a property left empty was filled")
 	}
 	// Only options that already exist: "Despair" is not one of Topics' options, so it is left out and said so.
-	if !anyHas(notes, "Any has no option called “despair” in Topics, so Glossa left it out.") {
+	if !anyHas(notes, "Any has no option called “despair” in Topics, so OpenGlossa left it out.") {
 		t.Fatalf("%v", notes)
 	}
 	// The choice is remembered per space and supertag: the next send needs no question and uses it.
@@ -689,10 +689,10 @@ func TestImportAPageAsANoteThenUpdateIt(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("%d notes", count)
 	}
-	// Changes in Glossa that were not sent are not lost by an import.
+	// Changes in OpenGlossa that were not sent are not lost by an import.
 	g.setNote(id, map[string]any{"body": "mine"})
 	notes = g.mustMenu("import", "work", "", &script{page: "already a note"})
-	if !anyHas(notes, "Your changes in Glossa have not been sent.") || g.getNote(id).Body != "mine" {
+	if !anyHas(notes, "Your changes in OpenGlossa have not been sent.") || g.getNote(id).Body != "mine" {
 		t.Fatalf("%v", notes)
 	}
 }
@@ -725,10 +725,10 @@ func TestImportListsPagesOfEverySupertagAndKeepsTheType(t *testing.T) {
 	if id == "" {
 		t.Fatal("the page was not brought in")
 	}
-	// A change in Glossa is sent: the page keeps its supertag.
-	g.setNote(id, map[string]any{"body": "changed in Glossa"})
+	// A change in OpenGlossa is sent: the page keeps its supertag.
+	g.setNote(id, map[string]any{"body": "changed in OpenGlossa"})
 	g.mustMenu("send", "note", id, &script{})
-	if g.fake.page(romans).Markdown != "changed in Glossa" || g.fake.page(romans).Type != sermonType {
+	if g.fake.page(romans).Markdown != "changed in OpenGlossa" || g.fake.page(romans).Type != sermonType {
 		t.Fatalf("%q %q", g.fake.page(romans).Markdown, g.fake.page(romans).Type)
 	}
 }
@@ -857,7 +857,7 @@ func TestSyncDoesTheFourCases(t *testing.T) {
 		t.Fatal(got)
 	}
 	if g.fake.page(c.pa).Markdown != "glossa changed" {
-		t.Fatal("only Glossa changed: the page was not updated")
+		t.Fatal("only OpenGlossa changed: the page was not updated")
 	}
 	if g.getNote(c.b).Body != "any changed" {
 		t.Fatal("only Any changed: the note was not updated")
@@ -944,7 +944,7 @@ func TestSyncNeverDeletesAndListsAPageRemovedInAny(t *testing.T) {
 	if len(out.Conflicts) != 0 {
 		t.Fatalf("%+v", out)
 	}
-	// Send again makes a new page from Glossa's side and links it.
+	// Send again makes a new page from OpenGlossa's side and links it.
 	g.fake.bin(c.pb)
 	if out, _ = g.sync(connect.SyncNow); len(out.Conflicts) != 1 {
 		t.Fatalf("%+v", out)
@@ -986,7 +986,7 @@ func TestSyncSkipsQuietlyWhenAnyIsNotOpenAndSaysSoWhenAsked(t *testing.T) {
 	g.setting("candidates", []string{fmt.Sprintf("127.0.0.1:%d", g.dead)})
 	g.setting("found", nil) // where it was found before is forgotten, so only the usual address is tried
 	out, err := g.sync(connect.SyncStart)
-	if err != nil || out.Skipped != "Any wasn’t open when Glossa started." {
+	if err != nil || out.Skipped != "Any wasn’t open when OpenGlossa started." {
 		t.Fatalf("%v %+v", err, out)
 	}
 	if _, err := g.sync(connect.SyncNow); err == nil || msgOf(err) != notFoundWords {

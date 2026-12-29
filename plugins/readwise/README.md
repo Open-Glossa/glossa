@@ -1,6 +1,6 @@
 # Readwise
 
-The Readwise plugin for Glossa. It ships with Glossa (turn it on under Settings → Plugins) and is built from the TypeScript in
+The Readwise plugin for OpenGlossa. It ships with OpenGlossa (turn it on under Settings → Plugins) and is built from the TypeScript in
 `src/`. Edit the source, run `npm run build` in `plugins/`, and commit the result in `internal/plugin/builtin/readwise/`; a test
 fails when the two differ.
 
@@ -16,12 +16,12 @@ fails when the two differ.
 - **Preview.** Says how many sources and highlights Readwise has, how many match a book, and how many notes an import would make
   or update. Nothing is changed.
 - **Import from Readwise now.** The first import is complete; later ones ask only for what changed after the last. A note you edited
-  in Glossa is never overwritten: it goes to the list that needs you, where you choose *Use Readwise's text*, *Keep mine* (and stop
+  in OpenGlossa is never overwritten: it goes to the list that needs you, where you choose *Use Readwise's text*, *Keep mine* (and stop
   updating it) or *Keep both*. A note you deleted is not made again. It uses the shared sync summary, the list that needs you and
   "Last synced". Nothing is ever sent to Readwise, so there is nothing to send. *Import everything again* asks for every highlight
   and also takes out the ones you deleted in Readwise. An import that runs long stops after about a minute and a half and carries
   on where it stopped the next time.
-- **Does not sync when Glossa opens** unless the switch in the card is turned on.
+- **Does not sync when OpenGlossa opens** unless the switch in the card is turned on.
 
 ## What it keeps
 

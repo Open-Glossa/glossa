@@ -547,7 +547,7 @@ func (s *Service) download(ctx context.Context, env *command.Env, p GetParams, w
 		return res, err
 	}
 	if n > maxBook {
-		return res, errors.New("gutenberg: the book is larger than Glossa accepts")
+		return res, errors.New("gutenberg: the book is larger than OpenGlossa accepts")
 	}
 	if !isZip(dest) {
 		return res, errors.New("gutenberg: what gutenberg.org sent is not an EPUB file")

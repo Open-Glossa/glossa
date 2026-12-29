@@ -76,7 +76,7 @@ export default [
       t.assert.ok(first.includes("## What were you doing?"), "the note part");
       t.assert.ok(first.includes(`- Version: ${version}`), `the version ${version} is in the report`);
       t.assert.ok(/- System: Windows \d+\.\d+\.\d+, amd64/.test(first), "the system");
-      t.assert.ok(first.includes("## Recent log") && first.includes("Glossa started"), "recent log lines");
+      t.assert.ok(first.includes("## Recent log") && first.includes("OpenGlossa started"), "recent log lines");
       t.assert.ok(first.includes("could not open <library> and <data>"), `the library and data folders are hidden: ${first.slice(-600)}`);
       for (const private_ of [lib, "run-", "glossa-e2e", "Xegesis-scratch3", homedir(), "webview"]) {
         t.assert.ok(!first.includes(private_), `the report holds ${private_}`);
@@ -116,7 +116,7 @@ export default [
       t.assert.equal(u.searchParams.get("body"), edited, "the issue holds exactly the edited text");
       t.assert.ok(u.searchParams.get("title").startsWith("Problem report"));
       const msg = await dialog(t).locator(".msg").innerText();
-      t.assert.ok(msg.includes("Glossa has sent nothing"), msg);
+      t.assert.ok(msg.includes("OpenGlossa has sent nothing"), msg);
       t.assert.ok(!msg.includes("too long"), "a short report is not cut");
       await t.shot();
       await closeDialog(t);

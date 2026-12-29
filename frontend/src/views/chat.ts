@@ -114,7 +114,7 @@ export function chatPanel() {
       return b;
     };
     openPopover(anchor, h("div", { class: "pop-body chat-plus-menu" },
-      item("A note or sermon in Glossa…", "Search your notes and sermons", () => pickNote(anchor)),
+      item("A note or sermon in OpenGlossa…", "Search your notes and sermons", () => pickNote(anchor)),
       item("A book or Bible passage…", "Search your books, or type a passage such as Romans 8:28", () => pickBook(anchor)),
       item("A file from this computer…", FILE_LIMIT_WORDS, () => void pickFileToAttach())),
     { label: "Add to the chat", menu: true, side: "below", className: "chat-plus-pop" });
@@ -354,7 +354,7 @@ export function chatPanel() {
     if (!c) return;
     clear(into,
       c.permissions.length ? h("div", { class: "plugin-permissions" }, h("h4", {}, "It asks to"), h("ul", {}, c.permissions.map((p) => h("li", {}, p))))
-        : h("p", { class: "hint" }, c.kind === "theme" ? "A theme sets Glossa’s colours, sizes and fonts, and asks for nothing." : "It asks for nothing."),
+        : h("p", { class: "hint" }, c.kind === "theme" ? "A theme sets OpenGlossa’s colours, sizes and fonts, and asks for nothing." : "It asks for nothing."),
       c.problems.length ? h("div", { class: "plugin-problems" }, h("h4", {}, "What the check found"), h("ul", {}, c.problems.map((p) => h("li", {}, p))))
         : h("p", { class: "hint" }, "The check found no problems."));
   }
@@ -400,7 +400,7 @@ export function chatPanel() {
       };
       const panel = h("section", { class: "privacy-panel", role: "dialog", "aria-label": `What is sent to ${pv.provider}` },
         h("h3", {}, `Before your first message to ${pv.provider}`),
-        h("p", {}, pv.cli ? `${pv.provider} runs on this computer, but it signs in and connects to its own online service itself. Your question and what it reads are sent there, under that service's terms; Glossa cannot see or change where.`
+        h("p", {}, pv.cli ? `${pv.provider} runs on this computer, but it signs in and connects to its own online service itself. Your question and what it reads are sent there, under that service's terms; OpenGlossa cannot see or change where.`
           : pv.local ? "This model runs on this computer. Nothing leaves it." : "This is sent over the internet. The service's own terms apply to it."),
         h("dl", { class: "info" },
           h("dt", {}, pv.cli ? "Runs" : "Sent to"), h("dd", {}, h("code", {}, pv.endpoint)),
@@ -412,7 +412,7 @@ export function chatPanel() {
             pv.local ? null : " Personal copies of books are never sent to an online service.",
             " Each one shows below as a line you can open to see exactly what was sent.")),
         h("details", {}, h("summary", {}, "Show the full request"), h("pre", { class: "privacy-body" }, pv.body)),
-        h("p", { class: "hint" }, pv.cli ? "Glossa keeps no key for this tool. You are asked once for each tool." : "Your key is sent only to this address and is not shown here. You are asked once for each service."),
+        h("p", { class: "hint" }, pv.cli ? "OpenGlossa keeps no key for this tool. You are asked once for each tool." : "Your key is sent only to this address and is not shown here. You are asked once for each service."),
         h("div", { class: "row wrap" },
           button("Send", () => void finish(true), { class: "primary" }),
           button("Cancel", () => void finish(false))));

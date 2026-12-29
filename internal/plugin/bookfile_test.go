@@ -200,7 +200,7 @@ func TestBooksFileIsRefusedForAPluginThatKeepsSyncFiles(t *testing.T) {
 	m := good()
 	m.Kind = KindSync
 	m.Permissions = []string{"books.file"}
-	if probs := m.Validate(CheckOptions{}); !has(probs, "only sees Glossa's encrypted sync files") {
+	if probs := m.Validate(CheckOptions{}); !has(probs, "only sees OpenGlossa's encrypted sync files") {
 		t.Fatal(probs)
 	}
 	if _, err := ParsePerm("books.file"); err != nil {
@@ -210,7 +210,7 @@ func TestBooksFileIsRefusedForAPluginThatKeepsSyncFiles(t *testing.T) {
 
 func TestTheInstallScreenSaysWhatBooksFileDoes(t *testing.T) {
 	got := DescribePerm("books.file")
-	if !strings.HasPrefix(got, "Read your book files and send them.") || !strings.Contains(got, "Glossa asks you before it sends a personal copy") {
+	if !strings.HasPrefix(got, "Read your book files and send them.") || !strings.Contains(got, "OpenGlossa asks you before it sends a personal copy") {
 		t.Fatal(got)
 	}
 }

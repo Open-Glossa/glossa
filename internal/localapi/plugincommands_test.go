@@ -57,7 +57,7 @@ func TestAPluginCommandIsOfferedAndAWriteNeedsAWriteToken(t *testing.T) {
 	both := r.token("Editor", "read", "write")
 	run := `{"id":"plugin.cmd-demo.hello","params":{"name":"Ann"}}`
 
-	// The plugin has items.write, so Glossa treats every command it adds as writing, whatever the manifest says.
+	// The plugin has items.write, so OpenGlossa treats every command it adds as writing, whatever the manifest says.
 	if st, m, _ := r.call("POST", "/v1/tools/find_command", read, map[string]any{"query": "hello"}); st != 200 || !strings.Contains(m["text"].(string), "plugin.cmd-demo.hello") {
 		t.Fatalf("find_command = %d %v", st, m)
 	}

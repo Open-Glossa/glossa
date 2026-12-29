@@ -92,7 +92,7 @@ const checks = [
       await cd.locator("[data-plugin-sync=any]").click();
       await flash(t, "Synced 5 with Any: 1 updated there, 1 updated here, 2 need you").waitFor({ timeout: 30000 });
       await cd.locator("[data-plugin-last=any]", { hasText: "Last synced: just now" }).waitFor({ timeout: 10000 });
-      t.assert.equal(app.any.pages().find((p) => p.id === a.page).markdown, "glossa changed", "only Glossa changed: the page was not updated");
+      t.assert.equal(app.any.pages().find((p) => p.id === a.page).markdown, "glossa changed", "only OpenGlossa changed: the page was not updated");
       t.assert.equal((await app.run("note.get", { id: b.n.id })).body, "any changed", "only Any changed: the note was not updated");
       t.assert.equal((await app.run("note.get", { id: c.n.id })).body, "glossa both", "a conflict was changed");
       t.assert.equal(app.any.pages().find((p) => p.id === c.page).markdown, "any both", "a conflict was changed");
@@ -103,7 +103,7 @@ const checks = [
       const both = list.locator(`.plugin-conflict[data-item='${c.n.id}']`);
       t.assert.ok((await both.innerText()).includes("glossa both") && (await both.innerText()).includes("any both"));
       for (const choice of ["glossa", "theirs", "both"]) await both.locator(`[data-choice=${choice}]`).waitFor();
-      t.assert.deepEqual(await both.locator("button").allInnerTexts(), ["Keep Glossa’s", "Keep Any’s", "Keep both"]);
+      t.assert.deepEqual(await both.locator("button").allInnerTexts(), ["Keep OpenGlossa’s", "Keep Any’s", "Keep both"]);
       const gone = list.locator(`.plugin-conflict[data-item='${e.n.id}']`);
       t.assert.ok((await gone.innerText()).includes("Page removed in Any"), await gone.innerText());
       t.assert.deepEqual(await gone.locator("button").allInnerTexts(), ["Send again", "Unlink"]);

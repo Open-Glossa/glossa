@@ -65,7 +65,7 @@ func TestPicturesAreOnlyPlaceholdersToOtherPrograms(t *testing.T) {
 	}
 	r, _ = srv.Call(ctx, "run_command", mustJSON(map[string]any{"id": "picture.get", "params": map[string]any{"id": p.ID}}))
 	text, _ = json.Marshal(r)
-	if !strings.Contains(string(text), "only for Glossa's own interface") {
+	if !strings.Contains(string(text), "only for OpenGlossa's own interface") {
 		t.Errorf("picture.get must be internal: %s", text)
 	}
 	// the interface itself still gets the real text

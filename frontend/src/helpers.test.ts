@@ -66,8 +66,8 @@ describe("pictures in a note's history", () => {
 });
 
 describe("plainError", () => {
-  it("says a system error in plain words and leaves Glossa's own messages alone", () => {
-    expect(plainError({ code: "failed", message: "Berean Standard Bible: mkdir /data/local/tmp/x: permission denied" })).toBe("Something went wrong: Glossa was not allowed to write or open a file it needs.");
+  it("says a system error in plain words and leaves OpenGlossa's own messages alone", () => {
+    expect(plainError({ code: "failed", message: "Berean Standard Bible: mkdir /data/local/tmp/x: permission denied" })).toBe("Something went wrong: OpenGlossa was not allowed to write or open a file it needs.");
     expect(plainError({ code: "bad_params", message: "choose a Bible" })).toBe("");
   });
 });

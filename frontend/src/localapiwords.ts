@@ -5,7 +5,7 @@ export type Level = "open" | "read" | "write";
 
 // What each level lets an app do, in plain words. The order is the order they are shown in.
 export const LEVEL_WORDS: [Level, string][] = [
-  ["open", "open passages and books in Glossa"],
+  ["open", "open passages and books in OpenGlossa"],
   ["read", "read your library"],
   ["write", "add and change notes, highlights and lists"],
 ];
@@ -30,7 +30,7 @@ export interface ApiStatus {
   port?: number;
 }
 
-export const SWITCH_LABEL = "Let other apps on this computer use Glossa";
+export const SWITCH_LABEL = "Let other apps on this computer use OpenGlossa";
 export const SWITCH_HINT = "Each app has to ask you first. Nothing goes over the internet.";
 export const PRIVACY_NOTE = "Lets apps on this computer use your library, after you allow each one. It never goes online.";
 

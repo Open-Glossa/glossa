@@ -24,7 +24,7 @@
       case "badKey":
         return "zotero.org did not accept this key. Check that it was copied whole and that it may read your library.";
       case "rateLimited":
-        return "zotero.org asked Glossa to slow down. Try again in a minute.";
+        return "zotero.org asked OpenGlossa to slow down. Try again in a minute.";
       case "notFound":
         return "Zotero has no such item.";
     }
@@ -84,10 +84,10 @@
     try {
       v = JSON.parse(body);
     } catch (e) {
-      throw fail("other", "it sent something Glossa could not read");
+      throw fail("other", "it sent something OpenGlossa could not read");
     }
     const list = Array.isArray(v) ? v : v && typeof v === "object" && Array.isArray(v.items) ? v.items : null;
-    if (!list) throw fail("other", "it sent something Glossa could not read");
+    if (!list) throw fail("other", "it sent something OpenGlossa could not read");
     const out = [];
     for (const it of list) {
       if (it && typeof it === "object" && it.id && it.type) out.push(toEntry(it));
@@ -128,7 +128,7 @@
         raw = JSON.parse(r.body);
         if (!Array.isArray(raw)) throw new Error("not a list");
       } catch (e) {
-        throw fail("other", "it sent something Glossa could not read");
+        throw fail("other", "it sent something OpenGlossa could not read");
       }
       for (const x of raw) {
         out.push({ key: String(x.key ?? ""), name: String(x.data?.name ?? ""), parent: typeof x.data?.parentCollection === "string" ? x.data.parentCollection : "", items: x.meta?.numItems ?? 0 });

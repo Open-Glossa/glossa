@@ -90,7 +90,7 @@ func TestABookIsListedSearchedAndAddedAndItsCalibreHighlightsComeWithIt(t *testi
 
 	// Choosing the EPUB adds it the way any book is added, with Calibre's details, and the book is remembered as Calibre's.
 	notes, err = g.add("", map[string]string{"Lectures": "EPUB"})
-	if err != nil || !strings.Contains(strings.Join(notes, " "), "1 book was added to Glossa") {
+	if err != nil || !strings.Contains(strings.Join(notes, " "), "1 book was added to OpenGlossa") {
 		t.Fatalf("%v %v", notes, err)
 	}
 	book := g.bookID("Lectures on Romans")
@@ -146,7 +146,7 @@ func TestASecondSyncAddsNothingAndSendsNothing(t *testing.T) {
 	if out, err = g.sync(connect.SyncNow); err != nil || out.UpdatedHere != 0 || len(g.highlights(book)) != before+1 {
 		t.Fatalf("%+v %v", out, err)
 	}
-	// A highlight the person removed in Glossa is not brought back, and one removed in Calibre is not removed in Glossa.
+	// A highlight the person removed in OpenGlossa is not brought back, and one removed in Calibre is not removed in OpenGlossa.
 	g.run("highlight.delete", map[string]any{"id": g.glossaHighlight(book, "work together").ID}, nil)
 	g.fake.setAnnotations(1, "EPUB", calibreHighlight("aaaa-1", 1, romans1, "Luther's comfort", "yellow"))
 	if out, err = g.sync(connect.SyncNow); err != nil || out.UpdatedHere != 0 || out.UpdatedThere != 0 || len(g.highlights(book)) != before {
@@ -156,7 +156,7 @@ func TestASecondSyncAddsNothingAndSendsNothing(t *testing.T) {
 
 func TestGlossaHighlightsGoToCalibreOnlyWhenTheyAreTurnedOn(t *testing.T) {
 	g, book := calibreWithRomans(t)
-	// A highlight made in Glossa, on the first words of the third paragraph.
+	// A highlight made in OpenGlossa, on the first words of the third paragraph.
 	g.run("highlight.create", map[string]any{"item_id": book, "style": "blue", "locator": map[string]any{
 		"section": 1, "para": 4, "offset": 0, "end_para": 4, "end_offset": 3, "text": "For"}}, nil)
 	if out, err := g.sync(connect.SyncNow); err != nil || out.UpdatedThere != 0 || g.fake.posts != 0 {
@@ -196,7 +196,7 @@ func TestAChangeOnBothSidesGoesToTheConflictListAndTheChoiceSettlesIt(t *testing
 	g, book := calibreWithRomans(t)
 	g.setting("highlights", "both")
 	a := g.glossaHighlight(book, "work together")
-	// Glossa makes it blue; Calibre changes its note.
+	// OpenGlossa makes it blue; Calibre changes its note.
 	g.run("highlight.update", map[string]any{"id": a.ID, "style": "blue"}, nil)
 	g.fake.setAnnotations(1, "EPUB", calibreHighlight("aaaa-1", 1, romans1, "A new note", "yellow"), calibreHighlight("bbbb-2", 2, romans2, "", "green"))
 	out, err := g.sync(connect.SyncNow)
@@ -207,14 +207,14 @@ func TestAChangeOnBothSidesGoesToTheConflictListAndTheChoiceSettlesIt(t *testing
 	if c.Kind != "highlight" || c.ItemID != book+"/aaaa-1" || !strings.Contains(c.GlossaExcerpt, "blue") || !strings.Contains(c.TheirsExcerpt, "A new note") {
 		t.Fatalf("%+v", c)
 	}
-	if c.Choices["glossa"].Label != "Keep Glossa’s" || c.Choices["theirs"].Label != "Keep Calibre’s" || c.Choices["both"].Label != "Keep both" {
+	if c.Choices["glossa"].Label != "Keep OpenGlossa’s" || c.Choices["theirs"].Label != "Keep Calibre’s" || c.Choices["both"].Label != "Keep both" {
 		t.Fatalf("%+v", c.Choices)
 	}
 	// Until it is settled, nothing was changed on either side.
 	if g.fake.posts != 0 || g.glossaHighlight(book, "work together").Style != "blue" {
 		t.Fatal("a conflict changed something")
 	}
-	// Keep Glossa's: Calibre now has the blue highlight, and the next sync is quiet.
+	// Keep OpenGlossa's: Calibre now has the blue highlight, and the next sync is quiet.
 	if err := g.resolve(c.ItemID, "glossa"); err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestAChangeOnBothSidesGoesToTheConflictListAndTheChoiceSettlesIt(t *testing
 	if out, err = g.sync(connect.SyncNow); err != nil || len(out.Conflicts) != 0 || out.UpdatedThere != 0 {
 		t.Fatalf("%+v %v", out, err)
 	}
-	// A change only Calibre made cannot be copied into a highlight Glossa has, so it is offered too; "Keep both" saves Calibre's note.
+	// A change only Calibre made cannot be copied into a highlight OpenGlossa has, so it is offered too; "Keep both" saves Calibre's note.
 	list := g.fake.annotations(1, "EPUB")
 	for _, h := range list {
 		if h["uuid"] == "bbbb-2" {
@@ -258,7 +258,7 @@ func TestPlainSentencesForCalibreNotRunningAServerThatAsksForAPasswordAndOneThat
 	// Calibre is not running: nothing listens at the address.
 	g := newCalRig(t, nil)
 	g.setting("address", fmt.Sprintf("127.0.0.1:%d", g.dead))
-	want := "Glossa couldn’t reach Calibre’s content server. Open Calibre, choose Connect/share, then Start the content server."
+	want := "OpenGlossa couldn’t reach Calibre’s content server. Open Calibre, choose Connect/share, then Start the content server."
 	if st := g.status(); !strings.Contains(st, want) {
 		t.Fatal(st)
 	}

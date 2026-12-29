@@ -44,7 +44,7 @@ glossa.register({
   },
 });`
 
-const refsManifest = `{"id":"zotero","name":"Zotero","version":"1.0.0","author":"Glossa","licence":"MIT","minGlossa":"0.7.0","apiVersion":1,"kind":"connection","main":"main.js","permissions":["cite"]}`
+const refsManifest = `{"id":"zotero","name":"Zotero","version":"1.0.0","author":"OpenGlossa","licence":"MIT","minGlossa":"0.7.0","apiVersion":1,"kind":"connection","main":"main.js","permissions":["cite"]}`
 
 type citeRig struct {
 	t   *testing.T
@@ -236,14 +236,14 @@ func TestAPluginIdThatClashesWithTheCoreIsRefused(t *testing.T) {
 			t.Errorf("%s without cite: %v", id, p)
 		}
 	}
-	// Glossa's writing format knows the prefixes of the plugins that offer sources: another id cannot offer them yet.
+	// OpenGlossa's writing format knows the prefixes of the plugins that offer sources: another id cannot offer them yet.
 	m0 := Manifest{ID: "mine", Name: "Mine", Version: "1.0.0", Author: "A", Licence: "MIT", MinGlossa: "0.7.0", APIVersion: 1, Kind: KindTool, Main: "main.js", Permissions: []string{"cite"}}
 	if p := m0.Validate(CheckOptions{}); !has(p, "cannot offer sources yet") {
 		t.Errorf("%v", p)
 	}
-	// A built-in id (zotero) is only for the plugin that ships with Glossa.
+	// A built-in id (zotero) is only for the plugin that ships with OpenGlossa.
 	m := Manifest{ID: "zotero", Name: "Mine", Version: "1.0.0", Author: "A", Licence: "MIT", MinGlossa: "0.7.0", APIVersion: 1, Kind: KindTool, Main: "main.js", Permissions: []string{"cite"}}
-	if p := m.Validate(CheckOptions{}); !has(p, "comes with Glossa") {
+	if p := m.Validate(CheckOptions{}); !has(p, "comes with OpenGlossa") {
 		t.Errorf("%v", p)
 	}
 	// A sync plugin never offers sources.

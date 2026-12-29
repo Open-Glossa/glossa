@@ -277,7 +277,7 @@ func (s *service) target(path, title, format string, replace bool) (string, erro
 		}
 		return path, nil
 	}
-	name := fileName(title, "Glossa export")
+	name := fileName(title, "OpenGlossa export")
 	if err := os.MkdirAll(s.dir, 0o755); err != nil {
 		return "", err
 	}
@@ -304,7 +304,7 @@ func (s *service) printTarget(title string) (string, error) {
 			}
 		}
 	}
-	name := fileName(title, "Glossa print")
+	name := fileName(title, "OpenGlossa print")
 	return filepath.Join(s.printDir, fmt.Sprintf("%s %d.pdf", name, time.Now().UnixMilli())), nil
 }
 

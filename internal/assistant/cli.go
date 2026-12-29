@@ -89,7 +89,7 @@ type Agent interface {
 // CLIAgent runs a detected command-line tool.
 type CLIAgent struct {
 	Info    CLIInfo
-	Exe     string // the program that serves "mcp-assistant" (the Glossa app or CLI)
+	Exe     string // the program that serves "mcp-assistant" (the OpenGlossa app or CLI)
 	Library string // library.db path
 }
 

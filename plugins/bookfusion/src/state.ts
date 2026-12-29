@@ -24,7 +24,7 @@ export async function readingTimeOn(): Promise<boolean> {
 // A Glossa book that matches a BookFusion book. `lastSync` is when the plugin last looked at it (milliseconds), kept so that a book is
 // not looked at more than once a minute when Glossa tells the plugin of a change.
 export interface BookLink {
-  bookId: string; // Glossa's
+  bookId: string; // OpenGlossa's
   bfId: string; // BookFusion's
   fmt: "epub" | "pdf";
   title: string;

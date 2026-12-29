@@ -71,7 +71,7 @@ type NoteData struct {
 // HighlightData is a Bible highlight to make.
 type HighlightData struct {
 	Range         verse.Range
-	Style         string // the Glossa style
+	Style         string // the OpenGlossa style
 	OriginalStyle string // the Logos style it came from
 	Created       int64
 }

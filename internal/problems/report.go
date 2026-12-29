@@ -13,7 +13,7 @@ import (
 // Section headings of a report. The issue address is kept short by cutting the log, then the stack.
 const (
 	headNote    = "## What were you doing?"
-	headAbout   = "## Glossa"
+	headAbout   = "## OpenGlossa"
 	headProblem = "## Problem"
 	headLog     = "## Recent log"
 	fence       = "```"

@@ -20,7 +20,7 @@ const maxAnnotationFile = 64 << 20
 type ImportParams struct {
 	Path     string `json:"path,omitempty" desc:"An .annotation file"`
 	Data     string `json:"data,omitempty" desc:"Or the file's text, or one annotation, or a list of annotations"`
-	ItemID   string `json:"item_id,omitempty" desc:"The library book to put the highlights on. Without it, Glossa uses the book it remembers or can tell by ISBN or title, and asks first when it only has a guess"`
+	ItemID   string `json:"item_id,omitempty" desc:"The library book to put the highlights on. Without it, OpenGlossa uses the book it remembers or can tell by ISBN or title, and asks first when it only has a guess"`
 	FileID   string `json:"file_id,omitempty" desc:"Which of the book's files; the first readable one when omitted"`
 	Module   string `json:"module,omitempty" desc:"For a Bible file: the installed Bible whose words exact highlights are read in"`
 	Preview  bool   `json:"preview,omitempty" desc:"Only say what would happen: nothing is added"`
@@ -44,7 +44,7 @@ type ImportResult struct {
 	Kind          string            `json:"kind" enum:"book,bible"`
 	Count         int               `json:"count" desc:"Annotations in the file"`
 	About         ImportAbout       `json:"about"`
-	Book          *BookMatch        `json:"book,omitempty" desc:"The library book the highlights go on, or the one Glossa suggests"`
+	Book          *BookMatch        `json:"book,omitempty" desc:"The library book the highlights go on, or the one OpenGlossa suggests"`
 	NeedsBook     bool              `json:"needs_book,omitempty" desc:"Nothing was added: say which book (item_id), or confirm the suggestion"`
 	Module        string            `json:"module,omitempty" desc:"A Bible file: the installed Bible that matches the file, when there is one"`
 	Preview       bool              `json:"preview,omitempty"`
@@ -401,7 +401,7 @@ func placePDF(t *bookText, pl annotations.Place) (placedBook, string) {
 		}
 		f, ok := b.FractionsOf(w, h)
 		if !ok {
-			return placedBook{}, "Its place on the page is in units Glossa cannot read."
+			return placedBook{}, "Its place on the page is in units OpenGlossa cannot read."
 		}
 		for i := range f {
 			if f[i] < 0 || f[i] > 1.01 {
@@ -748,13 +748,13 @@ func (s *service) bibleRange(ctx context.Context, env *command.Env, pl annotatio
 		start, ok1 := parseOSISRef(v.Start, false)
 		end, ok2 := parseOSISRef(v.End, true)
 		if !ok || !ok1 || !ok2 || end < start {
-			return verse.Range{}, "Its verses are written in a way Glossa cannot read."
+			return verse.Range{}, "Its verses are written in a way OpenGlossa cannot read."
 		}
 		r := verse.Range{Start: start, End: end}
 		if sys != verse.English {
 			conv, err := verse.ConvertRange(r, sys, verse.English)
 			if err != nil {
-				return verse.Range{}, "Its verses use a numbering Glossa cannot change to its own."
+				return verse.Range{}, "Its verses use a numbering OpenGlossa cannot change to its own."
 			}
 			r = conv
 		}

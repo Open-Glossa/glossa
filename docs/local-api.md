@@ -1,37 +1,37 @@
-# The local API: other apps talking to Glossa
+# The local API: other apps talking to OpenGlossa
 
-Other apps on this computer can ask the running Glossa to do a few things. They can open a passage, a book,
+Other apps on this computer can ask the running OpenGlossa to do a few things. They can open a passage, a book,
 a note, a sermon or a search. With more permission they can read the library, or add and change notes,
 highlights and lists. This page is for people who write such an app.
 
 The local API (ADR 0019) is different from the MCP server (`docs/mcp.md`). The MCP server opens the library
-file itself, and only when a client starts it. The local API talks to the Glossa window that is already open.
+file itself, and only when a client starts it. The local API talks to the OpenGlossa window that is already open.
 Use it when you want changes to show at once in the window the person is using.
 
 ## What the person must do
 
 1. Turn it on. Go to Settings, then Plugins, then Other apps. Turn on "Let other apps on this computer use
-   Glossa". It is off by default.
-2. Allow each app. The first time an app connects, Glossa shows a window. The window names the app and lists what
+   OpenGlossa". It is off by default.
+2. Allow each app. The first time an app connects, OpenGlossa shows a window. The window names the app and lists what
    it wants. The person clicks Allow or Deny.
 3. Remove an app any time. Settings, then Plugins, then Other apps, lists the allowed apps. Remove stops that
    app's token at once.
 
-While the switch is off, nothing listens. Glossa listens only while it is open and the switch is on.
+While the switch is off, nothing listens. OpenGlossa listens only while it is open and the switch is on.
 
 ## Finding the port
 
-Glossa listens on `127.0.0.1` and on `::1` (IPv6). It uses port **47613**. If that port is taken, it uses the next
+OpenGlossa listens on `127.0.0.1` and on `::1` (IPv6). It uses port **47613**. If that port is taken, it uses the next
 free one, up to 47622.
 
-The port in use is written to a small file in Glossa's settings folder, `localapi-port.json`. On Windows that is
+The port in use is written to a small file in OpenGlossa's settings folder, `localapi-port.json`. On Windows that is
 `%APPDATA%\Glossa\localapi-port.json`. The file looks like this:
 
 ```json
 {"port":47613,"addresses":["127.0.0.1","::1"],"api":"v1","pid":12345}
 ```
 
-The file is there only while Glossa is listening. Read it each time you connect, because the port can change.
+The file is there only while OpenGlossa is listening. Read it each time you connect, because the port can change.
 Settings also shows the address while the switch is on.
 
 Every path below is `http://127.0.0.1:<port>/v1/...`. The examples use port 47613 and a shell variable `TOKEN`.
@@ -46,7 +46,7 @@ curl -X POST http://127.0.0.1:47613/v1/connect -H "Content-Type: application/jso
 ```
 
 The name is plain text of up to 60 characters. It may not contain control characters, `<` or `>`. Levels are
-`open`, `read` and `write`. You must send at least one. Glossa keeps them in that order.
+`open`, `read` and `write`. You must send at least one. OpenGlossa keeps them in that order.
 
 The request waits while the person decides. It waits up to 2 minutes. There can be up to three waiting
 questions at once.
@@ -65,8 +65,8 @@ curl http://127.0.0.1:47613/v1/me -H "Authorization: Bearer $TOKEN"
 
 Some things to know about tokens:
 
-- Glossa keeps only a hash of the token. It cannot show you the token again. If you lose it, connect again.
-- The token keeps working after Glossa restarts, until the person removes the app.
+- OpenGlossa keeps only a hash of the token. It cannot show you the token again. If you lose it, connect again.
+- The token keeps working after OpenGlossa restarts, until the person removes the app.
 - If an app connects again with the same name, the new token replaces the old one. The old token stops working.
 - The token works only for the levels the person allowed. Asking for more later means connecting again, and the
   person must allow it.
@@ -77,7 +77,7 @@ If the person does not allow it, you get an error (see Errors below). Nothing is
 
 | Level | What it lets the app do |
 | --- | --- |
-| `open` | Show a passage, a book at a place, a note, a sermon or a search in the open Glossa (`POST /v1/open`). |
+| `open` | Show a passage, a book at a place, a note, a sermon or a search in the open OpenGlossa (`POST /v1/open`). |
 | `read` | Read the library with the core tools and `find_command`, and run commands that only read (`/v1/tools/...`). Book and Bible text follows the licence limits (see below). |
 | `write` | Everything in `read`, plus tools and commands that change the library: notes, highlights and lists. |
 
@@ -136,11 +136,11 @@ The answer is `{"text": "...", "data": {...}}`. `data` is there only when the to
 
 ### POST /v1/open
 
-Shows a place in the open Glossa and brings its window to the front. This needs `open`. Pick one `kind`:
+Shows a place in the open OpenGlossa and brings its window to the front. This needs `open`. Pick one `kind`:
 
 | `kind` | Other fields | Example |
 | --- | --- | --- |
-| `passage` | `ref`: a passage Glossa knows, up to 200 characters | `{"kind":"passage","ref":"John 3:16"}` |
+| `passage` | `ref`: a passage OpenGlossa knows, up to 200 characters | `{"kind":"passage","ref":"John 3:16"}` |
 | `book` | `item`: the book's id in the library. Optional `file`, and whole numbers from 1 for `spine`, `page`, `para`, `offset` | `{"kind":"book","item":"BOOK_ID","page":12}` |
 | `note` | `id`: the note's id | `{"kind":"note","id":"NOTE_ID"}` |
 | `sermon` | `id`: the sermon's id | `{"kind":"sermon","id":"SERMON_ID"}` |
@@ -151,7 +151,7 @@ curl -X POST http://127.0.0.1:47613/v1/open -H "Authorization: Bearer $TOKEN" -H
 ```
 
 The answer is `{"opened":true}`. The answer does not say whether the place exists in the library. A passage
-that Glossa does not know gets a 400.
+that OpenGlossa does not know gets a 400.
 
 Ids are letters, digits, `_`, `.` and `-`, up to 80 characters. Get the ids of notes, sermons and books from the
 library with a `read` tool call. `find_command` lists the commands that do this.
@@ -183,8 +183,8 @@ text has its results passed through the licence check. See `docs/plugins.md`.
 Whatever level was allowed, the API never runs these:
 
 - **Commands that take a key, token or password.** Through another app, the secret would pass through that
-  app. Type those in Glossa's Settings.
-- **Commands only Glossa's own window uses.** These are the person's decisions, made on Glossa's screens. They
+  app. Type those in OpenGlossa's Settings.
+- **Commands only OpenGlossa's own window uses.** These are the person's decisions, made on OpenGlossa's screens. They
   include installing or turning on plugins, and changing a book's or a Bible's licence.
 - **The six commands whose text cannot be limited by its licence.** `docs/mcp.md` lists them.
 
@@ -219,7 +219,7 @@ Every error has this shape:
 | 429 | `busy` | Three connect requests are already waiting. Try again in a moment. |
 | 429 | `paused` | Too many wrong tokens. New connect requests wait. Look at `Retry-After`. |
 | 499 | `cancelled` | The app closed the connection while it waited for the person. |
-| 500 | `failed` | Something went wrong inside Glossa. |
+| 500 | `failed` | Something went wrong inside OpenGlossa. |
 | 504 | `timeout` | A call took more than 60 seconds and was stopped. |
 
 Every `POST` must send `Content-Type: application/json`, even with no body.
@@ -231,7 +231,7 @@ Every `POST` must send `Content-Type: application/json`, even with no body.
 - A call may run up to 60 seconds. After that it stops, and you get a 504.
 - After 10 wrong tokens in a row, new connect requests wait for a minute. Calls with a wrong token still get a 401.
   A good token resets the count.
-- Glossa listens only on `127.0.0.1` and `::1`. It answers only when the `Host` header is `127.0.0.1`, `[::1]` or
+- OpenGlossa listens only on `127.0.0.1` and `::1`. It answers only when the `Host` header is `127.0.0.1`, `[::1]` or
   `localhost` with the port. It sends no CORS headers and answers no preflight, so a web page cannot use it.
 
 ## Versions

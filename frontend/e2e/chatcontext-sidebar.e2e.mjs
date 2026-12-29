@@ -154,7 +154,7 @@ export default [
         t.assert.equal(await page.locator("#rightbar .chat-chip").count(), 0, "a new chat has no attachment");
         await ask(page, "Hello T71");
         t.assert.equal(lastUser(), "Hello T71", "the question is sent as typed, with nothing about the open note");
-        t.assert.ok(!/Attached|T71 Open note|Open in Glossa now/.test(lastSystem() + lastUser()), "nothing tied to the open note");
+        t.assert.ok(!/Attached|T71 Open note|Open in OpenGlossa now/.test(lastSystem() + lastUser()), "nothing tied to the open note");
 
         // + attaches a note, a passage and a file.
         await plusItem(page, "A note or sermon");

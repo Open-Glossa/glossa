@@ -1,14 +1,14 @@
 // The words and small rules of the problem report (T32): what the notice and the dialog say, how the
 // "What were you doing?" box writes into the report text, and which window errors are not worth a report.
 
-export const NOTICE_TEXT = "Glossa ran into a problem. Review a report?";
+export const NOTICE_TEXT = "OpenGlossa ran into a problem. Review a report?";
 
 export const DIALOG_TITLE = "Report a problem";
 
 export const DIALOG_INTRO =
-  "The report below holds the Glossa version, your system, the error and the latest lines of Glossa’s problem log. " +
+  "The report below holds the OpenGlossa version, your system, the error and the latest lines of OpenGlossa’s problem log. " +
   "It never holds your notes, book titles, searches, file locations, keys or e-mail addresses. " +
-  "You can change or delete anything in it. Glossa sends nothing by itself.";
+  "You can change or delete anything in it. OpenGlossa sends nothing by itself.";
 
 export const PUBLIC_LINE =
   "GitHub issues are public: anyone can read what you submit. Read the text once more before you press Submit on GitHub.";
@@ -18,7 +18,7 @@ export const TEXT_LABEL = "The report (this exact text is what you copy, save or
 
 export const OPEN_LABEL = "Open as GitHub issue (public)";
 
-export const OPENED_LINE = "Your browser has the issue page open. Read it there and press Submit when you are happy. Glossa has sent nothing.";
+export const OPENED_LINE = "Your browser has the issue page open. Read it there and press Submit when you are happy. OpenGlossa has sent nothing.";
 export const SHORTENED_LINE =
   " The text was too long for a web address, so the oldest log lines were left out of it. Use Copy to paste the whole report into the issue.";
 

@@ -1,7 +1,7 @@
 # The web version
 
-Glossa can be opened in a web browser, with nothing to install and no account. It is a set of static files: the Go
-core compiled to WebAssembly, and the desktop's interface. There is no Glossa server. Notes, highlights, Bibles and
+OpenGlossa can be opened in a web browser, with nothing to install and no account. It is a set of static files: the Go
+core compiled to WebAssembly, and the desktop's interface. There is no OpenGlossa server. Notes, highlights, Bibles and
 books are kept in the browser of the device they were made on, and nowhere else.
 
 ## Build and try
@@ -27,7 +27,7 @@ the repository's Settings, Pages, with "GitHub Actions" as the source.
   uses ncruces/go-sqlite3 with the `sqlite3_dotlk` build tag.
 - `frontend/src/web.ts` gives the page the bindings the desktop app has.
 
-Only one tab can have Glossa open, because two would save over each other.
+Only one tab can have OpenGlossa open, because two would save over each other.
 
 ## What the web version leaves out
 
@@ -46,5 +46,5 @@ Plugins that only work with the network may fail, and have not been tried.
 ## Keeping what you made
 
 The browser owns the storage. Clearing its site data deletes the library, and Safari deletes the data of a site not
-visited for seven days of use unless the site has been added to the home screen. Glossa asks the browser to keep the
+visited for seven days of use unless the site has been added to the home screen. OpenGlossa asks the browser to keep the
 data (`navigator.storage.persist`), which a browser may refuse. Settings, Your data, saves copies in open formats.

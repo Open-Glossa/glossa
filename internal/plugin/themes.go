@@ -314,7 +314,7 @@ func (f *themeFilter) fontFace(n cssNode) {
 		switch name {
 		case "font-family":
 			if !fontFamilyRe.MatchString(val) {
-				f.drop("An @font-face with a font name Glossa cannot use")
+				f.drop("An @font-face with a font name OpenGlossa cannot use")
 				return
 			}
 			family = val
@@ -409,7 +409,7 @@ func checkTheme(dir string, m Manifest, r Report) Report {
 	})
 	r.Theme, r.Dropped = css, dropped
 	if !strings.Contains(css, "--") {
-		r.Problems = append(r.Problems, "The stylesheet sets none of Glossa's design tokens, so the theme would change nothing.")
+		r.Problems = append(r.Problems, "The stylesheet sets none of OpenGlossa's design tokens, so the theme would change nothing.")
 	}
 	return r
 }

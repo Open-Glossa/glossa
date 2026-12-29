@@ -564,12 +564,12 @@ export default [
           family: getComputedStyle(orig).fontFamily,
           withGrave: probe("θεὸν"), without: probe("θεον"),
           georgiaWith: probe("θεὸν", "Georgia"), georgiaWithout: probe("θεον", "Georgia"),
-          loaded: document.fonts.check('16px "Glossa Greek"', "ὸ"),
+          loaded: document.fonts.check('16px "OpenGlossa Greek"', "ὸ"),
         };
       });
       console.log(`      ${JSON.stringify(m)}`);
       t.assert.deepEqual(m.codes, ["3b8", "3b5", "1f78", "3bd"], "the displayed word keeps the precomposed letter");
-      t.assert.ok(m.family.startsWith('"Glossa Greek"'), m.family);
+      t.assert.ok(m.family.startsWith('"OpenGlossa Greek"'), m.family);
       t.assert.ok(Math.abs(m.withGrave - m.without) <= 1, `with grave ${m.withGrave}px, without ${m.without}px`);
       await t.shot();
     },

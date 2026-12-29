@@ -67,7 +67,7 @@ func (s citeSource) Call(ctx context.Context, env *command.Env, call any) (json.
 		return nil, err
 	}
 	if len(raw) > maxCiteReply {
-		return nil, errors.New(s.name + " sent more than Glossa can take in one go.")
+		return nil, errors.New(s.name + " sent more than OpenGlossa can take in one go.")
 	}
 	return raw, nil
 }

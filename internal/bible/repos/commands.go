@@ -186,7 +186,7 @@ type AvailableParams struct {
 	Licence           string `json:"licence,omitempty" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown" desc:"Only items with this licence type"`
 	LicenceKind       string `json:"licence_kind,omitempty" enum:"free,open,read,personal" desc:"Only items of this licence kind"`
 	Source            string `json:"source,omitempty" desc:"Only items from this source"`
-	Supported         bool   `json:"supported,omitempty" desc:"Only items Glossa can install"`
+	Supported         bool   `json:"supported,omitempty" desc:"Only items OpenGlossa can install"`
 	IncludeDuplicates bool   `json:"include_duplicates,omitempty" desc:"List a Bible that more than one source offers once for each source, marking the copies from less preferred sources with duplicate_of. By default only the most preferred source's copy is listed (the order is set with bible.sources order)"`
 	Limit             int    `json:"limit,omitempty" desc:"Most items to return (default 200)"`
 	Offset            int    `json:"offset,omitempty" desc:"How many Bibles to skip, for paging"`

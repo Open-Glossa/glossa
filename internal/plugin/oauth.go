@@ -120,11 +120,11 @@ func (m Manifest) validateOAuth() []string {
 	}
 	oauthURL("page (authUrl)", d.AuthURL, bad)
 	if u := oauthURL("token address (tokenUrl)", d.TokenURL, bad); u != nil && !perms.Hosts[strings.ToLower(u.Hostname())] {
-		bad("Glossa talks to %s to finish signing in, so the plugin must also ask for net:%s.", u.Hostname(), strings.ToLower(u.Hostname()))
+		bad("OpenGlossa talks to %s to finish signing in, so the plugin must also ask for net:%s.", u.Hostname(), strings.ToLower(u.Hostname()))
 	}
 	if d.RevokeURL != "" {
 		if u := oauthURL("sign-out address (revokeUrl)", d.RevokeURL, bad); u != nil && !perms.Hosts[strings.ToLower(u.Hostname())] {
-			bad("Glossa talks to %s to sign out, so the plugin must also ask for net:%s.", u.Hostname(), strings.ToLower(u.Hostname()))
+			bad("OpenGlossa talks to %s to sign out, so the plugin must also ask for net:%s.", u.Hostname(), strings.ToLower(u.Hostname()))
 		}
 	}
 	if len(d.Scopes) == 0 {
@@ -287,7 +287,7 @@ func OAuthRedact(st secrets.Store, plugin string) []string {
 
 // OAuthConfig tunes the sign-in. Zero values are the defaults.
 type OAuthConfig struct {
-	Timeout   time.Duration // how long Glossa waits for the person to finish in the browser (default 5 minutes)
+	Timeout   time.Duration // how long OpenGlossa waits for the person to finish in the browser (default 5 minutes)
 	Heartbeat time.Duration // how often the waiting call shows a notice, so it is not stopped for being quiet (default 45 s)
 }
 
@@ -340,7 +340,7 @@ type callback struct {
 
 var errCodeRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,40}$`)
 
-const donePage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Glossa</title></head><body><p>%s</p></body></html>`
+const donePage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>OpenGlossa</title></head><body><p>%s</p></body></html>`
 
 // signIn runs the whole flow. notify shows the person a line while Glossa waits (nil is fine).
 func (a *authClient) signIn(ctx context.Context, scopes []string, offline bool, notify func(string)) (map[string]any, error) {
@@ -372,11 +372,11 @@ func (a *authClient) signIn(ctx context.Context, scopes []string, offline bool, 
 	verifier, err1 := randomToken(48) // 64 characters (RFC 7636 allows 43 to 128)
 	state, err2 := randomToken(24)
 	if err1 != nil || err2 != nil {
-		return nil, authError(CodeAuthFailed, "Glossa could not make a safe random number.")
+		return nil, authError(CodeAuthFailed, "OpenGlossa could not make a safe random number.")
 	}
 	ln, err := net.Listen("tcp4", "127.0.0.1:0") // this computer only, never 0.0.0.0
 	if err != nil {
-		return nil, authError(CodeAuthFailed, "Glossa could not open a place on this computer to finish signing in.")
+		return nil, authError(CodeAuthFailed, "OpenGlossa could not open a place on this computer to finish signing in.")
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	redirect := "http://127.0.0.1:" + strconv.Itoa(port) + redirectPath
@@ -417,7 +417,7 @@ func (a *authClient) signIn(ctx context.Context, scopes []string, offline bool, 
 		}
 		if subtle.ConstantTimeCompare([]byte(q.Get("state")), []byte(state)) != 1 {
 			strays++
-			say(http.StatusBadRequest, "This is not the sign-in Glossa started. You can close this tab.")
+			say(http.StatusBadRequest, "This is not the sign-in OpenGlossa started. You can close this tab.")
 			if strays >= 5 { // something keeps knocking: give up rather than wait for it
 				used = true
 				results <- callback{err: "state"}
@@ -429,17 +429,17 @@ func (a *authClient) signIn(ctx context.Context, scopes []string, offline bool, 
 			if !errCodeRe.MatchString(e) {
 				e = "error"
 			}
-			say(http.StatusOK, "Sign-in did not finish. You can close this tab and go back to Glossa.")
+			say(http.StatusOK, "Sign-in did not finish. You can close this tab and go back to OpenGlossa.")
 			results <- callback{err: e}
 			return
 		}
 		code := q.Get("code")
 		if code == "" || len(code) > 4096 {
-			say(http.StatusOK, "Sign-in did not finish. You can close this tab and go back to Glossa.")
+			say(http.StatusOK, "Sign-in did not finish. You can close this tab and go back to OpenGlossa.")
 			results <- callback{err: "no_code"}
 			return
 		}
-		say(http.StatusOK, "You can close this tab and go back to Glossa.")
+		say(http.StatusOK, "You can close this tab and go back to OpenGlossa.")
 		results <- callback{code: code}
 	})
 	go srv.Serve(ln)
@@ -452,7 +452,7 @@ func (a *authClient) signIn(ctx context.Context, scopes []string, offline bool, 
 		return nil, err
 	}
 	if err := a.open(ctx, authURL); err != nil {
-		return nil, authError(CodeAuthFailed, "Glossa could not open your web browser.")
+		return nil, authError(CodeAuthFailed, "OpenGlossa could not open your web browser.")
 	}
 	if notify != nil {
 		notify("Finish signing in in your web browser.")
@@ -471,7 +471,7 @@ wait:
 			}
 		case <-ctx.Done():
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				return nil, authError(CodeAuthTimeout, "Signing in took too long, so Glossa stopped waiting. Try again.")
+				return nil, authError(CodeAuthTimeout, "Signing in took too long, so OpenGlossa stopped waiting. Try again.")
 			}
 			return nil, authError(CodeAuthCancelled, "Signing in was stopped.")
 		}
@@ -496,7 +496,7 @@ wait:
 	}
 	blob := &tokenBlob{Access: tr.AccessToken, Refresh: tr.RefreshToken, ExpiresAt: a.nowMs() + tr.expiresInMs(), Scopes: granted, ClientID: clientID}
 	if err := a.save(blob); err != nil {
-		return nil, authError(CodeAuthFailed, "Glossa could not keep the sign-in in your computer's password store.")
+		return nil, authError(CodeAuthFailed, "OpenGlossa could not keep the sign-in in your computer's password store.")
 	}
 	return blob.status(a.nowMs()), nil
 }
@@ -551,7 +551,7 @@ func (a *authClient) tokenRequest(ctx context.Context, form url.Values) (tokenRe
 	rep, err := a.net.fetch(ctx, a.decl.TokenURL, FetchInit{Method: "POST", Body: form.Encode(),
 		Headers: map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"}})
 	if err != nil {
-		return tokenReply{}, authError(CodeAuthFailed, "Glossa could not reach %s to finish signing in.", a.decl.ProviderName())
+		return tokenReply{}, authError(CodeAuthFailed, "OpenGlossa could not reach %s to finish signing in.", a.decl.ProviderName())
 	}
 	var tr tokenReply
 	_ = json.Unmarshal([]byte(rep.Body), &tr)
@@ -566,7 +566,7 @@ func (a *authClient) tokenRequest(ctx context.Context, form url.Values) (tokenRe
 		return tokenReply{}, authError(CodeAuthFailed, "%s would not accept the sign-in (%s).", a.decl.ProviderName(), code)
 	}
 	if tr.AccessToken == "" || (tr.TokenType != "" && !strings.EqualFold(tr.TokenType, "bearer")) {
-		return tokenReply{}, authError(CodeAuthFailed, "%s answered in a way Glossa does not understand.", a.decl.ProviderName())
+		return tokenReply{}, authError(CodeAuthFailed, "%s answered in a way OpenGlossa does not understand.", a.decl.ProviderName())
 	}
 	return tr, nil
 }
@@ -593,7 +593,7 @@ func (a *authClient) status() (map[string]any, error) {
 	defer a.tokenMu.Unlock()
 	b, err := loadBlob(a.store, a.id)
 	if err != nil {
-		return nil, authError(CodeAuthFailed, "Glossa could not read your computer's password store.")
+		return nil, authError(CodeAuthFailed, "OpenGlossa could not read your computer's password store.")
 	}
 	if b == nil {
 		return map[string]any{"signedIn": false, "scopes": []string{}, "expiresAt": 0}, nil
@@ -614,7 +614,7 @@ func (a *authClient) bearer(ctx context.Context, stale string) (string, error) {
 	defer a.tokenMu.Unlock()
 	b, err := loadBlob(a.store, a.id)
 	if err != nil {
-		return "", authError(CodeAuthFailed, "Glossa could not read your computer's password store.")
+		return "", authError(CodeAuthFailed, "OpenGlossa could not read your computer's password store.")
 	}
 	if b == nil {
 		return "", authError(CodeAuthNeeded, "Sign in to %s first.", a.decl.ProviderName())
@@ -652,7 +652,7 @@ func (a *authClient) bearer(ctx context.Context, stale string) (string, error) {
 		b.Scopes = s
 	}
 	if err := a.save(b); err != nil {
-		return "", authError(CodeAuthFailed, "Glossa could not keep the sign-in in your computer's password store.")
+		return "", authError(CodeAuthFailed, "OpenGlossa could not keep the sign-in in your computer's password store.")
 	}
 	return b.Access, nil
 }
@@ -675,7 +675,7 @@ func (a *authClient) signOut(ctx context.Context) (map[string]any, error) {
 		revoked = err == nil && rep.OK
 	}
 	if err := a.store.Delete(OAuthSecretName(a.id)); err != nil {
-		return nil, authError(CodeAuthFailed, "Glossa could not clear the sign-in from your computer's password store.")
+		return nil, authError(CodeAuthFailed, "OpenGlossa could not clear the sign-in from your computer's password store.")
 	}
 	return map[string]any{"signedIn": false, "revoked": revoked}, nil
 }

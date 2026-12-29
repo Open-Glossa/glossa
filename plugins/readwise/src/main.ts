@@ -37,7 +37,7 @@ async function preview(): Promise<void> {
   glossa.ui.notice("Asking Readwise what an import would do…");
   const run = await runImport(t, { dry: true, full: false });
   const lines = previewLines(run.res);
-  if (run.more) lines.push("Readwise has more than Glossa looked at in one go; this is the first part.");
+  if (run.more) lines.push("Readwise has more than OpenGlossa looked at in one go; this is the first part.");
   await report(lines);
   say(lines);
 }

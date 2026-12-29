@@ -270,7 +270,7 @@ func (r *Runtime) installServices(g *goja.Object) {
 	netObj := vm.NewObject()
 	set(netObj, "fetch", func(call goja.FunctionCall) goja.Value {
 		if len(r.perms.Hosts) == 0 && len(r.perms.Ports) == 0 && !r.perms.Has(PermLoopbackAsk) {
-			r.throw("This plugin didn't ask to talk to anything outside Glossa.")
+			r.throw("This plugin didn't ask to talk to anything outside OpenGlossa.")
 		}
 		u := r.argString(call, 0, "The address")
 		var in FetchInit
@@ -295,7 +295,7 @@ func (r *Runtime) installServices(g *goja.Object) {
 	})
 	set(netObj, "download", func(call goja.FunctionCall) goja.Value {
 		if len(r.perms.Hosts) == 0 && len(r.perms.Ports) == 0 && !r.perms.Has(PermLoopbackAsk) {
-			r.throw("This plugin didn't ask to talk to anything outside Glossa.")
+			r.throw("This plugin didn't ask to talk to anything outside OpenGlossa.")
 		}
 		u := r.argString(call, 0, "The address")
 		var in FetchInit
@@ -340,7 +340,7 @@ func (r *Runtime) installServices(g *goja.Object) {
 		handle := str(obj(in["file"])["handle"])
 		file := r.heldBytes(obj(in["file"]))
 		return r.async(func(ctx context.Context) (any, error) {
-			defer r.held.drop(handle) // the file is Glossa's now: let go of the copy the plugin held
+			defer r.held.drop(handle) // the file is OpenGlossa's now: let go of the copy the plugin held
 			return r.booksAdd(ctx, in, file)
 		})
 	})
@@ -687,9 +687,9 @@ func (r *Runtime) folderInfo(ctx context.Context) (any, error) {
 	case errors.Is(err, fs.ErrNotExist):
 		out["problem"] = "The folder is not there any more. Choose it again."
 	case errors.Is(err, fs.ErrPermission):
-		out["problem"] = "Glossa is not allowed to write in the folder. Check its permissions or choose another folder."
+		out["problem"] = "OpenGlossa is not allowed to write in the folder. Check its permissions or choose another folder."
 	default:
-		out["problem"] = "That is not a folder Glossa can use. Choose another."
+		out["problem"] = "That is not a folder OpenGlossa can use. Choose another."
 	}
 	return out, nil
 }

@@ -105,7 +105,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     // The warning is for after a password is chosen; it shows once something is typed.
     const warning = h("div", { class: "sync-warning", role: "note", hidden: true },
       h("strong", {}, "Keep this password safe."),
-      " If you lose it, Glossa cannot read the synced copy, and nobody can recover it for you. Nothing on this device is lost: your notes, highlights and books here stay as they are.");
+      " If you lose it, OpenGlossa cannot read the synced copy, and nobody can recover it for you. Nothing on this device is lost: your notes, highlights and books here stay as they are.");
     let place = places.some((p) => p.id === keep?.place) ? keep!.place : places[0].id;
     const folderField = h("div", { class: "field" },
       h("label", { for: "sync-folder" }, "Sync folder"),
@@ -115,7 +115,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
         h("summary", {}, "Using Google Drive, iCloud, OneDrive or Dropbox"),
         h("ul", {}, CLOUD_GUIDE.map((g) => h("li", {}, h("strong", {}, g.name + ": "), g.steps))),
         h("small", { class: "hint" }, CLOUD_GUIDE_NOTE)),
-      h("small", { class: "hint" }, "A folder that OneDrive, Dropbox, Google Drive, iCloud or Syncthing already copies between your devices. Glossa makes a \"Glossa Sync\" folder inside it and sends nothing over the internet itself."));
+      h("small", { class: "hint" }, "A folder that OneDrive, Dropbox, Google Drive, iCloud or Syncthing already copies between your devices. OpenGlossa makes a \"Glossa Sync\" folder inside it and sends nothing over the internet itself."));
     const pluginField = h("div", { class: "field", "data-sync": "plugin-place" });
     const showPlace = () => {
       const p = places.find((x) => x.id === place)!;
@@ -142,7 +142,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
         strength,
         againField,
         warning,
-        settingRow("Remember on this device", "Saves the password in this device's secure storage so sync carries on after a restart. Off: Glossa asks for it each time it starts.", remember, "sync-remember"),
+        settingRow("Remember on this device", "Saves the password in this device's secure storage so sync carries on after a restart. Off: OpenGlossa asks for it each time it starts.", remember, "sync-remember"),
         field("This device's name", name, "Shown on your other devices, for example next to a note changed on both.")),
       h("div", { class: "row wrap" }, go),
       msg.el);
@@ -300,7 +300,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
         }
       }, { class: "primary", "data-sync": "add-back" });
       return h("div", { class: "settings-card sync-transport", "data-sync-transport": "missing" },
-        settingRow("Folder sync is not on this device", "Glossa keeps your sync files through Folder sync, and it was removed. Nothing is lost: your library, password and history are unchanged. Add it back and choose the folder again.", back));
+        settingRow("Folder sync is not on this device", "OpenGlossa keeps your sync files through Folder sync, and it was removed. Nothing is lost: your library, password and history are unchanged. Add it back and choose the folder again.", back));
     }
     const current = plugins.find((p) => p.id === s.transport);
     if (inPhoneApp()) plugins = plugins.filter((p) => p.id !== FOLDER_SYNC);
@@ -376,7 +376,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     const problem = s.folder_error ? { text: s.folder_error, code: "" } : s.last_error ? { text: s.last_error, code: s.last_error_code ?? "" } : null;
     const auto = toggleSwitch({
       label: "Sync automatically", checked: s.automatic,
-      hint: `Syncs when Glossa starts, every few minutes while it is open, and when you ${inPhoneApp() ? "leave it" : "quit"}. Off: only when you press Sync now.`,
+      hint: `Syncs when OpenGlossa starts, every few minutes while it is open, and when you ${inPhoneApp() ? "leave it" : "quit"}. Off: only when you press Sync now.`,
       onChange: async (on) => {
         try {
           await run("sync.automatic", { enabled: on });

@@ -15,9 +15,9 @@ import (
 	"time"
 )
 
-// fakeAny serves the part of the Any app's own API (Any API 1.0) that Glossa uses, shaped from the description
+// fakeAny serves the part of the Any app's own API (Any API 1.0) that OpenGlossa uses, shaped from the description
 // of it (docs/sources/any-api.md), on a free loopback port, and records every request. It fails the test at once
-// when Glossa makes a request it must never make: a delete, a sign-in or shut-down, anything about access,
+// when OpenGlossa makes a request it must never make: a delete, a sign-in or shut-down, anything about access,
 // invites or accounts, any write to a type, property, part or dataset definition, or any write the Any plugin
 // is not meant to make.
 
@@ -49,7 +49,7 @@ type fakeAny struct {
 	rev    int
 
 	pageCap      int    // the most records a query returns, whatever limit is asked
-	refuse       bool   // answers 401 to everything: Any refuses Glossa
+	refuse       bool   // answers 401 to everything: Any refuses OpenGlossa
 	account      string // the account open in Any, as GET /v1/health says
 	titleHeading bool   // the heading Any might put at the top of the text
 	conflictNext bool   // the next markdown write is answered 409
@@ -343,7 +343,7 @@ func (f *fakeAny) search(w http.ResponseWriter, space string, in map[string]any)
 	hits := []any{}
 	for _, o := range list {
 		h := map[string]any{"objectId": o.ID, "dataset": "editor_blocks", "data": o.Markdown, "score": 1.0}
-		hits = append(hits, h, h) // two chunks of one page: Glossa lists it once
+		hits = append(hits, h, h) // two chunks of one page: OpenGlossa lists it once
 	}
 	json.NewEncoder(w).Encode(map[string]any{"hits": hits, "mode": "hybrid"})
 }

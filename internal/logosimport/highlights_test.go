@@ -23,7 +23,7 @@ func TestHighlightMapping(t *testing.T) {
 		hl("h3", `[{"textRange":{"resourceId":"LLS:COMM","version":"1","offset":5,"length":40}}]`, "1", ""),
 		// a Bible text range with no verses worked out
 		hl("h4", `[{"textRange":{"resourceId":"LLS:ESV","version":"1","offset":5,"length":40}}]`, "3", ""),
-		// a custom style Glossa has no colour for
+		// a custom style OpenGlossa has no colour for
 		hl("h5", `[{"reference":{"raw":"bible.66.8.1"}}]`, "4", ""),
 		// in the trash
 		`INSERT INTO Notes (ExternalId, CreatedDate, Kind, AnchorsJson, NotebookExternalId, IsTrashed) VALUES ('h6', '2019-12-17T01:21:25Z', 1, '[{"reference":{"raw":"bible.66.8.2"}}]', 'nb1', 1)`,

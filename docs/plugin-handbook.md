@@ -5,8 +5,8 @@ Permissions, limits and the manifest are in [`plugins.md`](plugins.md); exact ty
 
 ## When your code runs
 
-The file runs once when Glossa starts the plugin, and must call `glossa.register` then. After that only your handlers
-run. Glossa may start the plugin afresh at any time (a restart, another library, off and on), so keep nothing in a
+The file runs once when OpenGlossa starts the plugin, and must call `glossa.register` then. After that only your handlers
+run. OpenGlossa may start the plugin afresh at any time (a restart, another library, off and on), so keep nothing in a
 variable that you can't lose. Use `settings`, `secret` and `links`.
 
 A handler is **with the person** when they have just chosen something. Only then can it call `ui.dialog` or `ui.open`.
@@ -15,9 +15,9 @@ A handler is **with the person** when they have just chosen something. Only then
 | --- | --- | --- | --- | --- |
 | `menu` | A menu entry is chosen | `{ id, where, itemId }` (`work` has no `itemId`) | nothing | yes |
 | `button` | A button on the settings card is pressed | `{ id }` | nothing | yes |
-| `ready` | Glossa needs to know whether `"when": "ready"` entries and buttons show | nothing | `true` or `false` | no |
+| `ready` | OpenGlossa needs to know whether `"when": "ready"` entries and buttons show | nothing | `true` or `false` | no |
 | `status` | The settings card is shown | nothing | `[{ text, tone }]` | no |
-| `sync` | "Sync now", or Glossa opens | `{ reason }`: `"now"`, `"start"` or `"all"` | a sync result | no |
+| `sync` | "Sync now", or OpenGlossa opens | `{ reason }`: `"now"`, `"start"` or `"all"` | a sync result | no |
 | `resolve` | The person settles a conflict | `{ kind, itemId, choice }` | nothing | don't count on it |
 | `command` | Another program runs a command | `id, args, { via: "command" }` | `{ text, data }` or a string | no |
 | `disabled` | The person turns the plugin off (10 seconds at most) | nothing | nothing | no |
@@ -27,13 +27,13 @@ A handler is **with the person** when they have just chosen something. Only then
 A sync plugin answers `list`, `read`, `create`, `replace`, `remove` and `removeAll` instead: see `plugins.md`.
 
 - **One thing at a time.** While a `menu` or `button` call runs, a second one is refused as busy.
-- **`ready` is remembered.** Glossa asks once and keeps the answer. After your code changes something it depends on,
+- **`ready` is remembered.** OpenGlossa asks once and keeps the answer. After your code changes something it depends on,
   call `glossa.ui.stateChanged()`. Make `ready` quick and don't use the network in it.
 - **Notices** from a call that isn't with the person go to the log, not the screen. In `sync`, report through the result.
 
-## Words Glossa shows
+## Words OpenGlossa shows
 
-Names, labels, notices, form text and status lines must be plain words within a length limit. Glossa refuses text that
+Names, labels, notices, form text and status lines must be plain words within a length limit. OpenGlossa refuses text that
 looks like code: `snake_case`, `thing.call()`, `undefined`, `null`, `NaN`, `[object`, tags and HTML entities.
 
 | Text | Most characters |
@@ -51,7 +51,7 @@ notices short, or catch the error.
 
 ## Errors
 
-Throw an `Error`; Glossa shows "Your plugin ran into a problem: …" and logs the stack. When the message is meant for
+Throw an `Error`; OpenGlossa shows "Your plugin ran into a problem: …" and logs the stack. When the message is meant for
 the person, mark it and it is shown exactly as written:
 
 ```js
@@ -84,7 +84,7 @@ a mapping up to 60 rows. Unknown properties are refused. An unanswered form clos
 ## Keeping two sides in step
 
 Store a link for each item with a fingerprint of what you last sent. `glossa.sync.decide` compares both sides with
-their fingerprints and answers `"nothing"`, `"keepOwn"` (only Glossa's side changed), `"keepOther"` (only the outside
+their fingerprints and answers `"nothing"`, `"keepOwn"` (only OpenGlossa's side changed), `"keepOther"` (only the outside
 changed) or `"ask"` (both). Return `"ask"` items in `conflicts`, and act on the answer in `resolve`. All of `glossa.sync`
 needs the `sync` permission. `folder-export` shows the whole pattern, including what to remember after the person
 chooses to leave their own change.
@@ -93,7 +93,7 @@ chooses to leave their own change.
 
 - Install into a scratch library from the terminal ([tutorial, step 5](plugin-tutorial.md#5-work-faster-from-a-terminal)).
 - For a service, run a small fake on this computer. `net:loopback:ask` or `net:loopback:<port>` reaches it directly. For a
-  real host you declared, start Glossa or `glossa` with `GLOSSA_PLUGIN_HOSTS=api.example.com=127.0.0.1:8099`.
+  real host you declared, start OpenGlossa or `glossa` with `GLOSSA_PLUGIN_HOSTS=api.example.com=127.0.0.1:8099`.
 - Try an empty library, a note with no title, a few thousand notes, a wrong key and the service switched off.
 - Run your sync twice in a row. The second run should change nothing.
 

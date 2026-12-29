@@ -164,14 +164,14 @@ func TestUploadUndeclaredHostAndBadHandles(t *testing.T) {
 	if _, err := call(t, r, "elsewhere", map[string]any{"n": 10}); err == nil || !strings.Contains(err.Error(), "didn't ask") {
 		t.Fatal(err)
 	}
-	if _, err := call(t, r, "fake", nil); err == nil || !strings.Contains(err.Error(), "not data Glossa gave") {
+	if _, err := call(t, r, "fake", nil); err == nil || !strings.Contains(err.Error(), "not data OpenGlossa gave") {
 		t.Fatal(err)
 	}
 	if out, err := call(t, r, "grab", map[string]any{"n": 10}); err != nil || out != "10" {
 		t.Fatal(out, err)
 	}
 	// the call that made the handle is over: the next call may not use it
-	if _, err := call(t, r, "putStale", nil); err == nil || !strings.Contains(err.Error(), "not data Glossa gave") {
+	if _, err := call(t, r, "putStale", nil); err == nil || !strings.Contains(err.Error(), "not data OpenGlossa gave") {
 		t.Fatal(err)
 	}
 	_ = g

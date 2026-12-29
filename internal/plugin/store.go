@@ -118,7 +118,7 @@ func (c StoreConfig) allowed(u *url.URL) error {
 		return errors.New("the store only uses secure (https) addresses")
 	}
 	if u.User != nil || !c.allowedHost(u) {
-		return fmt.Errorf("the store does not use %s, so Glossa did not go there", u.Hostname())
+		return fmt.Errorf("the store does not use %s, so OpenGlossa did not go there", u.Hostname())
 	}
 	return nil
 }
@@ -163,7 +163,7 @@ func (c StoreConfig) get(ctx context.Context, address string, limit int64, timeo
 		if errors.As(err, &ue) && ue.Err != nil && strings.HasPrefix(ue.Err.Error(), "the ") {
 			return nil, nil, ue.Err // our own redirect rule, in plain words
 		}
-		return nil, nil, errors.New("Glossa could not reach the store. Check your internet connection and try again.")
+		return nil, nil, errors.New("OpenGlossa could not reach the store. Check your internet connection and try again.")
 	}
 	if resp.StatusCode != http.StatusOK {
 		resp.Body.Close()
@@ -202,15 +202,15 @@ func (e StoreEntry) validate(c StoreConfig) string {
 	case e.ID == "" || !idRe.MatchString(e.ID) || len(e.ID) > 40:
 		return "its id is not allowed"
 	case isBuiltIn(e.ID):
-		return "its id belongs to a plugin that comes with Glossa"
+		return "its id belongs to a plugin that comes with OpenGlossa"
 	case strings.TrimSpace(e.Name) == "" || len(e.Name) > 40:
 		return "it has no usable name"
 	case e.Kind != KindConnection && e.Kind != KindTool && e.Kind != KindSync && e.Kind != KindTheme:
-		return fmt.Sprintf("its kind %q is not one Glossa knows", e.Kind)
+		return fmt.Sprintf("its kind %q is not one OpenGlossa knows", e.Kind)
 	case !semverRe.MatchString(e.Version):
 		return fmt.Sprintf("its version %q is not a version number", e.Version)
 	case !semverRe.MatchString(e.MinGlossa):
-		return fmt.Sprintf("its minimum Glossa version %q is not a version number", e.MinGlossa)
+		return fmt.Sprintf("its minimum OpenGlossa version %q is not a version number", e.MinGlossa)
 	case strings.TrimSpace(e.Author) == "":
 		return "it has no author"
 	case e.Licence == "" || !spdxRe.MatchString(e.Licence):
@@ -245,17 +245,17 @@ func parseStoreIndex(data []byte, c StoreConfig) ([]StoreEntry, []StoreSkipped, 
 		Plugins []json.RawMessage `json:"plugins"`
 	}
 	if err := json.Unmarshal(data, &top); err != nil {
-		return nil, nil, errors.New("the store's list is not in a form Glossa can read")
+		return nil, nil, errors.New("the store's list is not in a form OpenGlossa can read")
 	}
 	if top.Format != StoreFormat {
-		return nil, nil, errors.New("the store's list is in a newer form than this Glossa can read. Update Glossa to browse it")
+		return nil, nil, errors.New("the store's list is in a newer form than this OpenGlossa can read. Update OpenGlossa to browse it")
 	}
 	var out []StoreEntry
 	skipped := []StoreSkipped{}
 	seen := map[string]bool{}
 	for i, raw := range top.Plugins {
 		if i >= maxStoreEntries {
-			skipped = append(skipped, StoreSkipped{Reason: "the list is longer than Glossa reads"})
+			skipped = append(skipped, StoreSkipped{Reason: "the list is longer than OpenGlossa reads"})
 			break
 		}
 		var e StoreEntry
@@ -289,10 +289,10 @@ func (m *Manager) fetchStoreIndex(ctx context.Context) ([]StoreEntry, []StoreSki
 	defer body.Close()
 	data, err := io.ReadAll(body)
 	if err != nil {
-		return nil, nil, command.Errorf("store_unavailable", "Glossa could not read the store's list. Try again.")
+		return nil, nil, command.Errorf("store_unavailable", "OpenGlossa could not read the store's list. Try again.")
 	}
 	if len(data) > MaxStoreIndexBytes {
-		return nil, nil, command.Errorf("store_unavailable", "the store's list is bigger than Glossa reads, so it was not used")
+		return nil, nil, command.Errorf("store_unavailable", "the store's list is bigger than OpenGlossa reads, so it was not used")
 	}
 	entries, skipped, err := parseStoreIndex(data, m.Store)
 	if err != nil {
@@ -320,7 +320,7 @@ type StoreItem struct {
 	InstalledVersion string   `json:"installed_version,omitempty"`
 	Update           bool     `json:"update" desc:"A newer version than the installed one is listed"`
 	MorePermissions  []string `json:"more_permissions,omitempty" desc:"For an update: what it asks for that the installed version did not, in plain words"`
-	NeedsNewerGlossa bool     `json:"needs_newer_glossa" desc:"It needs a newer Glossa than this one, so it cannot be installed here"`
+	NeedsNewerGlossa bool     `json:"needs_newer_glossa" desc:"It needs a newer OpenGlossa than this one, so it cannot be installed here"`
 }
 
 // StoreIndexOut is store.index's result.
@@ -429,7 +429,7 @@ func (m *Manager) downloadStaged(ctx context.Context, e StoreEntry) (string, err
 	}
 	if err := UnzipSafely(zipPath, dir); err != nil {
 		os.RemoveAll(tmp)
-		return "", command.Errorf("bad_params", "the download is not a plugin Glossa can open: %v", err)
+		return "", command.Errorf("bad_params", "the download is not a plugin OpenGlossa can open: %v", err)
 	}
 	os.Remove(zipPath)
 	return dir, nil
@@ -502,7 +502,7 @@ func (m *Manager) prepareStore(ctx context.Context, id string) (StoreEntry, stri
 		return e, "", CheckOut{}, err
 	}
 	if runningTooOld(e.MinGlossa) {
-		return e, "", CheckOut{}, command.Errorf("too_new", "%s needs Glossa %s or newer. Update Glossa first.", e.Name, e.MinGlossa)
+		return e, "", CheckOut{}, command.Errorf("too_new", "%s needs OpenGlossa %s or newer. Update OpenGlossa first.", e.Name, e.MinGlossa)
 	}
 	if cur, err := m.load(id); err == nil && CompareVersion(e.Version, cur.Manifest.Version) <= 0 {
 		return e, "", CheckOut{}, command.Errorf("bad_params", "you already have version %s of %s, which is the newest the store lists", cur.Manifest.Version, e.Name)

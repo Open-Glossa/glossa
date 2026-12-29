@@ -55,7 +55,7 @@ export async function setAnyAddress(app) {
   if (typeof address !== "string" || !address) throw new Error("the fake Any has no address to point the plugin at");
   await app.run("plugin.set_setting", { id: "any", key: "address", value: address });
   const f = ((await app.run("plugin.card", { id: "any" })).fields ?? []).find((x) => x.id === "address");
-  if (!f || f.value !== address) throw new Error(`Glossa did not keep the fake Any's address: the card has ${JSON.stringify(f?.value)}, want ${JSON.stringify(address)}`);
+  if (!f || f.value !== address) throw new Error(`OpenGlossa did not keep the fake Any's address: the card has ${JSON.stringify(f?.value)}, want ${JSON.stringify(address)}`);
 }
 
 export const pairAny = (app, space = "Study") =>

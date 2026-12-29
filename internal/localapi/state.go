@@ -26,7 +26,7 @@ var levelOrder = []string{LevelOpen, LevelRead, LevelWrite}
 
 // What each level means, in the words of the approval window and the Settings list.
 var levelWords = map[string]string{
-	LevelOpen:  "open passages and books in Glossa",
+	LevelOpen:  "open passages and books in OpenGlossa",
 	LevelRead:  "read your library",
 	LevelWrite: "add and change notes, highlights and lists",
 }

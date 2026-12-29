@@ -204,7 +204,7 @@ func mapNote(res *Result, cat *catalog, books map[string]notebook, n noteRow) {
 	label := firstWords(PlainText(n.content), 60)
 	switch {
 	case n.kind != 0 && n.kind != 1:
-		res.skip(KindNote, key, label, "A kind of Logos entry Glossa has no place for")
+		res.skip(KindNote, key, label, "A kind of Logos entry OpenGlossa has no place for")
 		return
 	case n.deleted:
 		return // deleted in Logos: nothing to say
@@ -299,7 +299,7 @@ func mapHighlight(res *Result, cat *catalog, n noteRow, key string) {
 	}
 	style, exact := mapStyle(n.style, n.colour)
 	if !exact {
-		res.note("highlights in a style Glossa has no match for use the nearest colour")
+		res.note("highlights in a style OpenGlossa has no match for use the nearest colour")
 	}
 	res.Items = append(res.Items, Item{
 		Kind: KindHighlight, Key: key, Changed: changed(n.modified, n.created),

@@ -18,7 +18,7 @@ Release builds (setup, Store package, macOS disk image and Linux packages) are m
 
 ## Using the CLI
 
-Everything Glossa does is a command. The CLI, the desktop app and the JSON channel all run the same ones.
+Everything OpenGlossa does is a command. The CLI, the desktop app and the JSON channel all run the same ones.
 
 ```sh
 glossa commands                                    # list commands with their parameters

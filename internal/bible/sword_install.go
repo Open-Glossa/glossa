@@ -144,7 +144,7 @@ func (c cmds) installSWORDFolder(ctx context.Context, root string, p InstallPara
 			continue
 		}
 		if conf.Locked() {
-			problems = append(problems, fmt.Sprintf("%s is locked: it needs the publisher's unlock key, which Glossa does not support", firstNonEmpty(conf.Get("Description"), conf.Name)))
+			problems = append(problems, fmt.Sprintf("%s is locked: it needs the publisher's unlock key, which OpenGlossa does not support", firstNonEmpty(conf.Get("Description"), conf.Name)))
 			continue
 		}
 		o := swordOptions(conf, p, len(files) == 1, user)

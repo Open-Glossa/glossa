@@ -99,7 +99,7 @@ export async function runPluginHandler(plugin: string, handler: "menu" | "button
       noticeQueue(out.notices);
       if (out.done) break;
       if (out.confirm) {
-        const choice = await askFileConfirm(out.confirm); // Glossa's own question about a personal copy, never a plugin's form
+        const choice = await askFileConfirm(out.confirm); // OpenGlossa's own question about a personal copy, never a plugin's form
         out = await run<PluginCall>("plugin.reply", { call: out.call, confirm: out.confirm.id, choice });
         continue;
       }

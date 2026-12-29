@@ -51,7 +51,7 @@ async function start(): Promise<void> {
     scope.glossaStarted = (error: string) => (error ? reject(new Error(error)) : resolve());
   });
   const wasm = await WebAssembly.instantiateStreaming(fetch(new URL("../glossa.wasm", base)), go.importObject);
-  void go.run(wasm.instance).then(() => send({ type: "failed", text: "Glossa stopped." }));
+  void go.run(wasm.instance).then(() => send({ type: "failed", text: "OpenGlossa stopped." }));
   await started;
 
   handle = (m) => {

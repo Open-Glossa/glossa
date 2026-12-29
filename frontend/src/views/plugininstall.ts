@@ -11,9 +11,9 @@ import { applyInstalledThemes } from "../themes";
 
 const put = (el: HTMLElement, ...c: (Node | string | null)[]) => el.append(...c.filter((x): x is Node | string => x !== null));
 
-export const FROM_FILE = "It comes from a file, so nobody at Glossa has reviewed it. Only install it if you trust where it came from.";
-export const FROM_STORE = "It comes from the Glossa store, where a person at Glossa reviews every plugin and theme before it is listed. Glossa checked that the file is the one that was reviewed.";
-export const FROM_ASSISTANT = "The assistant wrote it, so nobody at Glossa has reviewed it. Only install it if you trust what it does.";
+export const FROM_FILE = "It comes from a file, so nobody at OpenGlossa has reviewed it. Only install it if you trust where it came from.";
+export const FROM_STORE = "It comes from the OpenGlossa store, where a person at OpenGlossa reviews every plugin and theme before it is listed. OpenGlossa checked that the file is the one that was reviewed.";
+export const FROM_ASSISTANT = "The assistant wrote it, so nobody at OpenGlossa has reviewed it. Only install it if you trust what it does.";
 
 // installFromPath is Install from file for a folder or .zip at path: check it, show the install screen (Not reviewed,
 // what it asks for) and install only when the person presses Install. A plugin lands turned off. It returns the
@@ -69,7 +69,7 @@ function installScreen(c: Check, from: string): Promise<boolean> {
         : c.permissions.length ? h("div", { class: "plugin-permissions" }, h("h4", {}, "It asks to"), h("ul", {}, c.permissions.map((p) => h("li", {}, p)))) : (m.kind === "theme" ? null : h("p", { class: "hint" }, "It asks for nothing.")),
       c.adds_commands ? h("p", { class: "plugin-commands", "data-plugin-commands": "1" }, c.adds_commands) : null,
       !reviewedUpdate && c.more_permissions?.length ? h("p", { class: "msg warn plugin-more" }, `This update asks for more than before: ${c.more_permissions.join(" ")}`) : null,
-      c.dropped?.length ? h("div", { class: "plugin-dropped" }, h("h4", {}, "Left out of the theme"), h("p", { class: "hint" }, "A theme can only set Glossa’s colours, sizes and fonts."), h("ul", {}, c.dropped.map((d) => h("li", {}, d)))) : null,
+      c.dropped?.length ? h("div", { class: "plugin-dropped" }, h("h4", {}, "Left out of the theme"), h("p", { class: "hint" }, "A theme can only set OpenGlossa’s colours, sizes and fonts."), h("ul", {}, c.dropped.map((d) => h("li", {}, d)))) : null,
       h("p", { class: "hint" }, from),
       h("div", { class: "row end" },
         button(ok ? "Cancel" : "Close", () => { dlg.close(); resolve(false); }),

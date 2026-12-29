@@ -59,7 +59,7 @@ export function browseView(msg: Message, o: { changed(): void }): { el: HTMLElem
 
   // action is what the person can do with an item: Install, Update, nothing (it is installed), or why not.
   function action(it: StoreItem): HTMLElement {
-    if (it.needs_newer_glossa) return h("p", { class: "hint" }, `It needs Glossa ${it.min_glossa} or newer.`);
+    if (it.needs_newer_glossa) return h("p", { class: "hint" }, `It needs OpenGlossa ${it.min_glossa} or newer.`);
     if (it.installed && !it.update) return badge("Installed", "");
     return button(it.update ? "Update" : "Install", async (e) => {
       const b = e.currentTarget as HTMLButtonElement;
@@ -94,7 +94,7 @@ export function browseView(msg: Message, o: { changed(): void }): { el: HTMLElem
         h("dt", {}, "Version"), h("dd", {}, it.version + (it.installed_version && it.installed_version !== it.version ? ` (you have ${it.installed_version})` : "")),
         h("dt", {}, "Author"), h("dd", {}, it.author),
         h("dt", {}, "Licence"), h("dd", {}, it.licence),
-        h("dt", {}, "Needs Glossa"), h("dd", {}, `${it.min_glossa} or newer`)),
+        h("dt", {}, "Needs OpenGlossa"), h("dd", {}, `${it.min_glossa} or newer`)),
       h("div", { class: "plugin-perms" }, it.permissions.length
         ? [h("h4", {}, "It asks to"), h("ul", {}, it.permissions.map((x) => h("li", {}, x)))]
         : h("p", { class: "hint" }, "It asks for no permissions.")),
