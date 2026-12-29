@@ -19,7 +19,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,6 +28,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/all"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
+	"github.com/Perlsowisdom/glossa/internal/datadir"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/mcp"
 	"github.com/Perlsowisdom/glossa/internal/store"
@@ -45,7 +45,7 @@ func main() {
 
 func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	fs := flag.NewFlagSet("glossa", flag.ContinueOnError)
-	lib := fs.String("library", defaultLibrary(), "path to library.db")
+	lib := fs.String("library", "", "path to library.db (default: the one the app uses)")
 	format := fs.String("format", "auto", "output of help and describe: auto, text or json")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -61,6 +61,11 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	text, err := wantText(*format, stdout)
 	if err != nil {
 		return err
+	}
+	if *lib == "" {
+		if *lib, err = defaultLibrary(); err != nil {
+			return err
+		}
 	}
 	reg := all.Registry(filepath.Dir(*lib), secrets.OS())
 	out := json.NewEncoder(stdout)
@@ -277,13 +282,19 @@ func openEnv(path string) (*command.Env, func(), error) {
 	return &command.Env{Store: s}, func() { s.Close() }, nil
 }
 
-func defaultLibrary() string {
+// defaultLibrary is the library the app uses. If that was moved to a folder that cannot be found, it is an
+// error: opening the old place instead would split the person's notes between two libraries.
+func defaultLibrary() (string, error) {
 	if p := appdir.Getenv("GLOSSA_LIBRARY"); p != "" {
-		return p
+		return p, nil
 	}
-	dir, err := os.UserConfigDir()
+	def, err := datadir.Default()
 	if err != nil {
-		dir = "."
+		return "library.db", nil // no config folder: use the current one, as before
 	}
-	return filepath.Join(appdir.DataDir(dir, log.Printf), "library.db")
+	dir, err := datadir.Current(def)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "library.db"), nil
 }

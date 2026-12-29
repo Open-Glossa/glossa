@@ -18,6 +18,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command/core"
 	"github.com/Perlsowisdom/glossa/internal/connect"
 	"github.com/Perlsowisdom/glossa/internal/csl"
+	"github.com/Perlsowisdom/glossa/internal/datadir"
 	"github.com/Perlsowisdom/glossa/internal/document"
 	"github.com/Perlsowisdom/glossa/internal/export"
 	"github.com/Perlsowisdom/glossa/internal/folder"
@@ -73,6 +74,7 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	atlas.Register(r, dataDir)
 	audio.Register(r)
 	backup.Register(r, dataDir)
+	datadir.Register(r, datadir.Default, dataDir)
 	reader.Register(r)
 	export.Register(r, dataDir, bibles)
 	lists.Register(r)

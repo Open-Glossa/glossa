@@ -63,6 +63,8 @@ func applyPolicy(r *command.Registry) {
 		"library.set_licence", "bible.set_licence",
 		// An app must not turn the local API on or off, answer its own question or remove apps.
 		"localapi.*",
+		// Where the library is kept, and deleting a copy of it, are for the person at the computer.
+		"location.*",
 		// Glossa runs these itself.
 		"backup.auto", "sync.auto", "export.print", "search.cancel", "book.set_position", "book.place", "book.set_place", "book.reading_beat", "book.reading_sessions",
 	)
