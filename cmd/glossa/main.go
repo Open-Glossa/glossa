@@ -128,7 +128,8 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		}
 		defer closeEnv()
 		// The core tools pass book text through the licence gate, as mcp-assistant does (docs/mcp.md).
-		s := &mcp.Server{Reg: reg, Env: env, Name: "glossa", Version: core.Version, Core: assistant.CoreTools(reg, env), Gate: assistant.TextGate(reg, env)}
+		s := &mcp.Server{Reg: reg, Env: env, Name: "glossa", Version: core.Version, Core: assistant.CoreTools(reg, env), Gate: assistant.TextGate(reg, env),
+			Access: mcpAccess(*lib)}
 		return s.Serve(context.Background(), stdin, stdout)
 	case "mcp-assistant":
 		// Only the assistant's read-only tools, through the licence gate (docs/mcp.md).
@@ -137,9 +138,18 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 			return err
 		}
 		defer closeEnv()
-		return assistant.ServeMCP(context.Background(), reg, env, core.Version, stdin, stdout)
+		access := mcpAccess(*lib)
+		if len(args) > 1 && args[1] == assistant.InAppArg {
+			access = nil
+		}
+		return assistant.ServeMCP(context.Background(), reg, env, core.Version, access, stdin, stdout)
 	}
 	return fmt.Errorf("unknown subcommand %q", args[0])
+}
+
+// mcpAccess reads what the person lets AI apps do with the library at lib.
+func mcpAccess(lib string) func() mcp.Access {
+	return func() mcp.Access { return mcp.LoadAccess(filepath.Dir(lib)) }
 }
 
 func describe(reg *command.Registry, id string, text bool, out *json.Encoder, w io.Writer) error {

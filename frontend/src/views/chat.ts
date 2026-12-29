@@ -12,7 +12,7 @@ import { AttachSpec, Attachment, FILE_LIMIT_WORDS, InsertTarget, attachKey, chip
 import { icon } from "../icons";
 import { closePopover, openPopover } from "../popover";
 import { LinkItem, listNotesAndSermons, parseRef, pickerPopover } from "../insertpop";
-import { AssistantConfig, AssistantEvent, DraftFile, FoundRef, ToolLine, draftFilesText, draftManifest, draftParts, linkRefs, pluginFiles, runningLabel, segments } from "../assistantwords";
+import { AssistantConfig, AssistantEvent, DraftFile, FoundRef, ToolLine, draftFilesText, draftManifest, draftParts, labelAI, linkRefs, pluginFiles, runningLabel, segments } from "../assistantwords";
 import { button, clear, h } from "../dom";
 import { emptyState } from "../work";
 import { actionsMenu } from "../docpage";
@@ -297,7 +297,7 @@ export function chatPanel() {
     const into = button("Insert into note", (e) => void insertInto(md, note, e.currentTarget as HTMLElement), { class: "primary" });
     const fresh = button("New note", async () => {
       const { title, body } = draftParts(md);
-      const n = await note.attempt(() => run<{ id: string }>("note.create", { title, body }));
+      const n = await note.attempt(() => run<{ id: string }>("note.create", { title, body: labelAI(body) }));
       if (n) {
         note.ok(`Saved as the note “${title}”.`);
         location.hash = `#notes/note/${n.id}`;
@@ -487,7 +487,8 @@ export function chatPanel() {
 
   // insertInto puts a draft into a note or sermon. With exactly one on screen that is the one; otherwise it asks which,
   // offering the ones on screen first and then any note or sermon by title. The chat never picks one by itself.
-  async function insertInto(md: string, note: Message, anchor: HTMLElement) {
+  async function insertInto(draft: string, note: Message, anchor: HTMLElement) {
+    const md = labelAI(draft);
     const docs = shownDocs();
     if (docs.length === 1) {
       docs[0].insert(md);

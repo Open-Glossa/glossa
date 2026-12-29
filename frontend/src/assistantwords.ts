@@ -233,3 +233,11 @@ export function runningLabel(name: string): string {
   };
   return (words[name] ?? "Working") + "…";
 }
+
+// AI_LABEL marks what the assistant wrote once it is saved, so it is not later taken for the person's own words.
+// It matches mcp.AILabel.
+const AI_LABEL = "Written with AI";
+
+export function labelAI(md: string): string {
+  return !md.trim() || md.includes(AI_LABEL) ? md : `${md.trimEnd()}\n\n*${AI_LABEL}*`;
+}

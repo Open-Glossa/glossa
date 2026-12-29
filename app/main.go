@@ -30,6 +30,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/library"
 	"github.com/Perlsowisdom/glossa/internal/localapi"
+	"github.com/Perlsowisdom/glossa/internal/mcp"
 	"github.com/Perlsowisdom/glossa/internal/plugin"
 	"github.com/Perlsowisdom/glossa/internal/problems"
 	"github.com/Perlsowisdom/glossa/internal/store"
@@ -262,7 +263,7 @@ func main() {
 	if i := slices.Index(os.Args, "mcp-assistant"); i > 0 {
 		// Claude Code and Codex start the app's executable like this to read the library
 		// (assistant.CLIAgent); no window opens.
-		serveAssistantMCP(os.Args[1:i])
+		serveAssistantMCP(os.Args[1:i], slices.Contains(os.Args[i+1:], assistant.InAppArg))
 		return
 	}
 	setMemoryLimit()
@@ -316,8 +317,9 @@ func main() {
 }
 
 // serveAssistantMCP serves the assistant's read-only tools on standard input and output, for the
-// command-line tool the assistant started. flags may hold -library <path>.
-func serveAssistantMCP(flags []string) {
+// command-line tool the assistant started. flags may hold -library <path>. inApp is true when OpenGlossa's own
+// assistant started it; otherwise it is another app, and the person's choice about notes and sermons holds.
+func serveAssistantMCP(flags []string, inApp bool) {
 	var lib string
 	if i := slices.Index(flags, "-library"); i >= 0 && i+1 < len(flags) {
 		lib = flags[i+1]
@@ -330,7 +332,11 @@ func serveAssistantMCP(flags []string) {
 	}
 	defer s.Close()
 	reg := all.Registry(filepath.Dir(lib), secrets.OS())
-	if err := assistant.ServeMCP(context.Background(), reg, &command.Env{Store: s}, "app", os.Stdin, os.Stdout); err != nil {
+	access := func() mcp.Access { return mcp.LoadAccess(filepath.Dir(lib)) }
+	if inApp {
+		access = nil
+	}
+	if err := assistant.ServeMCP(context.Background(), reg, &command.Env{Store: s}, "app", access, os.Stdin, os.Stdout); err != nil {
 		log.Print(err)
 	}
 }

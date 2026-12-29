@@ -50,6 +50,10 @@ type Server struct {
 	// model ungated.
 	Gate ResultGate
 
+	// Access, when set, says the caller is an AI app and what the person lets it do; it is asked at each
+	// request, so a change holds at once. Nil (the local API, which has its own grants) limits nothing.
+	Access func() Access
+
 	tools  []tool
 	custom map[string]Custom
 	once   sync.Once
@@ -68,6 +72,8 @@ type Custom struct {
 	Call func(ctx context.Context, args json.RawMessage) (text string, isError bool)
 	// Writes marks a tool that changes the library, so clients do not treat it as read-only.
 	Writes bool
+	// Writing marks a tool that reads or changes the person's notes and sermons.
+	Writing bool
 }
 
 type tool struct {
@@ -228,7 +234,7 @@ func (s *Server) dispatch(ctx context.Context, req request) (any, *rpcError) {
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
-		return map[string]any{"tools": s.tools}, nil
+		return map[string]any{"tools": s.listed()}, nil
 	case "tools/call":
 		return s.call(ctx, req.Params)
 	}
@@ -252,7 +258,7 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 		"protocolVersion": version,
 		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 		"serverInfo":      map[string]any{"name": s.Name, "version": s.Version},
-		"instructions":    instructions(s.Only != nil),
+		"instructions":    instructions(s.Only != nil, s.access()),
 	}, nil
 }
 
@@ -264,7 +270,13 @@ func (s *Server) call(ctx context.Context, raw json.RawMessage) (any, *rpcError)
 	if err := json.Unmarshal(raw, &p); err != nil || p.Name == "" {
 		return nil, &rpcError{codeInvalidParams, "tools/call needs a tool name"}
 	}
+	if s.Access != nil {
+		ctx = WithAccess(ctx, s.Access())
+	}
 	if c, ok := s.custom[p.Name]; ok {
+		if why := refusal(s.access(), c.Writes, c.Writing); why != "" {
+			return toolResult(why, nil, true), nil
+		}
 		if len(p.Arguments) == 0 {
 			p.Arguments = json.RawMessage("{}")
 		}
@@ -281,6 +293,31 @@ func (s *Server) call(ctx context.Context, raw json.RawMessage) (any, *rpcError)
 		return s.find(p.Arguments)
 	}
 	return s.runCommand(ctx, p.Arguments)
+}
+
+// access is what the caller may do now: everything when no Access is set.
+func (s *Server) access() Access {
+	if s.Access == nil {
+		return Access{AllowChanges: true}
+	}
+	return s.Access()
+}
+
+// listed is the tool list as this caller may use it: a tool it may not use is not offered.
+func (s *Server) listed() []tool {
+	a := s.access()
+	out := make([]tool, 0, len(s.tools))
+	for _, t := range s.tools {
+		if c, ok := s.custom[t.Name]; ok && refusal(a, c.Writes, c.Writing) != "" {
+			continue
+		}
+		if t.Name == toolRun && !a.AllowChanges {
+			t.Annotations = annotations{Title: toolRun, ReadOnlyHint: true}
+			t.Description = "Run one OpenGlossa command found with find_command. Give its id and its params. Read-only: commands that change anything are refused."
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
 // runCommand is run_command: it runs any command find_command can list and refuses the rest.
@@ -304,6 +341,11 @@ func (s *Server) runCommand(ctx context.Context, raw json.RawMessage) (any, *rpc
 		case d.Text && s.Gate == nil:
 			return toolResult("unavailable: "+a.ID+" returns book or Bible text, and no licence check is available to limit it.", nil, true), nil
 		}
+		if app, ok := accessFrom(ctx); ok {
+			if why := refusal(app, d.Writes, keptFromWriting(a.ID)); why != "" {
+				return toolResult(why, nil, true), nil
+			}
+		}
 		text = d.Text
 	}
 	// The desktop asks before an export overwrites a file; another app gets no such question, so it
@@ -314,6 +356,7 @@ func (s *Server) runCommand(ctx context.Context, raw json.RawMessage) (any, *rpc
 	if a.ID == "export.make" && json.Unmarshal(a.Params, &over) == nil && over.Replace {
 		return toolResult("unavailable: other apps can't overwrite a file. Leave out replace, or give a path that doesn't exist yet.", nil, true), nil
 	}
+	a.Params = labelParams(ctx, a.ID, a.Params)
 	res, err := s.Reg.Run(ctx, s.Env, a.ID, a.Params)
 	if err != nil {
 		msg := err.Error()
@@ -336,6 +379,9 @@ func (s *Server) runCommand(ctx context.Context, raw json.RawMessage) (any, *rpc
 	b, err := json.Marshal(picture.Redact(res))
 	if err != nil {
 		return nil, &rpcError{codeInternal, err.Error()}
+	}
+	if WritingPrivate(ctx) {
+		b = scrubNotes(a.ID, b)
 	}
 	var structured any
 	if len(b) > 0 && b[0] == '{' {

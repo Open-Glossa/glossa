@@ -30,6 +30,7 @@ func applyPolicy(r *command.Registry) {
 		"plugin.install", "plugin.invoke", "plugin.set_secret", "plugin.set_setting",
 		"problems.dismiss", "problems.log", "problems.save", "problems.settings",
 		"meaning.set_level",
+		"mcp.settings",
 		"atlas.get", "atlas.remove",
 		"search.index", "search.rebuild",
 		"storage.free",
@@ -65,6 +66,8 @@ func applyPolicy(r *command.Registry) {
 		"localapi.*",
 		// Where the library is kept, and deleting a copy of it, are for the person at the computer.
 		"location.*",
+		// An AI app must not widen its own access.
+		"mcp.*",
 		// Glossa runs these itself.
 		"backup.auto", "sync.auto", "export.print", "search.cancel", "book.set_position", "book.place", "book.set_place", "book.reading_beat", "book.reading_sessions",
 	)
