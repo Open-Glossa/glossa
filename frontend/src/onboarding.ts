@@ -93,7 +93,8 @@ function firstScreen(root: HTMLElement): void {
     h("p", { class: "hint" }, "You can pick more than one."),
     h("fieldset", {}, h("legend", { class: "sr-only" }, "Bibles"), boxes),
     h("p", { class: "hint" }, inWebApp() ? "Free. Download turns on Bible catalogues and gets the text from bible.helloao.org. Nothing about you is sent." : "Free. Download turns on Bible catalogues and gets the text from bible.helloao.org or eBible.org. Berean and King James also get their Greek and Hebrew, with dictionaries from STEPBible on GitHub. Nothing about you is sent."),
-    status, get, all));
+    status, get, all,
+    inWebApp() ? h("p", { class: "hint first-saved" }, "Your notes and Bibles are saved only in this browser, on this device. They do not sync. Clearing this site's data in your browser's settings deletes them. To keep a copy of your notes, use Settings, Your data, Export.") : null));
   const behind = [...root.children] as HTMLElement[];
   for (const c of behind) c.inert = true;
   root.append(el);
