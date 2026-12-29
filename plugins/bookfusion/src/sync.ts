@@ -46,7 +46,7 @@ export async function syncAll(reason: SyncReason): Promise<SyncResult> {
   const tk = await token();
   if (!tk) return { ...empty, skipped: "Sign in to BookFusion in this plugin’s settings first." };
   const books = await linkedBooks();
-  if (!books.length) return { ...empty, skipped: "No book in OpenGlossa is linked to BookFusion yet. Add one with “Add a book from BookFusion…” or find one with “Find in BookFusion…”." };
+  if (!books.length) return { ...empty, skipped: "No book in OpenGlossa is linked to BookFusion yet. Add one from the Library’s Add books, or link one on BookFusion’s page in Settings." };
   const out: SyncResult = { checked: 0, updatedThere: 0, updatedHere: 0, conflicts: [], changed: [] };
   const started = Date.now();
   let failed: unknown = null;

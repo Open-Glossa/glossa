@@ -137,7 +137,7 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
   }
 
   function syncRow(p: Info, s: SyncInfo): HTMLElement {
-    const note = h("p", { class: "msg plugin-last", "aria-live": "polite", "data-plugin-last": p.id }, s.last && !s.last_at ? s.last : lastSynced(s.last_at ?? 0, Date.now()));
+    const note = h("p", { class: "msg plugin-last", "aria-live": "polite", "data-plugin-last": p.id }, lastSynced(s.last_at ?? 0, Date.now()));
     const said = h("p", { class: "hint plugin-said", "data-plugin-said": p.id }, s.last ?? "");
     return h("div", { class: "plugin-sync" },
       toggleSwitch({ label: p.sync_words?.openLabel || `Sync with ${p.name} when OpenGlossa opens`, checked: s.on_open, hint: "This applies to this device only.",
@@ -149,7 +149,7 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
         b.disabled = false;
         if (r) {
           said.textContent = r.message;
-          note.textContent = lastSynced(Date.now(), Date.now());
+          if (!r.skipped) note.textContent = lastSynced(Date.now(), Date.now());
           announce({ message: r.message, conflicts: [] });
           await conflicts();
         }

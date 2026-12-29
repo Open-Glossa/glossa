@@ -12,6 +12,7 @@ import { segmented } from "../controls";
 import { badge, button, clear, field, h, id as newId } from "../dom";
 import { changedFields, formatTime } from "../helpers";
 import { icon } from "../icons";
+import { entriesFor, refreshConnections, signature } from "../connectionentries";
 import { cloudLines } from "../cloudwords";
 import { collectionsSidebar } from "../collections";
 import { facetChooser, traditionsPanel } from "../facets";
@@ -59,14 +60,24 @@ export function libraryView() {
   items.slot.append(side.msg, side.bar);
   const refreshAll = () => { items.booksChanged(); void items.refresh(); void side.reload(); };
 
-  // Adding books: one button, two ways.
-  const menu = h("div", { class: "menu", role: "menu", hidden: true },
-    button("Choose files…", () => { closeMenu(); void chooseFiles(); }, { role: "menuitem" }),
-    button("Choose a folder…", () => { closeMenu(); void chooseFolder(); }, { role: "menuitem" }));
+  // Adding books: from this computer, or through a plugin that can add them (BookFusion, Calibre).
+  const menu = h("div", { class: "menu", role: "menu", hidden: true });
+  // The phone app has no folder to choose, so with no plugin the button goes straight to the files.
+  const fromPlugins = () => entriesFor("library", { msg: addMsg, after: () => { void showFolders(); refreshAll(); } });
+  function fillMenu() {
+    clear(menu,
+      button("Choose files…", () => { closeMenu(); void chooseFiles(); }, { role: "menuitem" }),
+      inPhoneApp() ? null : button("Choose a folder…", () => { closeMenu(); void chooseFolder(); }, { role: "menuitem" }),
+      fromPlugins().map(([label, fn]) => button(label, () => { closeMenu(); fn(); }, { role: "menuitem", class: "plugin-entry" })));
+  }
   const addButton = h("button", { type: "button", class: "primary new-btn", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("plus"), h("span", {}, "Add books"));
-  addButton.addEventListener("click", () => (inPhoneApp() ? void chooseFiles() : menu.hidden ? openMenu() : closeMenu()));
+  addButton.addEventListener("click", () => (inPhoneApp() && !fromPlugins().length ? void chooseFiles() : menu.hidden ? openMenu() : closeMenu()));
   const menuWrap = h("div", { class: "menu-wrap" }, addButton, menu);
   function openMenu() {
+    fillMenu();
+    // A plugin signed in to or turned on a moment ago shows up at once.
+    const before = signature("library", null);
+    void refreshConnections().then(() => { if (!menu.hidden && signature("library", null) !== before) fillMenu(); });
     menu.hidden = false;
     addButton.setAttribute("aria-expanded", "true");
     menu.querySelector("button")?.focus();
@@ -191,6 +202,7 @@ export function libraryView() {
     await showFolders();
     refreshAll();
   }
+  void refreshConnections();
   return { el, show, drop: add, changed: () => { void showFolders(); refreshAll(); } };
 }
 

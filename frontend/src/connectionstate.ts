@@ -2,8 +2,8 @@
 // plugin is on and ready (plugin.menu answers that); this module keeps the places they go and whether the
 // Zotero plugin is on, so the citation words can follow it without loading the interface.
 
-export type Place = "note" | "sermon" | "highlight" | "book" | "work";
-export const PLACES: Place[] = ["note", "sermon", "highlight", "book", "work"];
+export type Place = "note" | "sermon" | "highlight" | "book" | "work" | "library";
+export const PLACES: Place[] = ["note", "sermon", "highlight", "book", "work", "library"];
 
 export interface PluginEntry { plugin: string; plugin_name: string; id: string; label: string; action?: "sync" }
 
@@ -12,7 +12,7 @@ export interface ConnState {
 }
 
 export function emptyState(): ConnState {
-  return { menus: { note: [], sermon: [], highlight: [], book: [], work: [] } };
+  return { menus: { note: [], sermon: [], highlight: [], book: [], work: [], library: [] } };
 }
 
 // The words of the citation picker follow what is usable.

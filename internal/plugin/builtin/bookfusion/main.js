@@ -560,7 +560,7 @@
     const tk = await token();
     if (!tk) return { ...empty, skipped: "Sign in to BookFusion in this plugin’s settings first." };
     const books = await linkedBooks();
-    if (!books.length) return { ...empty, skipped: "No book in OpenGlossa is linked to BookFusion yet. Add one with “Add a book from BookFusion…” or find one with “Find in BookFusion…”." };
+    if (!books.length) return { ...empty, skipped: "No book in OpenGlossa is linked to BookFusion yet. Add one from the Library’s Add books, or link one on BookFusion’s page in Settings." };
     const out = { checked: 0, updatedThere: 0, updatedHere: 0, conflicts: [], changed: [] };
     const started = Date.now();
     let failed = null;
@@ -608,6 +608,7 @@
   // bookfusion/src/books.ts
   var PAGE = 20;
   var NONE = "none";
+  var CHOICES = 200;
   var formatsOf = (b) => {
     const all = [].concat(b.formats || [], b.format || []).map((x) => String(typeof x === "object" && x ? x.name || x.format || "" : x).toLowerCase());
     const out = [];
@@ -715,6 +716,37 @@
       return;
     }
   }
+  async function linkFlow() {
+    await needToken();
+    const ask = await glossa.ui.dialog({
+      title: "Link a book you have",
+      intro: "Search the books in OpenGlossa by title. Leave it empty to see them all.",
+      fields: [{ id: "query", type: "text", label: "Search" }],
+      ok: "Search"
+    });
+    if (!ask) return;
+    const linked = new Set((await linkedBooks()).map((b) => b.bookId));
+    const query = String(ask.query || "").trim();
+    const found = [];
+    let cut = false;
+    for (let offset = 0; offset < 2e4 && !cut; offset += 500) {
+      const books = await glossa.items.books({ limit: 500, offset, query: query || void 0 });
+      for (const b of books) {
+        if (linked.has(b.id)) continue;
+        if (found.length === CHOICES) cut = true;
+        else found.push(b);
+      }
+      if (books.length < 500) break;
+    }
+    if (!found.length) return say("No book in OpenGlossa that isn’t linked yet matches that search.");
+    const pick = await glossa.ui.dialog({
+      title: "Which book do you want to link?",
+      intro: cut ? `These are the first ${CHOICES}. If yours isn’t here, cancel and search for its title.` : "Choose one, then find it in BookFusion.",
+      fields: [{ id: "book", type: "select", label: "Book", default: found[0].id, options: found.map((b) => ({ value: b.id, label: plain(b.title || "(untitled)", 80) })) }],
+      ok: "Next"
+    });
+    if (pick) await findFlow(String(pick.book || ""));
+  }
   async function titleOf(bookId) {
     for (let offset = 0; offset < 2e4; offset += 500) {
       const page = await glossa.items.books({ limit: 500, offset });
@@ -801,7 +833,7 @@
     const n = (await linkedBooks()).length;
     const lines = [
       { text: who ? `Signed in to BookFusion as ${who}.` : "Signed in to BookFusion.", tone: "ok" },
-      { text: n === 0 ? "No book is linked to BookFusion yet." : n === 1 ? "1 book is linked to BookFusion." : `${n} books are linked to BookFusion.`, tone: n ? "ok" : "warn" },
+      { text: n === 0 ? "No book is linked yet. Add one from BookFusion, or link one you have." : n === 1 ? "1 book is linked to BookFusion." : `${n} books are linked to BookFusion.`, tone: n ? "ok" : "warn" },
       { text: await readingTimeOn() ? "Your reading time is sent to BookFusion for linked books." : "Your reading time is not sent to BookFusion.", tone: "ok" }
     ];
     return lines;
@@ -819,6 +851,8 @@
         await signIn();
         return;
       }
+      if (call.id === "add") return addFlow();
+      if (call.id === "link") return linkFlow();
       if (call.id === "signout") {
         await signOut();
         return;

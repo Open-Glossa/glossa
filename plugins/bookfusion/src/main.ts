@@ -4,7 +4,7 @@
 
 import { signIn, signOut } from "./auth";
 import { explain } from "./api";
-import { addFlow, findFlow } from "./books";
+import { addFlow, findFlow, linkFlow } from "./books";
 import { get, linkedBooks, put, readingTimeOn, say, token } from "./state";
 import { changed, syncAll } from "./sync";
 
@@ -17,7 +17,7 @@ async function status(): Promise<StatusLine[]> {
   const n = (await linkedBooks()).length;
   const lines: StatusLine[] = [
     { text: who ? `Signed in to BookFusion as ${who}.` : "Signed in to BookFusion.", tone: "ok" },
-    { text: n === 0 ? "No book is linked to BookFusion yet." : n === 1 ? "1 book is linked to BookFusion." : `${n} books are linked to BookFusion.`, tone: n ? "ok" : "warn" },
+    { text: n === 0 ? "No book is linked yet. Add one from BookFusion, or link one you have." : n === 1 ? "1 book is linked to BookFusion." : `${n} books are linked to BookFusion.`, tone: n ? "ok" : "warn" },
     { text: (await readingTimeOn()) ? "Your reading time is sent to BookFusion for linked books." : "Your reading time is not sent to BookFusion.", tone: "ok" },
   ];
   return lines;
@@ -38,6 +38,8 @@ glossa.register({
       await signIn();
       return;
     }
+    if (call.id === "add") return addFlow();
+    if (call.id === "link") return linkFlow();
     if (call.id === "signout") {
       await signOut();
       return;

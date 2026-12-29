@@ -2158,6 +2158,8 @@ dialog.any-dialog h3 { margin: 0 0 var(--space-1); }
 .plugin-perms { margin: var(--space-1) 0; }
 .plugin-perms ul, .plugin-install ul { margin: var(--space-1) 0 var(--space-1) var(--space-4); padding: 0; }
 .plugin-settings { margin-top: var(--space-2); display: grid; gap: var(--space-2); }
+/* A button keeps room for its whole label; desktop.css gives buttons a small min-width, which lets a flex row squeeze them. */
+.plugin-card .row > button:not(.link) { flex-shrink: 0; }
 .plugin-status.warn { color: var(--warn); }
 .plugin-status.problem { color: var(--bad); }
 .plugin-sync, .plugin-conflicts { margin-top: var(--space-2); }

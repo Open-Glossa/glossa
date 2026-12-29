@@ -28,7 +28,7 @@ export default [
       t.assert.equal(f?.value, fake.address, "OpenGlossa did not keep the fake Calibre's address");
       await app.run("plugin.enable", { id: ID });
 
-      await page.evaluate(() => { location.hash = "#notes"; });
+      await page.evaluate(() => { location.hash = "#library"; });
       await page.locator(".new-btn:visible").first().waitFor({ timeout: 15000 });
       await page.locator(".new-btn:visible").first().click();
       await page.getByRole("menuitem", { name: "Add books from Calibre…" }).click();

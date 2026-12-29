@@ -299,7 +299,7 @@ func (f *fakeBF) writes() int {
 func (g *bfRig) add(query string, pick map[string]string, more int) ([]string, error) {
 	g.t.Helper()
 	turns := 0
-	return g.call("menu", map[string]any{"id": "add", "where": "work"}, func(spec DialogSpec) map[string]any {
+	return g.call("menu", map[string]any{"id": "add", "where": "library"}, func(spec DialogSpec) map[string]any {
 		out := map[string]any{}
 		for _, f := range spec.Fields {
 			switch f.Type {
@@ -1079,4 +1079,24 @@ func bfPDF(pages ...string) []byte {
 	}
 	fmt.Fprintf(&b, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets)+1, xref)
 	return b.Bytes()
+}
+
+func TestBookFusionSettingsPageLinksABookAlreadyInTheLibrary(t *testing.T) {
+	g, _, book := bfWorld(t)
+	if _, err := g.call("button", map[string]any{"id": "link"}, func(spec DialogSpec) map[string]any {
+		switch spec.Title {
+		case "Link a book you have":
+			return map[string]any{"query": "Romans"}
+		case "Which book do you want to link?":
+			return map[string]any{"book": spec.Fields[0].Options[0].Value}
+		case "Find this book in BookFusion":
+			return map[string]any{"query": "Romans"}
+		}
+		return map[string]any{"match": "7"}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if l := g.link("book", book); l == nil || l.OutsideID != "7" {
+		t.Fatalf("not linked: %+v", l)
+	}
 }

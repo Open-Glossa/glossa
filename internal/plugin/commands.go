@@ -47,7 +47,7 @@ func Register(r *command.Registry, dir string, s secrets.Store, builtin fs.FS) *
 		command.Define("plugin.set_setting", "Change one field of a plugin's settings card.", false, m.setSetting),
 		command.Define("plugin.set_secret", "Save a plugin's key in the system keychain. It is never shown again.", false, m.setSecret),
 		command.Define("plugin.clear_secret", "Remove a plugin's key from the system keychain.", false, m.clearSecret),
-		command.Define("plugin.menu", "List the menu entries plugins add in one place (note, sermon, highlight, book or work) that can be used now.", false, m.menu),
+		command.Define("plugin.menu", "List the menu entries plugins add in one place (note, sermon, highlight, book, work or library) that can be used now.", false, m.menu),
 		command.Define("plugin.invoke", "Run a plugin's menu entry or button. It returns what the plugin said (notices), or a question it wants the person to answer (answer it with plugin.reply).", false, m.invoke),
 		command.Define("plugin.reply", "Answer a question a plugin asked, or close it without answering.", false, m.reply),
 		command.Define("plugin.themes", "List the installed themes that are on, with their stylesheets cleaned to design tokens only.", false, m.themes),
@@ -655,7 +655,7 @@ func (m *Manager) clearSecret(ctx context.Context, env *command.Env, p IDParams)
 
 // MenuParams asks for the entries of one place.
 type MenuParams struct {
-	Where  string `json:"where" required:"true" enum:"note,sermon,highlight,book,work" desc:"The menu: note, sermon, highlight, book or work (Documents)"`
+	Where  string `json:"where" required:"true" enum:"note,sermon,highlight,book,work,library" desc:"The menu: note, sermon, highlight, book, work (Documents) or library (Add books)"`
 	ItemID string `json:"item_id,omitempty" desc:"The note or sermon the menu was opened on, so an entry can say what applies to it (for example Update in Any)"`
 }
 
