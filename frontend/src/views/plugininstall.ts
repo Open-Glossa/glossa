@@ -5,7 +5,7 @@
 import { Message, run } from "../api";
 import { badge, button, h } from "../dom";
 import { flash } from "../listpicker";
-import { KIND_WORDS } from "../pluginlist";
+import { KIND_WORDS, licenceName } from "../pluginlist";
 import type { Check, Info, StoreCheck, StoreItem } from "../pluginstate";
 import { applyInstalledThemes } from "../themes";
 
@@ -61,7 +61,7 @@ function installScreen(c: Check, from: string): Promise<boolean> {
     put(dlg,
       h("h3", { id: "plugin-install-h" }, ok ? `${c.installed ? "Update" : "Install"} ${m.name}?` : `${m.name || "This plugin"} cannot be installed`),
       h("p", { class: "row wrap" }, badge(KIND_WORDS[m.kind] ?? "Plugin", ""), c.not_reviewed !== false ? badge("Not reviewed", "warn") : badge("Reviewed", ""),
-        h("span", { class: "hint" }, ` Version ${m.version}${c.from_version ? `, replacing ${c.from_version}` : ""}. By ${m.author}. Licence: ${m.licence}.`)),
+        h("span", { class: "hint" }, ` Version ${m.version}${c.from_version ? `, replacing ${c.from_version}` : ""}. By ${m.author}. Licence: ${licenceName(m.licence)}.`)),
       m.description ? h("p", {}, m.description) : null,
       c.problems.length ? h("div", { class: "plugin-problems" }, h("h4", {}, "What is wrong"), h("ul", {}, c.problems.map((p) => h("li", {}, p)))) : null,
       reviewedUpdate

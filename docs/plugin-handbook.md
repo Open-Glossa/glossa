@@ -121,5 +121,6 @@ terminal, which prints it.
 - Never log or show a key. Keep it in `secret`.
 - Set `minGlossa` to the oldest version you have tried.
 - Raise `version` for every release. An update that asks for more permissions asks the person again.
-- Pick a licence on the store's [list](https://github.com/Perlsowisdom/glossa-plugins/blob/main/allowed-licences.json).
+- Pick a licence on the store's [list](https://github.com/Perlsowisdom/glossa-plugins/blob/main/allowed-licences.json). To keep
+  your plugin closed source, use `LicenseRef-Proprietary` (see the store's README).
 - Then follow [the store's steps](https://github.com/Perlsowisdom/glossa-plugins#how-to-submit-a-plugin-or-theme).

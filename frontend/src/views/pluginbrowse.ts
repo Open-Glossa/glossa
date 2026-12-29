@@ -3,7 +3,7 @@
 
 import { Message, run } from "../api";
 import { badge, button, clear, h } from "../dom";
-import { KIND_WORDS, Kind, KindFilter, browseOrder } from "../pluginlist";
+import { CLOSED_SOURCE, KIND_WORDS, Kind, KindFilter, browseOrder, licenceName } from "../pluginlist";
 import { StoreItem, StoreList, forgetUpdate, rememberStore, takeStoreWords } from "../pluginstate";
 import { fromStore } from "./plugininstall";
 
@@ -74,9 +74,11 @@ export function browseView(msg: Message, o: { changed(): void }): { el: HTMLElem
     }, { class: "primary", "data-store-install": it.id, "aria-label": `${it.update ? "Update" : "Install"} ${it.name}` });
   }
 
+  const closed = (it: StoreItem): HTMLElement | null => (it.licence === CLOSED_SOURCE ? badge("Closed source", "") : null);
+
   function row(it: StoreItem): HTMLElement {
     return h("section", { class: "settings-card plugin-card", "data-store-item": it.id, "aria-label": it.name },
-      h("div", { class: "plugin-name" }, h("h4", {}, it.name), badge(KIND_WORDS[it.kind as Kind], ""),
+      h("div", { class: "plugin-name" }, h("h4", {}, it.name), badge(KIND_WORDS[it.kind as Kind], ""), closed(it),
         it.update ? badge(`Update from ${it.installed_version}`, "warn") : null),
       h("p", {}, it.description),
       it.update && it.more_permissions?.length ? h("p", { class: "msg warn" }, "This update needs new permissions. You will be asked first.") : null,
@@ -87,13 +89,13 @@ export function browseView(msg: Message, o: { changed(): void }): { el: HTMLElem
     controls.hidden = true;
     return h("div", {}, button("‹ Plugins and themes", () => { detail = null; draw(); }, { class: "link plugin-back store-back", "data-store-detail-back": "1" }),
       h("section", { class: "settings-card plugin-card plugin-details", "data-store-detail": it.id, "aria-label": it.name },
-      h("div", { class: "plugin-name" }, h("h4", {}, it.name), badge(KIND_WORDS[it.kind as Kind], ""),
+      h("div", { class: "plugin-name" }, h("h4", {}, it.name), badge(KIND_WORDS[it.kind as Kind], ""), closed(it),
         it.update ? badge("Update available", "warn") : it.installed ? badge("Installed", "") : null),
       h("p", {}, it.description),
       h("dl", { class: "plugin-facts" },
         h("dt", {}, "Version"), h("dd", {}, it.version + (it.installed_version && it.installed_version !== it.version ? ` (you have ${it.installed_version})` : "")),
         h("dt", {}, "Author"), h("dd", {}, it.author),
-        h("dt", {}, "Licence"), h("dd", {}, it.licence),
+        h("dt", {}, "Licence"), h("dd", {}, licenceName(it.licence)),
         h("dt", {}, "Needs OpenGlossa"), h("dd", {}, `${it.min_glossa} or newer`)),
       h("div", { class: "plugin-perms" }, it.permissions.length
         ? [h("h4", {}, "It asks to"), h("ul", {}, it.permissions.map((x) => h("li", {}, x)))]

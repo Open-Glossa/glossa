@@ -98,8 +98,8 @@ phones, and their words go through the same plain-words review.
   - Updates are checked against the same index when the store is opened. A new version that asks for more
     permissions asks again.
 - **Install from file** (for authors) shows "Not reviewed" and the same permission list.
-- **Licences.** The built-in plugins and Glossa's own code stay permissive (ADR 0003). The store lists only
-  plugins under an OSI-approved licence, and permissive is preferred; this is an open decision for the user.
+- **Licences.** The built-in plugins stay permissive. The store lists open source plugins, permissive preferred, and
+  closed source plugins (the user's decision, ADR 0038).
 - **No signing key in v1.** Each download is pinned by the SHA-256 in the reviewed index, which is fetched over
   HTTPS from GitHub. The app's update key is never used for plugins. Signing the index is a later step.
 
@@ -562,9 +562,9 @@ T54a is the first part of the store (step 7 of the order of work): the store's c
 
 `index.json`, `index.schema.json`, `allowed-licences.json` (the one place the licence list lives), `themes/sample-slate/`, `scripts/pack.mjs` and `scripts/check.mjs`, `README.md` and `LICENSE` (MIT). `.github/workflows/check.yml` runs on every pull request on a standard GitHub-hosted runner, with no secrets and nothing paid: the checker's tests, then the index against the schema, the licence list, the permissions, each download's size and SHA-256, and each zip's `plugin.json` against its entry.
 
-### Open decision: which licences the store lists
+### Which licences the store lists
 
-The list in `allowed-licences.json` is a proposal, permissive licences only: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, 0BSD, Unlicense. ADR 0017 says OSI-approved with permissive preferred. Whether to also list weak-copyleft licences (MPL-2.0, LGPL) or strong copyleft (GPL) is the user's decision; changing it is a one-file change in the store repository, with no change to Glossa.
+The user's decision (ADR 0038): closed source plugins are listed, so that authors keep the rights to their work. The list in `allowed-licences.json` is MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, 0BSD, Unlicense and `LicenseRef-Proprietary` for closed source. Changing it is a one-file change in the store repository.
 
 ### What T63a must know
 

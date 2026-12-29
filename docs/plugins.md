@@ -68,7 +68,8 @@ is.
 **Submitting a plugin or theme to the store.** Submit it by pull request to the store repository,
 <https://github.com/Perlsowisdom/glossa-plugins>. Its README says how: a release `.zip`, an entry in the index file with
 the file's SHA-256, and the pull request. A check runs on every pull request, and a maintainer reviews every submission.
-Nothing is listed without that review. The store accepts the licences in its `allowed-licences.json`.
+Nothing is listed without that review. The store accepts the licences in its `allowed-licences.json`: open source
+ones, and `LicenseRef-Proprietary` for a closed source plugin, which OpenGlossa labels **Closed source** (ADR 0038).
 
 ## Plugins that ship with OpenGlossa
 
