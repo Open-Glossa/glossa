@@ -16,7 +16,7 @@ import { loadPref, navigate, onPassage, savePref, setPassage, state } from "../s
 import {
   Grid, MAX_PANES, MoveTarget, GridNode, PRESET_COLUMNS, PRESET_ROWS, MAX_SIBLINGS, Split, isSplit, Pane, Tab, TabSpec, Zone, activeTab, applyPreset, closePane, closeTab, dropTab,
   equalise, findPane, keepPlaces, findSplit, findTab, insertTab, moveTab, openBookTab, openTab, paneRef, panes, resizeSplit, restore,
-  selectPane, selectTab, setLinked, setRef, shape, updateTab,
+  readingTab, selectPane, selectTab, setLinked, setRef, shape, updateTab,
 } from "./grid";
 import { DRAG_TYPE, dragging, setDragging } from "./drag";
 import { duplicateBlock, duplicateTab } from "./duplicatetab";
@@ -898,6 +898,10 @@ export function studyGrid(o: StudyGridOptions) {
     select: (id) => setGrid(selectTab(g, id)),
     close: (id) => setGrid(closeTab(g, id)),
     add: () => setGrid(openTab(g, { kind: "new" })),
+    read: (last) => {
+      const id = readingTab(g, last);
+      setGrid(id ? selectTab(g, id) : openTab(g, { kind: "bible" }));
+    },
     canReopen: () => closed.length > 0,
     reopen: () => {
       const back = reopen(g, closed);

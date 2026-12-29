@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Grid, GridNode, MAX_PANES, MAX_SIBLINGS, MIN_SIZE, Pane, TabSpec, activeTab, applyPreset, canDrop, closeTab, dropTab, emptyGrid, findPane, findTab, insertTab, openBookTab, openTab, paneRef, panes, resizeBetween, restore, selectTab, serialise, isSplit, keepPlaces, setLinked, setRef, updateTab } from "./grid";
+import { Grid, GridNode, MAX_PANES, MAX_SIBLINGS, MIN_SIZE, Pane, TabSpec, activeTab, applyPreset, canDrop, closeTab, dropTab, emptyGrid, findPane, findTab, insertTab, openBookTab, openTab, paneRef, panes, readingTab, resizeBetween, restore, selectTab, serialise, isSplit, keepPlaces, setLinked, setRef, updateTab } from "./grid";
 
 const bible: TabSpec = { kind: "bible", modules: ["KJV"] };
 const book = (n: number): TabSpec => ({ kind: "book", itemId: `b${n}`, title: `Book ${n}` });
@@ -220,5 +220,17 @@ describe("a phone's tabs", () => {
     g = keepPlaces(g, openTab(g, book(1)));
     g = keepPlaces(g, selectTab(setRef(g, g.selected, "Acts 2"), john));
     expect(g.passage).toBe("Acts 2");
+  });
+});
+
+describe("the phone's Reader button", () => {
+  it("goes back to the text last read, not to a search or a list of documents", () => {
+    let g = openTab(openTab(emptyGrid("John 3"), bible), book(1));
+    const [john, other] = panes(g)[0].tabs.map((t) => t.id);
+    g = openTab(g, { kind: "search" });
+    expect(readingTab(g, john)).toBe(john);
+    expect(readingTab(g, "gone")).toBe(john);
+    expect(readingTab(selectTab(g, other), "")).toBe(other);
+    expect(readingTab(openTab(emptyGrid("John 3"), { kind: "work" }), "")).toBeNull();
   });
 });
