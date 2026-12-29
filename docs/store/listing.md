@@ -9,7 +9,7 @@ OpenGlossa
 
 ## Short description
 
-A free, open-source Bible study app that works offline. Read, search and compare Bibles, take notes and write sermons, and keep everything in files you own.
+Bible study that isn't locked into one ecosystem. Free, open source, and your notes and library go wherever you go. No account needed. Read, compare and search Bibles offline, and write notes and sermons.
 
 ## Description
 
@@ -19,6 +19,10 @@ everything you write is kept in open formats on your own computer.
 Read a passage and study it in the same place. Open several Bibles side by side, follow cross-references,
 look up words, and search your whole library at once. Write notes and sermons next to the text, highlight
 in colours you choose, and find it all again with tags, folders and lists.
+
+Your Bible study shouldn't be locked into one ecosystem. OpenGlossa is built to be open, not only free. You can
+export your notes and sermons in open formats at any time: Word, PDF, HTML or Markdown. Other apps can connect
+to it, and anyone can build a plugin to add what's missing.
 
 You decide what goes online. OpenGlossa has no accounts, no tracking and no usage statistics. The few
 features that use the internet, such as downloading free Bibles, are off until you turn them on, and the

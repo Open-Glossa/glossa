@@ -9,8 +9,8 @@
 
 **Read the Bible, write your sermons and keep your work.**
 
-OpenGlossa is a free Bible study app for Windows, Mac and Linux.
-It works without the internet, and there is no account or subscription.
+Bible study that isn't locked into one ecosystem. Free, open source, and your notes and library go wherever you go. No account needed.
+OpenGlossa runs on Windows, Mac and Linux, works without the internet and is [built to be open](#built-to-be-open).
 
 [![Latest release](https://img.shields.io/github/v/release/Perlsowisdom/glossa?include_prereleases&label=release)](https://github.com/Perlsowisdom/glossa/releases)
 [![CI](https://github.com/Perlsowisdom/glossa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Perlsowisdom/glossa/actions/workflows/ci.yml)
@@ -31,6 +31,29 @@ It works without the internet, and there is no account or subscription.
 - **You can write as you study.** Your notes and sermons sit next to the Bible text.
 - **It is free.** The code is open, so anyone can see how it works or help improve it.
 - **It is private.** OpenGlossa does not track you or show ads. [This page lists everything it sends over the internet](docs/privacy.md). The AI helper is optional, and it is off until you set it up.
+
+## Built to be open
+
+Your Bible study shouldn't be locked into one ecosystem. OpenGlossa is built to be open, not only free. You can export your notes and sermons in open formats at any time. Other apps can connect to it, and anyone can build a plugin to add what's missing.
+
+- **Export** as Word, PDF, HTML or Markdown.
+- **Connect** other apps with plugins. On your computer, programs can also use the [local API](docs/local-api.md), and AI apps can use [MCP](docs/mcp.md). You choose what to connect.
+- **Build** what's missing with the [plugin tutorial](docs/plugin-tutorial.md).
+
+<details>
+<summary>Examples of what it connects with</summary>
+
+| What moves | With |
+| --- | --- |
+| Notes and sermons, both ways | Obsidian, Any |
+| Sources you cite | Zotero |
+| Books | Calibre |
+| Highlights, brought in | Readwise |
+| Your library, between computers | A folder shared by OneDrive, Dropbox, iCloud, Google Drive or Syncthing |
+
+Turn each one on in Settings, under Plugins. The Obsidian, Any, Zotero and Calibre connections work with those apps on the same computer.
+
+</details>
 
 ## What you can do
 
