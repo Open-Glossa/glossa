@@ -112,7 +112,7 @@ export function libraryView() {
   // The library in its own window (ADR 0026); the library window itself has no such button.
   function popOut(): HTMLElement | null {
     if (inLibraryWindow() || !bound()?.OpenLibraryWindow) return null;
-    const b = h("button", { type: "button", title: "Show the library in a second window" }, icon("library"), h("span", {}, "Open library in its own window"));
+    const b = h("button", { type: "button", class: "lib-window-row" }, icon("undock"), h("span", {}, "Open library in its own window"));
     b.addEventListener("click", () => void addMsg.attempt(() => bound()!.OpenLibraryWindow!()));
     return b;
   }
@@ -133,11 +133,13 @@ export function libraryView() {
   const el = h("div", { class: "view library-view" },
     h("div", { class: "work-head" },
       h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Library")),
-      h("div", { class: "row" }, popOut(), menuWrap)),
+      h("div", { class: "row" }, menuWrap)),
     addMsg.el,
     items.el,
     foldersBox);
   items.collectionsSlot.append(side.el);
+  const windowRow = popOut();
+  if (windowRow) items.windowSlot.append(windowRow);
   items.tidy.append(button("Folders on this computer", () => {
     items.leaveFilter();
     foldersBox.hidden = false;
@@ -239,9 +241,10 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
   let sideOpen = !onPhone() && loadPref<boolean>(FILTER_KEY, false) === true;
   const sideTop = h("div", {});
   const collectionsSlot = h("div", {});
+  const windowSlot = h("div", {});
   const facetsBox = h("div", {});
   const tidy = h("div", { class: "lib-tidy" }, h("h3", {}, "Tidy up"), dupBtn);
-  filterSide.append(sideTop, modeSwitch, collectionsSlot, facetsBox, tidy);
+  filterSide.append(sideTop, modeSwitch, windowSlot, collectionsSlot, facetsBox, tidy);
   const scrim = h("div", { class: "sheet-scrim lib-scrim", hidden: true, onclick: () => setSide(false) });
   filterSide.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); setSide(false); }
@@ -389,9 +392,9 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
         });
         const tr = h("tr", { tabindex: "0", class: b.id === selectedId ? "on" : "", "aria-selected": String(b.id === selectedId), title: "Double-click to read" },
           h("td", { class: "tick-col" }, box),
-          h("td", { class: "lib-title-cell" }, h("span", { class: "mini-cover", style: `--hue:${coverHue(b)}`, "aria-hidden": "true" }),
-            h("span", {}, h("strong", {}, b.title || "Untitled"), b.subtitle ? h("small", { class: "hint" }, b.subtitle) : null,
-              b.status !== "online" ? statusBadge(b.status) : null)),
+          h("td", { class: "lib-title-cell" }, h("div", { class: "lib-title" }, h("span", { class: "mini-cover", style: `--hue:${coverHue(b)}`, "aria-hidden": "true" }),
+            h("div", {}, h("strong", {}, b.title || "Untitled"), b.subtitle ? h("small", { class: "hint" }, b.subtitle) : null,
+              b.status !== "online" ? statusBadge(b.status) : null))),
           h("td", {}, b.authors.join(", ")),
           h("td", { class: "num" }, b.year || ""),
           h("td", {}, facetValue(b.type)),
@@ -706,7 +709,7 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
   }
 
   return {
-    el, refresh, slot, rules, collectionsSlot, tidy, leaveFilter, openFilter: () => { if (!sideOpen) setSide(true); },
+    el, refresh, slot, rules, collectionsSlot, windowSlot, tidy, leaveFilter, openFilter: () => { if (!sideOpen) setSide(true); },
     vocab: () => vocab, say: (t: string) => msg.ok(t),
     booksChanged: () => { anyBooks = null; },
     filterCollection(n: CollectionNode | null) {

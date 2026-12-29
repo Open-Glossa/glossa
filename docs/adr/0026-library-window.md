@@ -59,7 +59,7 @@ the normal case; after a crash it takes up to ten seconds. Closing the library w
 **Size and place.** The library window saves its size and corner when it closes (`OnBeforeClose`) and uses the size at the next start. Wails gives the corner relative to the window's monitor, so the corner is used only if it
 is still on a screen (`Bounds.PlaceOK`); otherwise the system places the window. A minimised size is never saved.
 
-**The button.** "Open library in its own window" on the Library page calls `OpenLibraryWindow`, which starts the same executable with `--window library`. A second click opens a second window, which is harmless.
+**The button.** "Open library in its own window", in the Library page's Filter panel, calls `OpenLibraryWindow`, which starts the same executable with `--window library`. A second click opens a second window, which is harmless.
 (There is no separate command in the registry: the registry belongs to the commands every front end shares, and starting a window is the desktop app's own business, like `PickFile`.)
 
 ## What this does not do

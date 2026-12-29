@@ -17,7 +17,7 @@ Glossa uses Wails v2 (`go.mod`: v2.17.0), which has one window per process. So a
 
 ## Step 2: build (only if step 1 says it is safe)
 
-- A "Open library in its own window" button on the Library page and a command; the window remembers its size and place.
+- A "Open library in its own window" button in the Library page's Filter panel and a command; the window remembers its size and place.
 - Opening a book from it opens it in the main window and brings that window forward.
 - Closing the main window closes the library window too.
 
