@@ -39,7 +39,7 @@ export CGO_LDFLAGS="${CGO_LDFLAGS:-} -framework UniformTypeIdentifiers -mmacosx-
 ld="-s -w -X github.com/Perlsowisdom/glossa/internal/command/core.Version=$version"
 for arch in arm64 amd64; do
   echo "Building $arch"
-  GOOS=darwin GOARCH=$arch go build -trimpath -tags desktop,production -ldflags "$ld" -o "$work/OpenGlossa-$arch" ./app
+  GOOS=darwin GOARCH=$arch go build -trimpath -tags desktop,production -ldflags "$ld" -o "$work/Glossa-$arch" ./app
 done
 lipo -create -output "$work/Glossa" "$work/Glossa-arm64" "$work/Glossa-amd64"
 echo "Architectures: $(lipo -archs "$work/Glossa")"
