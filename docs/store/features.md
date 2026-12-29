@@ -1,7 +1,7 @@
 # Feature list (for the Store's "App features": up to 20 lines of 200 characters)
 
 - Works fully offline: your Bibles, books and notes are on your computer
-- Works with your other tools: move work in and out in common file types, and connect apps with plugins, a local API and MCP
+- Built to be open: export notes and sermons at any time, connect other apps, and build plugins to add what is missing
 - Read several Bibles side by side, with cross-references and word look-up
 - Fast search across every Bible and book in your library
 - Full editor for notes and sermons, with headings, lists, tables and credited quotations

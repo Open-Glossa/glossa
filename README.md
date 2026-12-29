@@ -11,7 +11,7 @@
 
 OpenGlossa is a free Bible study app for Windows, Mac and Linux.
 It works without the internet, and there is no account or subscription.
-Your work is not locked in: it [works with your other tools](#works-with-your-other-tools).
+Your work is not locked in: it is [built to be open](#built-to-be-open).
 
 [![Latest release](https://img.shields.io/github/v/release/Perlsowisdom/glossa?include_prereleases&label=release)](https://github.com/Perlsowisdom/glossa/releases)
 [![CI](https://github.com/Perlsowisdom/glossa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Perlsowisdom/glossa/actions/workflows/ci.yml)
@@ -33,13 +33,13 @@ Your work is not locked in: it [works with your other tools](#works-with-your-ot
 - **It is free.** The code is open, so anyone can see how it works or help improve it.
 - **It is private.** OpenGlossa does not track you or show ads. [This page lists everything it sends over the internet](docs/privacy.md). The AI helper is optional, and it is off until you set it up.
 
-## Works with your other tools
+## Built to be open
 
-Your study should not be stuck in one app. OpenGlossa is built so that your work can move.
+Your Bible study shouldn't be locked into one ecosystem. OpenGlossa is built to be open, not only free. You can export your notes and sermons in open formats at any time. Other apps can connect to it, and anyone can build a plugin to add what's missing.
 
-- **Take it out.** Save your notes and sermons as Word, PDF, HTML or Markdown files.
-- **Bring it in.** Add your own books and PDFs, or copy over your own notes and sermons from Logos.
-- **Connect it.** Plugins link OpenGlossa with other apps. On your computer, other programs can use its [local API](docs/local-api.md), and AI apps can use it through [MCP](docs/mcp.md). You choose what to connect.
+- **Export** as Word, PDF, HTML or Markdown.
+- **Connect** other apps with plugins. On your computer, programs can also use the [local API](docs/local-api.md), and AI apps can use [MCP](docs/mcp.md). You choose what to connect.
+- **Build** what's missing with the [plugin tutorial](docs/plugin-tutorial.md).
 
 <details>
 <summary>Examples of what it connects with</summary>
@@ -52,7 +52,7 @@ Your study should not be stuck in one app. OpenGlossa is built so that your work
 | Highlights, brought in | Readwise |
 | Your library, between computers | A folder shared by OneDrive, Dropbox, iCloud, Google Drive or Syncthing |
 
-Turn each one on in Settings, under Plugins. The Obsidian, Any, Zotero and Calibre connections work with those apps on the same computer. You can also [write your own plugin](docs/plugin-tutorial.md).
+Turn each one on in Settings, under Plugins. The Obsidian, Any, Zotero and Calibre connections work with those apps on the same computer.
 
 </details>
 
