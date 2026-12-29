@@ -2,6 +2,7 @@
 // the Menu. People who already had a Bible when they first opened this version see none of it.
 
 import { run } from "./api";
+import { ask } from "./ask";
 import { biblesChanged, installedBibles, onBibles } from "./bibles";
 import { button, clear, h } from "./dom";
 import { downloadEach } from "./firstbibles";
@@ -23,6 +24,8 @@ interface Start {
   tip?: boolean; // the tip was closed
   hidden?: boolean; // the list was hidden or finished
 }
+
+const WEB_SAVED = "Your notes and Bibles are saved only in this browser, on this device. They do not sync. Clearing this site's data in your browser's settings deletes them. To keep a copy of your notes, use Settings, Your data, Export.";
 
 const KEY = "glossa.start";
 const start = () => loadPref<Start>(KEY, {});
@@ -92,7 +95,7 @@ function firstScreen(root: HTMLElement): void {
     h("h1", {}, "Pick a Bible"),
     h("p", { class: "hint" }, "You can pick more than one."),
     h("fieldset", {}, h("legend", { class: "sr-only" }, "Bibles"), boxes),
-    h("p", { class: "hint" }, inWebApp() ? "Free. Download turns on Bible catalogues and gets the text from bible.helloao.org. Nothing about you is sent." : "Free. Download turns on Bible catalogues and gets the text from bible.helloao.org or eBible.org. Berean and King James also get their Greek and Hebrew, with dictionaries from STEPBible on GitHub. Nothing about you is sent."),
+    inWebApp() ? null : h("p", { class: "hint" }, "Free. Download turns on Bible catalogues and gets the text from bible.helloao.org or eBible.org. Berean and King James also get their Greek and Hebrew, with dictionaries from STEPBible on GitHub. Nothing about you is sent."),
     status, get, all));
   const behind = [...root.children] as HTMLElement[];
   for (const c of behind) c.inert = true;
@@ -110,6 +113,8 @@ function firstScreen(root: HTMLElement): void {
 
   // The first Bible to arrive opens the reader; any others carry on, told about in a line at the bottom.
   async function download() {
+    // The web version keeps everything in the browser, so it says so before the first download.
+    if (inWebApp() && !(await ask("Before you download", WEB_SAVED, "Proceed", false))) return;
     let items = picked();
     const locked = [get, all, ...el.querySelectorAll("input")];
     for (const c of locked) c.disabled = true;
