@@ -23,7 +23,7 @@
   ],
   "links": "device",
   "menus": [
-    { "id": "add", "label": "Add a book from BookFusion…", "where": ["work"], "when": "ready" },
+    { "id": "add", "label": "Add a book from BookFusion…", "where": ["library"], "when": "ready" },
     { "id": "find", "label": "Find in BookFusion…", "where": ["book"], "when": "ready" },
     { "id": "syncNow", "label": "Sync with BookFusion now", "where": ["work"], "when": "ready", "action": "sync" }
   ],
@@ -49,6 +49,8 @@
     ],
     "buttons": [
       { "id": "signin", "label": "Sign in to BookFusion", "when": "notReady" },
+      { "id": "add", "label": "Add a book from BookFusion…", "when": "ready" },
+      { "id": "link", "label": "Link a book you have…", "when": "ready" },
       { "id": "signout", "label": "Sign out", "when": "ready" }
     ]
   }

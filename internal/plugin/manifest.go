@@ -52,7 +52,7 @@ type Menu struct {
 }
 
 // MenuPlaces are the places a menu entry can go.
-var MenuPlaces = []string{"note", "sermon", "highlight", "book", "work"}
+var MenuPlaces = []string{"note", "sermon", "highlight", "book", "work", "library"}
 
 // Option is one choice of a select field.
 type Option struct {

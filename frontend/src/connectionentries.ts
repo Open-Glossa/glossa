@@ -128,7 +128,7 @@ export function runPluginEntry(e: PluginEntry, arg: Record<string, unknown>, msg
   return runPluginHandler(e.plugin, "menu", { id: e.id, ...arg }, msg);
 }
 
-interface EntryOptions { id?: string | null; extra?: Record<string, unknown>; msg: Message; before?: () => Promise<void> }
+interface EntryOptions { id?: string | null; extra?: Record<string, unknown>; msg: Message; before?: () => Promise<void>; after?: () => void }
 
 // entriesFor lists the connection entries of a place that can be used now.
 export function entriesFor(place: Place, o: EntryOptions): MenuLine[] {
@@ -141,6 +141,7 @@ export function entriesFor(place: Place, o: EntryOptions): MenuLine[] {
       await o.before?.();
       if (e.action === "sync") await runPluginSync(e.plugin, o.msg);
       else await runPluginEntry(e, { where: place, ...(o.id ? { itemId: o.id } : {}), ...(o.extra ?? {}) }, o.msg);
+      o.after?.();
     })()]);
   }
   return out;

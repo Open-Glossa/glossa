@@ -58,7 +58,7 @@ export default [
       t.assert.deepEqual(fake.clients(), ["koreader"], "the plugin used another client id");
 
       // Add a book from BookFusion.
-      await page.evaluate(() => { location.hash = "#notes"; });
+      await page.evaluate(() => { location.hash = "#library"; });
       await page.locator(".new-btn:visible").first().waitFor({ timeout: 15000 });
       await page.locator(".new-btn:visible").first().click();
       await page.getByRole("menuitem", { name: "Add a book from BookFusion…" }).click();

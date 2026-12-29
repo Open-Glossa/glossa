@@ -7,6 +7,7 @@ import { syncBook } from "./sync";
 
 const PAGE = 20; // books in one list the person chooses from
 const NONE = "none";
+const CHOICES = 200; // the most a form’s list can hold
 
 export interface BFBook {
   id: number | string;
@@ -128,6 +129,39 @@ export async function addFlow(): Promise<void> {
     if (out.updatedHere) say(out.updatedHere === 1 ? "1 thing from BookFusion was added: a highlight or your place." : `${out.updatedHere} things from BookFusion were added: highlights or your place.`);
     return;
   }
+}
+
+// "Link a book you have…" on the settings page: pick a book already in OpenGlossa, then find it in BookFusion.
+export async function linkFlow(): Promise<void> {
+  await needToken();
+  const ask = await glossa.ui.dialog({
+    title: "Link a book you have",
+    intro: "Search the books in OpenGlossa by title. Leave it empty to see them all.",
+    fields: [{ id: "query", type: "text", label: "Search" }],
+    ok: "Search",
+  });
+  if (!ask) return;
+  const linked = new Set((await linkedBooks()).map((b) => b.bookId));
+  const query = String(ask.query || "").trim();
+  const found: { id: string; title: string }[] = [];
+  let cut = false;
+  for (let offset = 0; offset < 20000 && !cut; offset += 500) {
+    const books = await glossa.items.books({ limit: 500, offset, query: query || undefined });
+    for (const b of books) {
+      if (linked.has(b.id)) continue;
+      if (found.length === CHOICES) cut = true;
+      else found.push(b);
+    }
+    if (books.length < 500) break;
+  }
+  if (!found.length) return say("No book in OpenGlossa that isn’t linked yet matches that search.");
+  const pick = await glossa.ui.dialog({
+    title: "Which book do you want to link?",
+    intro: cut ? `These are the first ${CHOICES}. If yours isn’t here, cancel and search for its title.` : "Choose one, then find it in BookFusion.",
+    fields: [{ id: "book", type: "select", label: "Book", default: found[0]!.id, options: found.map((b) => ({ value: b.id, label: plain(b.title || "(untitled)", 80) })) }],
+    ok: "Next",
+  });
+  if (pick) await findFlow(String(pick.book || ""));
 }
 
 // The title of a library book, found by its id.

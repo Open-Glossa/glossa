@@ -346,7 +346,8 @@ shows a notice every 45 seconds so the plugin is not stopped for being quiet.
 A plugin declares its interface; OpenGlossa draws it with its own controls. A plugin never supplies HTML or scripts for
 the window, so it follows the theme and works with touch.
 
-- **Menu entries** (`menus`): `where` is any of `note`, `sermon`, `highlight`, `book`, `work` (the New menu in My
+- **Menu entries** (`menus`): `where` is any of `note`, `sermon`, `highlight`, `book`, `library` (the Library's Add books menu),
+  `work` (the New menu in My
   work). `when: "ready"` shows the entry only while the plugin's `ready()` answers `true`; OpenGlossa remembers the
   answer until the plugin calls `glossa.ui.stateChanged()` or something it depends on changes. The entry runs your
   `menu({ id, where, itemId })` handler. `"linkedLabel"` is the label for a note or sermon the plugin already has a

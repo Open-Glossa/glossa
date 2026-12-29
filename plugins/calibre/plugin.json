@@ -24,7 +24,7 @@
   ],
   "links": "device",
   "menus": [
-    { "id": "add", "label": "Add books from Calibre…", "where": ["work"], "when": "ready" },
+    { "id": "add", "label": "Add books from Calibre…", "where": ["library"], "when": "ready" },
     { "id": "syncNow", "label": "Sync highlights with Calibre now", "where": ["work"], "when": "ready", "action": "sync" }
   ],
   "sync": {

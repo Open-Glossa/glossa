@@ -66,7 +66,7 @@ interface PlainError extends Error {
 /** Where a plugin's menu entry or button was used. Passed to the handlers. */
 interface PluginContext {
   /** The kind of thing the menu was opened on: note, sermon, highlight, book or work. */
-  where?: "note" | "sermon" | "highlight" | "book" | "work";
+  where?: "note" | "sermon" | "highlight" | "book" | "work" | "library";
   /** The item's id, when the menu was opened on one. */
   itemId?: string;
 }
