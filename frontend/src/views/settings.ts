@@ -856,6 +856,8 @@ function hostOf(url?: string): string {
 
 // Advanced ----------------------------------------------------------------------------------------
 
+interface AiAccess { allow_changes: boolean; keep_writing_private: boolean }
+
 // Other apps (ADR 0019): the switch for the local API, where it listens, and the apps the person allowed. Nothing
 // here uses the internet; the API listens on this computer only.
 function appsPage(host: ManagerHost): PageView {
@@ -867,7 +869,23 @@ function appsPage(host: ManagerHost): PageView {
   const msg = new Message();
   const card = h("div", { class: "settings-card" });
   const list = h("div", { class: "settings-card" });
-  const el = underPluginsEl(host, "Other apps", "Let apps on this computer open passages in OpenGlossa and use your library.", card, h("h3", {}, "Allowed apps"), list, msg.el);
+  const ai = h("div", { class: "settings-card" });
+  const el = underPluginsEl(host, "Other apps", "Let apps on this computer open passages in OpenGlossa and use your library.", card, h("h3", {}, "Allowed apps"), list,
+    h("h3", {}, "AI apps"), ai, msg.el);
+
+  // What AI apps set up with OpenGlossa's MCP server may do (ADR 0036). They do not ask to connect, so
+  // these hold for all of them.
+  async function setAccess(params: Partial<AiAccess>) {
+    if ((await msg.attempt(() => run("mcp.settings", params))) !== undefined) msg.ok("Saved. It applies from an AI app’s next request.");
+    await showAccess();
+  }
+  async function showAccess() {
+    const a = await msg.attempt(() => run<AiAccess>("mcp.settings"));
+    if (!a) return;
+    clear(ai,
+      toggleSwitch({ label: "Let AI apps make changes", checked: a.allow_changes, hint: "Off, apps such as Claude Desktop can read your library but not change it. Notes and sermons they write are labelled “Written with AI”.", onChange: (on) => void setAccess({ allow_changes: on }) }),
+      toggleSwitch({ label: "Keep notes and sermons private", checked: a.keep_writing_private, hint: "AI apps can use your Bibles and books, but cannot read or change your notes, sermons, lessons or studies.", onChange: (on) => void setAccess({ keep_writing_private: on }) }));
+  }
 
   async function setOn(on: boolean) {
     if ((await msg.attempt(() => run("localapi.settings", { enable: on }))) === undefined) return void show();
@@ -880,6 +898,7 @@ function appsPage(host: ManagerHost): PageView {
     void show();
   }
   async function show() {
+    void showAccess();
     const [st, apps] = await Promise.all([
       msg.attempt(() => run<ApiStatus>("localapi.settings")),
       msg.attempt(() => run<AppInfo[]>("localapi.apps")),

@@ -31,11 +31,41 @@ If `glossa` is not on your `PATH`, give the full path to the executable as `comm
 
 With Claude Code: `claude mcp add glossa -- glossa -library /path/to/library.db mcp`.
 
+## What an AI app may do
+
+Two choices, in OpenGlossa under **Plugins, Other apps, AI apps** (or `glossa run mcp.settings`), hold for
+every app that uses `glossa mcp`. A change applies from the app's next request (ADR 0036).
+
+- **Let AI apps make changes** (off by default). While it is off the app can read but not change anything:
+  `write_note`, `add_highlight` and every command that writes are not offered, and are refused.
+- **Keep notes and sermons private** (off by default). While it is on the app cannot read or change notes,
+  sermons, lessons or studies: the note and sermon tools are not offered, reports leave their notes out,
+  notes kept with highlights and list entries are taken out, and `run_command` runs only commands checked
+  as touching none of them (the list is in `internal/mcp/access.go`). It also holds for `glossa mcp-assistant`
+  when another app starts it.
+
+The same choices from a terminal:
+
+```
+glossa -library /path/to/library.db run mcp.settings allow_changes=true
+glossa -library /path/to/library.db run mcp.settings keep_writing_private=true
+```
+
+They are kept in `mcp.json` beside the library, on this computer only. An app cannot change them over MCP.
+
+Notes, sermons and highlight notes an AI app writes end with the line *Written with AI*.
+
+The server also asks the model to put a person's safety first, not to speak for God or claim to pray, to stick
+to study with personal questions, to quote the Bible only from the tools, to keep the text apart from
+interpretation and not to invent stories or promises in drafts. The built-in assistant is asked the same.
+This guides what a model says; OpenGlossa cannot force it, because the conversation happens in the other app.
+
 ## Tools
 
 ### Core tools
 
-Each is one call. The first twelve only read. The last two change the library.
+Each is one call. The first twelve only read. The last two change the library, and are offered only when
+changes are allowed.
 
 - `search_library`: search the text of the books in the library; returns matching places with a snippet.
 - `read_passage`: read a Bible passage in one of the user's Bibles.

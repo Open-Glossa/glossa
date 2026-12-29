@@ -29,6 +29,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/lists"
 	"github.com/Perlsowisdom/glossa/internal/localapi"
 	"github.com/Perlsowisdom/glossa/internal/logosimport"
+	"github.com/Perlsowisdom/glossa/internal/mcp"
 	"github.com/Perlsowisdom/glossa/internal/meaning"
 	"github.com/Perlsowisdom/glossa/internal/picture"
 	"github.com/Perlsowisdom/glossa/internal/plan"
@@ -78,6 +79,7 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	lists.Register(r)
 	plan.Register(r)
 	report.Register(r)
+	mcp.Register(r, dataDir)
 	document.Register(r)
 	folder.Register(r)
 	picture.Register(r)
