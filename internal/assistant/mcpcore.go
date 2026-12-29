@@ -17,6 +17,9 @@ import (
 var coreReads = []string{"search_library", "read_passage", "list_bibles", "read_book", "list_notes", "read_note",
 	"list_sermons", "read_sermon", "list_highlights", "passage_report", "word_report", "look_up_word"}
 
+// writingTools are the core reads that return the person's notes and sermons.
+var writingTools = map[string]bool{"list_notes": true, "read_note": true, "list_sermons": true, "read_sermon": true}
+
 // CoreMCPTools are the core tools of "glossa mcp": the assistant's twelve read-only tools, each running
 // through d's gate, then the writes people do most (write_note and add_highlight).
 func CoreMCPTools(d *Deps) []mcp.Custom {
@@ -27,6 +30,7 @@ func CoreMCPTools(d *Deps) []mcp.Custom {
 	var out []mcp.Custom
 	for _, n := range coreReads {
 		if c, ok := byName[n]; ok {
+			c.Writing = writingTools[n]
 			out = append(out, c)
 		}
 	}
@@ -45,6 +49,7 @@ func writeNoteTool(d *Deps) mcp.Custom {
 		Name:        "write_note",
 		Description: "Write a note: create one, or change one of the user's notes when you give its id. Changes the library.",
 		Writes:      true,
+		Writing:     true,
 		InputSchema: obj(map[string]any{
 			"id":    str("The note to change; leave out to create a new note"),
 			"title": str("The note's title"),
@@ -68,7 +73,7 @@ func writeNoteTool(d *Deps) mcp.Custom {
 				p["title"] = *a.Title
 			}
 			if a.Body != nil {
-				p["body"] = *a.Body
+				p["body"] = mcp.LabelForApp(ctx, *a.Body)
 			}
 			if a.Tags != nil {
 				p["tags"] = *a.Tags

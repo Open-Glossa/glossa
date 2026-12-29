@@ -320,11 +320,7 @@
   .settings[data-at="list"] .settings-page, .settings[data-at="page"] .settings-nav, .settings[data-at="page"] > h1, .settings .settings-select { display: none; }
   .settings[data-at="list"] .settings-nav { display: block; position: static; }
   .settings-body { display: block; }
-  .settings-nav ul[hidden] { display: block; }
   .settings-nav ul { overflow: hidden; border-radius: var(--radius-l); background: var(--panel); }
-  .settings-group { margin: 0 0 var(--space-4); }
-  .settings-group-head { min-height: 0 !important; padding: var(--space-1) var(--space-2) var(--space-2); font-size: 1rem; letter-spacing: 0; text-transform: none; pointer-events: none; }
-  .settings-chevron { display: none; }
   .settings-nav a, .settings-nav a[aria-current="page"] { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 var(--space-4); border-radius: 0; background: none; color: var(--fg); font-weight: 400; font-size: 1.18rem; }
   .settings-nav a::after { content: ""; width: 7px; height: 7px; border: solid var(--faint); border-width: 2px 2px 0 0; transform: rotate(45deg); }
   .settings-nav a:active { background: var(--hover); }
@@ -337,7 +333,7 @@
   .settings-section :is(button, select, input, output, .seg-opt > span) { font-size: 1.1rem; }
   .settings-section :is(.key-status, .settings-card:not(.plugin-card)) > p:not(.hint) { margin: var(--space-4) 0; }
   .tool-row .icon-btn { width: 44px; height: 44px; }
-  .tool-row { border: 0; border-radius: var(--radius-l); background: var(--panel); }
+  .tool-order:not(.settings-card) .tool-row { border: 0; border-radius: var(--radius-l); background: var(--panel); }
   .settings-card { border: 0; border-radius: var(--radius-l); padding: var(--space-1) var(--space-4); }
   .settings-section .setting { padding: var(--space-3) 0; }
   .settings-section .setting + .setting { border-top-color: color-mix(in srgb, var(--line) 60%, transparent); }

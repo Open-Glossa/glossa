@@ -38,6 +38,12 @@ func vacuumInto(ctx context.Context, s *store.Store, dest string) error {
 	return err
 }
 
+// Copy writes a consistent copy of the open library to dest, which must not exist, and checks that it is whole.
+func Copy(ctx context.Context, s *store.Store, dest string) error {
+	_, err := copyLibrary(ctx, s, dest)
+	return err
+}
+
 // openReadOnly opens a database file for reading only.
 func openReadOnly(path string) (*sql.DB, error) {
 	return sql.Open("sqlite", path+"?_pragma=query_only(1)&_pragma=busy_timeout(5000)")

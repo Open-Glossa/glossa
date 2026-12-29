@@ -51,10 +51,10 @@ release" below.
 Updates are **on by default** (ADR 0016, proposed): the app checks once a day, shows a notice with "Install and
 restart" and "Later" when a newer version is ready, and installs only when the person clicks. There is no
 first-run question. An install whose user once answered "No thanks" stays off; one that never answered is on.
-The switch is in Settings → Updates, and `docs/privacy.md` lists exactly what is sent. The Store build has no
+The switch is in Settings → About, and `docs/privacy.md` lists exactly what is sent. The Store build has no
 updater.
 
-Settings → Updates also has the **channel**:
+Settings → About also has the **channel**:
 
 | Channel | Offers | How the app finds it |
 | --- | --- | --- |
@@ -292,6 +292,6 @@ the release notes.
 
 ## What the Store build does differently
 
-It is built with the `store` build tag: the updater, its commands, the Settings → Updates page and the
+It is built with the `store` build tag: the updater, its commands, the Settings → About page and the
 update notice are not compiled in at all, and the Store build never contacts GitHub's releases. Tests:
 `go test -tags store ./internal/update/...` (CI runs it).

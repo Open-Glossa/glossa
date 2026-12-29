@@ -44,8 +44,9 @@ export default [
         await row.waitFor({ timeout: 15000 });
         t.assert.ok((await row.innerText()).includes("Not reviewed"), "a plugin from a file says Not reviewed");
         // The Settings list has one Plugins entry: no plugin adds its own.
-        const entry = page.locator("nav.settings-nav [data-settings-group=plugins] a");
+        const entry = page.locator("nav.settings-nav a[href="#settings/plugins"]");
         t.assert.deepEqual(await entry.allTextContents(), ["Plugins"]);
+        t.assert.equal(await page.locator('nav.settings-nav a[href*="#settings/plugin-"]').count(), 0);
 
         // Search keeps what matches.
         await page.getByRole("searchbox", { name: "Search installed plugins and themes" }).fill("zzzz");
@@ -83,23 +84,11 @@ export default [
         await page.locator("[data-plugin-paused]").waitFor({ state: "detached" });
         t.assert.ok((await app.run("plugin.menu", { where: "work" })).entries.length > 0, "the plugin did not come back");
 
-        // Folding a group in the Settings list is remembered; a link to a page inside a folded group opens that group.
-        const head = (g) => page.locator(`nav.settings-nav [data-group=${g}]`);
-        await page.evaluate(() => { location.hash = "#settings/appearance"; });
-        await head("books").waitFor();
-        t.assert.equal(await head("books").getAttribute("aria-expanded"), "true", "Books starts open");
-        await head("books").click();
-        t.assert.equal(await head("books").getAttribute("aria-expanded"), "false");
-        await page.reload();
-        await head("books").waitFor();
-        t.assert.equal(await head("books").getAttribute("aria-expanded"), "false", "the fold was not kept after a reload");
         // A plugin's page keeps Plugins marked in the list, and leads back to it.
         await page.evaluate((h) => { location.hash = h; }, `#settings/plugin-${ID}`);
         await page.locator(`nav.settings-nav a[href="#settings/plugins"][aria-current=page]`).waitFor();
         await own.getByRole("button", { name: "‹ Plugins" }).click();
         await row.waitFor();
-        await page.evaluate(() => { location.hash = "#settings/appearance"; });
-        await head("books").click();
       } finally {
         await app.run("plugin.all_off", { off: false }).catch(() => {});
         await app.run("plugin.remove", { id: ID, keep_links: false }).catch(() => {});

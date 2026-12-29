@@ -44,6 +44,13 @@ export function settingRow(label: string, hint: string | undefined, control: HTM
     h("div", { class: "setting-control" }, control));
 }
 
+// goRow is a setting that opens on its own page: the whole row is the button.
+export function goRow(label: string, hint: string | undefined, onClick: () => void, value?: HTMLElement | string): HTMLButtonElement {
+  return h("button", { type: "button", class: "setting setting-go", onclick: onClick },
+    h("span", { class: "setting-text" }, h("span", { class: "setting-label" }, label), hint ? h("small", { class: "hint" }, hint) : null),
+    h("span", { class: "setting-control" }, value ? h("span", { class: "setting-value" }, value) : null, icon("next"))) as HTMLButtonElement;
+}
+
 export interface SwitchOptions {
   label: string;
   checked: boolean;

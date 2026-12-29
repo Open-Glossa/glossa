@@ -106,7 +106,7 @@ func (a *CLIAgent) Args(mcpConfig, model string) []string {
 	case "codex":
 		args := []string{"exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only",
 			"-c", "mcp_servers.glossa.command=" + tomlStr(a.Exe),
-			"-c", "mcp_servers.glossa.args=" + tomlList([]string{"-library", a.Library, "mcp-assistant"})}
+			"-c", "mcp_servers.glossa.args=" + tomlList([]string{"-library", a.Library, "mcp-assistant", InAppArg})}
 		if model != "" {
 			args = append(args, "-m", model)
 		}
@@ -148,7 +148,7 @@ func (a *CLIAgent) Run(ctx context.Context, req AgentRequest, h AgentHooks) erro
 	defer os.RemoveAll(dir)
 	cfg := filepath.Join(dir, "mcp.json")
 	conf, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{
-		"glossa": map[string]any{"command": a.Exe, "args": []string{"-library", a.Library, "mcp-assistant"}}}})
+		"glossa": map[string]any{"command": a.Exe, "args": []string{"-library", a.Library, "mcp-assistant", InAppArg}}}})
 	if err := os.WriteFile(cfg, conf, 0o600); err != nil {
 		return err
 	}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/licence"
+	"github.com/Perlsowisdom/glossa/internal/mcp"
 	"github.com/Perlsowisdom/glossa/internal/picture"
 )
 
@@ -707,6 +708,9 @@ func gateReport(ctx context.Context, d *Deps, rep reportData, params map[string]
 	b.WriteString(rep.Title + "\n")
 	limited := 0
 	for _, s := range rep.Sections {
+		if s.Group == "notes" && mcp.WritingPrivate(ctx) {
+			continue
+		}
 		fmt.Fprintf(&b, "\n## %s\n", s.Title)
 		used := map[string]int{} // characters sent per work in this section
 		for _, e := range s.Entries {

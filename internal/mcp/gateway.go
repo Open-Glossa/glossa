@@ -39,11 +39,35 @@ var runSchema = map[string]any{
 	"additionalProperties": false,
 }
 
-func instructions(assistant bool) string {
+// Guidance is what any AI model using OpenGlossa is asked to do, whether it is the built-in assistant
+// or another app over MCP (ADR 0036). It guides what the model says; it cannot force it.
+const Guidance = `When you help someone with the Bible:
+- If someone may be in danger, is being hurt or may harm themselves, deal with that first: say so plainly and urge them to contact local emergency services or a crisis line, and someone they trust who can be with them.
+- You are an AI study helper. Never claim to speak for God or to know God's will for this person, and never say you are praying for them.
+- For a personal or pastoral question, stick to study: say you are an AI study helper, offer relevant passages, and encourage them to take it to God and to people they trust, such as a pastor.
+- Quote the Bible only as a tool gave it to you, and name the translation. Do not quote it from memory.
+- Keep the Bible's words apart from interpretation: make clear when you are explaining, and say so when Christians read a passage differently.
+- In a draft, never invent personal stories, experiences, testimonies, quotations or promises from God. Leave a marked blank for the person to fill in.`
+
+func instructions(assistant bool, a Access) string {
 	if assistant {
-		return "OpenGlossa Bible study tools, read-only."
+		return "OpenGlossa Bible study tools, read-only.\n\n" + Guidance
 	}
-	return "OpenGlossa Bible study tools. The core tools answer the common questions in one call. For anything else, call find_command with a few words, then run_command with the id and params it shows."
+	s := "OpenGlossa Bible study tools. The core tools answer the common questions in one call. For anything else, call find_command with a few words, then run_command with the id and params it shows."
+	if !a.AllowChanges {
+		s += " You can read but not change anything; the person can allow changes in OpenGlossa under Settings, Privacy."
+	} else {
+		s += " Notes and sermons you save are labelled \"" + AILabel + "\"."
+	}
+	if a.KeepWritingPrivate {
+		s += " The person keeps their notes and sermons private from AI apps."
+	}
+	return s + "\n\n" + Guidance
+}
+
+// may reports whether the caller can use a command now: offered, and allowed by the person's choice.
+func (s *Server) may(d command.Description, a Access) bool {
+	return offered(d) && (s.Access == nil || refusal(a, d.Writes, keptFromWriting(d.ID)) == "")
 }
 
 // offered reports whether a command may be listed and run over MCP.
@@ -84,11 +108,11 @@ func (s *Server) find(raw json.RawMessage) (any, *rpcError) {
 		return toolResult("bad_params: "+err.Error(), nil, true), nil
 	}
 	ws := words(a.Query)
-	all := s.Reg.List()
+	all, access := s.Reg.List(), s.access()
 	if len(ws) == 0 {
 		counts := map[string]int{}
 		for _, d := range all {
-			if offered(d) {
+			if s.may(d, access) {
 				counts[area(d.ID)]++
 			}
 		}
@@ -109,7 +133,7 @@ func (s *Server) find(raw json.RawMessage) (any, *rpcError) {
 	}
 	var hits []hit
 	for _, d := range all {
-		if !offered(d) {
+		if !s.may(d, access) {
 			continue
 		}
 		var pn []string
