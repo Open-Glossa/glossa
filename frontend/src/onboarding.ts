@@ -6,6 +6,7 @@ import { biblesChanged, installedBibles, onBibles } from "./bibles";
 import { button, clear, h } from "./dom";
 import { downloadEach } from "./firstbibles";
 import { addGreekHebrew, canTagKJV } from "./wordhelp";
+import { inWebApp } from "./phone";
 import { closePopover, refitPopover } from "./popover";
 import { loadPref, savePref } from "./state";
 
@@ -91,7 +92,7 @@ function firstScreen(root: HTMLElement): void {
     h("h1", {}, "Pick a Bible"),
     h("p", { class: "hint" }, "You can pick more than one."),
     h("fieldset", {}, h("legend", { class: "sr-only" }, "Bibles"), boxes),
-    h("p", { class: "hint" }, "Free. Download turns on Bible catalogues and gets the text from bible.helloao.org or eBible.org. Berean and King James also get their Greek and Hebrew, with dictionaries from STEPBible on GitHub. Nothing about you is sent."),
+    h("p", { class: "hint" }, inWebApp() ? "Free. Download turns on Bible catalogues and gets the text from bible.helloao.org. Nothing about you is sent." : "Free. Download turns on Bible catalogues and gets the text from bible.helloao.org or eBible.org. Berean and King James also get their Greek and Hebrew, with dictionaries from STEPBible on GitHub. Nothing about you is sent."),
     status, get, all));
   const behind = [...root.children] as HTMLElement[];
   for (const c of behind) c.inert = true;
