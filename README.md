@@ -11,6 +11,7 @@
 
 OpenGlossa is a free Bible study app for Windows, Mac and Linux.
 It works without the internet, and there is no account or subscription.
+Your work is not locked in: it [works with your other tools](#works-with-your-other-tools).
 
 [![Latest release](https://img.shields.io/github/v/release/Perlsowisdom/glossa?include_prereleases&label=release)](https://github.com/Perlsowisdom/glossa/releases)
 [![CI](https://github.com/Perlsowisdom/glossa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Perlsowisdom/glossa/actions/workflows/ci.yml)
@@ -31,6 +32,29 @@ It works without the internet, and there is no account or subscription.
 - **You can write as you study.** Your notes and sermons sit next to the Bible text.
 - **It is free.** The code is open, so anyone can see how it works or help improve it.
 - **It is private.** OpenGlossa does not track you or show ads. [This page lists everything it sends over the internet](docs/privacy.md). The AI helper is optional, and it is off until you set it up.
+
+## Works with your other tools
+
+Your study should not be stuck in one app. OpenGlossa is built so that your work can move.
+
+- **Take it out.** Save your notes and sermons as Word, PDF, HTML or Markdown files.
+- **Bring it in.** Add your own books and PDFs, or copy over your own notes and sermons from Logos.
+- **Connect it.** Plugins link OpenGlossa with other apps. On your computer, other programs can use its [local API](docs/local-api.md), and AI apps can use it through [MCP](docs/mcp.md). You choose what to connect.
+
+<details>
+<summary>Examples of what it connects with</summary>
+
+| What moves | With |
+| --- | --- |
+| Notes and sermons, both ways | Obsidian, Any |
+| Sources you cite | Zotero |
+| Books | Calibre |
+| Highlights, brought in | Readwise |
+| Your library, between computers | A folder shared by OneDrive, Dropbox, iCloud, Google Drive or Syncthing |
+
+Turn each one on in Settings, under Plugins. The Obsidian, Any, Zotero and Calibre connections work with those apps on the same computer. You can also [write your own plugin](docs/plugin-tutorial.md).
+
+</details>
 
 ## What you can do
 

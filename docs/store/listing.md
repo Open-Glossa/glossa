@@ -9,7 +9,7 @@ OpenGlossa
 
 ## Short description
 
-A free, open-source Bible study app that works offline. Read, search and compare Bibles, take notes and write sermons, and keep everything in files you own.
+A free, open-source Bible study app that works offline and with your other tools. Read, search and compare Bibles, take notes and write sermons, and move your work in and out in common file types.
 
 ## Description
 
@@ -19,6 +19,10 @@ everything you write is kept in open formats on your own computer.
 Read a passage and study it in the same place. Open several Bibles side by side, follow cross-references,
 look up words, and search your whole library at once. Write notes and sermons next to the text, highlight
 in colours you choose, and find it all again with tags, folders and lists.
+
+Your work is not locked in. Save notes and sermons as Word, PDF, HTML or Markdown files. Add your own books,
+or copy over your own notes and sermons from Logos. Plugins connect OpenGlossa with other apps, such as
+Obsidian and Zotero, and other programs and AI apps on your computer can connect through a local API and MCP.
 
 You decide what goes online. OpenGlossa has no accounts, no tracking and no usage statistics. The few
 features that use the internet, such as downloading free Bibles, are off until you turn them on, and the
