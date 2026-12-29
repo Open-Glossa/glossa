@@ -1,8 +1,11 @@
 <div align="center">
 
-<img src="docs/store/logo-300.png" alt="OpenGlossa logo: a pen nib with a cross" width="96" height="96">
-
-# OpenGlossa
+<h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/store/logo-name-dark.svg">
+  <img src="docs/store/logo-name-light.svg" alt="OpenGlossa" width="380">
+</picture>
+</h1>
 
 **Read the Bible, write your sermons and keep your work.**
 
