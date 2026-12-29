@@ -46,6 +46,7 @@ glossa.register({
   },
 
   async button(call) {
+    if (call.id === "add") return addFlow();
     if (call.id !== "test") return;
     const lines = await status();
     await put("last", lines.map((l) => l.text).join(" "));

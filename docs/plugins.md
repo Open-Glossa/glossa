@@ -358,7 +358,7 @@ the window, so it follows the theme and works with touch.
   of `device` or `library`; add `"hidden": true` for a value kept for the plugin and not drawn), buttons, and the
   status lines your `status()` returns (`[{ text, tone }]`). A button can say `"when": "ready"` or
   `"when": "notReady"` to show only while `ready()` answers yes, or no. A `secret` field goes straight to the password store
-  and is never shown back. A `folder` field is what the `folder` permission opens. A `loopback` field (needs `net:loopback:ask`, always
+  and is never shown back. A `select` field can name the option in force until the person chooses (`"default"`). A `folder` field is what the `folder` permission opens. A `loopback` field (needs `net:loopback:ask`, always
   per device) takes the address of a program on this computer, such as `127.0.0.1:31310` or `localhost:31310`; OpenGlossa
   refuses anything not on this computer, saves `host:port` as a setting the plugin can read (only the person can
   change it), and allows that one port. Clearing it closes the port again. A plugin that finds a program at a few

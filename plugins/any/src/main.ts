@@ -64,6 +64,7 @@ async function status(): Promise<StatusLine[]> {
   const lines: StatusLine[] = [{ text: `Connected to Any. ${sentence(count(spaces.length))}.`, tone: "ok" }];
   const sp = await defaultSpace(f.client);
   lines.push(sp ? { text: `New notes and sermons go to the space ${plain(sp.name, 60)}.`, tone: "ok" } : { text: "Choose a space to send to, with “Choose space…”.", tone: "warn" });
+  lines.push({ text: "To send one, choose “Send to Any” in a note’s or sermon’s menu.", tone: "ok" });
   return lines;
 }
 
@@ -83,6 +84,7 @@ glossa.register({
   async button(call) {
     switch (call.id) {
       case "pair": return pair();
+      case "import": return importFlow();
       case "unpair":
         await forgetPairing();
         glossa.ui.stateChanged();

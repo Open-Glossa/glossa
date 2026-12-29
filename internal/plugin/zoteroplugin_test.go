@@ -575,7 +575,7 @@ func TestZoteroTheCheckOnTheApp(t *testing.T) {
 	if got := g.button(); got != "Connected to Zotero." {
 		t.Fatalf("%q", got)
 	}
-	if got := g.statusText(); got != "Connected to Zotero. | No Zotero key saved." {
+	if got := g.statusText(); got != "Connected to Zotero. | To cite, choose Insert, then Citation, in a note or sermon. | No Zotero key saved." {
 		t.Errorf("%q", got)
 	}
 	g.setKey(zSecretKey)
