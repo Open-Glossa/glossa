@@ -55,7 +55,7 @@ func instructions(assistant bool, a Access) string {
 	}
 	s := "OpenGlossa Bible study tools. The core tools answer the common questions in one call. For anything else, call find_command with a few words, then run_command with the id and params it shows."
 	if !a.AllowChanges {
-		s += " You can read but not change anything; the person can allow changes in OpenGlossa under Plugins, Other apps."
+		s += " You can read but not change anything; the person can allow changes in OpenGlossa under Settings, Privacy."
 	} else {
 		s += " Notes and sermons you save are labelled \"" + AILabel + "\"."
 	}

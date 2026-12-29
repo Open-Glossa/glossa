@@ -33,7 +33,7 @@ With Claude Code: `claude mcp add glossa -- glossa -library /path/to/library.db 
 
 ## What an AI app may do
 
-Two choices, in OpenGlossa under **Plugins, Other apps, AI apps** (or `glossa run mcp.settings`), hold for
+Two choices, in OpenGlossa under **Settings, Privacy, AI apps** (or `glossa run mcp.settings`), hold for
 every app that uses `glossa mcp`. A change applies from the app's next request (ADR 0036).
 
 - **Let AI apps make changes** (off by default). While it is off the app can read but not change anything:

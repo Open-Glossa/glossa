@@ -616,7 +616,7 @@ a hash of each app's token. How apps use the API is in `docs/local-api.md`.
 
 An AI app you set up with `glossa mcp` sends what it reads to its own model, under that app's terms. It reads
 your library but cannot change it until you turn changes on, and you can keep notes and sermons from it
-(Plugins, Other apps, AI apps). OpenGlossa itself sends nothing.
+(Settings → Privacy → AI apps). OpenGlossa itself sends nothing.
 
 ## Pictures in notes and sermons (T72, ADR 0021)
 

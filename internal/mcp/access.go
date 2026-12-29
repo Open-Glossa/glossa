@@ -208,8 +208,8 @@ func scrubNotes(id string, result []byte) []byte {
 }
 
 const (
-	refusedChange  = "unavailable: OpenGlossa is read-only for AI apps, so nothing was changed. The person can allow changes in OpenGlossa under Plugins, Other apps. Tell them that; don't try another way."
-	refusedWriting = "unavailable: the person keeps their notes and sermons private from AI apps. They can change that in OpenGlossa under Plugins, Other apps. Don't try another way to get them."
+	refusedChange  = "unavailable: OpenGlossa is read-only for AI apps, so nothing was changed. The person can allow changes in OpenGlossa under Settings, Privacy. Tell them that; don't try another way."
+	refusedWriting = "unavailable: the person keeps their notes and sermons private from AI apps. They can change that in OpenGlossa under Settings, Privacy. Don't try another way to get them."
 )
 
 // refusal is why an app with access a may not use a command or tool, or "" when it may.

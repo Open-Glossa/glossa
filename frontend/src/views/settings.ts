@@ -423,6 +423,28 @@ function changeLink(host: ManagerHost, page: string, what: string): HTMLElement 
   return h("a", { href: `#settings/${page}`, class: "privacy-change", "aria-label": `Change ${what}`, onclick: (e: Event) => { e.preventDefault(); host.open(page); } }, "Change");
 }
 
+interface AiAccess { allow_changes: boolean; keep_writing_private: boolean }
+
+// What AI apps set up with OpenGlossa's MCP server may do (ADR 0036). They do not ask to connect, so these
+// hold for all of them. The web version and the phone app have no MCP server.
+function aiAppsSection(): { el: HTMLElement | null; show: () => Promise<void> } {
+  if (inWebApp() || inPhoneApp()) return { el: null, show: async () => {} };
+  const msg = new Message();
+  const card = h("div", { class: "settings-card" });
+  async function set(params: Partial<AiAccess>) {
+    if ((await msg.attempt(() => run("mcp.settings", params))) !== undefined) msg.ok("Saved. It applies from an AI app’s next request.");
+    await show();
+  }
+  async function show() {
+    const a = await msg.attempt(() => run<AiAccess>("mcp.settings"));
+    if (!a) return;
+    clear(card,
+      toggleSwitch({ label: "Let AI apps make changes", checked: a.allow_changes, hint: "Off, apps such as Claude Desktop can read your library but not change it. Notes and sermons they write are labelled “Written with AI”.", onChange: (on) => void set({ allow_changes: on }) }),
+      toggleSwitch({ label: "Keep notes and sermons private", checked: a.keep_writing_private, hint: "AI apps can use your Bibles and books, but cannot read or change your notes, sermons, lessons or studies.", onChange: (on) => void set({ keep_writing_private: on }) }));
+  }
+  return { el: h("div", {}, h("h3", {}, "AI apps"), card, msg.el), show };
+}
+
 // Privacy is an overview: one row for each feature that can use the network, with where to change it. The status
 // commands read local settings only; none uses the network. The full explanations are in docs/privacy.md.
 function privacyPage(host: ManagerHost): PageView {
@@ -430,8 +452,11 @@ function privacyPage(host: ManagerHost): PageView {
   const el = pageEl("Privacy",
     "OpenGlossa sends nothing about you: no tracking and no usage statistics. Only these features use the internet, and each stays off until you turn it on.",
     card);
+  const aiApps = aiAppsSection();
+  if (aiApps.el) el.append(aiApps.el);
 
   async function show() {
+    void aiApps.show();
     const [key, cat, ai, ccel, gut, plugins, styles, upd, api, meaning] = await Promise.all([
       run<KeyStatus>("apibible.status").catch(() => null),
       run<{ enabled: boolean }>("bible.sources").catch(() => null),
@@ -856,8 +881,6 @@ function hostOf(url?: string): string {
 
 // Advanced ----------------------------------------------------------------------------------------
 
-interface AiAccess { allow_changes: boolean; keep_writing_private: boolean }
-
 // Other apps (ADR 0019): the switch for the local API, where it listens, and the apps the person allowed. Nothing
 // here uses the internet; the API listens on this computer only.
 function appsPage(host: ManagerHost): PageView {
@@ -869,23 +892,7 @@ function appsPage(host: ManagerHost): PageView {
   const msg = new Message();
   const card = h("div", { class: "settings-card" });
   const list = h("div", { class: "settings-card" });
-  const ai = h("div", { class: "settings-card" });
-  const el = underPluginsEl(host, "Other apps", "Let apps on this computer open passages in OpenGlossa and use your library.", card, h("h3", {}, "Allowed apps"), list,
-    h("h3", {}, "AI apps"), ai, msg.el);
-
-  // What AI apps set up with OpenGlossa's MCP server may do (ADR 0036). They do not ask to connect, so
-  // these hold for all of them.
-  async function setAccess(params: Partial<AiAccess>) {
-    if ((await msg.attempt(() => run("mcp.settings", params))) !== undefined) msg.ok("Saved. It applies from an AI app’s next request.");
-    await showAccess();
-  }
-  async function showAccess() {
-    const a = await msg.attempt(() => run<AiAccess>("mcp.settings"));
-    if (!a) return;
-    clear(ai,
-      toggleSwitch({ label: "Let AI apps make changes", checked: a.allow_changes, hint: "Off, apps such as Claude Desktop can read your library but not change it. Notes and sermons they write are labelled “Written with AI”.", onChange: (on) => void setAccess({ allow_changes: on }) }),
-      toggleSwitch({ label: "Keep notes and sermons private", checked: a.keep_writing_private, hint: "AI apps can use your Bibles and books, but cannot read or change your notes, sermons, lessons or studies.", onChange: (on) => void setAccess({ keep_writing_private: on }) }));
-  }
+  const el = underPluginsEl(host, "Other apps", "Let apps on this computer open passages in OpenGlossa and use your library.", card, h("h3", {}, "Allowed apps"), list, msg.el);
 
   async function setOn(on: boolean) {
     if ((await msg.attempt(() => run("localapi.settings", { enable: on }))) === undefined) return void show();
@@ -898,7 +905,6 @@ function appsPage(host: ManagerHost): PageView {
     void show();
   }
   async function show() {
-    void showAccess();
     const [st, apps] = await Promise.all([
       msg.attempt(() => run<ApiStatus>("localapi.settings")),
       msg.attempt(() => run<AppInfo[]>("localapi.apps")),
