@@ -35,8 +35,8 @@ Each decision is final until a later record replaces it.
 | [0029](0029-ai-usage-cap.md) | A rolling cap (5% of a work in 30 days by default) on how much of a Free to read or Personal copy work, or one with a print or export limit, goes to online AI models; the counts stay in library.db; the person may lower it, and raise it only with permission | Accepted |
 | [0030](0030-meaning-search.md) | Meaning search on this computer: a graph over lexicon glosses, Strong's tags, cross-references and the person's notes and citing books, always on; and optional models in levels (Quick: Model2Vec potion-base-8M, about 8 MB; Better: plus all-MiniLM-L6-v2, about 23 MB more), downloaded as 8-bit copies from Glossa's own releases when chosen, run in Go, fingerprints kept in a local cache | Accepted |
 | [0031](0031-templates.md) | Templates are the person's own: Glossa ships none, and they are shared as `.glossa-template` files | Accepted |
-| [0032](0032-storage-view.md) | Storage view: each device publishes which shared files it holds; `storage.free` removes only copies sync downloaded, after reading the synced copy back | Proposed |
-| [0034](0034-plugin-audio.md) | Plugins add recordings to the Bible audio player, streamed only from hosts named in their permissions | Proposed |
+| [0032](0032-storage-view.md) | Storage view: each device publishes which shared files it holds; `storage.free` removes only copies sync downloaded, after reading the synced copy back | Accepted |
+| [0034](0034-plugin-audio.md) | Plugins add recordings to the Bible audio player, streamed only from hosts named in their permissions | Accepted |
 | [0035](0035-web-version.md) | A web version with no server: the core runs in the browser and the library stays there | Accepted |
 | [0036](0036-ai-app-access.md) | AI apps over MCP read only until changes are allowed, can be kept from notes and sermons, and label what they write; models are given the same guidance everywhere | Accepted |
 | [0038](0038-closed-source-plugins.md) | The store lists closed source plugins (`LicenseRef-Proprietary`), reviewed like any other and labelled Closed source | Accepted |

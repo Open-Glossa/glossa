@@ -8,7 +8,7 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ### Plugin sign-in (T85g1)
 
-- ADR 0024 is Proposed. The Drive plugin (T85g2) is the first user; try the flow against a real Google client by hand before accepting it (the tests use a fake provider only).
+- ADR 0024 was accepted on 18 December. The Drive plugin (T85g2) is the first user; the flow still needs a hand test against a real Google client (the tests use a fake provider only).
 - Uninstalling a plugin clears its stored sign-in but does not revoke it at the provider. Revoke first (best effort) if that matters.
 - An update that changes the declared provider or scopes keeps the old stored sign-in until the plugin asks for a new one; the update check does list the new scopes. Consider signing the person out when the provider changes.
 - The assistant's plugin guide does not teach `auth:oauth` (marked guide:skip in glossa.d.ts to stay under the cap), so it will not write sign-in plugins yet.
@@ -530,7 +530,7 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - T98: a duplicated note or sermon opens a second editor on the same document, as Split right already does; block those kinds in
   `duplicateBlock` if two editors saving over each other is a problem. There is no command palette; Duplicate tab is reached by
   Ctrl+Shift+D, the pane menu and the right-click menus.
-- T99 (ADR 0026, Proposed): hand test by the user still to do (steps in the T99 report: open, open a book in the main window,
+- T99 (ADR 0026, accepted 18 December): hand test by the user still to do (steps in the T99 report: open, open a book in the main window,
   changes refresh both ways, size and place remembered, closing the main window closes it, no false "did not close properly").
   Later: bring an existing library window forward instead of opening another; drag books between windows; multi-monitor restore.
 - T100: about 1,177 of 1,518 translations are hidden because their licence can't be mapped from the list alone (many point at an

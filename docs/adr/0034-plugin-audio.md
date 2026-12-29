@@ -1,5 +1,7 @@
 # 0034: Plugins add recordings to the Bible audio player
 
+Status: Accepted 28 December 2026. The user: "It might make more sense to build it as a plugin though so others can build on the audio player part of it." and "I asked you to build an audio player plugin that has bible brain as one source, but the possibility of adding more in the future."
+
 ## Decision
 
 A plugin with one or more `audio:<host>` permissions answers an `audio` handler: what recordings it has, and the
