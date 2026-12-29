@@ -10,8 +10,7 @@ books are kept in the browser of the device they were made on, and nowhere else.
     bash ./scripts/build-web.sh
     node frontend/e2e/web.mjs        # checks it in Chrome
 
-The site is `build/web`: the homepage (`site/`) at the top and the app in `app/`. The app can move between folders
-but not between domains, because a browser keeps each domain's data apart. Serve it over HTTPS (or `localhost`) with any web server. Every address in it is relative,
+The site is `build/web`. Serve it over HTTPS (or `localhost`) with any web server. Every address in it is relative,
 so it can live in a folder. About 16 MB is downloaded on a first visit when the server compresses `.wasm` files.
 
 ## Publish

@@ -26,7 +26,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 // Served from a folder, as on GitHub Pages or not, the page must find its files: all its addresses are relative.
-const url = `http://127.0.0.1:${server.address().port}/app/`;
+const url = `http://127.0.0.1:${server.address().port}/`;
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: "chrome" });
 try {
