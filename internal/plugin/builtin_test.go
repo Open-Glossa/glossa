@@ -8,14 +8,14 @@ import (
 	"testing"
 )
 
-// The plugins that ship with Glossa are checked like any other, and the shipped JavaScript is the build of its
+// The plugins that ship with OpenGlossa are checked like any other, and the shipped JavaScript is the build of its
 // TypeScript source: the two cannot drift.
 
 func TestEveryShippedPluginPassesItsOwnCheck(t *testing.T) {
 	b := &Manager{builtin: BuiltIn()}
 	list := b.builtins()
 	if len(list) == 0 {
-		t.Fatal("nothing ships with Glossa")
+		t.Fatal("nothing ships with OpenGlossa")
 	}
 	for _, m := range list {
 		dir := t.TempDir()

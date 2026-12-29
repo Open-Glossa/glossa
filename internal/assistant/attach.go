@@ -324,7 +324,7 @@ func attachFile(path string) (attached, error) {
 	}
 	format, ok := fileFormats[strings.ToLower(filepath.Ext(path))]
 	if !ok {
-		return attached{}, command.Errorf("bad_params", "Glossa can attach text, Markdown, PDF, DOCX and EPUB files.")
+		return attached{}, command.Errorf("bad_params", "OpenGlossa can attach text, Markdown, PDF, DOCX and EPUB files.")
 	}
 	st, err := os.Stat(path)
 	if err != nil || st.IsDir() {
@@ -335,7 +335,7 @@ func attachFile(path string) (attached, error) {
 	}
 	secs, err := search.ReadSections(path, format)
 	if err != nil {
-		return attached{}, command.Errorf("bad_params", "Glossa could not read the text of that file.")
+		return attached{}, command.Errorf("bad_params", "OpenGlossa could not read the text of that file.")
 	}
 	var parts []string
 	for _, s := range secs {
@@ -347,7 +347,7 @@ func attachFile(path string) (attached, error) {
 	}
 	text := strings.Join(parts, "\n\n")
 	if strings.TrimSpace(text) == "" {
-		return attached{}, command.Errorf("bad_params", "That file has no text Glossa can read (a scanned PDF has none).")
+		return attached{}, command.Errorf("bad_params", "That file has no text OpenGlossa can read (a scanned PDF has none).")
 	}
 	if n := utf8.RuneCountInString(text); n > MaxAttachChars {
 		return attached{}, command.Errorf("bad_params", "That file has %s characters of text; the most that can be attached is %s.", thousands(n), thousands(MaxAttachChars))

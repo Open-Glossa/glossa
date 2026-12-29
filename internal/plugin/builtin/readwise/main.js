@@ -19,11 +19,11 @@
       case "badToken":
         return "Readwise did not accept this token. Copy it again from readwise.io/access_token.";
       case "rateLimited":
-        return "Readwise asked Glossa to slow down. Try again in a minute.";
+        return "Readwise asked OpenGlossa to slow down. Try again in a minute.";
       case "unreachable":
-        return "Glossa could not reach Readwise. Check your internet connection and try again.";
+        return "OpenGlossa could not reach Readwise. Check your internet connection and try again.";
       case "unreadable":
-        return "Readwise sent something Glossa could not read.";
+        return "Readwise sent something OpenGlossa could not read.";
     }
     return status2 ? `Readwise did not answer as expected (it said ${status2}). Try again later.` : "Readwise did not answer as expected. Try again later.";
   }
@@ -366,7 +366,7 @@
     const when = isNaN(d.getTime()) ? "" : ` ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
     return `Last imported${when}: ${count(last.highlights, "highlight", "highlights")} from ${count(last.sources, "source", "sources")}, ${count(last.notes_new, "note", "notes")} made and ${last.notes_updated} updated.`;
   }
-  var linkedLine = (n) => n === 0 ? "" : `${count(n, "source has", "sources have")} a note in Glossa.`;
+  var linkedLine = (n) => n === 0 ? "" : `${count(n, "source has", "sources have")} a note in OpenGlossa.`;
   var CHOICES = {
     glossa: { label: "Keep mine", hint: "Keeps your note as it is and stops updating it." },
     theirs: { label: "Use Readwise’s text", hint: "Replaces your note with what Readwise has." },
@@ -626,7 +626,7 @@
     glossa.ui.notice("Asking Readwise what an import would do…");
     const run = await runImport(t, { dry: true, full: false });
     const lines = previewLines(run.res);
-    if (run.more) lines.push("Readwise has more than Glossa looked at in one go; this is the first part.");
+    if (run.more) lines.push("Readwise has more than OpenGlossa looked at in one go; this is the first part.");
     await report(lines);
     say(lines);
   }

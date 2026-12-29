@@ -16,7 +16,7 @@ import (
 // Errors CleanLoopback gives, in plain words.
 var (
 	ErrNotAddress = errors.New("that is not an address. Enter it like 127.0.0.1:31310")
-	ErrNotLocal   = errors.New("Glossa only talks to programs on this computer, and that address is not on this computer. Use 127.0.0.1 or localhost")
+	ErrNotLocal   = errors.New("OpenGlossa only talks to programs on this computer, and that address is not on this computer. Use 127.0.0.1 or localhost")
 )
 
 // CleanLoopback reads what was typed (127.0.0.1:31310, localhost:31310, http://127.0.0.1:31310) and returns

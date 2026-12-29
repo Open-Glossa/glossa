@@ -1,14 +1,14 @@
-# Writing a Glossa plugin
+# Writing a OpenGlossa plugin
 
 This is the guide for people who write plugins (ADR 0017). A plugin adds a connection to another program or
-service, or a small tool, to Glossa. A plugin that only restyles Glossa is a theme: see `themes.md`.
+service, or a small tool, to OpenGlossa. A plugin that only restyles OpenGlossa is a theme: see `themes.md`.
 
 The types of everything a plugin can call are in `glossa.d.ts`, next to this file. Plugin API version: **1**.
 
 ## Where to start
 
 New to plugins? Follow [the tutorial](plugin-tutorial.md). [The handbook](plugin-handbook.md) covers handlers, errors
-and troubleshooting, and [`examples/plugins`](examples/plugins) holds complete plugins that Glossa's tests run. This
+and troubleshooting, and [`examples/plugins`](examples/plugins) holds complete plugins that OpenGlossa's tests run. This
 page is the reference for `plugin.json`, permissions and limits.
 
 ## What a plugin is
@@ -23,7 +23,7 @@ my-plugin/
   README.md       optional
 ```
 
-Install it from Settings → Plugins → "Install from file". Glossa shows what it asks for in plain words and marks
+Install it from Settings → Plugins → "Install from file". OpenGlossa shows what it asks for in plain words and marks
 it **Not reviewed**, because only the store lists reviewed plugins. It starts turned off. Nothing in a plugin
 runs until you turn it on.
 
@@ -37,30 +37,30 @@ Settings → Plugins is where you manage them. From top to bottom:
   everything as it was. It stays off after a restart. (The command is `plugin.all_off`, with `off` set to `true` or
   `false`.)
 - **Installed.** One row per plugin and theme on this device: its name, kind, version, a short description and a
-  switch. A search box filters the list as you type. Badges: **Not reviewed**, **Included** (it came with Glossa) and
-  **Update available** (see Find new plugins). The plugins that came with Glossa are under **Included with Glossa**. One you
+  switch. A search box filters the list as you type. Badges: **Not reviewed**, **Included** (it came with OpenGlossa) and
+  **Update available** (see Find new plugins). The plugins that came with OpenGlossa are under **Included with OpenGlossa**. One you
   removed is listed there with **Add back**, which puts it back without a download.
 - **Each plugin's own page.** A plugin with settings has its own page in the Settings list, under a **Plugins**
-  heading below Glossa's own pages. It holds the plugin's fields, key, buttons and status lines, what it can do in
+  heading below OpenGlossa's own pages. It holds the plugin's fields, key, buttons and status lines, what it can do in
   plain words, **Update** when a newer version is known, its switch and **Remove**. A plugin that is off still has its
   page, with a line saying so. A plugin with no settings has no page; its row in Installed has **Remove**.
 - **Install from file**, as described above.
 
 **Find new plugins** (a button on the Plugins page) is its own page. It shows the store's list of reviewed plugins and themes.
 
-- Opening Find new plugins is the only time Glossa fetches the store's list. One line on the page says so. Nothing about you is
+- Opening Find new plugins is the only time OpenGlossa fetches the store's list. One line on the page says so. Nothing about you is
   sent.
 - Search the list, filter it by kind (Connections, Tools, Sync or Themes), and press **Details** on a row to see its
-  version, author, licence, what it asks for and the Glossa version it needs.
+  version, author, licence, what it asks for and the OpenGlossa version it needs.
 - **Install** puts the plugin in your list after the same permission screen as any install. It starts turned off. A
   theme is switched on, as every theme is.
 - **Update** appears, on a row or on a plugin's own page, only when Find new plugins has shown a newer version in this session.
-  Glossa does not check in the background. An update keeps the plugin's settings, key and links, and keeps it on or off
+  OpenGlossa does not check in the background. An update keeps the plugin's settings, key and links, and keeps it on or off
   as it was. If the new version asks for more permissions, the screen asks again and shows only the new ones.
-- A plugin that needs a newer Glossa shows "It needs Glossa X or newer" in place of Install.
+- A plugin that needs a newer OpenGlossa shows "It needs OpenGlossa X or newer" in place of Install.
 
-**Not reviewed** means that nobody at Glossa has checked this copy. Files, folders and the assistant's drafts carry it.
-A plugin installed from the store does not: a person reviewed its listing before it was listed, and Glossa checks that
+**Not reviewed** means that nobody at OpenGlossa has checked this copy. Files, folders and the assistant's drafts carry it.
+A plugin installed from the store does not: a person reviewed its listing before it was listed, and OpenGlossa checks that
 the file you install is the file that was reviewed. The badge describes this install, not the plugin. A plugin installed
 from the store and later updated from a file is not reviewed; one installed from a file and later updated from the store
 is.
@@ -70,18 +70,18 @@ is.
 the file's SHA-256, and the pull request. A check runs on every pull request, and a maintainer reviews every submission.
 Nothing is listed without that review. The store accepts the licences in its `allowed-licences.json`.
 
-## Plugins that ship with Glossa
+## Plugins that ship with OpenGlossa
 
-Some plugins come inside Glossa: Any, Readwise, Obsidian, Zotero, Calibre, BookFusion, Audio Bibles and Folder sync. Each is installed, turned off, the first
+Some plugins come inside OpenGlossa: Any, Readwise, Obsidian, Zotero, Calibre, BookFusion, Audio Bibles and Folder sync. Each is installed, turned off, the first
 time a library is used on a device, with no download. The person turns it on in Settings → Plugins. Remove deletes its
 code, settings and key and, if the person agrees, keeps its links; a removed one stays removed and is offered under
-"Included with Glossa", where Add back puts it back. Their source is TypeScript in `plugins/<id>/src` in the repository,
-bundled to the one file Glossa embeds by `npm run build` in `plugins/` (esbuild); a test fails when the two differ.
+"Included with OpenGlossa", where Add back puts it back. Their source is TypeScript in `plugins/<id>/src` in the repository,
+bundled to the one file OpenGlossa embeds by `npm run build` in `plugins/` (esbuild); a test fails when the two differ.
 
 **BookFusion** (T68b, `plugins/bookfusion/`) adds books from the person's BookFusion library, links books by title (the person always picks), and keeps highlights,
 the reading position and, only if switched on, reading time in step. It declares `net:www.bookfusion.com`, `secret`, `settings`, `links`, `items.write`, `highlights.edit`, `books.add`,
-`reading` and `sync`. It signs in with BookFusion's device code (the password never reaches Glossa), uses the client id of BookFusion's KOReader plugin (BookFusion does not register other apps yet), and syncs on Sync now, when
-Glossa opens and when a book's position or reading time changes, at most once a minute per book. A highlight deleted in BookFusion goes to Glossa's bin. See its README.
+`reading` and `sync`. It signs in with BookFusion's device code (the password never reaches OpenGlossa), uses the client id of BookFusion's KOReader plugin (BookFusion does not register other apps yet), and syncs on Sync now, when
+OpenGlossa opens and when a book's position or reading time changes, at most once a minute per book. A highlight deleted in BookFusion goes to OpenGlossa's bin. See its README.
 
 ## plugin.json
 
@@ -109,31 +109,31 @@ Glossa opens and when a book's position or reading time changes, at most once a 
 
 | Field | Rule |
 | --- | --- |
-| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with Glossa (`any`, `readwise`, `obsidian`, `zotero`, `calibre`, `bookfusion`, `sync`, `foldersync`, `audio`). |
+| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with OpenGlossa (`any`, `readwise`, `obsidian`, `zotero`, `calibre`, `bookfusion`, `sync`, `foldersync`, `audio`). |
 | `name`, `author`, `description` | Plain words. No code or markup. |
 | `version` | A version number such as `1.2.0`. |
-| `licence` | An SPDX name such as `MIT` or `Apache-2.0`. The plugins that come with Glossa are Apache-2.0, and a plugin that uses only the plugin interface may use any licence (see `LICENSE-EXCEPTION.md`). |
-| `minGlossa` | The oldest Glossa it works with. A newer requirement than the running Glossa is refused. |
+| `licence` | An SPDX name such as `MIT` or `Apache-2.0`. The plugins that come with OpenGlossa are Apache-2.0, and a plugin that uses only the plugin interface may use any licence (see `LICENSE-EXCEPTION.md`). |
+| `minGlossa` | The oldest OpenGlossa it works with. A newer requirement than the running OpenGlossa is refused. |
 | `apiVersion` | `1`. |
-| `kind` | `connection` (links to something outside Glossa), `tool` (anything else), `sync` (a place to keep Glossa's encrypted sync files: see "A sync plugin" below), or `theme`. |
+| `kind` | `connection` (links to something outside OpenGlossa), `tool` (anything else), `sync` (a place to keep OpenGlossa's encrypted sync files: see "A sync plugin" below), or `theme`. |
 | `main` / `theme` | The `.js` file of code, or for a theme the `.css` file. |
 | `permissions` | What the plugin asks for (below). Anything not listed is refused. |
 | `links` | `"device"` or `"library"`, when the plugin asks for `links`. Device links stay on this computer; library links travel with the library. |
 | `menus`, `settings` | The declared interface (below). |
 | `commands` | Commands other apps can run (see "Commands other apps can run"). |
 | `oauth` | The provider a plugin with `auth:oauth` signs in to: `authUrl`, `tokenUrl`, `revokeUrl` (optional), `scopes`, `apiHosts`, and the client (`clientIdField` and `clientSecretField` name settings fields; `clientId` ships one). See "Signing in to an online account". |
-| `sync` | Optional words and a default for a plugin that joins Sync now: `{ "button": "Import from Readwise now", "openLabel": "Import from Readwise when Glossa opens", "onOpen": false }`. A connection that only brings things in says so here; `onOpen: false` starts the sync when Glossa opens turned off (the person can turn it on). |
+| `sync` | Optional words and a default for a plugin that joins Sync now: `{ "button": "Import from Readwise now", "openLabel": "Import from Readwise when OpenGlossa opens", "onOpen": false }`. A connection that only brings things in says so here; `onOpen: false` starts the sync when OpenGlossa opens turned off (the person can turn it on). |
 
 ## Permissions
 
-Each is enforced inside Glossa. A call the plugin did not declare throws an error starting "This plugin didn't ask for".
+Each is enforced inside OpenGlossa. A call the plugin did not declare throws an error starting "This plugin didn't ask for".
 
 | Permission | What it allows |
 | --- | --- |
 | `items.read` | Read notes, sermons (every kind of document) and highlights with the notes in the same place, and the titles and authors of the library's books (`items.books`; never a book's contents). |
 | `items.write` | Everything in `items.read`, and create and change notes and sermons. **Never delete.** An item in the bin is neither read nor changed. |
 | `highlights.edit` | Change a highlight's colour and note, and move one to the bin. Never erase one for good. |
-| `links` | Remember which Glossa item matches which outside item. Removing a link never removes an item. |
+| `links` | Remember which OpenGlossa item matches which outside item. Removing a link never removes an item. |
 | `net:<host>` | HTTPS to that exact host: no scheme, port or wildcard in the permission. |
 | `net:loopback:<port>` | Plain HTTP to `127.0.0.1` or `localhost` on that port, for programs on this computer. |
 | `net:loopback:ask` | The person types the address of one program on this computer in the plugin's card (a `loopback` field). After that, and only for that one port, the plugin may talk to it. Never another port, never another computer. |
@@ -143,13 +143,13 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | `books.file` | `glossa.books.file`: get a handle to a book's original file, to send it with `net.fetch`. Only a book the library holds as a file, and only if its licence lets a copy leave the computer (see the notes under the API list). |
 | `audio:<host>` | Add recordings to the Bible audio player, streamed from that host; `audio:*.example.com` covers any name under one. The plugin answers the `audio` handler (see "Recordings for the audio player"). |
 | `text.read` | `glossa.text.passage` and `glossa.text.book`: read a Bible passage or part of a book, only what the book's licence lets other programs read. |
-| `folder:sync` | **Only a `sync` plugin.** Make, replace and delete Glossa's encrypted sync files in one folder the person picks: `glossa.syncFolder`. No `..`, no links followed, never outside that folder. A sync plugin may not ask for `folder`. |
+| `folder:sync` | **Only a `sync` plugin.** Make, replace and delete OpenGlossa's encrypted sync files in one folder the person picks: `glossa.syncFolder`. No `..`, no links followed, never outside that folder. A sync plugin may not ask for `folder`. |
 | `reading` | `glossa.reading`: where the person is in a book, moving it, and reading sessions; the `readingChanged` handler. Kept on this device. See "Reading position and time". |
-| `auth:oauth` | `glossa.auth` (sign in, sign out, status) to the one provider `oauth` declares, with only the scopes it lists, and `auth: true` on `net.fetch` and `net.download`. Glossa keeps the tokens; the plugin never sees them. See "Signing in to an online account". |
+| `auth:oauth` | `glossa.auth` (sign in, sign out, status) to the one provider `oauth` declares, with only the scopes it lists, and `auth: true` on `net.fetch` and `net.download`. OpenGlossa keeps the tokens; the plugin never sees them. See "Signing in to an online account". |
 | `secret` | One slot in the computer's password store. |
 | `settings` | The plugin's own settings, as declared. |
-| `sync` | Sync when you press Sync now, and when Glossa opens. |
-| `cite` | Offer sources to the citation engine: the plugin answers a `cite` handler (a page of sources or a search, collections, one source as CSL-JSON, "did it change"). Glossa keeps the copies, draws the citations and checks every item; the plugin cannot write anything. Its id starts its sources' keys (`zotero:ABCD2345`), so Glossa's own ids (`lib`, `bible`, `manual`) are refused; for now only `zotero` can offer sources. |
+| `sync` | Sync when you press Sync now, and when OpenGlossa opens. |
+| `cite` | Offer sources to the citation engine: the plugin answers a `cite` handler (a page of sources or a search, collections, one source as CSL-JSON, "did it change"). OpenGlossa keeps the copies, draws the citations and checks every item; the plugin cannot write anything. Its id starts its sources' keys (`zotero:ABCD2345`), so OpenGlossa's own ids (`lib`, `bible`, `manual`) are refused; for now only `zotero` can offer sources. |
 
 Updating a plugin to a version that asks for more asks the person again.
 
@@ -167,22 +167,22 @@ The words the install screen shows for each permission above, and the same words
 - `folder`: Read and write files in one folder you choose.
 - `folder:read`: Read files in one folder you choose.
 - `books.add`: Add books to your library.
-- `books.file`: Read your book files and send them. Glossa asks you before it sends a personal copy, and never sends one the licence says you can't keep.
+- `books.file`: Read your book files and send them. OpenGlossa asks you before it sends a personal copy, and never sends one the licence says you can't keep.
 - `audio:<host>`: Play recordings in the Bible audio player from `<host>`. (For `audio:*.example.com`: from any address under example.com.)
 - `text.read`: Read Bible and book text in your library, where the licence allows it.
-- `folder:sync`: Add, replace and delete Glossa's encrypted sync files in one folder you choose. It can't read what is in them.
+- `folder:sync`: Add, replace and delete OpenGlossa's encrypted sync files in one folder you choose. It can't read what is in them.
 - `highlights.edit`: Edit your highlights and move them to the bin.
-- `auth:oauth`: Sign you in to one online account through your web browser. It never sees your password. Each scope it asks for follows as a line of its own (for Google Drive's `drive.file`: "Once you sign in to Google: see and change only the files in your Google Drive that it creates or that you pick for it."); a scope Glossa has no words for is shown as it is.
+- `auth:oauth`: Sign you in to one online account through your web browser. It never sees your password. Each scope it asks for follows as a line of its own (for Google Drive's `drive.file`: "Once you sign in to Google: see and change only the files in your Google Drive that it creates or that you pick for it."); a scope OpenGlossa has no words for is shown as it is.
 - `secret`: Save one key or password in your device's password store.
 - `settings`: Save its own settings.
-- `sync`: Sync when you press Sync now, and when Glossa opens.
+- `sync`: Sync when you press Sync now, and when OpenGlossa opens.
 - `cite`: Offer sources for you to cite.
 - `reading`: See and set where you are in your books, and how long you read.
 
 ## Recordings for the audio player
 
 A plugin with an `audio:<host>` permission gives the Bible audio player its recordings. While any such plugin is
-on, the reader offers "Listen to a recording"; Audio Bibles, which comes with Glossa, is one. Register one handler,
+on, the reader offers "Listen to a recording"; Audio Bibles, which comes with OpenGlossa, is one. Register one handler,
 `audio(call)`:
 
 ```js
@@ -194,13 +194,13 @@ glossa.register({
 });
 ```
 
-`book` is a USFM code (`GEN`, `JHN`). Glossa works out the next and previous chapter and only asks for one at a time.
+`book` is a USFM code (`GEN`, `JHN`). OpenGlossa works out the next and previous chapter and only asks for one at a time.
 The address must be https on a host named in an `audio:` permission. To ask your service for the address, declare
 `net:<host>` as well. A handler has no timers and nothing plays unless the person presses play or a chapter ends.
 
 ## The JavaScript level
 
-The code runs in [goja](https://github.com/dop251/goja), a JavaScript engine written in Go, inside Glossa, the same on every system.
+The code runs in [goja](https://github.com/dop251/goja), a JavaScript engine written in Go, inside OpenGlossa, the same on every system.
 
 - **Language: ES2020 and most of ES2022**, including `async`/`await`, classes with private fields, optional
   chaining, spread, `Promise.all`/`allSettled`, `String.prototype.replaceAll` and `Array.prototype.at`. Write
@@ -208,7 +208,7 @@ The code runs in [goja](https://github.com/dop251/goja), a JavaScript engine wri
 - **Not there:** `require`, `import` and modules (bundle everything into one file), timers (`setTimeout`),
   `fetch`, `URL`, `TextEncoder`, `structuredClone`, `Intl`, any DOM or window, files, processes. Use `glossa` for
   everything that reaches outside.
-- **Output:** `console.log` and `glossa.log` write to Glossa's problem log on this computer. A key the plugin holds
+- **Output:** `console.log` and `glossa.log` write to OpenGlossa's problem log on this computer. A key the plugin holds
   is blanked out of what is logged.
 - The whole `glossa` object is frozen.
 
@@ -218,7 +218,7 @@ own thread, so `await` works as you expect.
 ### Limits
 
 A plugin that goes over a limit is stopped and shown as **Stopped: took too long** (or "used too many waiting
-calls"), and stays stopped until the person turns it off and on. It never crashes Glossa.
+calls"), and stays stopped until the person turns it off and on. It never crashes OpenGlossa.
 
 | Limit | Value |
 | --- | --- |
@@ -233,7 +233,7 @@ calls"), and stays stopped until the person turns it off and on. It never crashe
 
 An error thrown in the plugin becomes a plain notice that names the plugin ("Readwise Lite ran into a problem: …").
 The stack goes to the log, never to the window. An error with `plain = true` is shown as its message alone, for the
-failures the plugin has worded for the person ("Glossa couldn’t find the Any app on this computer…").
+failures the plugin has worded for the person ("OpenGlossa couldn’t find the Any app on this computer…").
 
 ## The glossa object
 
@@ -263,27 +263,27 @@ glossa.ui.open({ kind: "passage", ref });  // or book (bookId, place), note and 
 - `items.books` lists the library's books (`id`, `title`, `subtitle`, `authors`) so a plugin can match an outside item to one, and `items.create("note", { bookId })`
   makes a note on a book as a whole. `links.batch` writes up to 2000 link changes in one step (all or none); `links.list(kind, { prefix })` reads links by item id prefix.
 - `items.list(kind, { limit, offset })` reads past one page (newest first). `items.update` with a note's `passage` moves the note to that passage (`""` frees it), and a
-  sermon takes `passages`. `items.passages(texts)` says how Glossa writes each passage a text names (`"Jn 3:16"` is `"John 3:16"`, `""` if unreadable). None of this can delete.
-- `net.download` and `folder.readBytes` give a handle to a file Glossa holds (up to 96 MB, until the call ends); `books.add` takes it. A book the library already had is left as it is.
+  sermon takes `passages`. `items.passages(texts)` says how OpenGlossa writes each passage a text names (`"Jn 3:16"` is `"John 3:16"`, `""` if unreadable). None of this can delete.
+- `net.download` and `folder.readBytes` give a handle to a file OpenGlossa holds (up to 96 MB, until the call ends); `books.add` takes it. A book the library already had is left as it is.
 - `books.file` (ADR 0025) gives `glossa.books.file(bookId)`: `{ file, name, size, format }`, where `file` is a handle like `net.download` gives (up to 96 MB, 8 handles at once,
   gone when the call ends) that `net.fetch` takes as `bodyBytes` or a multipart part; the plugin never reads the bytes. **Which books.** Only a book the person's library holds as a file
   (added or scanned in). It goes without a question only if its licence is not a personal copy (its kind is Free to use, Open, with credit or Free to read, ADR 0028), allows keeping a copy and giving copies to others, and has no export limit. A **personal
   copy** (the default for a book with no licence, and "unknown") whose licence allows keeping a copy and sets no export limit goes only after the person confirms (T95, below); a licence that forbids keeping a copy or limits export is refused with no question. A Bible or reference module, a note, a sermon, a book whose file is not on this computer, and a book over 96 MB are refused
   with a plain error and no handle. Licences are read fresh on each call. The check is `assistant.BookFileGate` (`Gate.File`), a stricter form of the one `text.read` uses. A sync plugin may not ask for it.
-- **Personal copies with confirmation (T95, ADR 0025 addendum).** For a personal copy, Glossa asks the person in a dialog it draws itself, never one the plugin can make or word. It names
-  the book, the plugin and the hosts the plugin declared with `net:`, and says: "This is your personal copy. Send it only to your own account. Glossa can't check where it ends up."
+- **Personal copies with confirmation (T95, ADR 0025 addendum).** For a personal copy, OpenGlossa asks the person in a dialog it draws itself, never one the plugin can make or word. It names
+  the book, the plugin and the hosts the plugin declared with `net:`, and says: "This is your personal copy. Send it only to your own account. OpenGlossa can't check where it ends up."
   The buttons are **Send this time**, **Always for this book with <plugin>** and **Don't send** (the default, and what Escape does). The question is asked only while the person is using the
   plugin (a menu entry or button they pressed). Otherwise, such as in a sync run or a command, `books.file` throws with `e.code === "needs_confirmation"` and nothing is shown, unless the
   person has already said Always for that book. If the person says no, it throws with `e.code === "declined"`. Neither error names the book. "Always" is kept per book and plugin on this
   computer only (it does not sync) and the licence is read again after each answer. Settings → Plugins → the plugin's card has "Forget books you allowed", and removing the plugin forgets them.
-- `text.read` text has passed Glossa's licence check, the one MCP and the local API use: a book whose licence refuses text throws a plain error, and a limited one
+- `text.read` text has passed OpenGlossa's licence check, the one MCP and the local API use: a book whose licence refuses text throws a plain error, and a limited one
   comes back shortened with a `notice`. `text.book` reads a `section` (from 1) or the best matches for a `query`; up to 60,000 characters a call.
 - `ui.open(target)` is checked as the local API's open is, and works only while the person is using the plugin (as `ui.dialog` does); otherwise it throws. Never inside a command.
 
 ## A sync plugin
 
-A plugin of kind `sync` is where Glossa keeps the encrypted files of device sync (ADR 0005, ADR 0017), so a plugin can sync through
-something other than a folder. Glossa does everything that protects the library: the encryption and the password, the change records,
+A plugin of kind `sync` is where OpenGlossa keeps the encrypted files of device sync (ADR 0005, ADR 0017), so a plugin can sync through
+something other than a folder. OpenGlossa does everything that protects the library: the encryption and the password, the change records,
 the merge rules and the bin rules. The plugin sees **names below the sync root and encrypted bytes**, nothing else: it cannot ask for
 `items.read`, `items.write`, `links`, `sync`, `cite` or `folder` (the check says so), and it is given no items. One sync plugin is in
 use on a device at a time. Settings → Sync shows which one keeps the files and lets the person choose another when more than
@@ -305,13 +305,13 @@ folder the person picked).
 
 An error carries its meaning in a `code` property: `not_exist`, `exists`, `folder_missing` (a USB drive unplugged, a cloud folder not
 synced yet, nothing chosen) or `disk_full`. `glossa.syncFolder` throws errors that already have them, so a folder plugin can let them
-through; Glossa shows any other failure as a problem in the plugin.
+through; OpenGlossa shows any other failure as a problem in the plugin.
 
 **Large files.** Sync carries books and modules in pieces of 4 MB (at most 64 MB), too much to push through a JavaScript string. The
-contents of a file are therefore held by Glossa and the plugin gets a **handle** (`{ handle, size }`): `read` returns the one
+contents of a file are therefore held by OpenGlossa and the plugin gets a **handle** (`{ handle, size }`): `read` returns the one
 `glossa.syncFolder.read` gave, and `create` receives one to hand to `glossa.syncFolder.create`. A handle cannot be opened by the
-plugin, lasts for one call, and Glossa holds at most 8 of them and 256 MB for a plugin. A plugin sends a handle's bytes over the network with
-`glossa.net.fetch(url, { method: "PUT", headers, bodyBytes: handle })`, or inside a multipart body Glossa writes
+plugin, lasts for one call, and OpenGlossa holds at most 8 of them and 256 MB for a plugin. A plugin sends a handle's bytes over the network with
+`glossa.net.fetch(url, { method: "PUT", headers, bodyBytes: handle })`, or inside a multipart body OpenGlossa writes
 (`multipart: { parts: [{ headers, text }, { headers, bytes: handle }] }`; it sets the boundary and `Content-Type`). Same hosts as any fetch, up to 96 MB
 in one request, and `body`, `bodyBytes` and `multipart` cannot be mixed. See ADR 0023.
 
@@ -332,7 +332,7 @@ await glossa.auth.status();                                  // { signedIn, scop
 await glossa.auth.signOut();                                 // revokes at the provider when revokeUrl is declared, and clears it
 ```
 
-What Glossa does: it opens a listener on 127.0.0.1 on a random port (only for this sign-in; closed after success, failure, cancel or 5 minutes), makes a PKCE
+What OpenGlossa does: it opens a listener on 127.0.0.1 on a random port (only for this sign-in; closed after success, failure, cancel or 5 minutes), makes a PKCE
 (S256) challenge and a state, opens the browser at the provider's page, accepts one request with the right state, shows a plain "You can close this tab" page, exchanges the
 code, and keeps the tokens in the password store. `auth: true` adds the bearer header (only to `apiHosts`, over https), refreshes an expired token first, and refreshes
 once more after a 401. If the provider refuses the refresh (`invalid_grant`) the sign-in is cleared and the call throws a plain error with `code` `auth_expired`
@@ -342,56 +342,56 @@ shows a notice every 45 seconds so the plugin is not stopped for being quiet.
 
 ## The declared interface
 
-A plugin declares its interface; Glossa draws it with its own controls. A plugin never supplies HTML or scripts for
+A plugin declares its interface; OpenGlossa draws it with its own controls. A plugin never supplies HTML or scripts for
 the window, so it follows the theme and works with touch.
 
 - **Menu entries** (`menus`): `where` is any of `note`, `sermon`, `highlight`, `book`, `work` (the New menu in My
-  work). `when: "ready"` shows the entry only while the plugin's `ready()` answers `true`; Glossa remembers the
+  work). `when: "ready"` shows the entry only while the plugin's `ready()` answers `true`; OpenGlossa remembers the
   answer until the plugin calls `glossa.ui.stateChanged()` or something it depends on changes. The entry runs your
   `menu({ id, where, itemId })` handler. `"linkedLabel"` is the label for a note or sermon the plugin already has a
   link to: `"Send to Any"` with `"linkedLabel": "Update in Any"` shows "Update in Any" once the item is linked.
-  Glossa asks `plugin.menu` for the item's labels when its menu opens. `"action": "sync"` (for `work` only, and the plugin needs `sync`) makes
+  OpenGlossa asks `plugin.menu` for the item's labels when its menu opens. `"action": "sync"` (for `work` only, and the plugin needs `sync`) makes
   the entry run the plugin's sync, the same as "Sync now", and show its summary, so Documents can offer "Sync with Any now".
 - **Settings card** (`settings`): fields of type `text`, `secret`, `select`, `checkbox`, `folder` or `loopback` (with a `scope`
   of `device` or `library`; add `"hidden": true` for a value kept for the plugin and not drawn), buttons, and the
   status lines your `status()` returns (`[{ text, tone }]`). A button can say `"when": "ready"` or
   `"when": "notReady"` to show only while `ready()` answers yes, or no. A `secret` field goes straight to the password store
   and is never shown back. A `folder` field is what the `folder` permission opens. A `loopback` field (needs `net:loopback:ask`, always
-  per device) takes the address of a program on this computer, such as `127.0.0.1:31310` or `localhost:31310`; Glossa
+  per device) takes the address of a program on this computer, such as `127.0.0.1:31310` or `localhost:31310`; OpenGlossa
   refuses anything not on this computer, saves `host:port` as a setting the plugin can read (only the person can
   change it), and allows that one port. Clearing it closes the port again. A plugin that finds a program at a few
   usual addresses declares each as `net:loopback:<port>` and offers the field for any other.
 - **Dialogs**: `glossa.ui.dialog({ title, intro, fields, ok, cancel })` with fields `select`, `text`, `checkbox`,
-  `date` and `mapping` (rows of "outside field → Glossa field"). A row can carry its own `options`, so each outside
-  field is offered only the Glossa fields that fit it, and the field's `emptyLabel` words "match it to nothing". It resolves to the answers by field id, or `null`
+  `date` and `mapping` (rows of "outside field → OpenGlossa field"). A row can carry its own `options`, so each outside
+  field is offered only the OpenGlossa fields that fit it, and the field's `emptyLabel` words "match it to nothing". It resolves to the answers by field id, or `null`
   if the person closed it. Only while the person is using the plugin.
 - **Notices**: `glossa.ui.notice(text)`. Short, shown one at a time, never blocking.
 
-All words go through the same checks as Glossa's own: not empty, not too long, in plain words (no markup, no code
+All words go through the same checks as OpenGlossa's own: not empty, not too long, in plain words (no markup, no code
 names such as `snake_case` or `thing.call()`).
 
 ### Syncing
 
 With the `sync` permission, register a `sync({ reason })` handler (`"now"` or `"start"`). It returns
-`{ checked, updatedThere, updatedHere, conflicts }`. Glossa adds "Sync now", runs the handler once when Glossa opens
-(unless the person turned off "Sync with <name> when Glossa opens"), never blocks start, never shows a dialog, and
+`{ checked, updatedThere, updatedHere, conflicts }`. OpenGlossa adds "Sync now", runs the handler once when OpenGlossa opens
+(unless the person turned off "Sync with <name> when OpenGlossa opens"), never blocks start, never shows a dialog, and
 runs one sync per plugin at a time. It shows one summary such as "Synced 12 with Readwise Lite: 3 updated there, 2
-updated here, 1 needs you". Conflicts go to one list where the person keeps Glossa's, keeps theirs, or keeps both;
+updated here, 1 needs you". Conflicts go to one list where the person keeps OpenGlossa's, keeps theirs, or keeps both;
 your `resolve({ kind, itemId, choice })` handler carries that out. A `disabled()` handler, if you register one, runs
 when the person turns the plugin off (the switch is never held up by it). The card also shows "Last synced: …" (kept on this
-device) and the switch for the sync when Glossa opens.
+device) and the switch for the sync when OpenGlossa opens.
 
 A button in the card can say `"action": "syncAll"` (needs `sync`): it runs the same sync with the reason `"all"` (look at everything
 again, not only what changed) and shows the same summary. A conflict can carry `choices`, the words of its three choices, when
-"Keep Glossa's / Keep <name>'s / Keep both" does not fit.
+"Keep OpenGlossa's / Keep <name>'s / Keep both" does not fit.
 
 A few more things a sync result can say:
-- `changed`: the Glossa items the sync changed. A note that is open reloads, or, when the person has unsaved edits in
-  it, is not overwritten and counts as changed in Glossa.
+- `changed`: the OpenGlossa items the sync changed. A note that is open reloads, or, when the person has unsaved edits in
+  it, is not overwritten and counts as changed in OpenGlossa.
 - `skipped`: a sentence, when nothing could be synced and that is not a failure (the other program is not open when
-  Glossa starts). No summary is shown; the card keeps the sentence. For `"now"`, throw an error instead.
+  OpenGlossa starts). No summary is shown; the card keeps the sentence. For `"now"`, throw an error instead.
 - A conflict with `removed: true` is an item whose outside side is gone. The list offers "Send again" (your
-  `resolve` gets `"glossa"`) and "Unlink" (`"theirs"`). Never delete the Glossa item.
+  `resolve` gets `"glossa"`) and "Unlink" (`"theirs"`). Never delete the OpenGlossa item.
 
 A manifest can also carry `"sends"`, one plain sentence saying exactly what the plugin sends and where. Settings →
 Privacy shows it.
@@ -404,7 +404,7 @@ Detail on single calls that `glossa.d.ts` also says in its comments, and how the
   (3 times, 100 seconds at most) before handing over the last reply, because a plugin has no timers. HTTPS goes only to the declared hosts, a redirect may not
   leave them, and a host name that points at this computer or a private network is refused.
 - `items.annotations({ bookId })` (or `{ bible }`) gives a book's or a Bible's highlights as a Readium Annotations set (`items.read`); `items.placeAnnotations(set, { bookId })`
-  (`items.write`) hands Glossa a set, one annotation or a list to place by the rules of "Import highlights". The plugin never writes highlight rows
+  (`items.write`) hands OpenGlossa a set, one annotation or a list to place by the rules of "Import highlights". The plugin never writes highlight rows
   and cannot delete: what cannot be placed goes to the book's Couldn't place list, a file imported twice adds nothing, and highlights already there are
   never changed. `apiVersion` stays 1: these are additions.
 - `folder.info()` says whether the person has picked a folder, its path and name, whether it can be used (`problem` is a sentence when it is gone or cannot be written
@@ -418,7 +418,7 @@ says in plain words what is wrong, and does a trial load of the code in a runtim
 ## Reading position and time
 
 A plugin with the `reading` permission ("See and set where you are in your books, and how long you read.") can use `glossa.reading`, and may register
-`readingChanged(bookId)`. Reading time is kept on this device and leaves it only through a plugin the person approved with this permission; Glossa itself sends none of it
+`readingChanged(bookId)`. Reading time is kept on this device and leaves it only through a plugin the person approved with this permission; OpenGlossa itself sends none of it
 anywhere. Chapters and pages count from 0, as other reading apps count them; times are milliseconds since 1970.
 
 ```js
@@ -431,7 +431,7 @@ glossa.register({ readingChanged(bookId) { /* a position or a session changed: s
 - **Position.** For an EPUB it is the chapter's `spine` and a `cfi`, the top of the view as an EPUB CFI (`epubcfi(/6/4[ch2]!/4/10/1:0)`); for a PDF, the `page`.
   `setPosition` is the reader's own move (`book.set_position`), logged like any change. The `cfi` finds the paragraph; one that does not fit the chapter moves to the chapter.
   If the book is open, the reader follows only when the person has not moved since the plugin asked; otherwise the place is kept for the next time the book opens.
-- **Sessions.** Glossa counts time while a book is open, its window has focus and the person did something (moved the mouse, scrolled, pressed a key) in the last 3
+- **Sessions.** OpenGlossa counts time while a book is open, its window has focus and the person did something (moved the mouse, scrolled, pressed a key) in the last 3
   minutes. The window sends a beat every 15 seconds; beats at most 45 seconds apart are one session, and a longer silence starts a new one. A session keeps its `id` while it grows,
   and the last one may still be growing. A beat on its own counts for nothing and is not listed.
 - **`readingChanged(bookId)`** is called when the saved position or a session of that book changed, for plugins that are on and have the permission. It is called at most
@@ -467,10 +467,10 @@ glossa.register({ async command(id, args, context) {
 ```
 
 - `id`: lowercase words and underscores (up to 40 characters); at most 20 commands. `description`: up to 300 characters, what the other program reads.
-  `args`: each has a `type` (`string`, `number`, `integer` or `boolean`) and a `description`, and may be `required` or (a string) have an `enum`. Glossa checks them before your code runs.
+  `args`: each has a `type` (`string`, `number`, `integer` or `boolean`) and a `description`, and may be `required` or (a string) have an `enum`. OpenGlossa checks them before your code runs.
 - It is listed as `plugin.<pluginId>.<id>` only while the plugin is installed and on. It runs under the plugin's own permissions and limits.
 - Return `{ text, data }` (`text` for a person or model, `data` for a program) or a string (the text), up to 1 MB.
-- **Writes.** A command counts as writing if it says `"writes": true` or its plugin has `items.write`, `books.add` or `links` (Glossa can't see what the code does, so it errs safe);
+- **Writes.** A command counts as writing if it says `"writes": true` or its plugin has `items.write`, `books.add` or `links` (OpenGlossa can't see what the code does, so it errs safe);
   the local API then needs a write token. `writes: true` without one of those is refused.
 - **Text.** With `text.read` its commands count as returning text: the licence gate cuts what other programs get to the size of one text read.
 - A command is never secret and can't run other commands. `context.via` is `"command"`. Nobody is using the plugin during a command, so `ui.dialog` and `ui.open` throw there, even when a menu entry runs at the same time.
@@ -510,7 +510,7 @@ The in-app assistant (Settings → Your data → Assistant model) can write a pl
 words: for example "write a plugin that counts the words in my sermons" or "make a theme with a dark blue
 background". Only ask when you want one; ordinary questions do not load any of this.
 
-- **The assistant reads Glossa's guide only when it needs it.** The guide is a tool result, so the chat shows a line
+- **The assistant reads OpenGlossa's guide only when it needs it.** The guide is a tool result, so the chat shows a line
   for it that you can open to see exactly what was sent. It is about 48 KB for a plugin and 9 KB for a theme.
 - **The result is a draft.** The chat shows a card with the name, what the plugin asks for in plain words, the files
   (folded away until you open them), the check's findings, and three buttons: **Install draft**, **Save as…** (a
@@ -533,13 +533,13 @@ The assistant only writes drafts. It cannot install, turn on or grant anything, 
 - Install it from the folder and look at the install screen: that is what a person will see.
 - Never point a test at a real account. Run a small fake service on a free local port, declare
   `net:loopback:<port>`, and use `http://127.0.0.1:<port>`.
-- Glossa's own tests do the same: fake services on free loopback ports, never the real network. To test a plugin that talks to a
-  real host (`net:readwise.io`) without changing its code, start Glossa with `GLOSSA_PLUGIN_HOSTS=readwise.io=127.0.0.1:<port>`: the
+- OpenGlossa's own tests do the same: fake services on free loopback ports, never the real network. To test a plugin that talks to a
+  real host (`net:readwise.io`) without changing its code, start OpenGlossa with `GLOSSA_PLUGIN_HOSTS=readwise.io=127.0.0.1:<port>`: the
   declared host is then reached at that address on this computer. Only an address on this computer is accepted, and only for a host
   the plugin declared. The same variable can send a declared port on this computer to another one (`localhost:23119=127.0.0.1:<port>`,
   for a plugin that talks to a program at its usual port), so a test never reaches the real program.
 
-## What Glossa promises
+## What OpenGlossa promises
 
 See `privacy.md`, "Plugins and themes". In one line: a plugin reaches only what it declared and the person approved.
 The store's list is fetched from GitHub only when the person opens Find new plugins, and nothing about the person is sent.

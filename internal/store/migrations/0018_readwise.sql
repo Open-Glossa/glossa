@@ -13,7 +13,7 @@ CREATE TABLE readwise_sources (
     state      TEXT NOT NULL DEFAULT 'linked' CHECK (state IN ('linked', 'kept', 'removed')),
                                                 -- kept: the person chose to keep their own edited text;
                                                 -- removed: the person deleted the note, so it is not made again
-    body_hash  TEXT NOT NULL,                   -- hash of the note's title and text as Glossa last wrote them
+    body_hash  TEXT NOT NULL,                   -- hash of the note's title and text as OpenGlossa last wrote them
     meta_json  TEXT NOT NULL,                   -- title, author, links and tags, to rebuild the note without the network
     synced_at  INTEGER NOT NULL                 -- Unix milliseconds
 );

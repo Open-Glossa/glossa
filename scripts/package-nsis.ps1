@@ -1,4 +1,4 @@
-# Builds the direct-download setup: build\bin\Glossa-<version>-windows-x64-setup.exe.
+# Builds the direct-download setup: build\bin\OpenGlossa-<version>-windows-x64-setup.exe.
 # Needs NSIS (makensis) on PATH or in "C:\Program Files (x86)\NSIS". On GitHub's windows-latest runner:
 #   choco install nsis -y
 # Steps: build the app (with its icon and manifest), fetch the WebView2 bootstrapper, run NSIS.
@@ -14,7 +14,7 @@ try {
   & "$PSScriptRoot/build.ps1" -Version $Version
   # 0.4.0-alpha -> 0.4.0.0 (tools/relver, which has tests)
   $versionNum = (& "$PSScriptRoot/version-map.ps1" nsis $Version)
-  $setup = "$root\build\bin\Glossa-$Version-windows-x64-setup.exe"
+  $setup = "$root\build\bin\OpenGlossa-$Version-windows-x64-setup.exe"
   $nsisArgs = @("/DVERSION=$Version", "/DVERSION_NUM=$versionNum", "/DEXE=$root\build\bin\Glossa.exe", "/DOUTFILE=$setup")
   if (-not $SkipWebView2) {
     $wv = "$root\build\bin\MicrosoftEdgeWebview2Setup.exe"

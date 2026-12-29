@@ -71,7 +71,7 @@ export default [
       await both(t, "add");
       await dlg.locator("select[data-row='7']").selectOption("epub");
       await dlg.locator("[data-plugin-ok]").click();
-      await page.locator("#flash.show", { hasText: "1 book was added to Glossa" }).waitFor({ timeout: 60000 });
+      await page.locator("#flash.show", { hasText: "1 book was added to OpenGlossa" }).waitFor({ timeout: 60000 });
       let book;
       for (let i = 0; i < 40 && !book; i++) {
         book = (await app.run("library.items", { text: TITLE, limit: 5 })).items.find((x) => x.title === TITLE);

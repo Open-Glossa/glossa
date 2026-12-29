@@ -25,11 +25,11 @@ type Hosted = "ccel" | "gutenberg";
 const HOSTED: Record<Hosted, { name: string; long: string; get: string; settings: string; refresh: string; sends: string }> = {
   ccel: {
     name: "CCEL", long: "the Christian Classics Ethereal Library", get: "ccel.get", settings: "ccel.settings", refresh: "ccel.refresh",
-    sends: "Glossa will ask ccel.org for its list of books (about 550 KB, at most once a week) and, for a book you choose, its rights note and file. ",
+    sends: "OpenGlossa will ask ccel.org for its list of books (about 550 KB, at most once a week) and, for a book you choose, its rights note and file. ",
   },
   gutenberg: {
     name: "Project Gutenberg", long: "Project Gutenberg", get: "gutenberg.get", settings: "gutenberg.settings", refresh: "gutenberg.refresh",
-    sends: "Glossa will ask gutenberg.org for its catalogue file (a few megabytes, at most once a week) and, for a book you choose, its file. ",
+    sends: "OpenGlossa will ask gutenberg.org for its catalogue file (a few megabytes, at most once a week) and, for a book you choose, its file. ",
   },
 };
 
@@ -61,7 +61,7 @@ export function fromLogosView() {
   const refreshButton = button("Refresh from Logos", () => void refresh(), { id: "fromlogos-refresh" });
   const toolbar = h("div", { class: "row wrap" }, h("div", { class: "grow" }, search), type, pdChip, stateSeg, refreshButton);
 
-  const [aboutMark, aboutLine] = tip("The books in your Logos library. Glossa reads a copy of Logos's catalogue: titles, authors, types and IDs. It never opens a book, and nothing in Logos changes. " +
+  const [aboutMark, aboutLine] = tip("The books in your Logos library. OpenGlossa reads a copy of Logos's catalogue: titles, authors, types and IDs. It never opens a book, and nothing in Logos changes. " +
     "Matching to free copies happens on this computer: nothing about your library is sent.", "From Logos");
   const el = h("div", { class: "view fromlogos-view" },
     h("div", { class: "work-head" },
@@ -139,7 +139,7 @@ export function fromLogosView() {
     empty.hidden = !never;
     clear(empty,
       h("h2", {}, "Read your Logos library"),
-      h("p", {}, "Glossa will make a temporary copy of Logos's library catalogue, list the books in it and delete the copy. Only titles, authors, types, IDs and rights notes are read. No book is opened, and nothing in Logos is changed."),
+      h("p", {}, "OpenGlossa will make a temporary copy of Logos's library catalogue, list the books in it and delete the copy. Only titles, authors, types, IDs and rights notes are read. No book is opened, and nothing in Logos is changed."),
       button("Read my Logos library", () => void refresh(), { class: "primary", id: "fromlogos-read" }));
     for (const x of [toolbar, sources, status, count, list, more, bulk]) x.hidden = never;
     if (never) return;
@@ -188,7 +188,7 @@ export function fromLogosView() {
     const f = b.free;
     const hosted = f && (f.source === "ccel" || f.source === "gutenberg");
     if (b.state === "already") {
-      cell.append(badge("Already in Glossa", "ok"));
+      cell.append(badge("Already in OpenGlossa", "ok"));
       if (f?.installed) cell.append(" ", h("small", { class: "hint free-name" }, `${stateLabel(f)}: ${f.name}`));
       else if (b.in_library) cell.append(" ", h("small", { class: "hint free-name" }, b.in_library.name));
     } else if (b.state === "free" && f) {
@@ -214,12 +214,12 @@ export function fromLogosView() {
       h("td", { class: "path" }, b.resource_id),
       cell,
       h("td", { class: "actions" },
-        button("Open in Logos", () => openOutside(b.link, "Open in Logos works in the Glossa app."), { "aria-label": `Open ${b.title} in Logos` })));
+        button("Open in Logos", () => openOutside(b.link, "Open in Logos works in the OpenGlossa app."), { "aria-label": `Open ${b.title} in Logos` })));
   }
 
   // Links go through the browser runtime, which hands them to the system: Logos's own protocol starts
   // Logos, and an archive.org search opens the browser. Glossa sends nothing there itself.
-  function openOutside(url: string, fallback = "Links open in the Glossa app.") {
+  function openOutside(url: string, fallback = "Links open in the OpenGlossa app.") {
     const rt = (window as unknown as { runtime?: { BrowserOpenURL?: (u: string) => void } }).runtime;
     if (rt?.BrowserOpenURL) rt.BrowserOpenURL(url);
     else msg.info(fallback);

@@ -3,7 +3,7 @@
 # list, that it installs (apt pulls in GTK and WebKitGTK), that the launcher file is valid, that the
 # installed program starts under a virtual screen without crashing and carries the stamped version,
 # and that the package removes cleanly.
-#   scripts/check-linux.sh build/bin/Glossa-0.6.1-alpha-linux-amd64.deb 0.6.1-alpha
+#   scripts/check-linux.sh build/bin/OpenGlossa-0.6.1-alpha-linux-amd64.deb 0.6.1-alpha
 # The second argument is the version the package was built for (not the Debian form).
 # Needs sudo (or root), xvfb and desktop-file-utils:  sudo apt-get install -y xvfb desktop-file-utils
 # GLOSSA_CHECK_KEEP=1 leaves the package installed.

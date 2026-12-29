@@ -273,7 +273,7 @@ func TestOnByDefaultAndStopsWhenTurnedOff(t *testing.T) {
 	}
 }
 
-// putRaw stores an update.settings row as an older version of Glossa wrote it.
+// putRaw stores an update.settings row as an older version of OpenGlossa wrote it.
 func putRaw(t *testing.T, env *command.Env, raw string) {
 	t.Helper()
 	err := env.Store.Write(context.Background(), "test", func(tx *store.Tx) error {

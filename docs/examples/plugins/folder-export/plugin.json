@@ -2,7 +2,7 @@
   "id": "folder-export",
   "name": "Folder export",
   "version": "1.0.0",
-  "author": "Glossa",
+  "author": "OpenGlossa",
   "licence": "Apache-2.0",
   "minGlossa": "0.7.0",
   "apiVersion": 1,
@@ -13,5 +13,5 @@
   "permissions": ["items.read", "links", "folder", "settings", "sync"],
   "links": "device",
   "settings": { "fields": [{ "id": "folder", "type": "folder", "label": "Folder for the copies" }] },
-  "sync": { "button": "Copy notes now", "openLabel": "Copy notes when Glossa opens", "onOpen": false }
+  "sync": { "button": "Copy notes now", "openLabel": "Copy notes when OpenGlossa opens", "onOpen": false }
 }

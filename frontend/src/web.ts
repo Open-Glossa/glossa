@@ -72,7 +72,7 @@ export function startWeb(): void {
   // The limits are the phone app's (no folders, no other programs beside it), so the views treat it the same way.
   document.documentElement.dataset.web = "true";
 
-  const loading = notice("Loading Glossa…");
+  const loading = notice("Loading OpenGlossa…");
   worker.onmessage = (e: MessageEvent<FromWorker>) => {
     const m = e.data;
     if (m.type === "done") bridge.done(m.n, m.ok, m.text);
@@ -83,9 +83,9 @@ export function startWeb(): void {
     } else if (m.type === "ready") {
       loading.remove();
       void navigator.storage?.persist?.(); // ask the browser not to clear the library when space runs short
-    } else if (m.type === "busy-elsewhere") notice("Glossa is open in another tab. Close that tab, then reload this one.");
-    else if (m.type === "save-failed") warn("Glossa could not save your last change. Your browser may be out of space.");
-    else notice(`Glossa could not start. ${m.text}`);
+    } else if (m.type === "busy-elsewhere") notice("OpenGlossa is open in another tab. Close that tab, then reload this one.");
+    else if (m.type === "save-failed") warn("OpenGlossa could not save your last change. Your browser may be out of space.");
+    else notice(`OpenGlossa could not start. ${m.text}`);
   };
-  worker.onerror = (e) => notice(`Glossa could not start. ${e.message}`);
+  worker.onerror = (e) => notice(`OpenGlossa could not start. ${e.message}`);
 }

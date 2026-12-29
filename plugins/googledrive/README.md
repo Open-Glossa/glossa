@@ -1,6 +1,6 @@
 # Google Drive sync
 
-A sync plugin that keeps Glossa's **encrypted** sync files in a `Glossa Sync` folder in your own Google Drive, through the Drive web
+A sync plugin that keeps OpenGlossa's **encrypted** sync files in a `Glossa Sync` folder in your own Google Drive, through the Drive web
 API. It is built from the TypeScript in `src/`: edit the source, run `npm run build` in `plugins/`, and commit the result in
 `internal/plugin/builtin/googledrive/`; a test fails when the two differ.
 
@@ -10,17 +10,17 @@ A computer and a phone must both use it, with the same Google client.
 
 ## What Google can and cannot see
 
-Glossa asks for one permission only, `drive.file`: it lets Glossa see **only the files and folders it made itself**. It cannot read,
-list or change anything else in your Drive. The files are encrypted by Glossa with your sync password before they leave this computer;
-Google holds scrambled files. Glossa never sees your Google password and the plugin never sees a sign-in token: Glossa runs the
+OpenGlossa asks for one permission only, `drive.file`: it lets OpenGlossa see **only the files and folders it made itself**. It cannot read,
+list or change anything else in your Drive. The files are encrypted by OpenGlossa with your sync password before they leave this computer;
+Google holds scrambled files. OpenGlossa never sees your Google password and the plugin never sees a sign-in token: OpenGlossa runs the
 sign-in in your web browser and signs each request itself.
 
-Because of `drive.file`, a file you put in the folder yourself, or one made by a different Google client, is invisible to Glossa. **Use the
+Because of `drive.file`, a file you put in the folder yourself, or one made by a different Google client, is invisible to OpenGlossa. **Use the
 same client ID on every device.**
 
 ## Setting up your own Google client
 
-Each person makes their own client (Glossa has no shared one). Press "Setup guide" on the plugin's card for the same steps, one at a time:
+Each person makes their own client (OpenGlossa has no shared one). Press "Setup guide" on the plugin's card for the same steps, one at a time:
 
 1. Open console.cloud.google.com, sign in, and make a new project (any name).
 2. Menu, APIs & Services, Library, Google Workspace, **Google Drive API**, **Enable**.
@@ -32,13 +32,13 @@ Each person makes their own client (Glossa has no shared one). Press "Setup guid
 
 **The "unverified app" page.** Google may show "Google hasn't verified this app". That is expected for a personal client: the app is yours,
 you made it and trust it, and it was never submitted to Google's review (which needs a website and a privacy page that a personal client
-does not have). Choose Advanced, then continue. Glossa only ever asks for `drive.file`.
+does not have). Choose Advanced, then continue. OpenGlossa only ever asks for `drive.file`.
 
 The steps were checked against Google's public pages on 14 December 2026; see `docs/sources/google-drive-setup.md`.
 
 ## How names map to Drive
 
-Glossa's names are paths below the sync root, such as `ab12/0001.chg`. In Drive the root is a folder named `Glossa Sync` in My Drive, each
+OpenGlossa's names are paths below the sync root, such as `ab12/0001.chg`. In Drive the root is a folder named `Glossa Sync` in My Drive, each
 part of a path but the last is a folder (found by name and parent, made when a file is created below it), and the last part is the file's
 name. Folder ids are remembered for one sync run (dropped after two quiet minutes, and when Drive says one is gone), never between runs.
 
@@ -47,9 +47,9 @@ name. Folder ids are remembered for one sync run (dropped after two quiet minute
 * `create` uploads with a `multipart/related` request (a JSON part, then the bytes); a file over about 5 MB (Drive's limit for multipart)
   goes through a resumable upload sent in one request. Throws `exists` when the name is there.
 * `remove` and `removeAll` move to the **Drive bin** (`trashed: true`). Nothing is ever deleted for good; Drive empties its bin after 30 days.
-* Drive errors become the codes Glossa expects: `not_exist`, `exists`, `disk_full` (storage quota). On 429 and 5xx Glossa waits and asks
+* Drive errors become the codes OpenGlossa expects: `not_exist`, `exists`, `disk_full` (storage quota). On 429 and 5xx OpenGlossa waits and asks
   again (`waitOnLimit`); a 403 `rateLimitExceeded` is asked again three times at once, because a plugin has no timers, and then said
-  plainly ("Google asked Glossa to slow down").
+  plainly ("Google asked OpenGlossa to slow down").
 
 ## Two files with one name
 
@@ -67,7 +67,7 @@ Drive allows them. The rule:
 differs) and only then moves the old file at that name to the bin. So at every moment at least one file has the name: first two (the renamed
 one is the newest, so it wins), then one.
 
-If Glossa stops halfway: before the rename, nothing has changed and the source file is left under its temporary name (the sync engine removes
+If OpenGlossa stops halfway: before the rename, nothing has changed and the source file is left under its temporary name (the sync engine removes
 stray temporary files the next time it runs); after the rename and before the bin, two files share the name, the new one wins, and the old
 one is moved to the bin the next time that name is written, or by hand. The only caller today is the sync engine's replacement of a device's
 "joined" marker, and it copes with both.
@@ -75,10 +75,10 @@ one is moved to the bin the next time that name is written, or by hand. The only
 ## What it asks for
 
 `auth:oauth` with the single scope `https://www.googleapis.com/auth/drive.file`, `net:www.googleapis.com` and `net:oauth2.googleapis.com`,
-`settings` and `secret` (for your client ID and secret). It does not need `net:accounts.google.com`: your browser goes there, not Glossa. It
+`settings` and `secret` (for your client ID and secret). It does not need `net:accounts.google.com`: your browser goes there, not OpenGlossa. It
 does not ask for `folder:sync`, which is for a folder on this computer.
 
 ## Limits
 
-One request may take 30 seconds, so a very large file over a slow connection can fail; Glossa's usual sync pieces (4 MB) are well inside that.
+One request may take 30 seconds, so a very large file over a slow connection can fail; OpenGlossa's usual sync pieces (4 MB) are well inside that.
 "Add a book from Google Drive" (picked files) is not part of this plugin.

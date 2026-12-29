@@ -85,7 +85,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
       : q.trim() ? [h("p", { class: "hint", "data-plugin": "none" }, "Nothing installed matches."),
         h("div", { class: "row wrap" }, button(`Search the store for "${q.trim()}"`, () => { askStoreFor(q); host.open("plugins-browse"); }, { "data-plugin": "store-search" }))]
       : h("p", { class: "hint", "data-plugin": "none" }, "Nothing is installed yet."));
-    clear(included, box("Included with Glossa", [...groups.included.map(row), ...gone]));
+    clear(included, box("Included with OpenGlossa", [...groups.included.map(row), ...gone]));
   }
 
   // text is a row's name, with a badge only for what needs attention or is not a plain plugin, over what it does.

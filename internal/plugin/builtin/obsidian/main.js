@@ -481,7 +481,7 @@
         case "outside":
           return "that path is outside the vault, so it was not used.";
         case "denied":
-          return "Glossa is not allowed to change it.";
+          return "OpenGlossa is not allowed to change it.";
         case "missing":
           return "it is not there.";
       }
@@ -743,7 +743,7 @@
   }
   var newCounts = () => ({ created: 0, updated: 0, unchanged: 0, glossaNewer: 0, links: 0, embeds: 0, notes: [], ids: [] });
   var sameFold = (a, b) => fold(a) === fold(b);
-  var DELETED_IN_GLOSSA = "it was deleted in Glossa, so it is left alone";
+  var DELETED_IN_GLOSSA = "it was deleted in OpenGlossa, so it is left alone";
   var Run = class {
     // glossa_id of a file in the subfolder -> its path; built when first needed
     constructor(vault, links, sub, shown) {
@@ -901,7 +901,7 @@
           if (!l) return { link: { kind: fv.kind, itemId: fv.id, path: fv.rel, glossaHash: "", fileHash: "" } };
           const own = { ...l };
           if (!sameFold(own.path, fv.rel)) {
-            if (await this.vault.exists(own.path)) return { why: `it has the same Glossa id as ${own.path} (a copy?), so it is left alone` };
+            if (await this.vault.exists(own.path)) return { why: `it has the same OpenGlossa id as ${own.path} (a copy?), so it is left alone` };
             own.path = fv.rel;
           }
           return { link: own };
@@ -994,7 +994,7 @@
         throw plain(`${fv.rel}: ${explainFile(e)}`);
       }
       await this.save(it, fv.rel, itemHash(it), fileHash(w));
-      return { copyId, message: copyId ? "Glossa’s text is in the file, and the text that was in the file is in a new note." : "The file now has Glossa’s text." };
+      return { copyId, message: copyId ? "OpenGlossa’s text is in the file, and the text that was in the file is in a new note." : "The file now has OpenGlossa’s text." };
     }
   };
   function withPath(path, e) {
@@ -1010,7 +1010,7 @@
   };
   function noteUnattached(n, rel, bad) {
     if (bad.length && n.notes.length < 20) {
-      n.notes.push(`${rel}: ${bad.length === 1 ? "1 passage was" : bad.length + " passages were"} not attached (a note holds one passage that Glossa can read)`);
+      n.notes.push(`${rel}: ${bad.length === 1 ? "1 passage was" : bad.length + " passages were"} not attached (a note holds one passage that OpenGlossa can read)`);
     }
   }
   function titleOrFirstLine(it) {
@@ -1044,9 +1044,9 @@
   }
   var plainTitle = (s) => plainText(s, 100);
   var CHOICES = {
-    theirs: { label: "Use Obsidian’s text", hint: "Replaces the note in Glossa with the text in the file." },
-    glossa: { label: "Keep Glossa’s text", hint: "Keeps the note and rewrites the file from it." },
-    both: { label: "Keep both", hint: "Puts the file’s text in a new note, then rewrites the file from Glossa’s note." }
+    theirs: { label: "Use Obsidian’s text", hint: "Replaces the note in OpenGlossa with the text in the file." },
+    glossa: { label: "Keep OpenGlossa’s text", hint: "Keeps the note and rewrites the file from it." },
+    both: { label: "Keep both", hint: "Puts the file’s text in a new note, then rewrites the file from OpenGlossa’s note." }
   };
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   function when(at) {
@@ -1071,7 +1071,7 @@
     return list.slice(0, 3).map((s) => `${s.path} (${s.reason})`).join("; ") + (list.length > 3 ? "; and more" : "");
   }
   function conflictsLine(n) {
-    return `${plural(n, "note", "notes")} changed in both Glossa and Obsidian and ${n === 1 ? "was" : "were"} left as ${n === 1 ? "it is" : "they are"}. Sync with Obsidian now lists ${n === 1 ? "it" : "them"} so you can choose.`;
+    return `${plural(n, "note", "notes")} changed in both OpenGlossa and Obsidian and ${n === 1 ? "was" : "were"} left as ${n === 1 ? "it is" : "they are"}. Sync with Obsidian now lists ${n === 1 ? "it" : "them"} so you can choose.`;
   }
   function exportLines(r) {
     const did = [
@@ -1091,7 +1091,7 @@
     const out = [`${plural(r.created, "note", "notes")} made, ${r.updated} updated, ${r.unchanged} already up to date.`];
     if (r.links) out.push(`${plural(r.links, "[[link]] was", "[[links]] were")} turned into plain words.`);
     if (r.embeds) out.push(`${plural(r.embeds, "embed (![[…]]) was", "embeds (![[…]]) were")} left as text, because a note cannot show another note or a picture inside it.`);
-    if (r.glossaNewer) out.push(`${plural(r.glossaNewer, "note has", "notes have")} newer changes in Glossa and ${r.glossaNewer === 1 ? "was" : "were"} left alone. Exporting sends ${r.glossaNewer === 1 ? "it" : "them"}.`);
+    if (r.glossaNewer) out.push(`${plural(r.glossaNewer, "note has", "notes have")} newer changes in OpenGlossa and ${r.glossaNewer === 1 ? "was" : "were"} left alone. Exporting sends ${r.glossaNewer === 1 ? "it" : "them"}.`);
     if (r.conflicts) out.push(conflictsLine(r.conflicts));
     if (r.skipped.length) out.push(`${plural(r.skipped.length, "file was", "files were")} skipped: ${skippedList(r.skipped)}.`);
     for (const n of r.notes.slice(0, 3)) out.push(n + ".");
@@ -1116,7 +1116,7 @@
     const out = [];
     const there = r.written + r.updated;
     const here = (r.imported ? r.imported.created + r.imported.updated : 0) + r.pulled;
-    out.push(there || here ? `${plural(there, "file", "files")} written in Obsidian, ${plural(here, "note", "notes")} brought in or updated in Glossa.` : "Everything is up to date.");
+    out.push(there || here ? `${plural(there, "file", "files")} written in Obsidian, ${plural(here, "note", "notes")} brought in or updated in OpenGlossa.` : "Everything is up to date.");
     if (r.imported && r.imported.embeds) out.push(`${plural(r.imported.embeds, "embed (![[…]]) was", "embeds (![[…]]) were")} left as text.`);
     if (r.skipped.length) out.push(`${plural(r.skipped.length, "item was", "items were")} skipped: ${skippedList(r.skipped)}.`);
     if (r.more) out.push("That took a while, so it stopped. Sync again to carry on.");
@@ -1278,15 +1278,15 @@
     if (c) {
       const what = kind === "sermon" ? "sermon" : "note";
       const a = await glossa.ui.dialog({
-        title: `This ${what} changed in both Glossa and Obsidian`,
-        intro: `Nothing has been changed yet. In Glossa: ${plainText(c.yourExcerpt || "(empty)", 80)} In Obsidian: ${plainText(c.obsidianExcerpt || "(empty)", 80)}`.slice(0, 300),
+        title: `This ${what} changed in both OpenGlossa and Obsidian`,
+        intro: `Nothing has been changed yet. In OpenGlossa: ${plainText(c.yourExcerpt || "(empty)", 80)} In Obsidian: ${plainText(c.obsidianExcerpt || "(empty)", 80)}`.slice(0, 300),
         fields: [{
           id: "keep",
           type: "select",
           label: "Keep",
           default: "glossa",
           options: [{ value: "theirs", label: CHOICES.theirs.label }, { value: "glossa", label: CHOICES.glossa.label }, { value: "both", label: CHOICES.both.label }],
-          help: "Using Obsidian’s text replaces the note. Keeping Glossa’s rewrites the file. Keeping both saves the file’s text as a new note first."
+          help: "Using Obsidian’s text replaces the note. Keeping OpenGlossa’s rewrites the file. Keeping both saves the file’s text as a new note first."
         }],
         ok: "Keep",
         cancel: "Not now"

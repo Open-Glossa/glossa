@@ -51,7 +51,7 @@ jobs:
           tags=desktop,production
           if [ "$RUNNER_OS" = Linux ]; then tags=$tags,webkit2_41; fi
           go build -tags "$tags" -o glossa-desktop ./app
-      # The macOS app the release ships: a universal (arm64 + x86_64) Glossa.app, ad-hoc signed, in a
+      # The macOS app the release ships: a universal (arm64 + x86_64) OpenGlossa.app, ad-hoc signed, in a
       # disk image, then checked (contents, signature, and that the binary starts). Same scripts as
       # the release workflow.
       - name: Build the macOS app and disk image
@@ -59,7 +59,7 @@ jobs:
         shell: bash
         run: |
           bash ./scripts/package-macos.sh
-          dmg="$(ls build/bin/Glossa-*-macos-universal.dmg)"
+          dmg="$(ls build/bin/OpenGlossa-*-macos-universal.dmg)"
           bash ./scripts/check-macos.sh "$dmg" 0.0.0
 
   frontend:
@@ -153,13 +153,13 @@ jobs:
       - name: Build the packages
         run: bash ./scripts/package-linux.sh 0.0.0-ci
       - name: Check the .deb
-        run: bash ./scripts/check-linux.sh build/bin/Glossa-0.0.0-ci-linux-amd64.deb 0.0.0-ci
+        run: bash ./scripts/check-linux.sh build/bin/OpenGlossa-0.0.0-ci-linux-amd64.deb 0.0.0-ci
       - name: Check the .tar.gz
         run: |
-          tar -tzf build/bin/Glossa-0.0.0-ci-linux-amd64.tar.gz | sort > files.txt
+          tar -tzf build/bin/OpenGlossa-0.0.0-ci-linux-amd64.tar.gz | sort > files.txt
           cat files.txt
           for f in glossa glossa.png README-linux.txt LICENSE LICENSE-EXCEPTION.md NOTICE THIRD-PARTY-NOTICES.md LICENSE-PLUGINS-APACHE-2.0 io.github.perlsowisdom.glossa.desktop; do
-            grep -qx "Glossa-0.0.0-ci-linux-amd64/$f" files.txt
+            grep -qx "OpenGlossa-0.0.0-ci-linux-amd64/$f" files.txt
           done
 
   android:

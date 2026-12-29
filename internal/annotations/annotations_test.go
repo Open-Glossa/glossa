@@ -87,7 +87,7 @@ func TestExportKeepsWhatGlossaDoesNotKnow(t *testing.T) {
 	for _, s := range got["target"].(map[string]any)["selector"].([]any) {
 		types[s.(map[string]any)["type"].(string)]++
 	}
-	// The selectors Glossa writes are not doubled; the ones it does not know are still there.
+	// The selectors OpenGlossa writes are not doubled; the ones it does not know are still there.
 	if types[TextQuote] != 1 || types[CFI] != 1 || types[Progression] != 1 || types["CssSelector"] != 1 || types["x-reader:Region"] != 1 {
 		t.Fatalf("selectors %v", types)
 	}

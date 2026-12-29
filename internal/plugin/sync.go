@@ -101,7 +101,7 @@ func (p pluginSyncer) Sync(ctx context.Context, env *command.Env, reason connect
 		} `json:"conflicts"`
 	}
 	if err := json.Unmarshal(raw, &r); err != nil {
-		return connect.SyncOutcome{}, command.Errorf("failed", "the plugin's answer to a sync was not what Glossa expects")
+		return connect.SyncOutcome{}, command.Errorf("failed", "the plugin's answer to a sync was not what OpenGlossa expects")
 	}
 	out := connect.SyncOutcome{Checked: r.Checked, UpdatedThere: r.UpdatedThere, UpdatedHere: r.UpdatedHere}
 	for i, c := range r.Changed {

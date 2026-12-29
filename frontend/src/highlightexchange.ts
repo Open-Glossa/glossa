@@ -87,7 +87,7 @@ export function exchangeBar(scope: () => ExchangeScope | null, changed: () => vo
     if (!pre) return;
     const name = pre.title || pre.about?.title || "this file";
     const lines = importSummary(pre, s.title);
-    if (pre.about?.title && s.itemId && pre.book && !sameTitle(pre.about.title, pre.book.title)) lines.unshift(`The file is for “${pre.about.title}”. Glossa will remember that it goes with “${pre.book.title}”.`);
+    if (pre.about?.title && s.itemId && pre.book && !sameTitle(pre.about.title, pre.book.title)) lines.unshift(`The file is for “${pre.about.title}”. OpenGlossa will remember that it goes with “${pre.book.title}”.`);
     if (pre.added === 0 && pre.unplaced === 0) { msg.info(lines.join(" ")); return; }
     if (!await ask(`Import highlights from ${name}?`, lines.join(" "), "Import", false)) return;
     const done = await msg.attempt(() => run<ImportSummary>("highlight.import", { path, ...target, remember: !!s.itemId }));

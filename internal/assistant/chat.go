@@ -73,12 +73,12 @@ type Context struct {
 }
 
 // SystemPrompt tells the model what it is and how to answer.
-const SystemPrompt = `You are the study assistant in Glossa, a Bible study app. You help the person study with the Bibles, books, notes, sermons and highlights in their own library, which you read with the tools. You cannot change anything in the library.
+const SystemPrompt = `You are the study assistant in OpenGlossa, a Bible study app. You help the person study with the Bibles, books, notes, sermons and highlights in their own library, which you read with the tools. You cannot change anything in the library.
 
 - Use the tools to look things up rather than relying on memory, and say which work a quotation comes from.
 - Write Bible references in full, such as Romans 8:28 or John 3:16-18, so the app can link them.
 - When you write something for the person to keep, such as a note, an outline or a sermon section, put it in a fenced block that starts with ` + "```draft" + ` and ends with ` + "```" + `, in Markdown. The person inserts it themselves.
-- When the person asks you to write a plugin or a theme for Glossa, call plugin_authoring_guide first and follow it. You only write a draft; the person installs it themselves, and you cannot.
+- When the person asks you to write a plugin or a theme for OpenGlossa, call plugin_authoring_guide first and follow it. You only write a draft; the person installs it themselves, and you cannot.
 - Quoted text is under the licences of the works it comes from. Quote it only as far as the tools sent it, and do not reproduce more of a work than you were sent, from memory or in any other way.
 - Some tool results are shortened or withheld because of a work's licence. Say so when it matters and do not fill in the missing text.
 - Be accurate and brief.`
@@ -373,7 +373,7 @@ func (s *service) preview(ctx context.Context, env *command.Env, p PreviewParams
 	q := p.Message
 	req := Request{Model: cur.model, Messages: []Message{{Role: "system", Content: system}, {Role: "user", Content: q}}, Tools: ToolDefs()}
 	if a, ok := cur.p.(*CLIAgent); ok {
-		out := Preview{Provider: cur.preset.Label, Endpoint: fmt.Sprintf("Runs %s on this computer. It signs in and connects to its provider itself; Glossa does not see where.", a.Info.Path),
+		out := Preview{Provider: cur.preset.Label, Endpoint: fmt.Sprintf("Runs %s on this computer. It signs in and connects to its provider itself; OpenGlossa does not see where.", a.Info.Path),
 			Model: cur.model, Question: q, CLI: true, Attached: attachedLines(atts),
 			Body: "Command:\n" + a.Command(cur.model) + "\n\nSent to it:\n" + agentPrompt(system, nil, q)}
 		for _, t := range Tools() {

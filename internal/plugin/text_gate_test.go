@@ -225,7 +225,7 @@ func TestUiOpenUsesTheLocalAPIsOpenAndItsChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	ev, err := inv.Next(context.Background())
-	if err != nil || ev.Err != nil || !strings.Contains(string(ev.Result), "not a passage Glossa knows") {
+	if err != nil || ev.Err != nil || !strings.Contains(string(ev.Result), "not a passage OpenGlossa knows") {
 		t.Fatalf("%+v %v", ev, err)
 	}
 	mu.Lock()

@@ -16,19 +16,19 @@
   function explain(kind, detail = "") {
     switch (kind) {
       case "notRunning":
-        return "Glossa couldn’t find the Any app on this computer. Open Any, or type its address in this plugin’s settings.";
+        return "OpenGlossa couldn’t find the Any app on this computer. Open Any, or type its address in this plugin’s settings.";
       case "notPaired":
-        return "Pair Glossa with Any first. In Settings → Plugins, open Any and choose “Pair with Any”.";
+        return "Pair OpenGlossa with Any first. In Settings → Plugins, open Any and choose “Pair with Any”.";
       case "different":
         return "This is a different Any account; pair again.";
       case "refused":
-        return "Any refused Glossa. Check Any’s own settings, then try again.";
+        return "Any refused OpenGlossa. Check Any’s own settings, then try again.";
       case "notFound":
         return "Any has no such page or space. It may have been deleted.";
       case "conflict":
-        return "That page changed in Any since Glossa read it. Try again.";
+        return "That page changed in Any since OpenGlossa read it. Try again.";
       case "rateLimited":
-        return "Any asked Glossa to slow down. Try again in a minute.";
+        return "Any asked OpenGlossa to slow down. Try again in a minute.";
     }
     return "Any did not answer as expected" + (detail ? ": " + detail : ".");
   }
@@ -398,7 +398,7 @@
         const s = String(v ?? "").trim().toLowerCase();
         if (!s) return { skip: "" };
         const hit = (optionsOf(m.def) || []).find((o) => o.name.toLowerCase() === s);
-        return hit ? { value: hit.id } : { skip: `Any has no option called “${plain(s, 30)}” in ${plain(m.def.name, 30)}, so Glossa left it empty.` };
+        return hit ? { value: hit.id } : { skip: `Any has no option called “${plain(s, 30)}” in ${plain(m.def.name, 30)}, so OpenGlossa left it empty.` };
       }
       case "date": {
         if (f.id === "preachedOn") return v ? { value: { $date: v + "T00:00:00Z" } } : { skip: "" };
@@ -420,7 +420,7 @@
           if (id) ids.push(id);
           else missing.push(n);
         }
-        const why = missing.length ? `Any has no ${missing.length === 1 ? "option" : "options"} called ${missing.map((x) => "“" + plain(x, 20) + "”").join(", ")} in ${plain(m.def.name, 30)}, so Glossa left ${missing.length === 1 ? "it" : "them"} out.` : void 0;
+        const why = missing.length ? `Any has no ${missing.length === 1 ? "option" : "options"} called ${missing.map((x) => "“" + plain(x, 20) + "”").join(", ")} in ${plain(m.def.name, 30)}, so OpenGlossa left ${missing.length === 1 ? "it" : "them"} out.` : void 0;
         return ids.length ? { value: ids, skip: why } : { skip: why };
       }
     }
@@ -640,7 +640,7 @@
         if (!f || !fitting(m.cls).some((x) => x.id === f.id) || !pullable(f, doc.kind)) continue;
         const v = readBack(m, f, valueOn(page.rec, link.t, m.def.id));
         if (v === void 0) {
-          notes.push(`Glossa left ${f.label.toLowerCase()} as it was, because ${String(m.def.name).replace(/_/g, " ")} in Any could not be read.`);
+          notes.push(`OpenGlossa left ${f.label.toLowerCase()} as it was, because ${String(m.def.name).replace(/_/g, " ")} in Any could not be read.`);
           continue;
         }
         const key = f.id === "passages" ? "passage" : f.id;
@@ -648,7 +648,7 @@
         else if (f.id === "passages") extra.passage = Array.isArray(v) ? v.join("; ") : v;
         else if (f.id === "docKind") {
           if (v === "sermon" || v === "lesson" || v === "study") extra.docKind = v;
-          else notes.push("Glossa left the kind of document as it was, because Any’s value is not sermon, lesson or study.");
+          else notes.push("OpenGlossa left the kind of document as it was, because Any’s value is not sermon, lesson or study.");
         } else extra[key] = v;
         labels[key === "docKind" ? "docKind" : key] = f.label.toLowerCase();
       }
@@ -659,7 +659,7 @@
     } catch (e) {
       if (!Object.keys(extra).length) throw e;
       await glossa.items.update(kind, doc.id, fields);
-      notes.push(`Glossa could not take ${Object.values(labels).join(", ")} from Any, so it left ${Object.keys(labels).length === 1 ? "it" : "them"} as ${Object.keys(labels).length === 1 ? "it was" : "they were"}.`);
+      notes.push(`OpenGlossa could not take ${Object.values(labels).join(", ")} from Any, so it left ${Object.keys(labels).length === 1 ? "it" : "them"} as ${Object.keys(labels).length === 1 ? "it was" : "they were"}.`);
     }
     const now = await loadDoc(kind, doc.id);
     const l = { ...link, g: glossaPrint(now, glossaMapped(now, link.map)), a: anyPrint(page, anySnapshot(page.rec, link.t, link.map)), m: page.modified };
@@ -704,13 +704,13 @@
     }
     if (act === "nothing") return base;
     if (act === "keepOwn" && dir === "importing" && !resolve) {
-      return { ...base, message: "The page in Any has not changed. Your changes in Glossa have not been sent." };
+      return { ...base, message: "The page in Any has not changed. Your changes in OpenGlossa have not been sent." };
     }
     if (act === "keepOther" && dir === "sending" && !resolve) {
-      return { ...base, state: "any_changed", sides: sidesOf(doc, page), message: "The page in Any has newer changes than Glossa. Nothing was changed." };
+      return { ...base, state: "any_changed", sides: sidesOf(doc, page), message: "The page in Any has newer changes than OpenGlossa. Nothing was changed." };
     }
     if (act === "ask" && !resolve) {
-      return { ...base, state: "both_changed", sides: sidesOf(doc, page), message: "This changed in both Glossa and Any since they were last in step. Nothing was changed." };
+      return { ...base, state: "both_changed", sides: sidesOf(doc, page), message: "This changed in both OpenGlossa and Any since they were last in step. Nothing was changed." };
     }
     const doPush = async () => {
       const r = await push(cl, doc, link.space, link.t || await cl.pageType(link.space), link.map, link, false);
@@ -800,7 +800,7 @@
       const before = (link && link.t === typeId ? link.map : saved?.types[typeId]?.map) || {};
       const b = await glossa.ui.dialog({
         title: "Properties",
-        intro: "Choose what goes in each property. Glossa only fills the ones you pick, only with what fits, and never makes new properties or options in Any.",
+        intro: "Choose what goes in each property. OpenGlossa only fills the ones you pick, only with what fits, and never makes new properties or options in Any.",
         fields: [{
           id: "map",
           type: "mapping",
@@ -840,15 +840,15 @@
     const mine = plain(s.glossaExcerpt || "(empty)", 80);
     const theirs = plain(s.anyExcerpt || "(empty)", 80);
     const a = await glossa.ui.dialog({
-      title: state === "any_changed" ? `The page in Any has newer changes than this ${what}` : `This ${what} changed in both Glossa and Any`,
-      intro: `Nothing has been changed yet. In Glossa: ${mine} In Any: ${theirs}`.slice(0, 300),
+      title: state === "any_changed" ? `The page in Any has newer changes than this ${what}` : `This ${what} changed in both OpenGlossa and Any`,
+      intro: `Nothing has been changed yet. In OpenGlossa: ${mine} In Any: ${theirs}`.slice(0, 300),
       fields: [{
         id: "keep",
         type: "select",
         label: "Keep",
         default: "glossa",
-        options: [{ value: "glossa", label: "Keep Glossa’s version" }, { value: "any", label: "Keep Any’s version" }, { value: "copy", label: "Keep both" }],
-        help: "Keeping Glossa’s replaces the page in Any. Keeping Any’s replaces what is here. Keeping both saves Any’s version as a new note and sends Glossa’s to Any."
+        options: [{ value: "glossa", label: "Keep OpenGlossa’s version" }, { value: "any", label: "Keep Any’s version" }, { value: "copy", label: "Keep both" }],
+        help: "Keeping OpenGlossa’s replaces the page in Any. Keeping Any’s replaces what is here. Keeping both saves Any’s version as a new note and sends OpenGlossa’s to Any."
       }],
       ok: "Keep",
       cancel: "Not now"
@@ -984,7 +984,7 @@
     try {
       cl = await session();
     } catch (e) {
-      if (reason === "start" && isKind(e, "notRunning")) return { skipped: "Any wasn’t open when Glossa started.", updatedThere: 0, updatedHere: 0 };
+      if (reason === "start" && isKind(e, "notRunning")) return { skipped: "Any wasn’t open when OpenGlossa started.", updatedThere: 0, updatedHere: 0 };
       throw e;
     }
     const out = { checked: 0, updatedThere: 0, updatedHere: 0, conflicts: [], changed: [] };
@@ -1050,7 +1050,7 @@
     const spaces = await f.client.spaces();
     await put("paired", { paired: true, account: f.account });
     glossa.ui.stateChanged();
-    say("Glossa is paired with Any.");
+    say("OpenGlossa is paired with Any.");
     if (spaces.length === 1) await put("space", { id: spaces[0].id, name: spaces[0].name });
     else if (spaces.length > 1) await chooseSpace(f.client);
   }
@@ -1069,8 +1069,8 @@
     const p = await get("paired");
     if (!p || !p.paired) {
       return [
-        { text: `Any is running (${count(spaces.length)}), but Glossa is not paired with it yet.`, tone: "warn" },
-        { text: "Pairing lets Glossa read the pages you pick and send the notes and sermons you choose.", tone: "warn" },
+        { text: `Any is running (${count(spaces.length)}), but OpenGlossa is not paired with it yet.`, tone: "warn" },
+        { text: "Pairing lets OpenGlossa read the pages you pick and send the notes and sermons you choose.", tone: "warn" },
         { text: "Any doesn’t check yet which apps connect, so other programs on this computer can reach it too.", tone: "warn" }
       ];
     }
@@ -1101,7 +1101,7 @@
         case "unpair":
           await forgetPairing();
           glossa.ui.stateChanged();
-          return say("Glossa is no longer paired with Any.");
+          return say("OpenGlossa is no longer paired with Any.");
         case "space": {
           const f = await find();
           if (f.status !== 200) throw fail("refused");

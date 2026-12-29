@@ -1,10 +1,10 @@
 # Syncing through Google Drive, iCloud, OneDrive or Dropbox
 
-Glossa has no sync server and no account. It keeps its encrypted sync files in a folder, and your own cloud app copies that
-folder between your devices. So any service that gives you a folder on your computer works, with no sign-in inside Glossa.
-Your sync password encrypts everything Glossa puts there; the service only ever holds scrambled files (see `docs/privacy.md`).
+OpenGlossa has no sync server and no account. It keeps its encrypted sync files in a folder, and your own cloud app copies that
+folder between your devices. So any service that gives you a folder on your computer works, with no sign-in inside OpenGlossa.
+Your sync password encrypts everything OpenGlossa puts there; the service only ever holds scrambled files (see `docs/privacy.md`).
 
-Choose the folder in Settings → Sync. Glossa makes a `Glossa Sync` folder inside it. A library folder of books can live in
+Choose the folder in Settings → Sync. OpenGlossa makes a `Glossa Sync` folder inside it. A library folder of books can live in
 a cloud folder too (Library → Add books → Choose a folder).
 
 ## A phone, or no cloud app
@@ -23,12 +23,12 @@ To keep a computer and a phone in step, set both up the same way:
 A computer that already syncs through a folder moves over by turning sync off there and setting it up again with Google
 Drive. Nothing on the computer is removed.
 
-The phone syncs when you open Glossa, every few minutes while it is on the screen, and when you leave it.
+The phone syncs when you open OpenGlossa, every few minutes while it is on the screen, and when you leave it.
 
 ## The one thing to get right
 
 Keep the folder **on this computer**, not only in the cloud. Cloud apps can leave a stand-in ("placeholder") for a file and
-download it when something opens it. Glossa will not trigger that download from a check; if it meets a file that is only in
+download it when something opens it. OpenGlossa will not trigger that download from a check; if it meets a file that is only in
 the cloud it says: "This file is only in the cloud. Choose 'Always keep on this device' for the folder in your cloud app."
 
 | Service | What to do |
@@ -40,13 +40,13 @@ the cloud it says: "This file is only in the cloud. Choose 'Always keep on this 
 | OneDrive | Make a folder in OneDrive, right-click it and choose "Always keep on this device". |
 | Dropbox | Make a folder in Dropbox. With online-only files, right-click it and choose "Make available offline". |
 
-These settings are in each service's own app and their wording can change; Glossa never reads or changes them. Whether a
+These settings are in each service's own app and their wording can change; OpenGlossa never reads or changes them. Whether a
 service's app keeps every file local depends on its own settings and plan; the research notes in
 `docs/sources/online-book-hosting.md` mark what was confirmed and what was not.
 
-## How Glossa recognises a cloud folder
+## How OpenGlossa recognises a cloud folder
 
-When you choose a folder for sync or books, Glossa looks at where it is and, if it is inside a known cloud folder, shows that
+When you choose a folder for sync or books, OpenGlossa looks at where it is and, if it is inside a known cloud folder, shows that
 service's one-line tip under it. It uses only well-known places (`cloud.check`, `internal/cloudfolder`):
 
 | System | Where it looks |
@@ -60,7 +60,7 @@ It reads Dropbox's `info.json` and nothing else of any cloud app's, and changes 
 ## Files only in the cloud
 
 - **Windows:** a file the cloud app has not downloaded has the "recall on data access", "recall on open" or "offline"
-  attribute. Glossa reads the attribute only, never the file.
+  attribute. OpenGlossa reads the attribute only, never the file.
 - **macOS:** iCloud leaves a `.name.icloud` stand-in in place of a file it has not downloaded.
 - **Linux:** nothing is checked.
 

@@ -125,7 +125,7 @@ func Add(ctx context.Context, st *store.Store, data []byte) (AddResult, error) {
 		data = stripPNG(data)
 	}
 	if int64(w)*int64(h) > MaxPixels {
-		return AddResult{}, command.Errorf("too_large", "This picture is %d × %d pixels, more than Glossa can keep (about 64 million pixels).", w, h)
+		return AddResult{}, command.Errorf("too_large", "This picture is %d × %d pixels, more than OpenGlossa can keep (about 64 million pixels).", w, h)
 	}
 	if int64(len(data)) > MaxBytes {
 		return AddResult{}, TooLarge(int64(len(data)))

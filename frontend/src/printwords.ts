@@ -54,7 +54,7 @@ export function formatLabel(id: string): string {
 
 // fileName suggests a file name for a title, without characters file systems refuse.
 export function fileName(title: string, format: string): string {
-  const base = title.replace(/[<>:"/\\|?*\x00-\x1f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Glossa export";
+  const base = title.replace(/[<>:"/\\|?*\x00-\x1f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "OpenGlossa export";
   return `${base}.${format}`;
 }
 

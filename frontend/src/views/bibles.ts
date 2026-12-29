@@ -44,9 +44,9 @@ export function biblesView() {
 }
 
 // getMore opens Get Bibles on one kind of text, with a name already searched for: the way out of an empty study tool.
-let wanted: { kind: string; search: string } | null = null;
-export function getMore(kind: "bible" | "commentary" | "dictionary", search = ""): void {
-  wanted = { kind, search };
+let wanted: { kind: string; search: string; anyLanguage: boolean } | null = null;
+export function getMore(kind: "bible" | "commentary" | "dictionary", search = "", anyLanguage = false): void {
+  wanted = { kind, search, anyLanguage };
   location.hash = "#bibles";
 }
 
@@ -89,7 +89,7 @@ function getBibles(changed: () => void) {
   const language = select([["", "All languages"]], "", { "aria-label": "Language" });
   const search = h("input", { type: "search", placeholder: "Search names", "aria-label": "Search Bibles" });
   const licence = select([["", "Any licence"], ...CHOICES.map(([k, name]) => [k, name] as [string, string])], "", { "aria-label": "Licence" });
-  const installableChip = chip({ label: "Only ones Glossa can install", checked: true });
+  const installableChip = chip({ label: "Only ones OpenGlossa can install", checked: true });
   const installable = installableChip.querySelector("input")!;
   const status = h("p", { class: "hint", role: "status" });
   const list = h("div", { class: "table-wrap" });
@@ -123,7 +123,7 @@ function getBibles(changed: () => void) {
 
   async function disable() {
     if ((await msg.attempt(() => run("bible.sources", { enable: false }))) !== undefined) {
-      msg.ok("Bible catalogues are off. Installed Bibles stay, and Glossa stops downloading the lists.");
+      msg.ok("Bible catalogues are off. Installed Bibles stay, and OpenGlossa stops downloading the lists.");
       load();
     }
   }
@@ -241,6 +241,8 @@ function getBibles(changed: () => void) {
     if (asked) {
       what.value = asked.kind;
       search.value = asked.search;
+      // A Greek or Hebrew text is not listed under the reader's own language, which is picked otherwise.
+      if (asked.anyLanguage) { pickedLanguage = true; language.value = ""; }
     }
     void loadOrder();
     return asked ? load().then(fetchMissing) : load();

@@ -83,7 +83,7 @@ export async function startFakeAny() {
       const send = (code, body) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
       const err = (code, ecode, message) => send(code, { error: { code: ecode, message } });
       const body = raw ? JSON.parse(raw) : {};
-      if (why(req.method, path)) return err(405, "method.not_allowed", "Glossa must never call this");
+      if (why(req.method, path)) return err(405, "method.not_allowed", "OpenGlossa must never call this");
       if (state.refuse) return err(401, "auth.required", "unauthorized");
       if (path === "/v1/health") return send(200, { status: "ok", version: "1.0", account: state.account });
       const seg = path.split("/").filter(Boolean); // v1 spaces {space} ...

@@ -8,8 +8,8 @@ Do them once, in this order. The first submission can take several days to certi
 1. **Create the developer account.** Go to https://partner.microsoft.com/dashboard/registration and
    choose **Individual** (free for individuals). Sign in with a Microsoft account, then verify your
    identity as asked. No payment is needed for an individual account.
-2. **Reserve the name.** Apps and games → New product → MSIX or PWA app → reserve **Glossa**. If it is
-   taken, pick a variant such as "Glossa Bible Study"; the name you reserve is what the Store shows.
+2. **Reserve the name.** Apps and games → New product → MSIX or PWA app → reserve **OpenGlossa**. If it is
+   taken, pick a variant such as "OpenGlossa Bible Study"; the name you reserve is what the Store shows.
 3. **Copy the three identity values** from Product management → Product identity:
    - Package/Identity/Name
    - Package/Identity/Publisher (starts with `CN=`)

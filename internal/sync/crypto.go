@@ -159,7 +159,7 @@ func open(key, data []byte, kind byte, device string, seq uint64) ([]byte, error
 	}
 	hdr := data[:headerLen]
 	if string(hdr[:4]) != "GLSY" || hdr[5] != kind {
-		return nil, fmt.Errorf("%w: it is not a Glossa sync file", ErrCorrupt)
+		return nil, fmt.Errorf("%w: it is not a OpenGlossa sync file", ErrCorrupt)
 	}
 	if hdr[4] != formatVersion {
 		if hdr[4] > formatVersion {

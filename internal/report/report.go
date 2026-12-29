@@ -79,7 +79,7 @@ type Section struct {
 type Entry struct {
 	Heading  string     `json:"heading,omitempty"`
 	Text     string     `json:"text,omitempty" desc:"Plain text"`
-	Markup   string     `json:"markup,omitempty" desc:"The same in Glossa markup, with <r o=\"OSIS\"> references and <w s=\"G25\"> words"`
+	Markup   string     `json:"markup,omitempty" desc:"The same in OpenGlossa markup, with <r o=\"OSIS\"> references and <w s=\"G25\"> words"`
 	Snippet  string     `json:"snippet,omitempty" desc:"Text around a match, with matches wrapped in <mark></mark>"`
 	Ref      string     `json:"ref,omitempty" desc:"The passage the entry is about, as an OSIS reference"`
 	RefLabel string     `json:"ref_label,omitempty" desc:"That passage in words"`

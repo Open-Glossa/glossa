@@ -15,7 +15,7 @@ it **when screens change**, never on every push: GitHub runs it on any pull requ
 journey's own files (not a required check). It takes about three minutes, needs Windows and the
 internet, and downloads openly licensed texts from their real sources. `e2e/journey-steps.mjs` has the nine steps:
 
-1. an empty Glossa: install two Bibles, a Greek lexicon and a commentary, add an EPUB and a PDF;
+1. an empty OpenGlossa: install two Bibles, a Greek lexicon and a commentary, add an EPUB and a PDF;
 2. read the passage, two translations side by side, in a small and a large window;
 3. word study: a word, its original, the lexicon entry, other places it is used;
 4. search the Bible, books and notes, with a misspelling;

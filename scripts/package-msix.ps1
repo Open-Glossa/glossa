@@ -1,4 +1,4 @@
-# Packs the Microsoft Store package: build\bin\Glossa-<version>-windows-x64.msix.
+# Packs the Microsoft Store package: build\bin\OpenGlossa-<version>-windows-x64.msix.
 #   scripts\package-msix.ps1                       build (Store build tag: no updater) and pack
 #   scripts\package-msix.ps1 -ManifestOnly         only write and check the manifest (no SDK needed)
 # The package is NOT signed. The Store signs it at certification. For a local test install, sign a
@@ -59,7 +59,7 @@ try {
   & "$PSScriptRoot\build.ps1" -Version $Version -Store -Out "$Layout\Glossa.exe"
   Copy-Item "$root\LICENSE", "$root\LICENSE-EXCEPTION.md", "$root\NOTICE", "$root\THIRD-PARTY-NOTICES.md" $Layout
   Copy-Item "$root\plugins\LICENSE" (Join-Path $Layout "LICENSE-PLUGINS-APACHE-2.0")
-  $out = "$root\build\bin\Glossa-$Version-windows-x64.msix"
+  $out = "$root\build\bin\OpenGlossa-$Version-windows-x64.msix"
   New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
   & (Find-MakeAppx) pack /d $Layout /p $out /o
   if ($LASTEXITCODE -ne 0) { throw 'makeappx pack failed' }

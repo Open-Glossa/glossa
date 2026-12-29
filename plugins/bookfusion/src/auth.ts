@@ -57,7 +57,7 @@ export async function signIn(): Promise<void> {
   for (;;) {
     const answer = await glossa.ui.dialog({
       title: "Sign in to BookFusion",
-      intro: `${note}Open ${d.uri} in any browser and type this code: ${d.user.replace(/_/g, "-")}. Approve it there (it may be named KOReader), then press Check. Glossa never sees your BookFusion password.`.slice(0, 300),
+      intro: `${note}Open ${d.uri} in any browser and type this code: ${d.user.replace(/_/g, "-")}. Approve it there (it may be named KOReader), then press Check. OpenGlossa never sees your BookFusion password.`.slice(0, 300),
       fields: [{ id: "typed", type: "checkbox", label: "I typed the code on BookFusion’s page", default: true }],
       ok: "Check",
       cancel: "Cancel",
@@ -65,7 +65,7 @@ export async function signIn(): Promise<void> {
     if (!answer) return;
     if (Date.now() > until) return say("The code ran out of time. Press “Sign in to BookFusion” for a new one.");
     if (last && Date.now() - last < gap) {
-      note = `BookFusion asks Glossa to check no more than every ${Math.ceil(gap / 1000)} seconds. Wait a moment. `;
+      note = `BookFusion asks OpenGlossa to check no more than every ${Math.ceil(gap / 1000)} seconds. Wait a moment. `;
       continue;
     }
     last = Date.now();
@@ -77,7 +77,7 @@ export async function signIn(): Promise<void> {
       glossa.ui.stateChanged();
       return say("Signed in to BookFusion.");
     }
-    if (p.s === "refused") return say("BookFusion said no, so Glossa is not signed in.");
+    if (p.s === "refused") return say("BookFusion said no, so OpenGlossa is not signed in.");
     if (p.s === "expired") return say("The code ran out of time. Press “Sign in to BookFusion” for a new one.");
     if (p.slower) gap += 5000;
     note = "BookFusion hasn’t confirmed yet. ";

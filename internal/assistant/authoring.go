@@ -22,8 +22,8 @@ var authoringFS embed.FS
 // guideSkip are the parts of plugins.md the assistant has no use for: how a person manages plugins in Settings, the
 // plugins that ship with Glossa, sync plugins (the assistant writes none), how a person asks the assistant for one,
 // how a person tests by hand, recordings for the audio player, the privacy promise, the wording the install screen uses for each permission (the guide lists it already, for the permissions the assistant may ask for), and the short example (the guide ends with a full one as a draft).
-var guideSkip = []string{"Where to start", "Managing plugins and themes", "Plugins that ship with Glossa", "A sync plugin",
-	"Asking the assistant to write one", "Testing a plugin", "What Glossa promises", "A short example connection",
+var guideSkip = []string{"Where to start", "Managing plugins and themes", "Plugins that ship with OpenGlossa", "A sync plugin",
+	"Asking the assistant to write one", "Testing a plugin", "What OpenGlossa promises", "A short example connection",
 	"What the install screen says for each permission", "Reference notes", "Reading position and time",
 	"Recordings for the audio player"}
 
@@ -84,7 +84,7 @@ const draftFormat = `## How to hand over the draft
 
 1. Write the files, then call check_plugin_draft with them. It checks plugin.json, the permissions, a trial load of the code with no permissions (or the stylesheet of a theme) and installs nothing. Fix every problem it names and check again until it finds none.
 2. Then give the person the draft as ONE fenced block that starts with ` + "```plugin" + ` and ends with ` + "```" + `. Each file starts with a line "=== path ===" (for example "=== plugin.json ===" or "=== main.js ===") followed by the file's text exactly as it is. Use the same files you checked, and no other text inside the block. If a file contains a line of three backticks, start the block with four.
-3. The block becomes a card with "Install draft", "Save as…" and "Copy". "Install draft" opens Glossa's own install screen, which shows "Not reviewed" and what the plugin asks for, and the person decides there. A plugin lands turned off. You cannot install, turn on or approve anything, so never say you have. Tell the person what the draft does and what it asks for, in plain words.
+3. The block becomes a card with "Install draft", "Save as…" and "Copy". "Install draft" opens OpenGlossa's own install screen, which shows "Not reviewed" and what the plugin asks for, and the person decides there. A plugin lands turned off. You cannot install, turn on or approve anything, so never say you have. Tell the person what the draft does and what it asks for, in plain words.
 
 Files: plugin.json, and main.js for a plugin or theme.css for a theme. A README.md is welcome. Paths are plain names inside the folder, with no "..", no drive letter and no leading slash. A theme has no code and asks for nothing.
 
@@ -119,14 +119,14 @@ func Guide(kind string) (string, error) {
 	var b strings.Builder
 	switch kind {
 	case "plugin":
-		b.WriteString("# Writing a Glossa plugin\n\nThis is everything you need. Follow it exactly.\n\n")
+		b.WriteString("# Writing a OpenGlossa plugin\n\nThis is everything you need. Follow it exactly.\n\n")
 		b.WriteString(draftFormat + "\n\n")
 		b.WriteString(dropSections(docs.Plugins, guideSkip) + "\n\n")
 		b.WriteString(permissionList() + "\n")
 		b.WriteString("## glossa.d.ts: the types of everything a plugin can call\n\n```ts\n" + strings.TrimSpace(dropMarked(docs.GlossaTypes)) + "\n```\n\n")
 		b.WriteString("## An example plugin, as a draft\n\n```plugin\n" + example("example-tool", "plugin.json", "main.js") + "```\n")
 	case "theme":
-		b.WriteString("# Writing a Glossa theme\n\nThis is everything you need. Follow it exactly.\n\n")
+		b.WriteString("# Writing a OpenGlossa theme\n\nThis is everything you need. Follow it exactly.\n\n")
 		b.WriteString(draftFormat + "\n\n")
 		b.WriteString(docs.Themes + "\n\n")
 		b.WriteString(tokenList() + "\n")

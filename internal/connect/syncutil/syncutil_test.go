@@ -11,7 +11,7 @@ func TestDecide(t *testing.T) {
 	}{
 		{"nothing changed", "a", "a", "b", "b", false, Nothing},
 		{"only the other side", "a", "a", "b2", "b", false, KeepOther},
-		{"only Glossa", "a2", "a", "b", "b", false, KeepOwn},
+		{"only OpenGlossa", "a2", "a", "b", "b", false, KeepOwn},
 		{"both", "a2", "a", "b2", "b", false, Ask},
 		{"both, but now equal", "x", "a", "x", "b", true, Nothing},
 		{"no baseline, different", "a", "", "b", "", false, Ask},

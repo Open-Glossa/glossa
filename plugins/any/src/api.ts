@@ -22,13 +22,13 @@ export const isKind = (e: unknown, k: Fail): boolean => !!e && (e as AnyError).k
 // say turns a failure into one plain sentence.
 export function explain(kind: Fail, detail = ""): string {
   switch (kind) {
-    case "notRunning": return "Glossa couldn’t find the Any app on this computer. Open Any, or type its address in this plugin’s settings.";
-    case "notPaired": return "Pair Glossa with Any first. In Settings → Plugins, open Any and choose “Pair with Any”.";
+    case "notRunning": return "OpenGlossa couldn’t find the Any app on this computer. Open Any, or type its address in this plugin’s settings.";
+    case "notPaired": return "Pair OpenGlossa with Any first. In Settings → Plugins, open Any and choose “Pair with Any”.";
     case "different": return "This is a different Any account; pair again.";
-    case "refused": return "Any refused Glossa. Check Any’s own settings, then try again.";
+    case "refused": return "Any refused OpenGlossa. Check Any’s own settings, then try again.";
     case "notFound": return "Any has no such page or space. It may have been deleted.";
-    case "conflict": return "That page changed in Any since Glossa read it. Try again.";
-    case "rateLimited": return "Any asked Glossa to slow down. Try again in a minute.";
+    case "conflict": return "That page changed in Any since OpenGlossa read it. Try again.";
+    case "rateLimited": return "Any asked OpenGlossa to slow down. Try again in a minute.";
   }
   return "Any did not answer as expected" + (detail ? ": " + detail : ".");
 }

@@ -15,7 +15,7 @@ type Mark struct {
 	ID           string
 	AnnotationID string
 	Created      time.Time
-	Colour, Look string // Glossa's own: one of the six colours, one of the four looks
+	Colour, Look string // OpenGlossa's own: one of the six colours, one of the four looks
 	Note         string // Markdown
 	Tags         []string
 	Language     string
@@ -169,7 +169,7 @@ func mergeSelectors(original, mine []Selector) []Selector {
 
 // NewSet wraps annotations as a file for a book.
 func NewSet(about About, items []Annotation, title, appVersion string, now time.Time) Set {
-	gen, _ := json.Marshal(map[string]string{"id": "https://github.com/Perlsowisdom/glossa", "type": "Software", "name": "Glossa " + appVersion,
+	gen, _ := json.Marshal(map[string]string{"id": "https://github.com/Perlsowisdom/glossa", "type": "Software", "name": "OpenGlossa " + appVersion,
 		"homepage": "https://github.com/Perlsowisdom/glossa"})
 	h := sha256.Sum256([]byte(fmt.Sprint(about.Title, about.Identifier, now.UnixNano())))
 	return Set{Context: json.RawMessage(`"` + Context + `"`), ID: fmt.Sprintf("urn:uuid:%x-%x-%x-%x-%x", h[0:4], h[4:6], h[6:8], h[8:10], h[10:16]),

@@ -78,7 +78,7 @@ export async function askChoice(cl: Client, doc: Doc, link: Link | null, change 
     const before = (link && link.t === typeId ? link.map : saved?.types[typeId]?.map) || {};
     const b = await glossa.ui.dialog({
       title: "Properties",
-      intro: "Choose what goes in each property. Glossa only fills the ones you pick, only with what fits, and never makes new properties or options in Any.",
+      intro: "Choose what goes in each property. OpenGlossa only fills the ones you pick, only with what fits, and never makes new properties or options in Any.",
       fields: [{
         id: "map", type: "mapping", label: "What goes in each", emptyLabel: "Leave empty",
         rows: rows.map((m) => ({
@@ -119,12 +119,12 @@ export async function askConflict(kind: Kind, state: "both_changed" | "any_chang
   const mine = plain(s.glossaExcerpt || "(empty)", 80);
   const theirs = plain(s.anyExcerpt || "(empty)", 80);
   const a = await glossa.ui.dialog({
-    title: state === "any_changed" ? `The page in Any has newer changes than this ${what}` : `This ${what} changed in both Glossa and Any`,
-    intro: `Nothing has been changed yet. In Glossa: ${mine} In Any: ${theirs}`.slice(0, 300),
+    title: state === "any_changed" ? `The page in Any has newer changes than this ${what}` : `This ${what} changed in both OpenGlossa and Any`,
+    intro: `Nothing has been changed yet. In OpenGlossa: ${mine} In Any: ${theirs}`.slice(0, 300),
     fields: [{
       id: "keep", type: "select", label: "Keep", default: "glossa",
-      options: [{ value: "glossa", label: "Keep Glossa’s version" }, { value: "any", label: "Keep Any’s version" }, { value: "copy", label: "Keep both" }],
-      help: "Keeping Glossa’s replaces the page in Any. Keeping Any’s replaces what is here. Keeping both saves Any’s version as a new note and sends Glossa’s to Any.",
+      options: [{ value: "glossa", label: "Keep OpenGlossa’s version" }, { value: "any", label: "Keep Any’s version" }, { value: "copy", label: "Keep both" }],
+      help: "Keeping OpenGlossa’s replaces the page in Any. Keeping Any’s replaces what is here. Keeping both saves Any’s version as a new note and sends OpenGlossa’s to Any.",
     }],
     ok: "Keep", cancel: "Not now",
   });
@@ -222,7 +222,7 @@ export async function importFlow(): Promise<void> {
       return;
     }
     if (doc) return say("That note is in the bin. Restore it first, or remove its link.");
-    await glossa.links.remove(link.kind, link.id); // the note was deleted in Glossa: forget the link and bring the page in afresh
+    await glossa.links.remove(link.kind, link.id); // the note was deleted in OpenGlossa: forget the link and bring the page in afresh
     link = null;
   }
   let page;

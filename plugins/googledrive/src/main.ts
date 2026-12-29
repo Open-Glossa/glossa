@@ -60,9 +60,9 @@ function driveError(status: number, reason: string, message: string): never {
   }
   if (status === 403 && reason === "storageQuotaExceeded") fail("Your Google Drive is full.", "disk_full");
   if (status === 401) fail("Sign in to Google again.", "auth_expired");
-  if (status === 429 || reason === "rateLimitExceeded" || reason === "userRateLimitExceeded") fail("Google asked Glossa to slow down. Try again in a minute.", "rate_limited");
+  if (status === 429 || reason === "rateLimitExceeded" || reason === "userRateLimitExceeded") fail("Google asked OpenGlossa to slow down. Try again in a minute.", "rate_limited");
   if (reason === "accessNotConfigured" || reason === "SERVICE_DISABLED") fail("The Google Drive API is not turned on for your Google client's project. Open “Setup guide” and check step 2.");
-  if (status === 403) fail("Google would not let Glossa do that" + (message ? ": " + message.slice(0, 120) : ".") + " If you changed your client, sign in again.");
+  if (status === 403) fail("Google would not let OpenGlossa do that" + (message ? ": " + message.slice(0, 120) : ".") + " If you changed your client, sign in again.");
   fail("Google Drive answered with a problem" + (message ? ": " + message.slice(0, 120) : ` (${status}).`));
 }
 
@@ -320,19 +320,19 @@ async function status(): Promise<StatusLine[]> {
   const auth = await glossa.auth.status();
   if (!id) out.push({ text: "Paste your Google client ID and secret below. “Setup guide” shows how to make them.", tone: "warn" });
   else if (!auth.signedIn) out.push({ text: "Not signed in to Google. Press “Sign in to Google”.", tone: "warn" });
-  else out.push({ text: `Signed in to Google. Glossa keeps its encrypted files in the “${ROOT}” folder in your Drive.`, tone: "ok" });
+  else out.push({ text: `Signed in to Google. OpenGlossa keeps its encrypted files in the “${ROOT}” folder in your Drive.`, tone: "ok" });
   const last = String((await glossa.settings.get("lastError")) || "");
   if (last) out.push({ text: last, tone: "problem" });
   return out;
 }
 
 const GUIDE = [
-  "Open console.cloud.google.com in your web browser, sign in with the Google account whose Drive should hold Glossa's files, and make a new project. Any name will do, such as Glossa.",
+  "Open console.cloud.google.com in your web browser, sign in with the Google account whose Drive should hold OpenGlossa's files, and make a new project. Any name will do, such as OpenGlossa.",
   "In the menu choose APIs & Services, then Library, then Google Workspace. Press Google Drive API, then Enable.",
-  "In the menu choose Google Auth platform and press Get started. Give the app a name (Glossa) and your email, choose the audience External, add your email as the contact, agree to the policy and press Create.",
-  "Under Data Access press Add or Remove Scopes. Tick only the Google Drive API scope that ends in drive.file (it lets Glossa see only the files it makes). Save.",
-  "Under Audience press Publish app, so the app is In production. If you leave it in Testing, Google ends your sign-in after 7 days and Glossa has to ask again every week.",
-  "Under Clients press Create client. Choose the application type Desktop app, name it Glossa and press Create. Copy the client ID and the client secret into this card.",
+  "In the menu choose Google Auth platform and press Get started. Give the app a name (OpenGlossa) and your email, choose the audience External, add your email as the contact, agree to the policy and press Create.",
+  "Under Data Access press Add or Remove Scopes. Tick only the Google Drive API scope that ends in drive.file (it lets OpenGlossa see only the files it makes). Save.",
+  "Under Audience press Publish app, so the app is In production. If you leave it in Testing, Google ends your sign-in after 7 days and OpenGlossa has to ask again every week.",
+  "Under Clients press Create client. Choose the application type Desktop app, name it OpenGlossa and press Create. Copy the client ID and the client secret into this card.",
   "Now press Sign in to Google. Google may say it has not verified the app. That is expected: the client is yours, and Google never reviewed it. Choose Advanced, then continue, then allow. Use the same client on your other devices.",
 ];
 

@@ -140,7 +140,7 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
     const note = h("p", { class: "msg plugin-last", "aria-live": "polite", "data-plugin-last": p.id }, s.last && !s.last_at ? s.last : lastSynced(s.last_at ?? 0, Date.now()));
     const said = h("p", { class: "hint plugin-said", "data-plugin-said": p.id }, s.last ?? "");
     return h("div", { class: "plugin-sync" },
-      toggleSwitch({ label: p.sync_words?.openLabel || `Sync with ${p.name} when Glossa opens`, checked: s.on_open, hint: "This applies to this device only.",
+      toggleSwitch({ label: p.sync_words?.openLabel || `Sync with ${p.name} when OpenGlossa opens`, checked: s.on_open, hint: "This applies to this device only.",
         onChange: async (on) => { await attempt(() => run("connect.sync.set_on_open", { id: p.id, on })); } }),
       h("div", { class: "row" }, button(p.sync_words?.button || syncButton(p.name), async (e) => {
         const b = e.currentTarget as HTMLButtonElement;
@@ -174,7 +174,7 @@ export async function removePlugin(p: Info, msg: Message): Promise<boolean> {
       const dlg = h("dialog", { class: "confirm plugin-remove", "aria-labelledby": "plugin-remove-h" });
       put(dlg, h("h2", { id: "plugin-remove-h" }, `Remove ${p.name}?`),
         h("p", {}, "Its settings and saved key are deleted. Notes and sermons it made stay."),
-        p.links ? h("label", { class: "row" }, keep, h("span", {}, ` Keep its ${p.links} link${p.links === 1 ? "" : "s"} to items outside Glossa, so adding it back finds the same items`)) : null,
+        p.links ? h("label", { class: "row" }, keep, h("span", {}, ` Keep its ${p.links} link${p.links === 1 ? "" : "s"} to items outside OpenGlossa, so adding it back finds the same items`)) : null,
         h("div", { class: "row confirm-actions" },
           button("Cancel", () => { dlg.close(); resolve(null); }),
           button("Remove", () => { dlg.close(); resolve(keep.checked); }, { class: "danger-solid", "data-plugin-confirm-remove": "1" })));

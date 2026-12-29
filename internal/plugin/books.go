@@ -86,7 +86,7 @@ func cleanBookName(name string) (string, string, error) {
 	ext := strings.ToLower(filepath.Ext(name))
 	format, ok := addFormats[ext]
 	if !ok {
-		return "", "", errors.New("that is not a kind of book Glossa can read (EPUB, PDF, Word, HTML, Markdown or plain text)")
+		return "", "", errors.New("that is not a kind of book OpenGlossa can read (EPUB, PDF, Word, HTML, Markdown or plain text)")
 	}
 	stem := strings.TrimSuffix(name, filepath.Ext(name))
 	var sb strings.Builder
@@ -195,7 +195,7 @@ func (b registryBooks) Add(ctx context.Context, nb NewBook) (AddedBook, error) {
 		return AddedBook{}, err
 	}
 	if id == "" {
-		why := "Glossa could not add that book"
+		why := "OpenGlossa could not add that book"
 		if len(added.Errors) > 0 {
 			why += ": " + added.Errors[0].Error
 		}

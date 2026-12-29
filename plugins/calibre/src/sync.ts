@@ -13,12 +13,12 @@ export async function syncAll(reason: "now" | "start" | "all"): Promise<SyncResu
   const mode = await highlightMode();
   if (mode === "off") return { ...empty, skipped: "Syncing highlights is turned off in this plugin’s settings." };
   const books = (await glossa.links.list("book")).map(bookLink).filter((b): b is BookLink => !!b && b.fmt === "EPUB");
-  if (!books.length) return { ...empty, skipped: "No book in Glossa is from Calibre yet. Add one with “Add books from Calibre…”." };
+  if (!books.length) return { ...empty, skipped: "No book in OpenGlossa is from Calibre yet. Add one with “Add books from Calibre…”." };
   const cl = await server();
   try {
     await new Catalogue(cl).check();
   } catch (e) {
-    if (reason === "start" && isKind(e, "notRunning")) return { ...empty, skipped: "Calibre’s content server wasn’t running when Glossa started." };
+    if (reason === "start" && isKind(e, "notRunning")) return { ...empty, skipped: "Calibre’s content server wasn’t running when OpenGlossa started." };
     throw e;
   }
   const out: SyncResult = { checked: 0, updatedThere: 0, updatedHere: 0, conflicts: [], changed: [] };
@@ -42,7 +42,7 @@ export async function syncAll(reason: "now" | "start" | "all"): Promise<SyncResu
 
 export async function resolveLink(itemId: string, choice: "glossa" | "theirs" | "both"): Promise<void> {
   const slash = itemId.indexOf("/");
-  if (slash < 0) throw fail("other", "that is not a highlight Glossa knows");
+  if (slash < 0) throw fail("other", "that is not a highlight OpenGlossa knows");
   const rec = await glossa.links.get("book", itemId.slice(0, slash));
   const b = rec && bookLink(rec);
   if (!b) throw fail("other", "that book is not linked to Calibre any more");

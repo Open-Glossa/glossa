@@ -121,7 +121,7 @@ func CheckDraft(files []DraftFile) (DraftCheck, error) {
 		out.Permissions = []string{}
 	}
 	for _, d := range rep.Dropped {
-		out.Problems = append(out.Problems, "The stylesheet has something a theme may not hold, which Glossa would leave out: "+d)
+		out.Problems = append(out.Problems, "The stylesheet has something a theme may not hold, which OpenGlossa would leave out: "+d)
 	}
 	if rep.Manifest.Main != "" && len(rep.Problems) == 0 {
 		for _, f := range clean {

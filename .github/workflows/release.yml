@@ -182,7 +182,7 @@ jobs:
       - name: Try the setup
         shell: pwsh
         run: |
-          $setup = "build/bin/Glossa-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe"
+          $setup = "build/bin/OpenGlossa-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe"
           $dir = Join-Path $env:RUNNER_TEMP 'glossa-try'
           Start-Process (Resolve-Path $setup) -ArgumentList '/S', "/D=$dir" -Wait
           foreach ($f in 'Glossa.exe', 'Uninstall.exe', 'LICENSE', 'LICENSE-EXCEPTION.md', 'NOTICE', 'THIRD-PARTY-NOTICES.md', 'LICENSE-PLUGINS-APACHE-2.0') {
@@ -203,8 +203,8 @@ jobs:
         with:
           name: windows-files
           path: |
-            build/bin/Glossa-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe
-            build/bin/Glossa-${{ needs.prepare.outputs.version }}-windows-x64.msix
+            build/bin/OpenGlossa-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe
+            build/bin/OpenGlossa-${{ needs.prepare.outputs.version }}-windows-x64.msix
           if-no-files-found: error
           retention-days: 7
 
@@ -258,12 +258,12 @@ jobs:
       - name: Check the disk image
         run: |
           mac="$(cd tools && go run ./versionmap mac ${{ needs.prepare.outputs.version }})"
-          bash ./scripts/check-macos.sh "build/bin/Glossa-${{ needs.prepare.outputs.version }}-macos-universal.dmg" "$mac"
+          bash ./scripts/check-macos.sh "build/bin/OpenGlossa-${{ needs.prepare.outputs.version }}-macos-universal.dmg" "$mac"
 
       - uses: actions/upload-artifact@v4
         with:
           name: macos-files
-          path: build/bin/Glossa-${{ needs.prepare.outputs.version }}-macos-universal.dmg
+          path: build/bin/OpenGlossa-${{ needs.prepare.outputs.version }}-macos-universal.dmg
           if-no-files-found: error
           retention-days: 7
 
@@ -322,14 +322,14 @@ jobs:
         run: bash ./scripts/package-linux.sh ${{ needs.prepare.outputs.version }}
 
       - name: Check the .deb
-        run: bash ./scripts/check-linux.sh "build/bin/Glossa-${{ needs.prepare.outputs.version }}-linux-amd64.deb" "${{ needs.prepare.outputs.version }}"
+        run: bash ./scripts/check-linux.sh "build/bin/OpenGlossa-${{ needs.prepare.outputs.version }}-linux-amd64.deb" "${{ needs.prepare.outputs.version }}"
 
       - uses: actions/upload-artifact@v4
         with:
           name: linux-files
           path: |
-            build/bin/Glossa-${{ needs.prepare.outputs.version }}-linux-amd64.deb
-            build/bin/Glossa-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz
+            build/bin/OpenGlossa-${{ needs.prepare.outputs.version }}-linux-amd64.deb
+            build/bin/OpenGlossa-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz
           if-no-files-found: error
           retention-days: 7
 
@@ -369,11 +369,11 @@ jobs:
           RELEASE_NOTES: ${{ github.event_name == 'workflow_dispatch' && inputs.notes || '' }}
         run: >
           ./scripts/release-files.ps1 -Version ${{ needs.prepare.outputs.version }}
-          -Setup "dl/windows/Glossa-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe"
-          -Msix "dl/windows/Glossa-${{ needs.prepare.outputs.version }}-windows-x64.msix"
-          -Mac "dl/macos/Glossa-${{ needs.prepare.outputs.version }}-macos-universal.dmg"
-          -LinuxDeb "dl/linux/Glossa-${{ needs.prepare.outputs.version }}-linux-amd64.deb"
-          -LinuxTar "dl/linux/Glossa-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz"
+          -Setup "dl/windows/OpenGlossa-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe"
+          -Msix "dl/windows/OpenGlossa-${{ needs.prepare.outputs.version }}-windows-x64.msix"
+          -Mac "dl/macos/OpenGlossa-${{ needs.prepare.outputs.version }}-macos-universal.dmg"
+          -LinuxDeb "dl/linux/OpenGlossa-${{ needs.prepare.outputs.version }}-linux-amd64.deb"
+          -LinuxTar "dl/linux/OpenGlossa-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz"
 
       - name: Check latest.json is there (every kind of release, so the Preview channel can find it)
         shell: pwsh
@@ -394,7 +394,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git tag -a "${{ needs.prepare.outputs.tag }}" -m "Glossa ${{ needs.prepare.outputs.version }}" HEAD
+          git tag -a "${{ needs.prepare.outputs.tag }}" -m "OpenGlossa ${{ needs.prepare.outputs.version }}" HEAD
           git push origin "refs/tags/${{ needs.prepare.outputs.tag }}"
           if ($LASTEXITCODE) { throw 'pushing the tag failed' }
           "created=true" >> $env:GITHUB_OUTPUT
@@ -404,7 +404,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $flags = @('--verify-tag', '--generate-notes', '--title', "Glossa ${{ needs.prepare.outputs.version }}")
+          $flags = @('--verify-tag', '--title', "OpenGlossa ${{ needs.prepare.outputs.version }}")
+          # Notes written for this version go on the release page; without them GitHub lists the changes.
+          $notes = "docs/releases/${{ needs.prepare.outputs.version }}.md"
+          if (Test-Path $notes) { $flags += '--notes-file', $notes } else { $flags += '--generate-notes' }
           switch ('${{ needs.prepare.outputs.kind }}') {
             'draft' { $flags += '--draft' }
             'prerelease' { $flags += '--prerelease' }

@@ -336,7 +336,7 @@ func (s *Snapshot) readPlans(res *Result, cat *catalog) error {
 		name := listName(title, "Reading plan")
 		var days []sessionJSON
 		if err := json.Unmarshal([]byte(sessions), &days); err != nil || len(days) == 0 {
-			res.skip(KindReadingPlan, key, name, "The plan has no days Glossa could read")
+			res.skip(KindReadingPlan, key, name, "The plan has no days OpenGlossa could read")
 			continue
 		}
 		done := progress[netGUID(schedule)]

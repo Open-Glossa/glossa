@@ -66,7 +66,7 @@ func (r *Root) Read(rel string, max int64) ([]byte, error) {
 		return nil, ErrNotFile
 	}
 	if st.Size() > max {
-		return nil, errors.New("that file is bigger than Glossa will read at once")
+		return nil, errors.New("that file is bigger than OpenGlossa will read at once")
 	}
 	return os.ReadFile(full)
 }

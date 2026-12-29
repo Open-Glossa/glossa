@@ -53,7 +53,7 @@ func (s *Service) connect(ctx context.Context, name string, levels []string) (to
 	s.mu.Lock()
 	if len(s.pending) >= maxPending {
 		s.mu.Unlock()
-		return "", App{}, &apiError{429, "busy", "Glossa is already asking about other apps. Try again in a moment."}
+		return "", App{}, &apiError{429, "busy", "OpenGlossa is already asking about other apps. Try again in a moment."}
 	}
 	a := &ask{ID: store.NewID(), Name: name, Levels: levels, Wants: Wants(levels), Since: time.Now().UnixMilli(), ch: make(chan bool, 1)}
 	s.pending[a.ID] = a
@@ -85,7 +85,7 @@ func (s *Service) connect(ctx context.Context, name string, levels []string) (to
 	if !allow {
 		switch why {
 		case "timeout":
-			return "", App{}, &apiError{408, "timed_out", "Nobody answered in Glossa in time."}
+			return "", App{}, &apiError{408, "timed_out", "Nobody answered in OpenGlossa in time."}
 		case "gone":
 			return "", App{}, &apiError{499, "cancelled", "The request was cancelled."}
 		}

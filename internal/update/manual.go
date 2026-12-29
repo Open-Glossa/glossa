@@ -9,16 +9,31 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/update/updatesig"
 )
 
-// Where releases live. A download address from the manifest is only used when it is under
-// defaultDownloadPrefix; anything else falls back to the release page.
+// Where releases live. A download address from the manifest is only used when it is under one of the project's
+// releases; anything else falls back to the release page. GitHub names the repository's present owner in the
+// addresses it lists, and sends the old ones on, so both owners it has had are accepted.
+var defaultDownloadPrefixes = []string{
+	"https://github.com/Perlsowisdom/glossa/releases/download/",
+	"https://github.com/Open-Glossa/glossa/releases/download/",
+}
+
+// underReleases says whether addr is a file of one of the project's releases (or under DownloadPrefix, in tests).
+func (c Config) underReleases(addr string) bool {
+	prefixes := defaultDownloadPrefixes
+	if c.DownloadPrefix != "" {
+		prefixes = []string{c.DownloadPrefix}
+	}
+	return slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(addr, p) })
+}
+
 const (
-	defaultDownloadPrefix = "https://github.com/Perlsowisdom/glossa/releases/download/"
-	releasePageFormat     = "https://github.com/Perlsowisdom/glossa/releases/tag/v"
+	releasePageFormat = "https://github.com/Perlsowisdom/glossa/releases/tag/v"
 )
 
 // Asset is one more file of a release, signed like the setup: the signature covers its SHA-256
@@ -53,11 +68,7 @@ func cleanAsset(a *Asset, allowHTTP bool) *Asset {
 func (c Config) ManualURL(m Manifest) string {
 	page := releasePageFormat + m.Version
 	a := c.manualAsset(m)
-	prefix := c.DownloadPrefix
-	if prefix == "" {
-		prefix = defaultDownloadPrefix
-	}
-	if a == nil || !strings.HasPrefix(a.URL, prefix) || len(c.PubKey) == 0 {
+	if a == nil || !c.underReleases(a.URL) || len(c.PubKey) == 0 {
 		return page
 	}
 	if updatesig.Verify(c.PubKey, m.Version, a.SHA256, a.Signature) != nil {

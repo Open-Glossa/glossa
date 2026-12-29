@@ -94,7 +94,7 @@ type rateLimitError struct {
 }
 
 func (e *rateLimitError) Error() string {
-	return fmt.Sprintf("%s asked Glossa to wait until %s", e.Host, e.Until.Local().Format("15:04"))
+	return fmt.Sprintf("%s asked OpenGlossa to wait until %s", e.Host, e.Until.Local().Format("15:04"))
 }
 
 // maxWait is the longest Glossa honours a request to wait.
@@ -156,13 +156,6 @@ type ghRelease struct {
 	} `json:"assets"`
 }
 
-func (c Config) downloadPrefix() string {
-	if c.DownloadPrefix != "" {
-		return c.DownloadPrefix
-	}
-	return defaultDownloadPrefix
-}
-
 // pickRelease chooses the newest release that is not a draft and carries a latest.json: the highest
 // version among them, whatever order GitHub listed them in. It returns that release's tag and the
 // address of its manifest.
@@ -205,7 +198,7 @@ func (c Config) checkPreview(ctx context.Context) (Manifest, error) {
 		return Manifest{}, errNoRelease
 	}
 	// The manifest must live under this project's releases, whatever the list says.
-	if !strings.HasPrefix(addr, c.downloadPrefix()) {
+	if !c.underReleases(addr) {
 		return Manifest{}, fmt.Errorf("refusing the manifest address %q: it is not under this project's releases", addr)
 	}
 	m, err := c.fetchManifest(ctx, addr)

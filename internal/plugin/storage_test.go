@@ -29,7 +29,7 @@ func TestLinksInTheLibraryDatabase(t *testing.T) {
 	if err != nil || got == nil || got.OutsideID != "o1" || string(got.Extra) != `{"a":1}` {
 		t.Fatalf("%+v %v", got, err)
 	}
-	// The same outside item moves to another Glossa item: the old link goes.
+	// The same outside item moves to another OpenGlossa item: the old link goes.
 	if err := l.Set(ctx, "device", "demo", Link{Kind: "note", ItemID: "n2", OutsideID: "o1"}); err != nil {
 		t.Fatal(err)
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 // The host's additions for the Obsidian plugin (T51a step 1): which folder is chosen and whether it can be used, a note's passage
-// changed through update, a sermon's passages, how Glossa writes a passage, and reading a list past its first page.
+// changed through update, a sermon's passages, how OpenGlossa writes a passage, and reading a list past its first page.
 
 // recItems records every command with its parameters, and answers the few the additions use.
 type recItems struct {

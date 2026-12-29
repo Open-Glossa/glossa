@@ -262,7 +262,7 @@ func TestExchangeBibleRoundTrip(t *testing.T) {
 	sameShapes(t, shapes(got), shapes(before))
 }
 
-// A file from another app: a note, tags, a fragment CFI, a selector and fields Glossa does not know.
+// A file from another app: a note, tags, a fragment CFI, a selector and fields OpenGlossa does not know.
 func otherApp(source string, sel ...any) map[string]any {
 	return map[string]any{
 		"@context": "http://www.w3.org/ns/anno.jsonld", "id": "urn:uuid:11111111-1111-4111-8111-111111111111", "type": "AnnotationSet",

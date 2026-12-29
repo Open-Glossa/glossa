@@ -480,7 +480,7 @@ func (s *Service) get(ctx context.Context, env *command.Env, p GetParams) (GetRe
 		if res.Rights != "" {
 			why = fmt.Sprintf("CCEL gives its rights as %q, not public domain", res.Rights)
 		}
-		return res, command.Errorf("not_public_domain", "%s, so Glossa will not download it.", why)
+		return res, command.Errorf("not_public_domain", "%s, so OpenGlossa will not download it.", why)
 	}
 	if p.Into == "" {
 		s.mu.Lock()
@@ -544,7 +544,7 @@ func (s *Service) download(ctx context.Context, env *command.Env, p GetParams, w
 		return res, err
 	}
 	if n > maxBook {
-		return res, errors.New("ccel: the book is larger than Glossa accepts")
+		return res, errors.New("ccel: the book is larger than OpenGlossa accepts")
 	}
 	if !isZip(dest) {
 		return res, errors.New("ccel: what ccel.org sent is not an EPUB file")

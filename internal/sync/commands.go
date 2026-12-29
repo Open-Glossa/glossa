@@ -50,7 +50,7 @@ func Register(r *command.Registry, keys secrets.Store, where ...Locations) {
 		command.Define("sync.password.strength", "Rate a sync password: whether it is long enough, and a hint for choosing a better one. Sends nothing anywhere.", false, passwordStrength),
 		command.Define("sync.setup", "Choose where to keep the synced copy (a folder, or a sync plugin such as Google Drive) and its password. Makes a new one, or joins one another device made. Does not merge anything yet: run sync.preview, then sync.now.", false, m.setup),
 		command.Define("sync.use_plugin", "Choose which installed sync plugin keeps the sync files on this device. The password and the history are kept; the folder is the one that plugin's settings name. Refused while a sync runs.", false, m.usePlugin),
-		command.Define("sync.unlock", "Enter the sync password again after starting Glossa, so syncing can continue.", false, m.unlock),
+		command.Define("sync.unlock", "Enter the sync password again after starting OpenGlossa, so syncing can continue.", false, m.unlock),
 		command.Define("sync.preview", "Show what the next sync would do on each side, without changing this library or the folder. Use it before the first sync on a device that already has data.", false, m.preview),
 		command.Define("sync.now", "Sync with the folder: read what other devices wrote, then write this device's changes. If any file is damaged or missing, nothing is applied.", true, m.now),
 		command.Define("sync.status", "Show whether sync is set up, the folder, the last sync, changes waiting to be sent and the devices seen.", false, m.status),
@@ -233,7 +233,7 @@ func passwordStrength(_ context.Context, _ *command.Env, p StrengthParams) (Stre
 }
 
 type SetupParams struct {
-	Folder     string `json:"folder,omitempty" desc:"A folder your own sync service (OneDrive, Dropbox, Google Drive, iCloud, Syncthing) already copies between your devices. Glossa makes a 'Glossa Sync' folder inside it. Needed unless plugin is given."`
+	Folder     string `json:"folder,omitempty" desc:"A folder your own sync service (OneDrive, Dropbox, Google Drive, iCloud, Syncthing) already copies between your devices. OpenGlossa makes a 'Glossa Sync' folder inside it. Needed unless plugin is given."`
 	Plugin     string `json:"plugin,omitempty" desc:"Keep the synced copy through this installed sync plugin (from plugin.list, kind sync) instead of a folder, for example googledrive"`
 	Password   string `json:"password" required:"true" desc:"The sync password: at least 10 characters. If it is lost, the synced copy cannot be read, though the data on each device is fine. Not stored unless remember is true."`
 	DeviceName string `json:"device_name,omitempty" desc:"A name for this device, shown to your other devices. Default: this computer's name"`

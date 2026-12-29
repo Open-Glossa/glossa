@@ -386,7 +386,7 @@ type Event struct {
 	Kind    string          // "notice", "dialog", "confirm" or "done"
 	Text    string          // the notice
 	Dialog  *DialogRequest  // a question for the person
-	Confirm *ConfirmRequest // Glossa's own question about a personal copy (books.file)
+	Confirm *ConfirmRequest // OpenGlossa's own question about a personal copy (books.file)
 	Result  json.RawMessage // what the handler returned, for "done"
 	Err     error           // set with "done" when the handler failed
 }

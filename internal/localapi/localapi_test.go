@@ -56,7 +56,7 @@ func newRig(t *testing.T) *rig {
 	reg, _, svc := all.RegistryFull(dir, secrets.NewMemory())
 	r := &rig{t: t, dir: dir, svc: svc, store: s, reg: reg,
 		client: &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: 20 * time.Second}}
-	svc.Port = 0 // any free port, so tests never meet a real Glossa
+	svc.Port = 0 // any free port, so tests never meet a real OpenGlossa
 	svc.ApproveTimeout, svc.CallTimeout = 3*time.Second, 5*time.Second
 	svc.Attach(reg, &command.Env{Store: s}, "test", r.emit, nil)
 	t.Cleanup(func() {
@@ -238,7 +238,7 @@ func TestConnectAllowGivesATokenAndOnlyItsHashIsKept(t *testing.T) {
 		t.Fatalf("asks = %v", asks)
 	}
 	a := asks[0].(map[string]any)
-	if a["name"] != "Reading Helper" || a["wants"] != "open passages and books in Glossa / read your library" {
+	if a["name"] != "Reading Helper" || a["wants"] != "open passages and books in OpenGlossa / read your library" {
 		t.Fatalf("the window was asked %v", a)
 	}
 	if st, m, _ := r.call("GET", "/v1/me", tok, nil); st != 200 || m["name"] != "Reading Helper" {

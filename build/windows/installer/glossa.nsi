@@ -36,7 +36,7 @@ SetCompressor /SOLID lzma
 !define OLD_UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Xegesis"
 !define WEBVIEW2_CLIENT "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
-Name "Glossa"
+Name "OpenGlossa"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\Glossa"
 InstallDirRegKey HKCU "${UNINSTKEY}" "InstallLocation"
@@ -45,8 +45,8 @@ ShowInstDetails nevershow
 ShowUninstDetails nevershow
 
 VIProductVersion "${VERSION_NUM}"
-VIAddVersionKey "ProductName" "Glossa"
-VIAddVersionKey "FileDescription" "Glossa Bible study setup"
+VIAddVersionKey "ProductName" "OpenGlossa"
+VIAddVersionKey "FileDescription" "OpenGlossa Bible study setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 Jesse Perl. AGPL-3.0-only with plugin exception."
@@ -55,7 +55,7 @@ VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 Jesse Perl. AGPL-3.0-only w
 !define MUI_UNICON "${ROOT}\build\windows\icon.ico"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Glossa.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Open Glossa"
+!define MUI_FINISHPAGE_RUN_TEXT "Open OpenGlossa"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -101,7 +101,7 @@ Function EnsureWebView2
     File "/oname=MicrosoftEdgeWebview2Setup.exe" "${WEBVIEW2}"
     ExecWait '"$PLUGINSDIR\MicrosoftEdgeWebview2Setup.exe" /silent /install'
 !else
-    MessageBox MB_OK|MB_ICONEXCLAMATION "Glossa needs the Microsoft WebView2 runtime, which was not found. Install it from https://developer.microsoft.com/microsoft-edge/webview2/ and run this setup again."
+    MessageBox MB_OK|MB_ICONEXCLAMATION "OpenGlossa needs the Microsoft WebView2 runtime, which was not found. Install it from https://developer.microsoft.com/microsoft-edge/webview2/ and run this setup again."
 !endif
   ${EndIf}
 FunctionEnd
@@ -120,7 +120,7 @@ Function RemoveOldXegesis
     Return
   ${EndIf}
   ${IfNot} ${Silent}
-    MessageBox MB_YESNO|MB_ICONQUESTION "Glossa replaces Xegesis, which is installed on this PC. Remove Xegesis now? Your library is kept." IDNO skipold
+    MessageBox MB_YESNO|MB_ICONQUESTION "OpenGlossa replaces Xegesis, which is installed on this PC. Remove Xegesis now? Your library is kept." IDNO skipold
   ${EndIf}
   ExecWait '"$0\Uninstall.exe" /S _?=$0'
   Delete "$0\Uninstall.exe"
@@ -129,7 +129,7 @@ Function RemoveOldXegesis
   skipold:
 FunctionEnd
 
-Section "Glossa" SecMain
+Section "OpenGlossa" SecMain
   Call RemoveOldXegesis
   Call EnsureWebView2
   SetOutPath "$INSTDIR"
@@ -142,11 +142,12 @@ Section "Glossa" SecMain
   File "${ROOT}\build\windows\icon.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
-  CreateShortcut "$SMPROGRAMS\Glossa.lnk" "$INSTDIR\Glossa.exe" "" "$INSTDIR\icon.ico"
+  Delete "$SMPROGRAMS\Glossa.lnk" ; the app's earlier name
+  CreateShortcut "$SMPROGRAMS\OpenGlossa.lnk" "$INSTDIR\Glossa.exe" "" "$INSTDIR\icon.ico"
 
-  WriteRegStr HKCU "${UNINSTKEY}" "DisplayName" "Glossa"
+  WriteRegStr HKCU "${UNINSTKEY}" "DisplayName" "OpenGlossa"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UNINSTKEY}" "Publisher" "Glossa contributors"
+  WriteRegStr HKCU "${UNINSTKEY}" "Publisher" "OpenGlossa contributors"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\icon.ico"
   WriteRegStr HKCU "${UNINSTKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -196,7 +197,7 @@ Section "Uninstall"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
-  Delete "$SMPROGRAMS\Glossa.lnk"
+  Delete "$SMPROGRAMS\OpenGlossa.lnk"
   DeleteRegKey HKCU "${UNINSTKEY}"
   ${If} $RemoveLibrary == ${BST_CHECKED}
     RMDir /r "$APPDATA\Glossa"

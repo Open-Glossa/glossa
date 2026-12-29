@@ -181,12 +181,12 @@ export async function sendOne(kind: Kind, id: string): Promise<void> {
   if (c) {
     const what = kind === "sermon" ? "sermon" : "note";
     const a = await glossa.ui.dialog({
-      title: `This ${what} changed in both Glossa and Obsidian`,
-      intro: `Nothing has been changed yet. In Glossa: ${plainText(c.yourExcerpt || "(empty)", 80)} In Obsidian: ${plainText(c.obsidianExcerpt || "(empty)", 80)}`.slice(0, 300),
+      title: `This ${what} changed in both OpenGlossa and Obsidian`,
+      intro: `Nothing has been changed yet. In OpenGlossa: ${plainText(c.yourExcerpt || "(empty)", 80)} In Obsidian: ${plainText(c.obsidianExcerpt || "(empty)", 80)}`.slice(0, 300),
       fields: [{
         id: "keep", type: "select", label: "Keep", default: "glossa",
         options: [{ value: "theirs", label: CHOICES.theirs!.label }, { value: "glossa", label: CHOICES.glossa!.label }, { value: "both", label: CHOICES.both!.label }],
-        help: "Using Obsidian’s text replaces the note. Keeping Glossa’s rewrites the file. Keeping both saves the file’s text as a new note first.",
+        help: "Using Obsidian’s text replaces the note. Keeping OpenGlossa’s rewrites the file. Keeping both saves the file’s text as a new note first.",
       }],
       ok: "Keep", cancel: "Not now",
     });

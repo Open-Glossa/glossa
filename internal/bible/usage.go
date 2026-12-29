@@ -154,7 +154,7 @@ func (c cmds) repeats(ctx context.Context, _ *command.Env, p RepeatsParams) (Rep
 			testament = 0
 		}
 	}
-	ids, err := c.grammarModules(testament)
+	ids, err := c.grammarModules(testament, true)
 	if err != nil {
 		return out, err
 	}
@@ -329,7 +329,7 @@ func (c cmds) spread(ctx context.Context, _ *command.Env, p SpreadParams) (Sprea
 		return out, command.Errorf("bad_params", "bible.spread: %q is not a Strong's number", p.Strong)
 	}
 	testament := testamentOfStrong(strong)
-	ids, err := c.grammarModules(testament)
+	ids, err := c.grammarModules(testament, true)
 	if err != nil {
 		return out, err
 	}

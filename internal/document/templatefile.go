@@ -96,10 +96,10 @@ func templateImport(ctx context.Context, env *command.Env, p TemplateImportParam
 	}
 	var f templateFile
 	if json.Unmarshal(raw, &f) != nil || f.Format != templateFormat {
-		return Template{}, command.Errorf("bad_params", "that is not a Glossa template file")
+		return Template{}, command.Errorf("bad_params", "that is not a OpenGlossa template file")
 	}
 	if f.Version != templateVersion {
-		return Template{}, command.Errorf("bad_params", "that template file needs a newer Glossa")
+		return Template{}, command.Errorf("bad_params", "that template file needs a newer OpenGlossa")
 	}
 	// Always a new one, so importing never replaces a template the person already has.
 	return templateSave(ctx, env, TemplateSaveParams{Kind: f.Kind, Name: f.Name, Body: f.Body})

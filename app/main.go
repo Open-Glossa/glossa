@@ -261,13 +261,13 @@ func main() {
 		log.Printf("problem log: %v", err)
 	}
 	pl.Install()
-	slog.Info("Glossa started", "version", core.Version)
+	slog.Info("OpenGlossa started", "version", core.Version)
 	defer pl.Stop()
 	app := &App{reg: reg, env: &command.Env{Store: s}, shot: screenshotArg(os.Args[1:]), problems: pl, plugins: plugins, api: api,
 		link: windowlink.New(filepath.Dir(lib))}
 
 	err = wails.Run(&options.App{
-		Title:       "Glossa",
+		Title:       "OpenGlossa",
 		Width:       1200,
 		Height:      800,
 		MinWidth:    420,

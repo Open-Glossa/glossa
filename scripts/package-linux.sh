@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds the Linux packages on an x86-64 Ubuntu or Debian machine (CI: ubuntu-22.04). Run from anywhere:
 #   scripts/package-linux.sh 0.6.1-alpha
-#     build/bin/Glossa-0.6.1-alpha-linux-amd64.deb
-#     build/bin/Glossa-0.6.1-alpha-linux-amd64.tar.gz
+#     build/bin/OpenGlossa-0.6.1-alpha-linux-amd64.deb
+#     build/bin/OpenGlossa-0.6.1-alpha-linux-amd64.tar.gz
 # With no version it uses the git tag, or 0.0.0-dev+<commit>.
 # The frontend must already be built (cd frontend; npm ci; npm run build).
 #
@@ -61,7 +61,7 @@ icon() { echo "$root/build/icon/png/glossa-icon-$1.png"; }
 for s in $icon_sizes; do [ -f "$(icon "$s")" ] || { echo "missing icon $(icon "$s")" >&2; exit 1; }; done
 
 # ---- .deb ----
-deb="$out/Glossa-$version-linux-amd64.deb"
+deb="$out/OpenGlossa-$version-linux-amd64.deb"
 pkg="$work/deb"
 install -d -m 755 "$pkg/DEBIAN" "$pkg/usr/bin" "$pkg/usr/share/applications" "$pkg/usr/share/doc/glossa"
 install -m 755 "$bin" "$pkg/usr/bin/glossa"
@@ -91,7 +91,7 @@ cat > "$pkg/DEBIAN/control" <<CONTROL
 Package: glossa
 Version: $debver
 Architecture: amd64
-Maintainer: Glossa project <52300301+Perlsowisdom@users.noreply.github.com>
+Maintainer: OpenGlossa project <52300301+Perlsowisdom@users.noreply.github.com>
 Installed-Size: $size_kb
 Depends: libc6 (>= 2.35), libgtk-3-0 | libgtk-3-0t64, libwebkit2gtk-4.1-0
 Recommends: xdg-utils, hunspell-en-us | hunspell-dictionary
@@ -99,7 +99,7 @@ Section: utils
 Priority: optional
 Homepage: https://github.com/Perlsowisdom/glossa
 Description: Bible study app that works offline
- Glossa is a free, open-source Bible study app. It is fast, works fully
+ OpenGlossa is a free, open-source Bible study app. It is fast, works fully
  offline, keeps your library in open formats, and can be used by people,
  scripts and AI assistants alike.
 CONTROL
@@ -109,7 +109,7 @@ dpkg-deb --root-owner-group -Zxz --build "$pkg" "$deb" >/dev/null
 echo "Built $deb (package version $debver)"
 
 # ---- .tar.gz ----
-name="Glossa-$version-linux-amd64"
+name="OpenGlossa-$version-linux-amd64"
 tarball="$out/$name.tar.gz"
 stage="$work/tar/$name"
 install -d -m 755 "$stage"

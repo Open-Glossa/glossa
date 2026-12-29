@@ -18,18 +18,18 @@ The highlights of the book or Bible you are reading are listed under **Highlight
 
 ## Export highlights
 
-Open the **Highlights** tool for a book or a Bible and press **Export highlights**. Glossa asks where to save the file
+Open the **Highlights** tool for a book or a Bible and press **Export highlights**. OpenGlossa asks where to save the file
 and writes one `.annotation` file with every highlight of that book or Bible: the place, colour, look, note and tags.
 The file name starts with the title.
 
 - The file uses the Readium Annotations format (github.com/readium/annotations), which other reading apps can read.
 - Each highlight carries its words, so another app can find it again even in a different edition.
-- If the book's licence does not allow its words in a file, the file holds the places only, and Glossa says so.
+- If the book's licence does not allow its words in a file, the file holds the places only, and OpenGlossa says so.
 
 ## Import highlights
 
 Open the **Highlights** tool for the book or Bible you want the highlights in, and press **Import highlights**. Choose
-a `.annotation` file. Glossa reads it and shows a summary:
+a `.annotation` file. OpenGlossa reads it and shows a summary:
 
 - how many highlights would be added;
 - how many are already there and stay as they are;
@@ -39,8 +39,8 @@ Answer once, and the highlights are added. Then:
 
 - **Nothing you have is changed or removed.** Imported highlights are cut around the ones you already have.
 - **Importing the same file twice adds nothing.** A highlight is recognised by its id, or else by its place and words.
-- **A book match is confirmed once.** If the file is for a book Glossa only guesses at (by ISBN first, then title and
-  author), Glossa asks you to confirm it, and remembers the choice.
+- **A book match is confirmed once.** If the file is for a book OpenGlossa only guesses at (by ISBN first, then title and
+  author), OpenGlossa asks you to confirm it, and remembers the choice.
 - **Bible highlights** use the exact words only when you pick the Bible the file names. Any other Bible gets whole
   verses.
 
@@ -61,17 +61,17 @@ the entry off the list. Removing an entry does not change the book, the file or 
 ## Notes and tags
 
 Notes and tags are kept with their highlights. A note is written in Markdown. Notes and tags that came in with an
-imported file are shown, but you cannot edit them in Glossa. A highlight that is split later does not carry its note
+imported file are shown, but you cannot edit them in OpenGlossa. A highlight that is split later does not carry its note
 or tags to the pieces.
 
 ## Other apps
 
 A `.annotation` file is open: you can give it to any app that reads the Readium Annotations format, and you can
-receive one from such an app. Glossa writes only what the format defines, plus its own Bible reference, which other
-apps ignore. Fields that Glossa does not know are kept, so a file can pass through Glossa without losing them.
+receive one from such an app. OpenGlossa writes only what the format defines, plus its own Bible reference, which other
+apps ignore. Fields that OpenGlossa does not know are kept, so a file can pass through OpenGlossa without losing them.
 
-**Calibre.** The Calibre plugin brings Calibre's highlights into an EPUB book in Glossa. Choose "Both ways" in its settings
-to send Glossa's highlights to Calibre too. This needs Calibre's content server. **Sending highlights to Calibre has not
+**Calibre.** The Calibre plugin brings Calibre's highlights into an EPUB book in OpenGlossa. Choose "Both ways" in its settings
+to send OpenGlossa's highlights to Calibre too. This needs Calibre's content server. **Sending highlights to Calibre has not
 been tested against a real Calibre**, and neither has the rest of the highlight sync; they have only been checked
 against a fake server. See `plugins/calibre/README.md`.
 
@@ -80,6 +80,6 @@ against a fake server. See `plugins/calibre/README.md`.
 - A PDF cannot be searched for words. A PDF highlight is placed only by its position on the page; one without a
   position goes to Couldn't place.
 - Exact Bible words need the same Bible the file names. Other Bibles get whole verses.
-- When a file's place does not match your edition, Glossa places the highlight by its words instead.
+- When a file's place does not match your edition, OpenGlossa places the highlight by its words instead.
 - Plugins can read a book's highlights and place highlights from a file, but they cannot delete a highlight (see
   `docs/plugins.md`).

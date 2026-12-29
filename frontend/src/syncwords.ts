@@ -107,7 +107,7 @@ export function advice(code: string | undefined): string {
     case "missing_file": return "Your sync service may still be copying files. Try again in a minute.";
     case "disk_full": return "Free some space on this computer or in the sync folder, then try again.";
     case "corrupt": return "Nothing was changed on this device. Try again once your sync service has finished copying.";
-    case "newer_version": return "Update Glossa on this computer.";
+    case "newer_version": return "Update OpenGlossa on this computer.";
     case "forgotten": return "Turn sync off here and set it up again to rejoin.";
     case "locked": return "Enter the sync password.";
     default: return "";

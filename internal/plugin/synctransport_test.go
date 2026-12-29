@@ -151,7 +151,7 @@ func TestAPluginOnlyGoesWhereTheFolderPermissionLets(t *testing.T) {
 		t.Fatal(err)
 	}
 	link := filepath.Join(dir, "Glossa Sync")
-	// A plugin that does what it likes with the names Glossa gives it, with no "Glossa Sync" in front.
+	// A plugin that does what it likes with the names OpenGlossa gives it, with no "Glossa Sync" in front.
 	raw := `glossa.register({ create: ({name, data}) => glossa.syncFolder.create(name, data), read: ({name}) => glossa.syncFolder.read(name),
 	  remove: ({name}) => glossa.syncFolder.remove(name), removeAll: ({dir}) => glossa.syncFolder.removeAll(dir),
 	  list: ({dir}) => glossa.syncFolder.list(dir), replace: ({from, to}) => glossa.syncFolder.replace(from, to),
@@ -319,7 +319,7 @@ func TestTheSyncKindMayAskOnlyForWhatItNeeds(t *testing.T) {
 }
 
 func TestBigFilesTravelBetweenGlossaAndTheFolderWithoutBecomingText(t *testing.T) {
-	// 20 MB, the way the sync engine's chunks go: held by Glossa, a handle passes through JavaScript, and what is in the folder is
+	// 20 MB, the way the sync engine's chunks go: held by OpenGlossa, a handle passes through JavaScript, and what is in the folder is
 	// byte for byte what was given.
 	dir := t.TempDir()
 	tr := NewSyncTransport(foldersyncRuntimeWith(t, dir, DefaultLimits)) // the app's own limits: the tests' 2 s is too short for 20 MB on a slow CI machine

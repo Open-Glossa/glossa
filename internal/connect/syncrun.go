@@ -26,7 +26,7 @@ type SyncReason string
 
 const (
 	SyncNow   SyncReason = "now"   // the person pressed Sync now
-	SyncStart SyncReason = "start" // once when Glossa opens
+	SyncStart SyncReason = "start" // once when OpenGlossa opens
 	SyncAll   SyncReason = "all"   // Sync now, looking at everything again and not only what changed (a button the plugin declared)
 )
 
@@ -237,7 +237,7 @@ type SyncRun struct {
 	Message   string     `json:"message" desc:"The one summary line, such as \"Synced 12 with Any: 3 updated there, 2 updated here, 1 needs you\""`
 	Failed    bool       `json:"failed,omitempty"`
 	Skipped   string     `json:"skipped,omitempty" desc:"Why nothing was synced, when that is not a failure"`
-	Changed   []ItemRef  `json:"changed" desc:"The Glossa items this sync changed, so an open page can reload"`
+	Changed   []ItemRef  `json:"changed" desc:"The OpenGlossa items this sync changed, so an open page can reload"`
 	Conflicts []Conflict `json:"conflicts"`
 }
 
@@ -388,7 +388,7 @@ type SyncInfo struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Usable    bool   `json:"usable" desc:"On and signed in: Sync now can run"`
-	OnOpen    bool   `json:"on_open" desc:"Whether it syncs when Glossa opens (per device)"`
+	OnOpen    bool   `json:"on_open" desc:"Whether it syncs when OpenGlossa opens (per device)"`
 	Last      string `json:"last,omitempty" desc:"What the last sync this session said"`
 	LastAt    int64  `json:"last_at,omitempty" desc:"When the last sync finished (Unix milliseconds), kept on this device"`
 	Conflicts int    `json:"conflicts" desc:"How many items wait for a decision"`
@@ -439,7 +439,7 @@ func (r *Runner) syncNow(ctx context.Context, env *command.Env, p SyncNowParams)
 // SyncOnOpenParams is the switch.
 type SyncOnOpenParams struct {
 	ID string `json:"id" required:"true" desc:"The connection's id"`
-	On bool   `json:"on" desc:"Sync with this connection when Glossa opens"`
+	On bool   `json:"on" desc:"Sync with this connection when OpenGlossa opens"`
 }
 
 func (r *Runner) setOpen(ctx context.Context, env *command.Env, p SyncOnOpenParams) ([]SyncInfo, error) {
@@ -494,7 +494,7 @@ type ResolveParams struct {
 	ID     string `json:"id" required:"true" desc:"The connection"`
 	Kind   string `json:"kind" required:"true" desc:"What kind of item it is: note or sermon"`
 	ItemID string `json:"item_id" required:"true" desc:"The item's id"`
-	Choice string `json:"choice" required:"true" enum:"glossa,theirs,both" desc:"Keep Glossa's, keep theirs, or keep both"`
+	Choice string `json:"choice" required:"true" enum:"glossa,theirs,both" desc:"Keep OpenGlossa's, keep theirs, or keep both"`
 }
 
 func (r *Runner) resolve(ctx context.Context, env *command.Env, p ResolveParams) (ConflictsOut, error) {
@@ -531,11 +531,11 @@ func (r *Runner) resolve(ctx context.Context, env *command.Env, p ResolveParams)
 
 func (r *Runner) commands() []command.Command {
 	return []command.Command{
-		command.Define("connect.sync.list", "List the connections that can sync, whether each is ready, whether it syncs when Glossa opens, and what its last sync said. Never uses the network.", false, r.list),
+		command.Define("connect.sync.list", "List the connections that can sync, whether each is ready, whether it syncs when OpenGlossa opens, and what its last sync said. Never uses the network.", false, r.list),
 		command.Define("connect.sync.now", "Sync with one connection now and say in one line what changed. Items that changed on both sides are not touched: they go to the conflict list.", false, r.syncNow),
-		command.Define("connect.sync.set_on_open", "Turn \"Sync with this connection when Glossa opens\" on or off, for this device. It is on by default.", false, r.setOpen),
+		command.Define("connect.sync.set_on_open", "Turn \"Sync with this connection when OpenGlossa opens\" on or off, for this device. It is on by default.", false, r.setOpen),
 		command.Define("connect.sync.start", "Run the sync that happens once at the start of a session, for each ready connection whose switch is on. The app calls it in the background after the library loads; a second call in the same session does nothing.", false, r.start),
 		command.Define("connect.sync.conflicts", "List the items that changed on both sides during a sync and wait for a decision.", false, r.conflictList),
-		command.Define("connect.sync.resolve", "Settle one conflict: keep Glossa's text, keep the other side's, or keep both.", false, r.resolve),
+		command.Define("connect.sync.resolve", "Settle one conflict: keep OpenGlossa's text, keep the other side's, or keep both.", false, r.resolve),
 	}
 }

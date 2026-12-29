@@ -57,7 +57,7 @@ func (a *App) OpenInMain(spec string) error {
 		return errors.New("only the library window sends tabs to the main window")
 	}
 	if !a.link.MainAlive() {
-		return errors.New("the main Glossa window is not open")
+		return errors.New("the main OpenGlossa window is not open")
 	}
 	return a.link.PostOpen(spec)
 }
@@ -128,7 +128,7 @@ func runLibraryWindow(lib string) {
 	dataDir := filepath.Dir(lib)
 	link := windowlink.New(dataDir)
 	if !link.MainAlive() {
-		log.Print("the library window needs the main Glossa window; open Glossa first")
+		log.Print("the library window needs the main OpenGlossa window; open OpenGlossa first")
 		return
 	}
 	reg := all.Registry(dataDir, secrets.OS())
@@ -139,7 +139,7 @@ func runLibraryWindow(lib string) {
 		w, h = saved.W, saved.H
 	}
 	err = wails.Run(&options.App{
-		Title:       "Library · Glossa",
+		Title:       "Library · OpenGlossa",
 		Width:       w,
 		Height:      h,
 		MinWidth:    420,

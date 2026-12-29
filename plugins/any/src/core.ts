@@ -13,11 +13,11 @@ export interface Link {
   id: string; // the note's or document's id
   space: string;
   object: string; // the page
-  g: string; // fingerprint of Glossa's side at the last sync
+  g: string; // fingerprint of OpenGlossa's side at the last sync
   a: string; // fingerprint of the page at the last sync
   m: string; // the page's last-change time at the last sync, as Any gave it
   t: string; // the page's type ("" when a link carried over from the first version did not say)
-  map: Record<string, string>; // property id -> Glossa field id
+  map: Record<string, string>; // property id -> OpenGlossa field id
 }
 
 export async function getLink(kind: Kind, id: string): Promise<Link | null> {
@@ -135,7 +135,7 @@ export async function pull(cl: Client, doc: Doc, link: Link, page: Page): Promis
       if (!f || !fitting(m.cls).some((x) => x.id === f.id) || !pullable(f, doc.kind)) continue;
       const v = readBack(m, f, valueOn(page.rec, link.t, m.def.id));
       if (v === undefined) {
-        notes.push(`Glossa left ${f.label.toLowerCase()} as it was, because ${String(m.def.name).replace(/_/g, " ")} in Any could not be read.`);
+        notes.push(`OpenGlossa left ${f.label.toLowerCase()} as it was, because ${String(m.def.name).replace(/_/g, " ")} in Any could not be read.`);
         continue;
       }
       const key = f.id === "passages" ? "passage" : f.id;
@@ -143,7 +143,7 @@ export async function pull(cl: Client, doc: Doc, link: Link, page: Page): Promis
       else if (f.id === "passages") extra.passage = Array.isArray(v) ? v.join("; ") : v;
       else if (f.id === "docKind") {
         if (v === "sermon" || v === "lesson" || v === "study") extra.docKind = v;
-        else notes.push("Glossa left the kind of document as it was, because Any’s value is not sermon, lesson or study.");
+        else notes.push("OpenGlossa left the kind of document as it was, because Any’s value is not sermon, lesson or study.");
       } else extra[key] = v;
       labels[key === "docKind" ? "docKind" : key] = f.label.toLowerCase();
     }
@@ -153,8 +153,8 @@ export async function pull(cl: Client, doc: Doc, link: Link, page: Page): Promis
     await glossa.items.update(kind, doc.id, { ...fields, ...extra });
   } catch (e) {
     if (!Object.keys(extra).length) throw e;
-    await glossa.items.update(kind, doc.id, fields); // a value Glossa did not accept: the text still comes in
-    notes.push(`Glossa could not take ${Object.values(labels).join(", ")} from Any, so it left ${Object.keys(labels).length === 1 ? "it" : "them"} as ${Object.keys(labels).length === 1 ? "it was" : "they were"}.`);
+    await glossa.items.update(kind, doc.id, fields); // a value OpenGlossa did not accept: the text still comes in
+    notes.push(`OpenGlossa could not take ${Object.values(labels).join(", ")} from Any, so it left ${Object.keys(labels).length === 1 ? "it" : "them"} as ${Object.keys(labels).length === 1 ? "it was" : "they were"}.`);
   }
   const now = await loadDoc(kind, doc.id);
   const l: Link = { ...link, g: glossaPrint(now, glossaMapped(now, link.map)), a: anyPrint(page, anySnapshot(page.rec, link.t, link.map)), m: page.modified };
@@ -222,13 +222,13 @@ export async function reconcile(cl: Client, dir: Dir, doc: Doc, link: Link, reso
   void old;
   if (act === "nothing") return base;
   if (act === "keepOwn" && dir === "importing" && !resolve) {
-    return { ...base, message: "The page in Any has not changed. Your changes in Glossa have not been sent." };
+    return { ...base, message: "The page in Any has not changed. Your changes in OpenGlossa have not been sent." };
   }
   if (act === "keepOther" && dir === "sending" && !resolve) {
-    return { ...base, state: "any_changed", sides: sidesOf(doc, page!), message: "The page in Any has newer changes than Glossa. Nothing was changed." };
+    return { ...base, state: "any_changed", sides: sidesOf(doc, page!), message: "The page in Any has newer changes than OpenGlossa. Nothing was changed." };
   }
   if (act === "ask" && !resolve) {
-    return { ...base, state: "both_changed", sides: sidesOf(doc, page!), message: "This changed in both Glossa and Any since they were last in step. Nothing was changed." };
+    return { ...base, state: "both_changed", sides: sidesOf(doc, page!), message: "This changed in both OpenGlossa and Any since they were last in step. Nothing was changed." };
   }
   const doPush = async (): Promise<Outcome> => {
     const r = await push(cl, doc, link.space, link.t || (await cl.pageType(link.space)), link.map, link, false);

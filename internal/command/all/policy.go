@@ -90,6 +90,6 @@ func applyPolicy(r *command.Registry) {
 		"book.verse_text",                     // text with no licence check; book.copy does that
 		"book.copy",                           // copies text out of a book against the person's export limit
 		"document.quote",                      // writes a quotation into a document under the export limit
-		"apibible.passage", "apibible.search", // API.Bible's terms, not a licence Glossa stores
+		"apibible.passage", "apibible.search", // API.Bible's terms, not a licence OpenGlossa stores
 	)
 }

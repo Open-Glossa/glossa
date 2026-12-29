@@ -66,7 +66,7 @@ const books = (x: number) => `${n(x)} ${x === 1 ? "book" : "books"}`;
 // many are in Glossa already and how many are public domain.
 export function summaryLine(r: LogosLibrary, when: string): string {
   const parts = [r.free_copies > 0 ? `${n(r.free_copies)} of your ${n(r.all)} Logos ${r.all === 1 ? "book has" : "books have"} a free copy` : `${n(r.all)} Logos ${r.all === 1 ? "book" : "books"}, none with a free copy found yet`];
-  if (r.already) parts.push(`${n(r.already)} already in Glossa`);
+  if (r.already) parts.push(`${n(r.already)} already in OpenGlossa`);
   if (r.public_domain) parts.push(`${n(r.public_domain)} public domain`);
   if (when) parts.push(`read ${when}`);
   return parts.join(" · ");
@@ -114,7 +114,7 @@ export function otherCopies(o: FreeCopy[] | undefined): string {
 }
 
 export type StateFilter = "" | "free" | "already" | "none";
-export const STATE_FILTERS: [StateFilter, string][] = [["", "All"], ["free", "Free copy found"], ["already", "Already in Glossa"], ["none", "No free copy"]];
+export const STATE_FILTERS: [StateFilter, string][] = [["", "All"], ["free", "Free copy found"], ["already", "Already in OpenGlossa"], ["none", "No free copy"]];
 
 // bulkPlan picks the books "Get all free copies" would download: a free copy that is certain, not in
 // Glossa yet, from a source that can be fetched one at a time.

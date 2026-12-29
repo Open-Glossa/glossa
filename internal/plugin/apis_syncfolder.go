@@ -114,7 +114,7 @@ func (r *Runtime) Hold(b []byte) (Bytes, error) {
 func (r *Runtime) Take(h Bytes) ([]byte, error) {
 	b, ok := r.held.get(h.Handle)
 	if !ok {
-		return nil, errors.New("the plugin returned data Glossa does not hold")
+		return nil, errors.New("the plugin returned data OpenGlossa does not hold")
 	}
 	return b, nil
 }
@@ -130,7 +130,7 @@ func (r *Runtime) argBytes(call goja.FunctionCall, i int) []byte {
 func (r *Runtime) heldBytes(m map[string]any) []byte {
 	b, ok := r.held.get(str(m["handle"]))
 	if !ok {
-		r.throw("that is not data Glossa gave this plugin")
+		r.throw("that is not data OpenGlossa gave this plugin")
 	}
 	return b
 }

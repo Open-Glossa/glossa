@@ -68,7 +68,7 @@ const railEntry = (t) => t.app.page.locator(".rail-update");
 const noticeShown = (t) => until(t, async () => ((await banner(t).count()) ? banner(t) : null), "the notice");
 // With its update key the app offers Install; without (the placeholder, or GLOSSA_UPDATE_NO_KEY) the download page.
 const keyed = async (t) => (await t.app.run("update.settings.get")).key_set;
-const titleOf = (v, k) => (k ? `Glossa ${v} is ready.` : `Glossa ${v} is out.`);
+const titleOf = (v, k) => (k ? `OpenGlossa ${v} is ready.` : `OpenGlossa ${v} is out.`);
 const actOf = (k) => (k ? "Install and restart" : "Open the download page");
 // The ? button is named "Help", or "Help (update ready)" while a newer version waits; the popover is its .help box.
 const helpButton = (t) => t.app.page.getByRole("button", { name: /^Help( \(update ready\))?$/ });
@@ -170,7 +170,7 @@ export default [
       await startFresh(t, null);
       await helpOpen(t);
       const info = await app.run("update.settings.get");
-      t.assert.ok((await helpBox(t).innerText()).includes(`You have Glossa ${info.current}.`), await helpBox(t).innerText());
+      t.assert.ok((await helpBox(t).innerText()).includes(`You have OpenGlossa ${info.current}.`), await helpBox(t).innerText());
       t.assert.equal(await app.page.getByRole("button", { name: "Help (update ready)", exact: true }).count(), 0, "no dot while nothing is ready");
       const before = app.releases.requests.length;
       await helpBox(t).getByRole("button", { name: "Check for updates" }).click();

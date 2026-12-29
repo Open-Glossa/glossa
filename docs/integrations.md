@@ -14,7 +14,7 @@ Docs: <https://docs.api.bible>. Base URL `https://rest.api.bible/v1`, key sent i
 ### Setup
 
 1. Create a free account at <https://api.bible> and copy the key from your dashboard.
-2. Run `apibible.set_key` with `{"key": "..."}`. Each user must use their own key; Glossa ships none
+2. Run `apibible.set_key` with `{"key": "..."}`. Each user must use their own key; OpenGlossa ships none
    and you must not share yours (the terms forbid it).
 3. `apibible.status` with `{"verify": true}` checks the key (uses one request of your monthly quota).
 4. `apibible.bibles` (filter by `language`, `abbreviation`, `name`) lists what your plan can read.
@@ -47,7 +47,7 @@ Read the full terms: <https://api.bible/terms-and-conditions>, the licensing sum
 <https://docs.api.bible/quick-start/licensing-and-access>.
 
 - **Non-commercial only on the free plan.** Anything that earns revenue (ads, paid access) needs a
-  paid plan. Results from Glossa carry `commercial_allowed: false`, `share_allowed: false` and
+  paid plan. Results from OpenGlossa carry `commercial_allowed: false`, `share_allowed: false` and
   `store_allowed: false` in their `licence`, so the licence rules in `internal/licence` refuse
   commercial use.
 - **Copyright notice.** Every passage and search result includes `copyright` and a `notice` string to
@@ -55,7 +55,7 @@ Read the full terms: <https://api.bible/terms-and-conditions>, the licensing sum
   to <https://api.bible>; the notice includes it. Public-domain and Creative Commons Bibles have their
   own citation templates in the terms (Appendix A).
 - **Usage reporting (FUMS).** API.Bible requires its Fair Use Management System for web apps and
-  returns a token with each Scripture response (`meta.fumsToken`). Glossa reports every token it
+  returns a token with each Scripture response (`meta.fumsToken`). OpenGlossa reports every token it
   displays by sending `GET https://fums.api.bible/f3?t=<token>&dId=<device>&sId=<session>`, as the
   documentation describes for non-browser reporting. `dId` is a random anonymous ID made once per
   installation (kept in the keychain), `sId` is a random ID per app session, and no user ID is sent.
@@ -63,7 +63,7 @@ Read the full terms: <https://api.bible/terms-and-conditions>, the licensing sum
   passages are reported again each time they are shown. If you build a web front end that shows the
   text itself, use the documented JavaScript tracker or report the same tokens.
 - **Caching.** Cached content must be refreshed at least every 30 days (recommended 14 or fewer), may
-  not be modified, and must be removed within 72 hours after your account is terminated. Glossa
+  not be modified, and must be removed within 72 hours after your account is terminated. OpenGlossa
   caches responses (metadata and passages, not searches) **in memory only** with a default lifetime
   of 14 days, capped at 30 days, and clears the cache when you set or clear your key. Nothing is
   written to disk, so nothing outlives the app. Text is never altered other than joining chapters.
@@ -74,7 +74,7 @@ Read the full terms: <https://api.bible/terms-and-conditions>, the licensing sum
 
 - The exact error body shape (parsed leniently) and the 429 `Retry-After` header.
 - Whether search and chapter responses always include `meta.fumsToken` (the chapter page lists the
-  older `fumsId`/`fums` fields; the fair-use page names `fumsToken`). Glossa reads both.
+  older `fumsId`/`fums` fields; the fair-use page names `fumsToken`). OpenGlossa reads both.
 - A single-verse passage is requested as `ROM.8.28-ROM.8.28`.
 - Verse limits (a 500-verse display limit is mentioned by secondary sources, not by the pages read).
 
@@ -94,7 +94,7 @@ Docs: <https://app.thedigitalbiblelibrary.org/static/docs/> (API 4.0 reference).
 
 The API's current authentication is a token and secret key created by an **organisation
 administrator** (Admin, Organizations, Roles, Add New Access Token). The older email-and-key login is
-deprecated and its key is equivalent to the account password, so Glossa does not support it.
+deprecated and its key is equivalent to the account password, so OpenGlossa does not support it.
 Downloading needs a licence ID held by an organisation with publisher rights (or `owner`); the
 documentation describes no way for an individual to download a licensed text through the API.
 Individuals who have a licensed text from a rights holder should import the bundle file through the
@@ -120,10 +120,10 @@ before reuse.
 ## From Logos: free copies of your Logos books (T22c, T43)
 
 Library → From Logos lists the books in your Logos library (catalogue metadata only: title, author, type, ID
-and rights note; no book is ever opened) and, for each, the best free copy Glossa knows of. Each book is in one
-state: **Already in Glossa** (a library book or an installed module matches), **Free copy found** (on CCEL, on
+and rights note; no book is ever opened) and, for each, the best free copy OpenGlossa knows of. Each book is in one
+state: **Already in OpenGlossa** (a library book or an installed module matches), **Free copy found** (on CCEL, on
 Project Gutenberg, or as a Bible module from the Get Bibles catalogues) or **No free copy found** (with a link that opens an
-archive.org search in the browser; Glossa itself sends nothing there). A summary line gives the coverage, "312 of
+archive.org search in the browser; OpenGlossa itself sends nothing there). A summary line gives the coverage, "312 of
 your 1,840 Logos books have a free copy".
 
 - Matching is on this computer, on title and author (names in either order, "Vol." and "Volume", a subtitle

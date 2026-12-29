@@ -11,11 +11,11 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleName</key>
-    <string>Glossa</string>
+    <string>OpenGlossa</string>
     <key>CFBundleDisplayName</key>
-    <string>Glossa</string>
+    <string>OpenGlossa</string>
     <key>CFBundleExecutable</key>
-    <string>Glossa</string>
+    <string>OpenGlossa</string>
     <key>CFBundleIdentifier</key>
     <string>io.github.perlsowisdom.glossa</string>
     <key>CFBundleVersion</key>
@@ -35,6 +35,6 @@
     <key>NSSupportsAutomaticGraphicsSwitching</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>Copyright (C) 2026 Jesse Perl. Glossa is free software, AGPL-3.0-only with a plugin exception.</string>
+    <string>Copyright (C) 2026 Jesse Perl. OpenGlossa is free software, AGPL-3.0-only with a plugin exception.</string>
   </dict>
 </plist>

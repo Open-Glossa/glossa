@@ -55,7 +55,7 @@ func (r *Runtime) resolveUpload(in *FetchInit) error {
 	get := func(b *Bytes) ([]byte, error) {
 		raw, ok := r.held.get(b.Handle)
 		if !ok {
-			return nil, errors.New("that is not data Glossa gave this plugin")
+			return nil, errors.New("that is not data OpenGlossa gave this plugin")
 		}
 		return raw, nil
 	}

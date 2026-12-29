@@ -296,11 +296,11 @@ func (s *Server) runCommand(ctx context.Context, raw json.RawMessage) (any, *rpc
 	if d, ok := s.Reg.Describe(a.ID); ok {
 		switch {
 		case d.Secret:
-			return toolResult("unavailable: "+a.ID+" takes a key, token or password. Type this in Glossa's Settings; it isn't sent through other apps.", nil, true), nil
+			return toolResult("unavailable: "+a.ID+" takes a key, token or password. Type this in OpenGlossa's Settings; it isn't sent through other apps.", nil, true), nil
 		case d.Internal:
-			return toolResult("unavailable: "+a.ID+" is only for Glossa's own interface. Use find_command to see what other apps can run.", nil, true), nil
+			return toolResult("unavailable: "+a.ID+" is only for OpenGlossa's own interface. Use find_command to see what other apps can run.", nil, true), nil
 		case d.TextRefused:
-			return toolResult("unavailable: "+a.ID+" returns book or Bible text in a form that can't be limited by the text's licence, so it isn't sent through other apps. Use the core tools (read_passage, read_book, search_library) or open it in Glossa.", nil, true), nil
+			return toolResult("unavailable: "+a.ID+" returns book or Bible text in a form that can't be limited by the text's licence, so it isn't sent through other apps. Use the core tools (read_passage, read_book, search_library) or open it in OpenGlossa.", nil, true), nil
 		case d.Text && s.Gate == nil:
 			return toolResult("unavailable: "+a.ID+" returns book or Bible text, and no licence check is available to limit it.", nil, true), nil
 		}

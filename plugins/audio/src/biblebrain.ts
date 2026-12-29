@@ -14,7 +14,7 @@ async function get(key: string, path: string, query: string): Promise<any> {
   try {
     return JSON.parse(res.body);
   } catch {
-    throw plain("Bible Brain sent an answer Glossa could not read.");
+    throw plain("Bible Brain sent an answer OpenGlossa could not read.");
   }
 }
 

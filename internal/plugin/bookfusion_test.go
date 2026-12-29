@@ -123,7 +123,7 @@ func TestBookFusionSignInAsksNoSoonerThanBookFusionsInterval(t *testing.T) {
 	if err != nil || strings.Contains(joined(notes), "Signed in") {
 		t.Fatalf("%v %v", notes, err)
 	}
-	// The second press came at once: Glossa did not ask again, and said why.
+	// The second press came at once: OpenGlossa did not ask again, and said why.
 	if f.polls != 1 || !strings.Contains(g.dialogs[2].Intro, "no more than every 30 seconds") {
 		t.Fatalf("%d polls; %q", f.polls, g.dialogs[2].Intro)
 	}
@@ -186,7 +186,7 @@ func bfHighlightOn(quote string, nth int, color, note string) map[string]any {
 	return map[string]any{"quote_text": quote, "quote_prefix": pre, "quote_suffix": post, "chapter_index": 0, "start_offset": start, "end_offset": end, "color": color, "note": note, "chapter_title": "Chapter One"}
 }
 
-// The same highlight as a Readium annotation, for putting it on the book in Glossa as if it had been made there.
+// The same highlight as a Readium annotation, for putting it on the book in OpenGlossa as if it had been made there.
 func bfAnnotation(id, quote string, nth int, color, note string) map[string]any {
 	start, end := bfSpan(quote, nth)
 	pre, post := bfAround(quote, nth)
@@ -231,7 +231,7 @@ func selectorOf(a map[string]any, kind string) map[string]any {
 	return nil
 }
 
-// bfWorld is a signed-in plugin, a BookFusion with Romans (book 7) and a book with no file Glossa can use, and Romans in the library.
+// bfWorld is a signed-in plugin, a BookFusion with Romans (book 7) and a book with no file OpenGlossa can use, and Romans in the library.
 func bfWorld(t *testing.T, gap ...string) (*bfRig, *fakeBF, string) {
 	t.Helper()
 	f := newFakeBF(t)
@@ -373,7 +373,7 @@ func TestBookFusionBooksAreSearchedPagedAndAddedAndLinked(t *testing.T) {
 
 	// Choosing the EPUB downloads it from BookFusion and adds it the way any book is added, with BookFusion's details; it is linked.
 	notes, err := g.add("", map[string]string{"Romans": "epub"}, 0)
-	if err != nil || !strings.Contains(joined(notes), "1 book was added to Glossa") {
+	if err != nil || !strings.Contains(joined(notes), "1 book was added to OpenGlossa") {
 		t.Fatalf("%v %v", notes, err)
 	}
 	book := g.bookID("Romans")
@@ -394,7 +394,7 @@ func TestBookFusionBooksAreSearchedPagedAndAddedAndLinked(t *testing.T) {
 	if _, err := g.add("paul", map[string]string{"Romans": "epub"}, 0); err != nil {
 		t.Fatal(err)
 	}
-	if got := g.dialogs[1].Fields[0].Rows[0].Options[0].Label; got != "Already in Glossa" || g.bookCount() != 1 {
+	if got := g.dialogs[1].Fields[0].Rows[0].Options[0].Label; got != "Already in OpenGlossa" || g.bookCount() != 1 {
 		t.Fatalf("%q %d", got, g.bookCount())
 	}
 }
@@ -428,7 +428,7 @@ func TestBookFusionMatchingNeverGuessesAndTheBookMustBePickedByThePerson(t *test
 	g, f, book := bfWorld(t)
 	// Not linked, so nothing syncs: no request about highlights or position was made for it.
 	out, err := g.sync(connect.SyncNow)
-	if err != nil || !strings.Contains(out.Skipped, "No book in Glossa is linked to BookFusion yet") || f.count("POST /api/user/highlights/search") != 0 {
+	if err != nil || !strings.Contains(out.Skipped, "No book in OpenGlossa is linked to BookFusion yet") || f.count("POST /api/user/highlights/search") != 0 {
 		t.Fatalf("%+v %v", out, err)
 	}
 	// The title is the search, and the first choice is "None of these"; choosing it links nothing.
@@ -467,7 +467,7 @@ func TestBookFusionMatchingNeverGuessesAndTheBookMustBePickedByThePerson(t *test
 	if g.link("book", book) != nil || g.bookCount() != 1 {
 		t.Fatal("unlinking removed more than the link")
 	}
-	// A BookFusion book that is linked to one Glossa book is not linked to a second.
+	// A BookFusion book that is linked to one OpenGlossa book is not linked to a second.
 	g.linked(book)
 	other := g.libraryBook("Romans Two.epub", testEPUB("Romans Two", "Paul", "x"))
 	if notes, err = g.call("menu", map[string]any{"id": "find", "where": "book", "itemId": other}, func(spec DialogSpec) map[string]any {
@@ -494,7 +494,7 @@ func TestBookFusionHighlightsComeInWithTheirPlaceInUTF16UnitsAndAreNotBroughtTwi
 	if x.Style != "pink" || x.Note != "Luther's comfort" || y.Style != "green" {
 		t.Fatalf("%+v %+v", x, y)
 	}
-	// Placed where BookFusion said, in the same units: the chapter selector Glossa now writes says the same.
+	// Placed where BookFusion said, in the same units: the chapter selector OpenGlossa now writes says the same.
 	for _, an := range g.export(book) {
 		sel := selectorOf(an, "glossa:ChapterSelector")
 		quote := selectorOf(an, "TextQuoteSelector")["exact"].(string)
@@ -550,7 +550,7 @@ func TestBookFusionColoursAreMatchedToTheNearestOfSixByHueAndGlossasSixComeBackT
 			t.Errorf("%s (%s) became %q, want %q", word, want[word], got[word], colour)
 		}
 	}
-	// Glossa's own six go to BookFusion as one colour each, and come back as the same colour without being sent again.
+	// OpenGlossa's own six go to BookFusion as one colour each, and come back as the same colour without being sent again.
 	for _, tc := range []struct{ word, colour, hex string }{{"juliet", "orange", "#FF9933"}} {
 		g.place(book, bfAnnotation("urn:test:"+tc.word, tc.word, 0, tc.colour, ""))
 	}
@@ -569,7 +569,7 @@ func TestBookFusionColoursAreMatchedToTheNearestOfSixByHueAndGlossasSixComeBackT
 	if f.writes() != before {
 		t.Fatalf("a colour that came back was sent again: %v", f.requests())
 	}
-	// Each of the six hexes Glossa sends maps back to its own colour.
+	// Each of the six hexes OpenGlossa sends maps back to its own colour.
 	words := []string{"kilo", "lima", "mike", "november", "oscar", "papa"}
 	for i, colour := range []string{"yellow", "orange", "green", "blue", "purple", "pink"} {
 		f.highlight(7, bfHighlightOn(words[i], 0, hexFor[colour], ""))
@@ -602,7 +602,7 @@ func TestBookFusionHighlightsMadeInGlossaGoToBookFusionWithUTF16OffsetsAndContex
 	if s["quote_text"] != "hearing" || int(s["start_offset"].(float64)) != start || int(s["end_offset"].(float64)) != end || s["chapter_index"].(float64) != 0 || s["note"] != "my note" || s["color"] != "#3399FF" || s["book_id"].(float64) != 7 {
 		t.Fatalf("%v", s)
 	}
-	// Glossa writes about 32 characters of context; what it has is sent as it is, and the quote's own words are found in it.
+	// OpenGlossa writes about 32 characters of context; what it has is sent as it is, and the quote's own words are found in it.
 	if got, _ := s["quote_prefix"].(string); got == "" || !strings.HasSuffix(got, pre[len(pre)-4:]) {
 		t.Fatalf("prefix %q", s["quote_prefix"])
 	}
@@ -634,7 +634,7 @@ func TestBookFusionChangesToANoteAndColourGoBothWaysAndAnUnchangedHighlightIsNot
 	g.linked(book)
 	h := g.glossaHighlight(book, "grace upon grace")
 
-	// Changed in BookFusion: the note and the colour come into Glossa.
+	// Changed in BookFusion: the note and the colour come into OpenGlossa.
 	f.edit(7, id, map[string]any{"note": "from BookFusion", "color": "#FF6699", "updated_at": "2026-12-08T10:00:00Z"})
 	out := g.mustSync()
 	h = g.glossaHighlight(book, "grace upon grace")
@@ -645,12 +645,12 @@ func TestBookFusionChangesToANoteAndColourGoBothWaysAndAnUnchangedHighlightIsNot
 		t.Fatalf("a change that came in was sent back: %v", f.requests())
 	}
 
-	// Changed in Glossa: the note and the colour go to BookFusion, and nothing else in the highlight is touched.
-	g.run("highlight.set_note", map[string]any{"id": h.ID, "note": "from Glossa"}, nil)
+	// Changed in OpenGlossa: the note and the colour go to BookFusion, and nothing else in the highlight is touched.
+	g.run("highlight.set_note", map[string]any{"id": h.ID, "note": "from OpenGlossa"}, nil)
 	g.run("highlight.update", map[string]any{"id": h.ID, "style": "green"}, nil)
 	out = g.mustSync()
 	got := f.all(7)[0]
-	if out.UpdatedThere != 1 || got["note"] != "from Glossa" || got["color"] != "#33FF66" || got["quote_text"] != "grace upon grace" {
+	if out.UpdatedThere != 1 || got["note"] != "from OpenGlossa" || got["color"] != "#33FF66" || got["quote_text"] != "grace upon grace" {
 		t.Fatalf("%+v %v", out, got)
 	}
 	patches := f.sent("PATCH /api/user/highlights/" + strconv.Itoa(id))
@@ -684,7 +684,7 @@ func TestBookFusionDeletesGoToTheBinInGlossaAndAreDeletedInBookFusionButNeverOve
 	}
 	alpha := g.glossaHighlight(book, "alpha")
 
-	// Deleted in BookFusion: it goes to Glossa's bin (not erased), and its link goes.
+	// Deleted in BookFusion: it goes to OpenGlossa's bin (not erased), and its link goes.
 	f.remove(7, one)
 	out := g.mustSync()
 	if out.UpdatedHere != 1 || len(g.highlights(book)) != 4 || g.deletedAt(alpha.ID) == nil || g.link("highlight", book+"/"+strconv.Itoa(one)) != nil {
@@ -694,7 +694,7 @@ func TestBookFusionDeletesGoToTheBinInGlossaAndAreDeletedInBookFusionButNeverOve
 		t.Fatalf("a delete that came in went back out: %v", f.requests())
 	}
 
-	// Deleted (binned) in Glossa: deleted in BookFusion.
+	// Deleted (binned) in OpenGlossa: deleted in BookFusion.
 	g.run("highlight.delete", map[string]any{"id": g.glossaHighlight(book, "bravo").ID}, nil)
 	out = g.mustSync()
 	if out.UpdatedThere != 1 || f.count("DELETE /api/user/highlights/"+strconv.Itoa(two)) != 1 || len(f.all(7)) != 3 {
@@ -708,7 +708,7 @@ func TestBookFusionDeletesGoToTheBinInGlossaAndAreDeletedInBookFusionButNeverOve
 		t.Fatal(err)
 	}
 
-	// Deleted in BookFusion but changed in Glossa since: it stays, and goes to BookFusion again.
+	// Deleted in BookFusion but changed in OpenGlossa since: it stays, and goes to BookFusion again.
 	f.remove(7, four)
 	g.run("highlight.set_note", map[string]any{"id": g.glossaHighlight(book, "delta").ID, "note": "I kept thinking about this"}, nil)
 	out = g.mustSync()
@@ -722,7 +722,7 @@ func TestBookFusionDeletesGoToTheBinInGlossaAndAreDeletedInBookFusionButNeverOve
 		t.Fatalf("%+v %v", out, again)
 	}
 
-	// Deleted in Glossa but changed in BookFusion since: BookFusion's stays, and Glossa's does not come back.
+	// Deleted in OpenGlossa but changed in BookFusion since: BookFusion's stays, and OpenGlossa's does not come back.
 	g.run("highlight.delete", map[string]any{"id": g.glossaHighlight(book, "echo").ID}, nil)
 	f.edit(7, five, map[string]any{"note": "changed over there"})
 	before := f.count("DELETE ")
@@ -764,11 +764,11 @@ func TestBookFusionBothSidesChangingANoteTheNewerWinsAndTheOlderTextIsKept(t *te
 	g.linked(book)
 	a, b := g.glossaHighlight(book, "alpha"), g.glossaHighlight(book, "bravo")
 
-	// BookFusion's change is newer for the first: Glossa takes it, and its own text stays in the note's history.
-	g.run("highlight.set_note", map[string]any{"id": a.ID, "note": "Glossa's older words"}, nil)
+	// BookFusion's change is newer for the first: OpenGlossa takes it, and its own text stays in the note's history.
+	g.run("highlight.set_note", map[string]any{"id": a.ID, "note": "OpenGlossa's older words"}, nil)
 	f.edit(7, one, map[string]any{"note": "BookFusion's newer words", "updated_at": "2099-01-01T00:00:00Z"})
-	// Glossa's change is newer for the second: BookFusion gets it, and its own text is kept on the link.
-	g.run("highlight.set_note", map[string]any{"id": b.ID, "note": "Glossa's newer words"}, nil)
+	// OpenGlossa's change is newer for the second: BookFusion gets it, and its own text is kept on the link.
+	g.run("highlight.set_note", map[string]any{"id": b.ID, "note": "OpenGlossa's newer words"}, nil)
 	f.edit(7, two, map[string]any{"note": "BookFusion's older words", "updated_at": "2000-01-01T00:00:00Z"})
 	out := g.mustSync()
 	if out.UpdatedHere != 1 || out.UpdatedThere != 1 {
@@ -778,11 +778,11 @@ func TestBookFusionBothSidesChangingANoteTheNewerWinsAndTheOlderTextIsKept(t *te
 		t.Fatalf("%q", got)
 	}
 	var before string
-	if err := g.env.Store.QueryRow(context.Background(), `SELECT before_json FROM changes WHERE command = 'highlight.set_note' AND field = 'note_md' AND before_json LIKE ? ORDER BY rowid DESC LIMIT 1`, "%Glossa's older words%").Scan(&before); err != nil || !strings.Contains(before, "Glossa's older words") {
+	if err := g.env.Store.QueryRow(context.Background(), `SELECT before_json FROM changes WHERE command = 'highlight.set_note' AND field = 'note_md' AND before_json LIKE ? ORDER BY rowid DESC LIMIT 1`, "%Glossa's older words%").Scan(&before); err != nil || !strings.Contains(before, "OpenGlossa's older words") {
 		t.Fatalf("history %q %v", before, err)
 	}
 	for _, h := range f.all(7) {
-		if h["quote_text"] == "bravo" && h["note"] != "Glossa's newer words" {
+		if h["quote_text"] == "bravo" && h["note"] != "OpenGlossa's newer words" {
 			t.Fatalf("%v", h)
 		}
 	}
@@ -809,7 +809,7 @@ func TestBookFusionTheNewerReadingPositionWinsAndNothingEchoes(t *testing.T) {
 		t.Fatalf("a book with no position on either side: %v", f.requests())
 	}
 
-	// Glossa's position goes to BookFusion, with the chapter, the CFI and the time it was saved.
+	// OpenGlossa's position goes to BookFusion, with the chapter, the CFI and the time it was saved.
 	g.run("book.set_position", map[string]any{"item_id": book, "section": 1, "para": 2}, nil)
 	mine := g.place1(book)
 	out := g.mustSync()
@@ -826,7 +826,7 @@ func TestBookFusionTheNewerReadingPositionWinsAndNothingEchoes(t *testing.T) {
 		t.Fatal("the same position was sent again")
 	}
 
-	// BookFusion moved later: Glossa follows (through the reader's own move), and does not send it straight back.
+	// BookFusion moved later: OpenGlossa follows (through the reader's own move), and does not send it straight back.
 	f.setPos(7, map[string]any{"chapter_index": 0, "cfi": "epubcfi(/6/2!/4/6/1:0)", "updated_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)})
 	out = g.mustSync()
 	now := g.place1(book)
@@ -838,12 +838,12 @@ func TestBookFusionTheNewerReadingPositionWinsAndNothingEchoes(t *testing.T) {
 		t.Fatal("a position that came in was sent back")
 	}
 
-	// An older position in BookFusion does not move Glossa, and Glossa's newer one replaces it.
+	// An older position in BookFusion does not move OpenGlossa, and OpenGlossa's newer one replaces it.
 	f.setPos(7, map[string]any{"chapter_index": 0, "cfi": "epubcfi(/6/2!/4/2/1:0)", "updated_at": "2020-01-01T00:00:00Z"})
 	g.run("book.set_position", map[string]any{"item_id": book, "section": 1, "para": 4}, nil)
 	g.mustSync()
 	if got := g.place1(book); got.Para != 4 {
-		t.Fatalf("an older position moved Glossa: %+v", got)
+		t.Fatalf("an older position moved OpenGlossa: %+v", got)
 	}
 	if f.position(7)["cfi"] != g.place1(book).CFI {
 		t.Fatalf("%v", f.position(7))
@@ -936,9 +936,9 @@ func TestBookFusionWhenItCannotBeReachedItSaysSoQuietlyAndTriesAgainAtTheNextTri
 	g.linked(book)
 	f.setOffline(true)
 
-	// Sync now says so in plain words; when Glossa opens it is skipped without a fuss.
+	// Sync now says so in plain words; when OpenGlossa opens it is skipped without a fuss.
 	_, err := g.sync(connect.SyncNow)
-	if err == nil || !strings.Contains(err.Error(), "Glossa couldn’t reach BookFusion") {
+	if err == nil || !strings.Contains(err.Error(), "OpenGlossa couldn’t reach BookFusion") {
 		t.Fatalf("%v", err)
 	}
 	out, err := g.sync(connect.SyncStart)
@@ -966,7 +966,7 @@ func TestBookFusionSyncsWhenABookIsReadAndNeverMoreThanOnceAMinutePerBook(t *tes
 	g.linked(book)
 	searches := f.count("POST /api/user/highlights/search")
 
-	// A change of position: Glossa tells the plugin, and the plugin looked at this book a moment ago (when it was linked): not again.
+	// A change of position: OpenGlossa tells the plugin, and the plugin looked at this book a moment ago (when it was linked): not again.
 	g.run("book.set_position", map[string]any{"item_id": book, "section": 1, "para": 2}, nil)
 	g.advance(0)
 	if f.count("POST /api/user/highlights/search") != searches {
@@ -1038,7 +1038,7 @@ func TestBookFusionPDFHighlightsKeepTheirPageAndCorners(t *testing.T) {
 	if sel["page"].(float64) != 1 || box[0].(float64) != 0.125 || box[3].(float64) != 0.27 {
 		t.Fatalf("%v", sel)
 	}
-	// And one made in Glossa goes with its page and corners.
+	// And one made in OpenGlossa goes with its page and corners.
 	g.run("highlight.create", map[string]any{"item_id": book, "style": "blue", "locator": map[string]any{"section": 1, "page": 1, "text": "Justification", "rects": [][4]float64{{0.1, 0.2, 0.3, 0.02}}}}, nil)
 	g.mustSync()
 	var made map[string]any

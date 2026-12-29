@@ -100,7 +100,7 @@ func TestReadwiseImportMakesNotesOnTheMatchedBook(t *testing.T) {
 	if l, _ := (StoreLinks{Store: g.env.Store}).List(context.Background(), "device", "readwise", ""); len(l) != 0 {
 		t.Fatal("the links stayed on this device")
 	}
-	if s := g.statusText(); !strings.Contains(s, "Last imported") || !strings.Contains(s, "6 highlights from 4 sources, 4 notes made and 0 updated") || !strings.Contains(s, "4 sources have a note in Glossa.") {
+	if s := g.statusText(); !strings.Contains(s, "Last imported") || !strings.Contains(s, "6 highlights from 4 sources, 4 notes made and 0 updated") || !strings.Contains(s, "4 sources have a note in OpenGlossa.") {
 		t.Fatalf("status: %s", s)
 	}
 }

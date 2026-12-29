@@ -30,7 +30,7 @@ func wantText(format string, stdout io.Writer) (bool, error) {
 }
 
 func writeHelp(w io.Writer, list []command.Description, all bool) error {
-	fmt.Fprintln(w, "Glossa commands (glossa describe <id> for details):")
+	fmt.Fprintln(w, "OpenGlossa commands (glossa describe <id> for details):")
 	width := 0
 	for _, d := range list {
 		width = max(width, len(d.ID))
@@ -44,7 +44,7 @@ func writeHelp(w io.Writer, list []command.Description, all bool) error {
 	}
 	fmt.Fprintln(w, "\nRun one with: glossa run <id> key=value ...")
 	if !all {
-		fmt.Fprintln(w, "Commands only Glossa's own interface uses are left out; glossa help --all lists them too.")
+		fmt.Fprintln(w, "Commands only OpenGlossa's own interface uses are left out; glossa help --all lists them too.")
 	}
 	return nil
 }
@@ -58,7 +58,7 @@ func writeDescription(w io.Writer, d command.Description) error {
 		fmt.Fprintln(w, "  Takes a key, token or password. Other apps connected through MCP can't run it.")
 	}
 	if d.Internal {
-		fmt.Fprintln(w, "  Used by Glossa's own interface. Other apps connected through MCP can't run it.")
+		fmt.Fprintln(w, "  Used by OpenGlossa's own interface. Other apps connected through MCP can't run it.")
 	}
 	fmt.Fprintln(w, "\nParameters:")
 	if d.Params == nil || len(d.Params.Properties) == 0 {

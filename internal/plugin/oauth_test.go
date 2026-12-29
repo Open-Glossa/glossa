@@ -16,7 +16,7 @@ import (
 )
 
 // A fake OAuth provider on a TLS server on this computer (every https request of the plugin goes to it), and a fake
-// "browser" that gets the address Glossa would open and makes the redirect request itself. Nothing leaves this computer.
+// "browser" that gets the address OpenGlossa would open and makes the redirect request itself. Nothing leaves this computer.
 
 type fakeProvider struct {
 	mu          sync.Mutex
@@ -453,7 +453,7 @@ func TestTheListenerClosesWhenTheSignInIsCancelled(t *testing.T) {
 	if portClosed(t, redir) {
 		t.Fatal("the listener was not open while waiting")
 	}
-	r.Close() // Glossa stops the plugin: the sign-in is cancelled
+	r.Close() // OpenGlossa stops the plugin: the sign-in is cancelled
 	deadline := time.Now().Add(3 * time.Second)
 	for !portClosed(t, redir) {
 		if time.Now().After(deadline) {

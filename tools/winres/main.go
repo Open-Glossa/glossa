@@ -35,8 +35,8 @@ func main() {
 		log.Fatal(err)
 	}
 	rs.SetManifest(winres.AppManifest{
-		Identity:            winres.AssemblyIdentity{Name: "Glossa.App", Version: [4]uint16{1, 0, 0, 0}},
-		Description:         "Glossa Bible study",
+		Identity:            winres.AssemblyIdentity{Name: "OpenGlossa.App", Version: [4]uint16{1, 0, 0, 0}},
+		Description:         "OpenGlossa Bible study",
 		Compatibility:       winres.Win7AndAbove,
 		ExecutionLevel:      winres.AsInvoker,
 		DPIAwareness:        winres.DPIPerMonitorV2,
@@ -51,8 +51,8 @@ func main() {
 	vi.SetFileVersion(fv)
 	vi.SetProductVersion(fv)
 	const lang = 0x409
-	vi.Set(lang, version.ProductName, "Glossa")
-	vi.Set(lang, version.FileDescription, "Glossa Bible study")
+	vi.Set(lang, version.ProductName, "OpenGlossa")
+	vi.Set(lang, version.FileDescription, "OpenGlossa Bible study")
 	vi.Set(lang, version.LegalCopyright, "Copyright (C) 2026 Jesse Perl. AGPL-3.0-only with plugin exception.")
 	vi.Set(lang, version.OriginalFilename, "Glossa.exe")
 	vi.Set(lang, version.ProductVersion, ver)

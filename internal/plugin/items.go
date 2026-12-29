@@ -40,7 +40,7 @@ func (r *Runtime) itemsAnnotations(ctx context.Context, opts map[string]any) (an
 	out := obj(v)
 	var set any
 	if err := json.Unmarshal([]byte(str(out["data"])), &set); err != nil {
-		return nil, fmt.Errorf("Glossa could not make the file")
+		return nil, fmt.Errorf("OpenGlossa could not make the file")
 	}
 	return map[string]any{"set": set, "count": out["count"], "quotesLeftOut": out["quotes_left_out"] == true}, nil
 }

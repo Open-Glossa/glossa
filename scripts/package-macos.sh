@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Builds the macOS app and its disk image on a Mac (CI: macos-latest). Run from anywhere:
-#   scripts/package-macos.sh 0.5.0-alpha            build/bin/Glossa-0.5.0-alpha-macos-universal.dmg
-#   scripts/package-macos.sh --app-only 0.5.0-alpha only build/bin/Glossa.app (CI uses this on every push)
+#   scripts/package-macos.sh 0.5.0-alpha            build/bin/OpenGlossa-0.5.0-alpha-macos-universal.dmg
+#   scripts/package-macos.sh --app-only 0.5.0-alpha only build/bin/OpenGlossa.app (CI uses this on every push)
 # The frontend must already be built (cd frontend; npm ci; npm run build).
 #
-# One universal binary (arm64 + x86_64, joined with lipo), in Glossa.app with the icon and
+# One universal binary (arm64 + x86_64, joined with lipo), in OpenGlossa.app with the icon and
 # Info.plist, ad-hoc signed (codesign -s -; Apple Silicon refuses unsigned code, but this is not an
 # Apple Developer signature: first-open steps are in docs/installing.md), then a .dmg holding the app, a link
 # to /Applications and the licences. Needs Xcode's command line tools (clang, lipo, codesign, hdiutil).
@@ -44,7 +44,7 @@ done
 lipo -create -output "$work/Glossa" "$work/Glossa-arm64" "$work/Glossa-amd64"
 echo "Architectures: $(lipo -archs "$work/Glossa")"
 
-app="$out/Glossa.app"
+app="$out/OpenGlossa.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$work/Glossa" "$app/Contents/MacOS/Glossa"
@@ -57,29 +57,29 @@ codesign --verify --deep --strict "$app"
 echo "Built $app version $version (bundle $macver), ad-hoc signed"
 [ "$app_only" = 1 ] && exit 0
 
-dmg="$out/Glossa-$version-macos-universal.dmg"
+dmg="$out/OpenGlossa-$version-macos-universal.dmg"
 stage="$work/dmg"
 mkdir -p "$stage"
-cp -R "$app" "$stage/Glossa.app"
+cp -R "$app" "$stage/OpenGlossa.app"
 ln -s /Applications "$stage/Applications"
 cp LICENSE LICENSE-EXCEPTION.md NOTICE THIRD-PARTY-NOTICES.md "$stage/"
 cp plugins/LICENSE "$stage/LICENSE-PLUGINS-APACHE-2.0"
-cat > "$stage/How to open Glossa.txt" <<'TXT'
-Drag Glossa onto Applications.
+cat > "$stage/How to open OpenGlossa.txt" <<'TXT'
+Drag OpenGlossa onto Applications.
 
-Glossa is not signed by an Apple Developer account yet, so macOS asks before the first open:
+OpenGlossa is not signed by an Apple Developer account yet, so macOS asks before the first open:
 
-1. In Applications, right-click (or Control-click) Glossa and choose Open, then Open again.
-2. If there is no Open button: try to open Glossa once, then go to System Settings > Privacy & Security,
-   scroll down to "Glossa was blocked" and choose Open Anyway.
-3. Last resort, in Terminal:  xattr -dr com.apple.quarantine /Applications/Glossa.app
+1. In Applications, right-click (or Control-click) OpenGlossa and choose Open, then Open again.
+2. If there is no Open button: try to open OpenGlossa once, then go to System Settings > Privacy & Security,
+   scroll down to "OpenGlossa was blocked" and choose Open Anyway.
+3. Last resort, in Terminal:  xattr -dr com.apple.quarantine /Applications/OpenGlossa.app
 
-You only need to do this once. Glossa's source and checksums: https://github.com/Perlsowisdom/glossa
+You only need to do this once. OpenGlossa's source and checksums: https://github.com/Perlsowisdom/glossa
 TXT
 # hdiutil sometimes answers "Resource busy" on CI runners; a second try works.
 for try in 1 2 3; do
   rm -f "$dmg"
-  hdiutil create -volname "Glossa" -srcfolder "$stage" -ov -format UDZO -fs HFS+ "$dmg" && break
+  hdiutil create -volname "OpenGlossa" -srcfolder "$stage" -ov -format UDZO -fs HFS+ "$dmg" && break
   [ "$try" = 3 ] && { echo "hdiutil create failed" >&2; exit 1; }
   sleep 5
 done

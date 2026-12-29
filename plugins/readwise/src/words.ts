@@ -75,7 +75,7 @@ export function lastImportLine(last: LastImport | null): string {
   return `Last imported${when}: ${count(last.highlights, "highlight", "highlights")} from ${count(last.sources, "source", "sources")}, ${count(last.notes_new, "note", "notes")} made and ${last.notes_updated} updated.`;
 }
 
-export const linkedLine = (n: number): string => (n === 0 ? "" : `${count(n, "source has", "sources have")} a note in Glossa.`);
+export const linkedLine = (n: number): string => (n === 0 ? "" : `${count(n, "source has", "sources have")} a note in OpenGlossa.`);
 
 // The words of the three choices for a note that was edited in Glossa and also has newer highlights in Readwise.
 export const CHOICES = {

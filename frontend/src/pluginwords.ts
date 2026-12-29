@@ -54,9 +54,9 @@ function usualChoices(c: Pick<SyncConflict, "removed">, name: string): Choice[] 
     ];
   }
   return [
-    { choice: "glossa", label: "Keep Glossa’s", hint: `What is in ${name} is replaced.` },
+    { choice: "glossa", label: "Keep OpenGlossa’s", hint: `What is in ${name} is replaced.` },
     { choice: "theirs", label: `Keep ${name}’s`, hint: "What is here is replaced." },
-    { choice: "both", label: "Keep both", hint: `${name}’s version is saved as a new note, and Glossa’s goes there.` },
+    { choice: "both", label: "Keep both", hint: `${name}’s version is saved as a new note, and OpenGlossa’s goes there.` },
   ];
 }
 

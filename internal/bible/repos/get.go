@@ -78,7 +78,7 @@ func (s *Service) getCmd(ctx context.Context, _ *command.Env, p GetParams) (GetR
 	switch {
 	case it.Locked:
 		return GetResult{}, command.Errorf("unavailable", "%s is locked: it needs the publisher's unlock key, "+
-			"which Glossa does not support", it.Name)
+			"which OpenGlossa does not support", it.Name)
 	case !it.Supported:
 		return GetResult{}, command.Errorf("unavailable", "%s cannot be installed: %s", it.Name, it.Reason)
 	}

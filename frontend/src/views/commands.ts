@@ -56,7 +56,7 @@ export function commandsView() {
 
   const el = h("section", { class: "settings-section" },
     h("h2", { tabindex: "-1" }, "Commands"),
-    h("p", { class: "hint" }, "Everything Glossa does is a command, here, in the CLI and for AI agents."),
+    h("p", { class: "hint" }, "Everything OpenGlossa does is a command, here, in the CLI and for AI agents."),
     form,
     h("label", { for: "cmd-filter", class: "sr-only" }, "Find a command"), filter, list);
 
@@ -111,7 +111,7 @@ export function commandsView() {
     render();
     try {
       const [cmds, names] = await Promise.all([
-        commands(true), // plugins add and remove commands while Glossa runs
+        commands(true), // plugins add and remove commands while OpenGlossa runs
         run<{ installed: { id: string; name: string }[] }>("plugin.list", {})
           .then((l) => new Map(l.installed.map((p) => [p.id, p.name])))
           .catch(() => null), // the ids are shown instead of names

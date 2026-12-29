@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
-// Types for the glossa object that Glossa gives to a plugin (plugin API version 1).
+// Types for the glossa object that OpenGlossa gives to a plugin (plugin API version 1).
 // Keep this file in step with internal/plugin: a test checks that every function on the glossa object is
 // listed here, and the other way round.
 //
-// A plugin is JavaScript (see docs/plugins.md for the level). It talks to Glossa only through `glossa`.
+// A plugin is JavaScript (see docs/plugins.md for the level). It talks to OpenGlossa only through `glossa`.
 // Every call that waits returns a promise. A call the plugin did not declare in plugin.json's "permissions"
 // throws an error that starts "This plugin didn't ask for".
 
 declare const glossa: Glossa;
 
 interface Glossa {
-  /** The running Glossa's version, such as "0.7.0". */
+  /** The running OpenGlossa's version, such as "0.7.0". */
   readonly version: string;
   /** The plugin API version, 1. */
   readonly apiVersion: number;
   /** This plugin's own id from plugin.json. */
   readonly pluginId: string;
-  /** Give Glossa the functions that answer its questions. Call it once, while the code loads. */
+  /** Give OpenGlossa the functions that answer its questions. Call it once, while the code loads. */
   register(handlers: PluginHandlers): void;
-  /** Write a line to Glossa's problem log (never shown, and any key you hold is blanked out). */
+  /** Write a line to OpenGlossa's problem log (never shown, and any key you hold is blanked out). */
   log(...parts: unknown[]): void;
 
   /** Notes, sermons and highlights, and the titles and authors of the library's books. Needs items.read (to read) or items.write (to read and change). */
@@ -27,7 +27,7 @@ interface Glossa {
   readonly books: GlossaBooks;
   /** Bible and book text from the library, within each book's licence. Needs text.read. */
   readonly text: GlossaText;
-  /** What this plugin remembers about which Glossa item matches which outside item. Needs links. */
+  /** What this plugin remembers about which OpenGlossa item matches which outside item. Needs links. */
   readonly links: GlossaLinks;
   /** Web requests to the hosts declared as net:<host>, and local programs declared as net:loopback:<port>. */
   readonly net: GlossaNet;
@@ -49,7 +49,7 @@ interface Glossa {
   /** Helpers for keeping two sides in step. Needs sync. */
   readonly sync: GlossaSync;
   // guide:end
-  /** Notices and forms, drawn by Glossa. */
+  /** Notices and forms, drawn by OpenGlossa. */
   readonly ui: GlossaUi;
   // guide:skip (the assistant's guide leaves out what it does not write plugins for, to stay small)
   /** Where the person is in their books, and how long they read. Needs reading. */
@@ -57,7 +57,7 @@ interface Glossa {
   // guide:end
 }
 
-/** A thrown error whose message is for the person can say so: set `plain = true` on it and Glossa shows the message as it
+/** A thrown error whose message is for the person can say so: set `plain = true` on it and OpenGlossa shows the message as it
  *  is, without "ran into a problem". Any other error is shown as a problem in the plugin. */
 interface PlainError extends Error {
   plain: true;
@@ -82,13 +82,13 @@ interface PluginHandlers {
   /** Lines to show on the settings card. */
   status?(): StatusLine[] | Promise<StatusLine[]>;
   // guide:skip
-  /** "Sync now", and the sync when Glossa opens. Needs the sync permission. */
+  /** "Sync now", and the sync when OpenGlossa opens. Needs the sync permission. */
   sync?(call: { reason: SyncReason }): SyncResult | Promise<SyncResult>;
   /** The person chose how to settle a conflict from a sync. */
   resolve?(call: { kind: ItemKind; itemId: string; choice: "glossa" | "theirs" | "both" }): unknown | Promise<unknown>;
-  /** A plugin of kind "sync" answers these six, and only these: they are the places Glossa keeps its encrypted sync files. Names are
+  /** A plugin of kind "sync" answers these six, and only these: they are the places OpenGlossa keeps its encrypted sync files. Names are
    *  slash-separated paths below the sync root. Throw the error glossa.syncFolder threw, or one with `code` set to "not_exist",
-   *  "exists", "folder_missing" or "disk_full", so Glossa knows what happened; any other error is shown as a problem in the plugin. */
+   *  "exists", "folder_missing" or "disk_full", so OpenGlossa knows what happened; any other error is shown as a problem in the plugin. */
   list?(call: { dir: string }): SyncEntry[] | Promise<SyncEntry[]>;
   /** The file, as the handle glossa.syncFolder.read gave you. Throw code "not_exist" when there is no such file. */
   read?(call: { name: string }): SyncBytes | Promise<SyncBytes>;
@@ -101,8 +101,8 @@ interface PluginHandlers {
   /** Delete a folder and everything in it. */
   removeAll?(call: { dir: string }): unknown | Promise<unknown>;
   /** Answers the questions the citation picker and the citation engine ask about this plugin's sources. Needs the cite permission, and
-   *  a plugin id that is not one Glossa uses for its own sources (lib, bible, manual). A source's key in a document is `<plugin id>:<key>`
-   *  (`zotero:ABCD2345`), so a key stays the same whatever Glossa version asks. The plugin only answers: Glossa keeps the copies, draws
+   *  a plugin id that is not one OpenGlossa uses for its own sources (lib, bible, manual). A source's key in a document is `<plugin id>:<key>`
+   *  (`zotero:ABCD2345`), so a key stays the same whatever OpenGlossa version asks. The plugin only answers: OpenGlossa keeps the copies, draws
    *  the citations and checks every item you send (up to 64 KB each; text is cut and fields CSL-JSON does not know are dropped).
    *  Throw an error with `plain = true` to give the person a sentence ("Zotero is not running."). Throw one with `code` set to "not_found"
    *  when the source is not there. */
@@ -111,7 +111,7 @@ interface PluginHandlers {
   // guide:skip
   /** Offers recordings for the Bible audio player. Needs an `audio:<host>` permission for each host the recordings come from
    *  (`audio:*.example.com` for any name under one). `{ type: "sources" }` asks what you have; `{ type: "chapter" }` asks where one
-   *  chapter is. Glossa plays it; the address must be https on a declared host. Throw an error with `plain = true` to give the person
+   *  chapter is. OpenGlossa plays it; the address must be https on a declared host. Throw an error with `plain = true` to give the person
    *  a sentence. */
   audio?(call: AudioCall): AudioReply | Promise<AudioReply>;
   // guide:end
@@ -122,7 +122,7 @@ interface PluginHandlers {
    *  the switch, and settings, key and links are kept as they are unless you change them here. */
   disabled?(): unknown | Promise<unknown>;
   // guide:skip
-  /** A book's saved position or a reading session changed (needs reading). Sync what you need to. Glossa calls it at most once a minute for a book: a change inside
+  /** A book's saved position or a reading session changed (needs reading). Sync what you need to. OpenGlossa calls it at most once a minute for a book: a change inside
    *  the minute is delivered when it ends. It is not called for a move this plugin made itself. `bookId` is the library book. */
   readingChanged?(bookId: string): unknown | Promise<unknown>;
   // guide:end
@@ -135,7 +135,7 @@ interface CommandResult {
 }
 
 // guide:skip
-/** What Glossa asks of a plugin that offers recordings. `source` is one of your own source ids; `book` is a USFM code such as "GEN". */
+/** What OpenGlossa asks of a plugin that offers recordings. `source` is one of your own source ids; `book` is a USFM code such as "GEN". */
 type AudioCall =
   | { type: "sources" }
   | { type: "chapter"; source: string; book: string; chapter: number };
@@ -147,7 +147,7 @@ type AudioReply =
 // guide:end
 
 // guide:skip
-/** What Glossa asks of a plugin that offers sources to cite. */
+/** What OpenGlossa asks of a plugin that offers sources to cite. */
 type CiteCall =
   /** A page of sources, newest or best first as you like, or those that match `query` (words in titles, authors and years). `collection`
    *  limits it to one of your collections. `limit` is at most 100; `start` is where this page starts (the `nextStart` of the last one). */
@@ -156,15 +156,15 @@ type CiteCall =
   | { op: "collections" }
   /** One source. */
   | { op: "item"; key: string }
-  /** Whether sources Glossa keeps copies of have changed since `since` (the `version` you sent with them): answer `{ notModified: true }`,
+  /** Whether sources OpenGlossa keeps copies of have changed since `since` (the `version` you sent with them): answer `{ notModified: true }`,
    *  or send the ones that are still there with a new `version`. A source you leave out is kept as it is. */
   | { op: "changed"; keys: string[]; since?: number };
 
 type CiteReply = CiteItemsReply | CiteCollectionsReply | CiteItemReply | CiteChangedReply;
 
-/** A source as CSL-JSON (https://citeproc-js.readthedocs.io/en/latest/csl-json/markup.html): the fields Glossa knows are used, others dropped. */
+/** A source as CSL-JSON (https://citeproc-js.readthedocs.io/en/latest/csl-json/markup.html): the fields OpenGlossa knows are used, others dropped. */
 interface CslItem {
-  /** Any text; Glossa makes it `<plugin id>:<key>`. */
+  /** Any text; OpenGlossa makes it `<plugin id>:<key>`. */
   id: string;
   /** A CSL type such as "book", "chapter", "article-journal", "webpage". */
   type: string;
@@ -200,7 +200,7 @@ interface CiteCollectionsReply {
 
 interface CiteItemReply {
   csl: CslItem;
-  /** The version of your library this was taken at; Glossa sends it back with `changed`. */
+  /** The version of your library this was taken at; OpenGlossa sends it back with `changed`. */
   version?: number;
   via?: string;
 }
@@ -212,7 +212,7 @@ interface CiteChangedReply {
   via?: string;
 }
 
-/** Why a sync runs: "now" (the person pressed Sync now), "start" (Glossa opened) or "all" (a button the plugin declared with
+/** Why a sync runs: "now" (the person pressed Sync now), "start" (OpenGlossa opened) or "all" (a button the plugin declared with
  *  `"action": "syncAll"`: look at everything again, not only what changed since the last sync). */
 type SyncReason = "now" | "start" | "all";
 // guide:end
@@ -227,18 +227,18 @@ type ItemKind = "note" | "sermon" | "highlight" | "book";
 
 // guide:skip
 interface SyncResult {
-  /** How many items were looked at. Optional: Glossa counts the changes if you leave it out. */
+  /** How many items were looked at. Optional: OpenGlossa counts the changes if you leave it out. */
   checked?: number;
-  /** How many items were brought up to date outside Glossa. */
+  /** How many items were brought up to date outside OpenGlossa. */
   updatedThere: number;
-  /** How many were brought up to date in Glossa. */
+  /** How many were brought up to date in OpenGlossa. */
   updatedHere: number;
-  /** Items where both sides changed (or whose outside item is gone). Glossa asks the person. */
+  /** Items where both sides changed (or whose outside item is gone). OpenGlossa asks the person. */
   conflicts?: SyncConflict[];
-  /** The Glossa items the sync changed, so a page the person has open can reload. */
+  /** The OpenGlossa items the sync changed, so a page the person has open can reload. */
   changed?: { kind: ItemKind; itemId: string }[];
-  /** Set when nothing could be synced and that is not a failure (the other program is not open when Glossa
-   *  starts). A sentence in plain words. Glossa shows no summary, and keeps the sentence on the plugin's card. */
+  /** Set when nothing could be synced and that is not a failure (the other program is not open when OpenGlossa
+   *  starts). A sentence in plain words. OpenGlossa shows no summary, and keeps the sentence on the plugin's card. */
   skipped?: string;
 }
 
@@ -248,7 +248,7 @@ interface SyncConflict {
   title: string;
   glossaExcerpt: string;
   theirsExcerpt: string;
-  /** Words for the three choices, when the usual ones ("Keep Glossa's", "Keep <name>'s", "Keep both") don't fit. Keys are
+  /** Words for the three choices, when the usual ones ("Keep OpenGlossa's", "Keep <name>'s", "Keep both") don't fit. Keys are
    *  "glossa", "theirs" and "both". A label is up to 40 characters and a hint up to 200. */
   choices?: Partial<Record<"glossa" | "theirs" | "both", { label: string; hint?: string }>>;
   /** True when the outside item is gone. The person is offered "Send again" (choice "glossa") and "Unlink"
@@ -269,15 +269,15 @@ interface GlossaItems {
   /** Change a note or a sermon. Needs items.write. Nothing in the bin is changed, and nothing can be deleted. A note's `passage` moves it to
    *  that passage; `""` frees it, so it belongs to no passage. */
   update(kind: "note" | "sermon" | "document", id: string, fields: ItemFields): Promise<Item>;
-  /** Each text as Glossa writes the passage it names ("Jn 3:16" becomes "John 3:16"), or "" where Glossa cannot read it as a passage. Up to 200 at a
+  /** Each text as OpenGlossa writes the passage it names ("Jn 3:16" becomes "John 3:16"), or "" where OpenGlossa cannot read it as a passage. Up to 200 at a
    *  time. Changes nothing. */
   passages(texts: string[]): Promise<string[]>;
-  /** A book's highlights (`bookId`) or a Bible's (`bible`, a module id) as a Readium Annotations set, the file Glossa's "Export highlights" writes (ADR 0018).
+  /** A book's highlights (`bookId`) or a Bible's (`bible`, a module id) as a Readium Annotations set, the file OpenGlossa's "Export highlights" writes (ADR 0018).
    *  Reads only. If the book's licence does not allow its words in a file, the quotes are left out (`quotesLeftOut`) and only places are given. */
   annotations(options: { bookId: string } | { bible: string }): Promise<AnnotationsResult>;
-  /** Hand Glossa an AnnotationSet, one annotation or a list (as an object or the file's text) to place on a library book (`bookId`) or a Bible (`bible`), by the rules of
+  /** Hand OpenGlossa an AnnotationSet, one annotation or a list (as an object or the file's text) to place on a library book (`bookId`) or a Bible (`bible`), by the rules of
    *  "Import highlights": the most exact selector first, then the quote with its words around it. What it cannot place goes to the book's "Couldn't place" list, the same
-   *  file twice adds nothing, and highlights already there are never changed or removed. Without a `bookId`, a book Glossa remembers from the person's earlier confirmation
+   *  file twice adds nothing, and highlights already there are never changed or removed. Without a `bookId`, a book OpenGlossa remembers from the person's earlier confirmation
    *  is used, else nothing is added and `needsBook` is true. With `preview` only the counts come back. Needs items.write. A plugin cannot delete a highlight. */
   placeAnnotations(data: AnnotationSet | Annotation | Annotation[] | string, options?: { bookId?: string; bible?: string; preview?: boolean }): Promise<PlaceResult>;
   // guide:skip
@@ -299,7 +299,7 @@ interface AnnotationsResult {
 }
 
 // guide:skip
-/** The two places Glossa adds to an annotation's selectors, next to the TextQuoteSelector (whose prefix and suffix give about 32 characters either side), the
+/** The two places OpenGlossa adds to an annotation's selectors, next to the TextQuoteSelector (whose prefix and suffix give about 32 characters either side), the
  *  EPUBCFISelector and the SpatialSelector. `items.annotations` gives them and `items.placeAnnotations` accepts them. Where they disagree with the quoted words,
  *  the words decide.
  *
@@ -342,7 +342,7 @@ interface PlaceResult {
   notHighlights?: number;
   /** The book they went on. */
   bookId: string;
-  /** True when Glossa did not know which book: nothing was added. Ask for a `bookId` (from `items.books`). */
+  /** True when OpenGlossa did not know which book: nothing was added. Ask for a `bookId` (from `items.books`). */
   needsBook: boolean;
 }
 
@@ -439,7 +439,7 @@ interface HighlightItem {
   /** A note that came with a highlight imported from a file, as Markdown, and its tags. */
   importedNote?: string;
   // guide:skip
-  /** The id this highlight has in the set `items.annotations` gives (the one it came with from a file, else the one Glossa makes), to tell which is which. */
+  /** The id this highlight has in the set `items.annotations` gives (the one it came with from a file, else the one OpenGlossa makes), to tell which is which. */
   annotationId?: string;
   /** When the note kept with the highlight was last set (milliseconds since 1970), if it has one. */
   updatedAt?: number;
@@ -461,9 +461,9 @@ interface GlossaLinks {
   /** Every link, or those of one kind. `prefix` keeps only links whose item id starts with it. */
   list(kind?: ItemKind, options?: { prefix?: string }): Promise<LinkRecord[]>;
   /** Make, change and remove several links in one step (up to 2000 changes): all of them or none. As with `set`, an outside item
-   *  matches one Glossa item. */
+   *  matches one OpenGlossa item. */
   batch(changes: { set?: { kind: ItemKind; itemId: string; outsideId: string; fingerprint?: string; extra?: unknown }[]; remove?: { kind: ItemKind; itemId: string }[] }): Promise<void>;
-  /** Make or change a link. An outside item matches one Glossa item: a link that held it before is dropped. */
+  /** Make or change a link. An outside item matches one OpenGlossa item: a link that held it before is dropped. */
   set(kind: ItemKind, itemId: string, link: { outsideId: string; fingerprint?: string; extra?: unknown }): Promise<void>;
   /** Remove a link. The item stays. */
   remove(kind: ItemKind, itemId: string): Promise<void>;
@@ -474,20 +474,20 @@ interface FetchOptions {
   headers?: Record<string, string>;
   /** Text to send. */
   body?: string;
-  /** The whole body is this handle's bytes (from net.download, folder.readBytes, syncFolder.read or a sync transport chunk), read from Glossa's copy in pieces
+  /** The whole body is this handle's bytes (from net.download, folder.readBytes, syncFolder.read or a sync transport chunk), read from OpenGlossa's copy in pieces
    *  and never as a string. Up to 96 MB. Set `Content-Type` in `headers`. Not with `body` or `multipart`; not with GET or HEAD. */
   bodyBytes?: SyncBytes;
-  /** A multipart body Glossa writes from text parts and handle parts (for example Google Drive's metadata part, then the file part). Glossa writes the
+  /** A multipart body OpenGlossa writes from text parts and handle parts (for example Google Drive's metadata part, then the file part). OpenGlossa writes the
    *  boundary and the `Content-Type` header (`multipart/related` unless `type` says otherwise). Up to 16 parts and 96 MB of data. Not with `body` or `bodyBytes`. */
   multipart?: { type?: "related" | "form-data" | "mixed"; boundary?: string; parts: Array<{ headers?: Record<string, string>; text?: string; bytes?: SyncBytes }> };
   /** When the service answers 429 (slow down), 503 with a Retry-After, or 403 with a JSON error reason of `rateLimitExceeded` or
-   *  `userRateLimitExceeded` (Google's way), with a wait of up to 90 seconds (60 when none is named), Glossa waits and asks again, up to
+   *  `userRateLimitExceeded` (Google's way), with a wait of up to 90 seconds (60 when none is named), OpenGlossa waits and asks again, up to
    *  3 times and 100 seconds in all, and then gives you the last reply as it is. Any other 403 is returned at once. A plugin has no
    *  timers, so this is how it waits. */
   waitOnLimit?: boolean;
-  /** Send the request signed in: Glossa adds `Authorization: Bearer ...` from the plugin's sign-in (glossa.auth), refreshing the access token first when it has
+  /** Send the request signed in: OpenGlossa adds `Authorization: Bearer ...` from the plugin's sign-in (glossa.auth), refreshing the access token first when it has
    *  run out, and once more after a 401. You never see the token, and an Authorization header you set is dropped. Needs auth:oauth, a signed-in plugin, and an
-   *  https address at one of the hosts `oauth.apiHosts` names in plugin.json. If the provider no longer accepts the sign-in, Glossa clears it and the call throws
+   *  https address at one of the hosts `oauth.apiHosts` names in plugin.json. If the provider no longer accepts the sign-in, OpenGlossa clears it and the call throws
    *  a plain error (code `auth_expired`: "Sign in to Google again."); not signed in is code `auth_needed`. */
   auth?: boolean;
 }
@@ -516,7 +516,7 @@ interface GlossaBooks {
     series?: string; seriesNo?: string; language?: string }): Promise<{ bookId: string; added: boolean; alreadyThere: boolean }>;
   // guide:skip (sending a book's file: the assistant's guide leaves it out to stay small; see docs/plugins.md)
   /** The original file of a library book, as a handle for `net.fetch` (`bodyBytes`, `multipart`); the plugin cannot read it. Needs books.file.
-   *  A personal copy whose licence allows keeping a copy goes only after the person confirms in a dialog Glossa draws (T95): `e.code` is `"needs_confirmation"` when nobody was there to ask
+   *  A personal copy whose licence allows keeping a copy goes only after the person confirms in a dialog OpenGlossa draws (T95): `e.code` is `"needs_confirmation"` when nobody was there to ask
    *  (a sync run, a command) and `"declined"` when the person said no; neither says which book. Throws a plain error for a book whose licence does not let a copy leave the computer, anything that is not a book file in the
    *  library (a Bible module, a note), a file over 96 MB, and when 8 handles are already held (ADR 0025). */
   file(bookId: string): Promise<{ file: SyncBytes; name: string; size: number; format: string }>;
@@ -551,7 +551,7 @@ interface FolderInfo {
   /** A short name for this folder: the same folder gives the same id, and another folder another. Compare it with the one you kept to notice
    *  that the person chose a different folder. */
   id: string;
-  /** Empty when the folder can be used. Otherwise a sentence for the person: the folder is gone, or Glossa may not write in it. */
+  /** Empty when the folder can be used. Otherwise a sentence for the person: the folder is gone, or OpenGlossa may not write in it. */
   problem: string;
   // guide:skip
   /** The cloud service the folder is inside ("Google Drive", "iCloud Drive", "OneDrive" or "Dropbox"), or empty. */
@@ -570,7 +570,7 @@ interface GlossaFolder {
   read(path: string): Promise<string>;
   /** A file of any kind (up to 96 MB) as a handle, for `books.add`. */
   readBytes(path: string): Promise<SyncBytes>;
-  /** Make or replace a text file. Needs folder (not folder:read). Glossa never deletes or renames files here. */
+  /** Make or replace a text file. Needs folder (not folder:read). OpenGlossa never deletes or renames files here. */
   write(path: string, text: string): Promise<void>;
 }
 
@@ -582,7 +582,7 @@ interface SyncEntry {
 }
 // guide:end
 
-/** The contents of a sync file. They are encrypted, large, and Glossa keeps them: a plugin holds only this handle, passes it on
+/** The contents of a sync file. They are encrypted, large, and OpenGlossa keeps them: a plugin holds only this handle, passes it on
  *  (from read() to the answer, from create()'s argument to glossa.syncFolder.create) and cannot look inside it. */
 interface SyncBytes {
   handle: string;
@@ -615,13 +615,13 @@ interface AuthStatus {
   signedIn: boolean;
   /** The scopes the provider granted. */
   scopes: string[];
-  /** When the current access token runs out, in milliseconds since 1970 (0 when signed out). Glossa refreshes it by itself. */
+  /** When the current access token runs out, in milliseconds since 1970 (0 when signed out). OpenGlossa refreshes it by itself. */
   expiresAt: number;
 }
 
 interface GlossaAuth {
   /** Open the person's web browser at the provider's sign-in page and wait (up to 5 minutes) for them to finish. Only while the person is using the plugin
-   *  (a button or menu entry). Glossa runs the whole flow (a listener on 127.0.0.1 for this one sign-in, PKCE, the code exchange) and keeps the tokens in the
+   *  (a button or menu entry). OpenGlossa runs the whole flow (a listener on 127.0.0.1 for this one sign-in, PKCE, the code exchange) and keeps the tokens in the
    *  computer's password store. `scopes` must be among those declared in plugin.json (default: all of them). `offline` asks for a refresh token, so the sign-in
    *  lasts. The client id is the one the person pasted in the plugin's settings (or the one plugin.json ships). Errors are plain, with a code: auth_cancelled
    *  (the person said no, or it was stopped), auth_timeout, auth_failed. */
@@ -666,7 +666,7 @@ interface DialogField {
   type: "select" | "text" | "checkbox" | "date" | "mapping";
   label: string;
   help?: string;
-  /** For select: the choices. For mapping: the Glossa fields each row can be matched to. */
+  /** For select: the choices. For mapping: the OpenGlossa fields each row can be matched to. */
   options?: DialogOption[];
   /** For mapping: one row for each outside field. A row's own options replace the field's list for that row,
    *  so each outside field is offered only what fits it. */
@@ -702,7 +702,7 @@ interface ReadingPosition {
   cfi?: string;
   /** PDF: the page. */
   page?: number;
-  /** When Glossa saved it, in milliseconds since 1970 (what `Date.now()` counts). */
+  /** When OpenGlossa saved it, in milliseconds since 1970 (what `Date.now()` counts). */
   updatedAt: number;
 }
 
@@ -739,10 +739,10 @@ interface GlossaReading {
 interface GlossaUi {
   /** Show a short notice. It never blocks. Up to 200 characters, in plain words. */
   notice(text: string): void;
-  /** Ask the person with a form drawn by Glossa. Resolves to the answers by field id, or null if closed. Only while the person is using the plugin. */
+  /** Ask the person with a form drawn by OpenGlossa. Resolves to the answers by field id, or null if closed. Only while the person is using the plugin. */
   dialog(form: DialogSpec): Promise<Record<string, unknown> | null>;
-  /** Show a place in Glossa's window. No permission, but like `dialog` only while the person is using the plugin (menu entry, button, form answered); else it throws, and never inside a command. */
+  /** Show a place in OpenGlossa's window. No permission, but like `dialog` only while the person is using the plugin (menu entry, button, form answered); else it throws, and never inside a command. */
   open(target: OpenTarget): Promise<void>;
-  /** Say that something ready() depends on has changed (a key was saved, a folder chosen), so Glossa asks ready() again. */
+  /** Say that something ready() depends on has changed (a key was saved, a folder chosen), so OpenGlossa asks ready() again. */
   stateChanged(): void;
 }

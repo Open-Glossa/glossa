@@ -158,3 +158,16 @@ func TestManualWhereTheAppCannotReplaceItself(t *testing.T) {
 		t.Fatalf("Manual = %v on %s, want %v", got, runtime.GOOS, want)
 	}
 }
+
+// The repository moved to another owner: GitHub then lists release files under the new name.
+func TestReleasesAreAcceptedUnderEitherOwner(t *testing.T) {
+	var c Config
+	for _, owner := range []string{"Perlsowisdom", "Open-Glossa"} {
+		if !c.underReleases("https://github.com/" + owner + "/glossa/releases/download/v1.0.0/latest.json") {
+			t.Errorf("%s is refused", owner)
+		}
+	}
+	if c.underReleases("https://github.com/someone/glossa/releases/download/v1.0.0/latest.json") {
+		t.Error("another project's release is accepted")
+	}
+}

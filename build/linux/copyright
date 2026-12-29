@@ -1,11 +1,11 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: Glossa
+Upstream-Name: OpenGlossa
 Source: https://github.com/Perlsowisdom/glossa
 
 Files: *
 Copyright: 2026 Jesse Perl
 License: AGPL-3.0-only
- Glossa is licensed under the GNU Affero General Public License, version 3
+ OpenGlossa is licensed under the GNU Affero General Public License, version 3
  only, with an additional permission for plugins (section 7). The full text
  is in the file LICENSE and the permission is in LICENSE-EXCEPTION.md in this
  folder, and on Debian systems the AGPL is also in

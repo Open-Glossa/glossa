@@ -112,7 +112,7 @@ func add(ctx context.Context, env *command.Env, p AddParams) (AddResult, error) 
 		if !st.IsDir() {
 			if formatOf(path) == "" {
 				res.Errors = append(res.Errors, FileError{RelPath: raw,
-					Error: "not a kind of book Glossa can read (EPUB, PDF, Word, HTML, Markdown or plain text)"})
+					Error: "not a kind of book OpenGlossa can read (EPUB, PDF, Word, HTML, Markdown or plain text)"})
 				continue
 			}
 			files = append(files, path)

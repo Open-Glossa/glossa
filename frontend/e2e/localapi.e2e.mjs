@@ -27,7 +27,7 @@ export default [
       const portFile = join(app.library, "localapi-port.json");
       await app.resize(...SHOT_SIZE);
       await page.evaluate(() => { location.hash = "#settings/apps"; });
-      const sw = page.getByRole("switch", { name: "Let other apps on this computer use Glossa" });
+      const sw = page.getByRole("switch", { name: "Let other apps on this computer use OpenGlossa" });
       await sw.waitFor();
       t.assert.ok(!(await sw.isChecked()), "off by default");
       t.assert.ok(!existsSync(portFile), "nothing listens while the switch is off");
@@ -47,7 +47,7 @@ export default [
       await dlg.waitFor();
       const words = await dlg.innerText();
       t.assert.ok(words.includes("Reading Helper wants to:"), words);
-      for (const w of ["open passages and books in Glossa", "read your library", "add and change notes, highlights and lists"]) t.assert.ok(words.includes(w), `the window says "${w}"`);
+      for (const w of ["open passages and books in OpenGlossa", "read your library", "add and change notes, highlights and lists"]) t.assert.ok(words.includes(w), `the window says "${w}"`);
       await t.shot("t66a-approval-light.png");
       await page.emulateMedia({ colorScheme: "dark" });
       await page.waitForTimeout(300);

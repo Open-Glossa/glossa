@@ -25,7 +25,7 @@ export default [
       // The fake's address is typed before the plugin is turned on, so the usual address (8080) is never asked.
       await app.run("plugin.set_setting", { id: ID, key: "address", value: fake.address });
       const f = ((await app.run("plugin.card", { id: ID })).fields ?? []).find((x) => x.id === "address");
-      t.assert.equal(f?.value, fake.address, "Glossa did not keep the fake Calibre's address");
+      t.assert.equal(f?.value, fake.address, "OpenGlossa did not keep the fake Calibre's address");
       await app.run("plugin.enable", { id: ID });
 
       await page.evaluate(() => { location.hash = "#notes"; });
@@ -51,7 +51,7 @@ export default [
 
       await dlg.locator("select[data-row='1']").selectOption("EPUB");
       await dlg.locator("[data-plugin-ok]").click();
-      await page.locator("#flash.show", { hasText: "1 book was added to Glossa" }).waitFor({ timeout: 60000 });
+      await page.locator("#flash.show", { hasText: "1 book was added to OpenGlossa" }).waitFor({ timeout: 60000 });
 
       // The book is in the library, and Calibre's highlight is on it with its note and colour.
       let book;
@@ -65,8 +65,8 @@ export default [
       t.assert.ok(marks[0].text.includes("all things work together for good"), marks[0].text);
       t.assert.equal(marks[0].style, "green");
       t.assert.equal(marks[0].note, "Calibre note: Luther's comfort");
-      t.assert.deepEqual(fake.forbidden(), [], "Glossa asked Calibre for something it must never ask");
-      t.assert.equal(fake.requests().filter((r) => r.startsWith("POST")).length, 0, "Glossa wrote to Calibre");
+      t.assert.deepEqual(fake.forbidden(), [], "OpenGlossa asked Calibre for something it must never ask");
+      t.assert.equal(fake.requests().filter((r) => r.startsWith("POST")).length, 0, "OpenGlossa wrote to Calibre");
 
       // Leave nothing behind: the plugin removed with its links, the book and its folder out of this run's library.
       await app.run("plugin.remove", { id: ID, keep_links: false });

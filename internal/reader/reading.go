@@ -77,7 +77,7 @@ type Place struct {
 	Spine     *int   `json:"spine,omitempty" desc:"EPUB: the chapter's place in the reading order, from 0"`
 	CFI       string `json:"cfi,omitempty" desc:"EPUB: the place as an EPUB CFI, with the chapter's own part"`
 	Page      *int   `json:"page,omitempty" desc:"PDF: the page, from 0"`
-	Para      int    `json:"para,omitempty" desc:"Glossa's own paragraph number at the top of the view, 0 for the start of the section"`
+	Para      int    `json:"para,omitempty" desc:"OpenGlossa's own paragraph number at the top of the view, 0 for the start of the section"`
 	UpdatedAt int64  `json:"updated_at,omitempty" desc:"When the position was saved, in Unix milliseconds"`
 }
 

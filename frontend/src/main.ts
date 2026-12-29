@@ -181,7 +181,7 @@ function show(target: string, focus = false) {
   theRail.setContext(place.id, prefs.reading.mode);
   thePhoneBar.setContext(place.id);
   onboardingView(id);
-  document.title = `${viewLabel(id)} · Glossa`;
+  document.title = `${viewLabel(id)} · OpenGlossa`;
   main.scrollTop = 0;
   document.dispatchEvent(new Event("glossa:place"));
   void v.show(again);
@@ -211,8 +211,8 @@ function boot(tries = 10) {
   }
   if (!bound()) {
     app.replaceChildren(h("main", { class: "view standalone" },
-      h("h1", {}, "Glossa"),
-      h("p", {}, "This page is the Glossa desktop interface. Run it inside the Glossa app."),
+      h("h1", {}, "OpenGlossa"),
+      h("p", {}, "This page is the OpenGlossa desktop interface. Run it inside the OpenGlossa app."),
       button("Try again", () => boot())));
     return;
   }

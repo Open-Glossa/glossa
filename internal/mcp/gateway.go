@@ -17,9 +17,9 @@ const (
 	maxFound = 15
 )
 
-const findDescription = "Search Glossa's commands by words (an id, what it does or a parameter name). Returns up to 15 matches, each with its id, summary, whether it changes things (writes) and its parameter schema, so you can call run_command next. With no words it lists the areas and how many commands each has."
+const findDescription = "Search OpenGlossa's commands by words (an id, what it does or a parameter name). Returns up to 15 matches, each with its id, summary, whether it changes things (writes) and its parameter schema, so you can call run_command next. With no words it lists the areas and how many commands each has."
 
-const runDescription = "Run one Glossa command found with find_command. Give its id and its params. Changes the library when the command writes."
+const runDescription = "Run one OpenGlossa command found with find_command. Give its id and its params. Changes the library when the command writes."
 
 var findSchema = map[string]any{
 	"type": "object",
@@ -41,9 +41,9 @@ var runSchema = map[string]any{
 
 func instructions(assistant bool) string {
 	if assistant {
-		return "Glossa Bible study tools, read-only."
+		return "OpenGlossa Bible study tools, read-only."
 	}
-	return "Glossa Bible study tools. The core tools answer the common questions in one call. For anything else, call find_command with a few words, then run_command with the id and params it shows."
+	return "OpenGlossa Bible study tools. The core tools answer the common questions in one call. For anything else, call find_command with a few words, then run_command with the id and params it shows."
 }
 
 // offered reports whether a command may be listed and run over MCP.

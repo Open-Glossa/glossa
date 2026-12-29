@@ -82,7 +82,7 @@ func (s *service) sermonBody(ctx context.Context, env *command.Env, mods []bible
 		}
 		m, ok := matchBible(mods, q)
 		if !ok {
-			notes[fmt.Sprintf("verse quotes kept as plain quotes with their reference, because %s is not installed in Glossa", name)]++
+			notes[fmt.Sprintf("verse quotes kept as plain quotes with their reference, because %s is not installed in OpenGlossa", name)]++
 			return PlainQuote(q)
 		}
 		var out quoteDoc

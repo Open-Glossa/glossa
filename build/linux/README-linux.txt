@@ -1,10 +1,10 @@
-Glossa for Linux (64-bit Intel/AMD)
+OpenGlossa for Linux (64-bit Intel/AMD)
 ===================================
 
 This folder holds the program (glossa), a launcher entry (io.github.perlsowisdom.glossa.desktop),
 the icon (glossa.png, 512 pixels) and the licences. Nothing is installed by unpacking it.
 
-What Glossa needs on your system
+What OpenGlossa needs on your system
 --------------------------------
   - GTK 3 and WebKitGTK 4.1, the libraries that draw its window.
       Debian and Ubuntu: sudo apt install libgtk-3-0 libwebkit2gtk-4.1-0
@@ -12,8 +12,8 @@ What Glossa needs on your system
       openSUSE:          sudo zypper install libgtk-3-0 libwebkit2gtk-4_1-0
       Arch:              sudo pacman -S gtk3 webkit2gtk-4.1
   - A glibc as new as Ubuntu 22.04's (2.35) or Debian 12's.
-  - Optional: xdg-utils, so Glossa can open links and PDFs in your usual programs.
-  - Optional: a spelling dictionary. Glossa checks spelling with your system's dictionaries (hunspell), in
+  - Optional: xdg-utils, so OpenGlossa can open links and PDFs in your usual programs.
+  - Optional: a spelling dictionary. OpenGlossa checks spelling with your system's dictionaries (hunspell), in
     your system language. Add one with e.g. sudo apt install hunspell-de-de (Fedora: hunspell-de).
 
 Run it
@@ -31,11 +31,11 @@ Add it to your application menu (optional)
 Where your library is kept
 --------------------------
   $XDG_CONFIG_HOME/Glossa, which is ~/.config/Glossa unless you have set XDG_CONFIG_HOME.
-  Glossa never changes it when you update or remove the program.
+  OpenGlossa never changes it when you update or remove the program.
 
 Updates
 -------
-  Glossa cannot replace itself. If you turn on update checks, it tells you when a new version is
+  OpenGlossa cannot replace itself. If you turn on update checks, it tells you when a new version is
   out and opens the download page; unpack the new archive over the old program. Your library is kept.
 
 Uninstall

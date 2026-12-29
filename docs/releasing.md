@@ -1,13 +1,13 @@
-# Releasing Glossa
+# Releasing OpenGlossa
 
-How a version gets to people: Windows, macOS and Linux, released together. The app was called Xegesis before version 0.4; releases from then on are Glossa. There are three ways to get it (the update channels, Stable and Preview, are further down):
+How a version gets to people: Windows, macOS and Linux, released together. The app was called Xegesis before version 0.4; releases from then on are OpenGlossa. There are three ways to get it (the update channels, Stable and Preview, are further down):
 
 | Channel | File | Who signs it | How people update |
 | --- | --- | --- | --- |
-| **Microsoft Store** | `Glossa-<version>-windows-x64.msix` (built with the `store` tag: no updater) | The Store, at certification | The Store |
-| **Direct download** | `Glossa-<version>-windows-x64-setup.exe` (NSIS, not code-signed) | Our own Ed25519 signature in `latest.json` | The app's own update (on unless the user turns it off; see Update channels) |
-| **Direct download (macOS)** | `Glossa-<version>-macos-universal.dmg` (arm64 + Intel; ad-hoc signed only, not Apple-signed or notarised) | Our own Ed25519 signature in `latest.json` (`mac` entry) | A download the app opens in the browser (the app cannot replace itself); update checks are on unless the user turns them off |
-| **Direct download (Linux)** | `Glossa-<version>-linux-amd64.deb` (Debian, Ubuntu and relatives) and `Glossa-<version>-linux-amd64.tar.gz` (everything else); x86-64 | Our own Ed25519 signature in `latest.json` (`linux` entry, the `.deb`) | A download the app opens in the browser (the app cannot replace itself); update checks are on unless the user turns them off |
+| **Microsoft Store** | `OpenGlossa-<version>-windows-x64.msix` (built with the `store` tag: no updater) | The Store, at certification | The Store |
+| **Direct download** | `OpenGlossa-<version>-windows-x64-setup.exe` (NSIS, not code-signed) | Our own Ed25519 signature in `latest.json` | The app's own update (on unless the user turns it off; see Update channels) |
+| **Direct download (macOS)** | `OpenGlossa-<version>-macos-universal.dmg` (arm64 + Intel; ad-hoc signed only, not Apple-signed or notarised) | Our own Ed25519 signature in `latest.json` (`mac` entry) | A download the app opens in the browser (the app cannot replace itself); update checks are on unless the user turns them off |
+| **Direct download (Linux)** | `OpenGlossa-<version>-linux-amd64.deb` (Debian, Ubuntu and relatives) and `OpenGlossa-<version>-linux-amd64.tar.gz` (everything else); x86-64 | Our own Ed25519 signature in `latest.json` (`linux` entry, the `.deb`) | A download the app opens in the browser (the app cannot replace itself); update checks are on unless the user turns them off |
 
 The version comes from the git tag. There is no version file to edit: a tag `v1.2.3` builds version
 `1.2.3`, and a build with no tag says `0.0.0-dev+<commit>`. `glossa version` and Settings → About show it.
@@ -78,7 +78,7 @@ key is real (see Once: make the signing key). Until then no release has one, and
 
 The `macos` job (macos-latest) runs the Go and frontend tests (unless CI already passed on the commit), then `scripts/package-macos.sh`: an arm64 and an
 x86_64 build of the app (cgo, as Wails' own build does: `-mmacosx-version-min=11.0`, the
-UniformTypeIdentifiers framework), joined with `lipo` into one `Glossa.app` (icon from `build/darwin/icon.icns`,
+UniformTypeIdentifiers framework), joined with `lipo` into one `OpenGlossa.app` (icon from `build/darwin/icon.icns`,
 `Info.plist` from `build/darwin/Info.plist.template`, bundle id `io.github.perlsowisdom.glossa`, version from the tag with the
 suffix dropped: 0.5.0-alpha is 0.5.0), `codesign --sign -` (ad-hoc; Apple Silicon will not run unsigned code), and a
 `.dmg` made with `hdiutil`. `scripts/check-macos.sh` then mounts the DMG and checks its contents, both
@@ -100,13 +100,13 @@ address is under this repository's releases; otherwise the release page). To bui
 The `linux` job (ubuntu-22.04) runs the Go and frontend tests (unless CI already passed on the commit), then `scripts/package-linux.sh`, which makes two files
 for x86-64 (arm64 is a later job):
 
-- `Glossa-<version>-linux-amd64.deb` for Debian, Ubuntu and their relatives, made with
+- `OpenGlossa-<version>-linux-amd64.deb` for Debian, Ubuntu and their relatives, made with
   `dpkg-deb --root-owner-group`. It installs `/usr/bin/glossa`, `/usr/share/applications/io.github.perlsowisdom.glossa.desktop`
   (the same app id as macOS), the icon in eight sizes under `/usr/share/icons/hicolor/<size>/apps/`, and the
   copyright and licence files under `/usr/share/doc/glossa/`. It depends on `libgtk-3-0` and `libwebkit2gtk-4.1-0`
-  (so `apt install ./Glossa-…deb` pulls them in) and `libc6 (>= 2.35)`, and recommends `xdg-utils`.
-- `Glossa-<version>-linux-amd64.tar.gz` for everything else: a folder holding `glossa`, the `.desktop` file,
-  `glossa.png`, `README-linux.txt` (the libraries needed and how to add Glossa to the menu) and the licences.
+  (so `apt install ./OpenGlossa-…deb` pulls them in) and `libc6 (>= 2.35)`, and recommends `xdg-utils`.
+- `OpenGlossa-<version>-linux-amd64.tar.gz` for everything else: a folder holding `glossa`, the `.desktop` file,
+  `glossa.png`, `README-linux.txt` (the libraries needed and how to add OpenGlossa to the menu) and the licences.
 
 **Version in the package.** The version is the tag's, with a suffix written the way Debian sorts it:
 `0.6.1-alpha` is package version `0.6.1~alpha` (`go run ./versionmap deb 0.6.1-alpha`, rules in `tools/relver`). The
@@ -129,7 +129,7 @@ permission set for the library and the Claude Code and Codex tools. The `.deb` a
 cases with the system's own WebKitGTK, which also gets its security fixes from the distribution. Revisit if people ask.
 
 **Updates.** Linux cannot replace itself safely (a package manager owns the files), so like macOS it is manual:
-Glossa says a new version is out and opens the download. `latest.json` has a `linux` entry for the `.deb` (address,
+OpenGlossa says a new version is out and opens the download. `latest.json` has a `linux` entry for the `.deb` (address,
 SHA-256 and signature, made with the same update key as the others). The app opens that address only when the
 signature verifies and the address is under this repository's releases, and only when the running program was
 installed from the package (it lives under `/usr`); a copy unpacked from the `.tar.gz`, or anything that does not check
@@ -144,7 +144,7 @@ would need a migration. Claude Code and Codex are searched on `PATH`, then in `~
 
 **Trying it by hand** on Ubuntu or Debian: `sudo apt install libgtk-3-dev libwebkit2gtk-4.1-dev xvfb desktop-file-utils`,
 `cd frontend; npm ci; npm run build; cd ..`, `scripts/package-linux.sh 0.6.1-alpha`, then
-`scripts/check-linux.sh build/bin/Glossa-0.6.1-alpha-linux-amd64.deb 0.6.1-alpha` (it installs and removes the package with sudo).
+`scripts/check-linux.sh build/bin/OpenGlossa-0.6.1-alpha-linux-amd64.deb 0.6.1-alpha` (it installs and removes the package with sudo).
 
 ## Once: make the signing key
 
@@ -190,7 +190,8 @@ release workflow warns.
    very commit being released, and runs them when they did not. The student journey runs on the pull requests
    that change screens (docs/e2e-scope.md), not at release time; if its last run failed, look before releasing.
    The other real-app tests stay local (`cd frontend; npm run e2e`): they need a desktop session.
-2. **Write the release notes** in plain words (what changed, what to know). They go in the GitHub release.
+2. **Write the release notes** in plain words (what changed, what to know) in `docs/releases/<version>.md`. The
+   workflow puts that file on the GitHub release; without it, GitHub lists the changes.
 3. **Tag the commit and push the tag.** There is nothing to bump:
 
    ```powershell
@@ -206,11 +207,11 @@ release workflow warns.
    installs and uninstalls the setup silently as a smoke test, computes the SHA-256, signs it with
    `GLOSSA_UPDATE_KEY` (or the old `XEGESIS_UPDATE_KEY` if that is all that is set), checks the signature against the public key in the repo, and creates a
    **draft** GitHub release holding:
-   - `Glossa-1.2.3-windows-x64-setup.exe`
-   - `Glossa-1.2.3-windows-x64.msix`
-   - `Glossa-1.2.3-macos-universal.dmg`
-   - `Glossa-1.2.3-linux-amd64.deb`
-   - `Glossa-1.2.3-linux-amd64.tar.gz`
+   - `OpenGlossa-1.2.3-windows-x64-setup.exe`
+   - `OpenGlossa-1.2.3-windows-x64.msix`
+   - `OpenGlossa-1.2.3-macos-universal.dmg`
+   - `OpenGlossa-1.2.3-linux-amd64.deb`
+   - `OpenGlossa-1.2.3-linux-amd64.tar.gz`
    - `latest.json` (what the updater reads; missing if no key was available)
    - `SHA256SUMS`
 5. **Check the draft** (Releases → the draft): all seven files are there; download the setup on a clean
@@ -242,7 +243,7 @@ To try the MSIX on a test PC, sign a copy with a throwaway certificate (administ
 install steps; see the header of the script):
 
 ```powershell
-scripts\test-sign-msix.ps1 -Package build\bin\Glossa-1.2.3-windows-x64.msix
+scripts\test-sign-msix.ps1 -Package build\bin\OpenGlossa-1.2.3-windows-x64.msix
 Import-Certificate build\bin\glossa-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
 Add-AppxPackage build\bin\Glossa-test-signed.msix
 ```
@@ -266,10 +267,10 @@ The signature covers the setup's SHA-256 **and the version**, so an old installe
 newer release. `latest.json` looks like:
 
 ```json
-{ "version": "1.2.3", "url": "https://github.com/Perlsowisdom/glossa/releases/download/v1.2.3/Glossa-1.2.3-windows-x64-setup.exe",
+{ "version": "1.2.3", "url": "https://github.com/Perlsowisdom/glossa/releases/download/v1.2.3/OpenGlossa-1.2.3-windows-x64-setup.exe",
   "sha256": "...", "signature": "...", "notes": "",
-  "mac": { "url": "https://github.com/Perlsowisdom/glossa/releases/download/v1.2.3/Glossa-1.2.3-macos-universal.dmg", "sha256": "...", "signature": "..." },
-  "linux": { "url": "https://github.com/Perlsowisdom/glossa/releases/download/v1.2.3/Glossa-1.2.3-linux-amd64.deb", "sha256": "...", "signature": "..." } }
+  "mac": { "url": "https://github.com/Perlsowisdom/glossa/releases/download/v1.2.3/OpenGlossa-1.2.3-macos-universal.dmg", "sha256": "...", "signature": "..." },
+  "linux": { "url": "https://github.com/Perlsowisdom/glossa/releases/download/v1.2.3/OpenGlossa-1.2.3-linux-amd64.deb", "sha256": "...", "signature": "..." } }
 ```
 
 ## Rotating the key

@@ -117,12 +117,12 @@ func (t *SyncTransport) List(ctx context.Context, dir string) ([]transport.Entry
 		Size int64  `json:"size"`
 	}
 	if err := json.Unmarshal(raw, &list); err != nil {
-		return nil, command.Errorf("failed", "the sync plugin's list of files is not what Glossa expects")
+		return nil, command.Errorf("failed", "the sync plugin's list of files is not what OpenGlossa expects")
 	}
 	var out []transport.Entry
 	for _, e := range list {
 		if e.Name == "" || e.Name == "." || e.Name == ".." || strings.ContainsAny(e.Name, "/\\\x00") || e.Size < 0 {
-			return nil, command.Errorf("failed", "the sync plugin listed a file name Glossa cannot use")
+			return nil, command.Errorf("failed", "the sync plugin listed a file name OpenGlossa cannot use")
 		}
 		out = append(out, transport.Entry{Name: e.Name, Dir: e.Dir, Size: e.Size})
 	}
@@ -143,7 +143,7 @@ func (t *SyncTransport) Read(ctx context.Context, name string) ([]byte, error) {
 	defer rt.ReleaseHeld()
 	var b Bytes
 	if err := json.Unmarshal(raw, &b); err != nil {
-		return nil, command.Errorf("failed", "the sync plugin's answer to a read is not what Glossa expects")
+		return nil, command.Errorf("failed", "the sync plugin's answer to a read is not what OpenGlossa expects")
 	}
 	data, err := rt.Take(b)
 	if err != nil {

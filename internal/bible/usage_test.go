@@ -3,6 +3,8 @@ package bible
 import (
 	"context"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -54,5 +56,31 @@ func TestRepeatsAndSpread(t *testing.T) {
 	// λόγος shares two of its three verses, more than its two verses in four would by chance.
 	if len(s.Companions) != 1 || s.Companions[0].Lemma != "λόγος" || s.Companions[0].Together != 2 {
 		t.Errorf("companions = %+v", s.Companions)
+	}
+}
+
+// The Berean and King James offered at first start carry Strong's numbers but no grammar codes that can be read,
+// so counting them found nothing and said so as if the passage repeated no word.
+func TestCountingAsksForATextWithGrammar(t *testing.T) {
+	lib := NewLibrary(t.TempDir())
+	t.Cleanup(lib.Close)
+	ctx := context.Background()
+	const kjv = `\id JHN Tagged` + "\n" + `\c 1` + "\n" + `\p` + "\n" + `\v 1 \w God|strong="G2316"\w* and \w God|strong="G2316"\w*` + "\n"
+	path := filepath.Join(t.TempDir(), "jhn.usfm")
+	if err := os.WriteFile(path, []byte(kjv), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := lib.Install(ctx, InstallOptions{ID: "kjv", Name: "kjv", Path: path}); err != nil {
+		t.Fatal(err)
+	}
+	c := cmds{lib}
+	if _, err := c.repeats(ctx, nil, RepeatsParams{Ref: "John 1"}); err == nil || !strings.Contains(err.Error(), "Hebrew or Greek text") {
+		t.Errorf("repeats: %v", err)
+	}
+	if _, err := c.grammar(ctx, nil, GrammarParams{WordQuery: WordQuery{POS: "noun"}}); err == nil {
+		t.Error("a search by part of speech needs grammar codes")
+	}
+	if r, err := c.grammar(ctx, nil, GrammarParams{WordQuery: WordQuery{Word: "G2316"}}); err != nil || len(r.Hits) != 1 {
+		t.Errorf("a search by number still reads the tagged Bible: %+v, %v", r, err)
 	}
 }

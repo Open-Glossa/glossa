@@ -24,9 +24,9 @@ export const isKind = (e: unknown, k: Fail): boolean => !!e && (e as ReadwiseErr
 export function explain(kind: Fail, status = 0): string {
   switch (kind) {
     case "badToken": return "Readwise did not accept this token. Copy it again from readwise.io/access_token.";
-    case "rateLimited": return "Readwise asked Glossa to slow down. Try again in a minute.";
-    case "unreachable": return "Glossa could not reach Readwise. Check your internet connection and try again.";
-    case "unreadable": return "Readwise sent something Glossa could not read.";
+    case "rateLimited": return "Readwise asked OpenGlossa to slow down. Try again in a minute.";
+    case "unreachable": return "OpenGlossa could not reach Readwise. Check your internet connection and try again.";
+    case "unreadable": return "Readwise sent something OpenGlossa could not read.";
   }
   return status ? `Readwise did not answer as expected (it said ${status}). Try again later.` : "Readwise did not answer as expected. Try again later.";
 }

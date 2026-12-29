@@ -188,7 +188,7 @@ func TestReadingPositionIsReadAndMovedThroughTheReader(t *testing.T) {
 		t.Fatalf("position %s %v", out, err)
 	}
 	if _, has := p["para"]; has {
-		t.Error("Glossa's own paragraph number reached the plugin")
+		t.Error("OpenGlossa's own paragraph number reached the plugin")
 	}
 	// Move it by the CFI it gave, to the same place, then by spine alone to the chapter's start.
 	if _, err := h.call("reader", "move", map[string]any{"id": h.epub, "place": map[string]any{"spine": 0}}); err != nil {

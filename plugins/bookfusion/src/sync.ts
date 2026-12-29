@@ -9,7 +9,7 @@ import { syncPosition } from "./position";
 import { sendReadingTime } from "./readtime";
 import { BookLink, bookLink, linkedBooks, needToken, plain, saveBook, token } from "./state";
 
-const MIN_GAP_MS = 60000; // the least time between two looks at one book that Glossa did not ask for by hand
+const MIN_GAP_MS = 60000; // the least time between two looks at one book that OpenGlossa did not ask for by hand
 const BUDGET_MS = 100000; // a sync that has run this long stops, and the rest waits for the next one
 
 // One book: highlights, then position. Each is tried even if the other failed; the first failure is thrown at the end.
@@ -46,7 +46,7 @@ export async function syncAll(reason: SyncReason): Promise<SyncResult> {
   const tk = await token();
   if (!tk) return { ...empty, skipped: "Sign in to BookFusion in this plugin’s settings first." };
   const books = await linkedBooks();
-  if (!books.length) return { ...empty, skipped: "No book in Glossa is linked to BookFusion yet. Add one with “Add a book from BookFusion…” or find one with “Find in BookFusion…”." };
+  if (!books.length) return { ...empty, skipped: "No book in OpenGlossa is linked to BookFusion yet. Add one with “Add a book from BookFusion…” or find one with “Find in BookFusion…”." };
   const out: SyncResult = { checked: 0, updatedThere: 0, updatedHere: 0, conflicts: [], changed: [] };
   const started = Date.now();
   let failed: unknown = null;
@@ -67,7 +67,7 @@ export async function syncAll(reason: SyncReason): Promise<SyncResult> {
     failed = failed || e;
   }
   if (failed) {
-    if (reason === "start" && isKind(failed, "offline")) return { ...empty, skipped: "BookFusion couldn’t be reached when Glossa started." };
+    if (reason === "start" && isKind(failed, "offline")) return { ...empty, skipped: "BookFusion couldn’t be reached when OpenGlossa started." };
     if (!out.checked || isKind(failed, "signedOut")) throw failed instanceof Error ? failed : fail("other");
   }
   return out;

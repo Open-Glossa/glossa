@@ -104,7 +104,7 @@ func (b registryBookFiles) File(ctx context.Context, id string) (BookFile, error
 		}
 		data, err := os.ReadFile(f.Path)
 		if err != nil {
-			return BookFile{}, fmt.Errorf("Glossa could not read the file of %q: %w", title, err)
+			return BookFile{}, fmt.Errorf("OpenGlossa could not read the file of %q: %w", title, err)
 		}
 		if int64(len(data)) > maxBookFile {
 			return BookFile{}, fmt.Errorf("%q is bigger than %d MB, which is the most a plugin can hold at once", title, maxBookFile>>20)

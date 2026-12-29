@@ -13,7 +13,7 @@ async function status(): Promise<StatusLine[]> {
     if (!info.chosen) return [{ text: "Choose your Calibre library folder in this plugin’s settings.", tone: "warn" }];
     if (info.problem) return [{ text: info.problem, tone: "problem" }];
     return [
-      { text: `Reading books from the folder ${info.name}. Glossa only reads there and never changes it.`, tone: "ok" },
+      { text: `Reading books from the folder ${info.name}. OpenGlossa only reads there and never changes it.`, tone: "ok" },
       { text: "Highlights need Calibre’s content server, so only books come across this way.", tone: "warn" },
     ];
   }
@@ -28,7 +28,7 @@ async function status(): Promise<StatusLine[]> {
   const mode = await highlightMode();
   return [
     { text: "Connected to Calibre’s content server.", tone: "ok" },
-    { text: mode === "off" ? "Highlights are not synced." : mode === "both" ? "Highlights go both ways." : "Calibre’s highlights come into Glossa; Glossa’s are not sent.", tone: "ok" },
+    { text: mode === "off" ? "Highlights are not synced." : mode === "both" ? "Highlights go both ways." : "Calibre’s highlights come into OpenGlossa; OpenGlossa’s are not sent.", tone: "ok" },
   ];
 }
 

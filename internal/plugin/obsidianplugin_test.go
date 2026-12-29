@@ -333,7 +333,7 @@ func TestBothChangedAsksAndEachChoiceWorks(t *testing.T) {
 			if c.ItemID != n || !strings.Contains(c.GlossaExcerpt, "Glossa") || !strings.Contains(c.TheirsExcerpt, "Obsidian") || strings.Contains(c.GlossaExcerpt, "line one") {
 				t.Errorf("conflict: %+v", c)
 			}
-			if c.Choices["theirs"].Label != "Use Obsidian’s text" || c.Choices["glossa"].Label != "Keep Glossa’s text" || c.Choices["both"].Label != "Keep both" {
+			if c.Choices["theirs"].Label != "Use Obsidian’s text" || c.Choices["glossa"].Label != "Keep OpenGlossa’s text" || c.Choices["both"].Label != "Keep both" {
 				t.Errorf("choices: %+v", c.Choices)
 			}
 			if g.file("Glossa/Both.md") != fileBefore || g.getNote(n).Body != "line one\nline two from Glossa" {
@@ -374,7 +374,7 @@ func TestSendingAsksRightAwayWhenBothChanged(t *testing.T) {
 	g.setNote(n, map[string]any{"body": "one from glossa"})
 	var asked DialogSpec
 	notices, err := g.send("note", n, func(d DialogSpec) map[string]any { asked = d; return map[string]any{"keep": "glossa"} })
-	if err != nil || len(asked.Fields) != 1 || len(asked.Fields[0].Options) != 3 || !strings.Contains(strings.Join(notices, " "), "file now has Glossa") {
+	if err != nil || len(asked.Fields) != 1 || len(asked.Fields[0].Options) != 3 || !strings.Contains(strings.Join(notices, " "), "file now has OpenGlossa") {
 		t.Fatalf("%v %+v %v", err, asked, notices)
 	}
 	if g.getNote(n).Body != "one from glossa" || strings.Contains(g.file("Glossa/Ask.md"), "from the file") {

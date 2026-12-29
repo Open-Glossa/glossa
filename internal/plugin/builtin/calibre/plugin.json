@@ -2,14 +2,14 @@
   "id": "calibre",
   "name": "Calibre",
   "version": "1.0.0",
-  "author": "Glossa",
+  "author": "OpenGlossa",
   "licence": "Apache-2.0",
   "minGlossa": "0.7.0",
   "apiVersion": 1,
   "kind": "connection",
   "main": "main.js",
   "description": "Adds books from your Calibre library and syncs highlights with Calibre’s viewer.",
-  "sends": "Connects to Calibre on this computer. It gets your book list, the books you choose and your highlights, and sends Glossa’s highlights only if you turn that on. A saved user name and password go only to Calibre. If you use the library folder instead, Glossa only reads it.",
+  "sends": "Connects to Calibre on this computer. It gets your book list, the books you choose and your highlights, and sends OpenGlossa’s highlights only if you turn that on. A saved user name and password go only to Calibre. If you use the library folder instead, OpenGlossa only reads it.",
   "permissions": [
     "books.add",
     "items.read",
@@ -29,7 +29,7 @@
   ],
   "sync": {
     "button": "Sync highlights with Calibre now",
-    "openLabel": "Sync highlights with Calibre when Glossa opens",
+    "openLabel": "Sync highlights with Calibre when OpenGlossa opens",
     "onOpen": false
   },
   "settings": {
@@ -37,7 +37,7 @@
       {
         "id": "way",
         "type": "select",
-        "label": "How Glossa reaches Calibre",
+        "label": "How OpenGlossa reaches Calibre",
         "help": "Highlights need the content server, which you turn on in Calibre. The library folder works for books only.",
         "options": [
           { "value": "server", "label": "Calibre’s content server" },
@@ -68,8 +68,8 @@
         "label": "Highlights",
         "help": "Sending highlights to Calibre works only if its content server accepts them.",
         "options": [
-          { "value": "in", "label": "Bring Calibre’s highlights into Glossa" },
-          { "value": "both", "label": "Both ways: also send Glossa’s highlights to Calibre" },
+          { "value": "in", "label": "Bring Calibre’s highlights into OpenGlossa" },
+          { "value": "both", "label": "Both ways: also send OpenGlossa’s highlights to Calibre" },
           { "value": "off", "label": "Don’t sync highlights" }
         ]
       },

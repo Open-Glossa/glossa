@@ -93,7 +93,7 @@ export default [
       await dlg.waitFor();
       const text = await dlg.innerText();
       t.assert.ok(text.includes("Install Fixture connection?") && text.includes("Not reviewed"), text);
-      for (const want of ["Read, add and edit your notes and sermons, but not delete them.", "Save one key or password in your device's password store.", "Sync when you press Sync now, and when Glossa opens."]) {
+      for (const want of ["Read, add and edit your notes and sermons, but not delete them.", "Save one key or password in your device's password store.", "Sync when you press Sync now, and when OpenGlossa opens."]) {
         t.assert.ok(text.includes(want), `missing "${want}" in ${text}`);
       }
       t.assert.ok(!/items\.|net:|[a-z]+_[a-z]+/.test(text), `jargon in: ${text}`);

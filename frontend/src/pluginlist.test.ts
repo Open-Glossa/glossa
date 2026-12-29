@@ -11,7 +11,7 @@ describe("the plugin list", () => {
     expect(filterBy([p("A"), p("B")], "  ")).toHaveLength(2);
   });
 
-  it("puts the plugins that come with Glossa in their own group", () => {
+  it("puts the plugins that come with OpenGlossa in their own group", () => {
     const s = splitInstalled([p("Any", "connection", { built_in: true }), p("Mine")]);
     expect(s.own.map((x) => x.name)).toEqual(["Mine"]);
     expect(s.included.map((x) => x.name)).toEqual(["Any"]);
@@ -26,7 +26,7 @@ describe("the plugin list", () => {
 });
 
 describe("shortAbout", () => {
-  it("uses the few words for a plugin that comes with Glossa, and its maker's own words for any other", () => {
+  it("uses the few words for a plugin that comes with OpenGlossa, and its maker's own words for any other", () => {
     expect(shortAbout({ id: "zotero", built_in: true, description: "Long." })).toBe("Sources to cite");
     expect(shortAbout({ id: "zotero", built_in: false, description: "Long." })).toBe("Long.");
     expect(shortAbout({ id: "new-one", built_in: true, description: "Long." })).toBe("Long.");

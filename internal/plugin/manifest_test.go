@@ -45,7 +45,7 @@ func writeDir(t *testing.T, m Manifest, files map[string]string) string {
 	return dir
 }
 
-// setVersion pretends to be that Glossa version until the returned function is called.
+// setVersion pretends to be that OpenGlossa version until the returned function is called.
 func setVersion(v string) func() {
 	old := core.Version
 	core.Version = v
@@ -68,18 +68,18 @@ func TestManifestProblems(t *testing.T) {
 		{"upper case id", func(m *Manifest) { m.ID = "Demo" }, "not allowed"},
 		{"underscore id", func(m *Manifest) { m.ID = "my_plugin" }, "not allowed"},
 		{"double dash id", func(m *Manifest) { m.ID = "a--b" }, "not allowed"},
-		{"built-in id", func(m *Manifest) { m.ID = "readwise" }, "comes with Glossa"},
-		{"unknown kind", func(m *Manifest) { m.Kind = "widget" }, "not one Glossa knows"},
+		{"built-in id", func(m *Manifest) { m.ID = "readwise" }, "comes with OpenGlossa"},
+		{"unknown kind", func(m *Manifest) { m.Kind = "widget" }, "not one OpenGlossa knows"},
 		{"no kind", func(m *Manifest) { m.Kind = "" }, "no kind"},
 		{"bad version", func(m *Manifest) { m.Version = "1.0" }, "version number"},
 		{"bad licence", func(m *Manifest) { m.Licence = "my own terms!" }, "SPDX"},
-		{"unknown permission", func(m *Manifest) { m.Permissions = []string{"files.all"} }, "not a permission Glossa knows"},
+		{"unknown permission", func(m *Manifest) { m.Permissions = []string{"files.all"} }, "not a permission OpenGlossa knows"},
 		{"net with scheme", func(m *Manifest) { m.Permissions = []string{"net:https://x.com"} }, "exact host"},
 		{"net with wildcard", func(m *Manifest) { m.Permissions = []string{"net:*.example.com"} }, "exact host"},
 		{"net with an address", func(m *Manifest) { m.Permissions = []string{"net:10.0.0.1"} }, "exact host"},
 		{"loopback port", func(m *Manifest) { m.Permissions = []string{"net:loopback:99999"} }, "port"},
-		{"cite with a core prefix as its id", func(m *Manifest) { m.ID = "lib"; m.Permissions = []string{"cite"} }, "already used for Glossa's own sources"},
-		{"cite with another core prefix", func(m *Manifest) { m.ID = "manual"; m.Permissions = []string{"cite"} }, "already used for Glossa's own sources"},
+		{"cite with a core prefix as its id", func(m *Manifest) { m.ID = "lib"; m.Permissions = []string{"cite"} }, "already used for OpenGlossa's own sources"},
+		{"cite with another core prefix", func(m *Manifest) { m.ID = "manual"; m.Permissions = []string{"cite"} }, "already used for OpenGlossa's own sources"},
 		{"repeated permission", func(m *Manifest) { m.Permissions = []string{"items.read", "items.read"} }, "twice"},
 		{"links without a scope", func(m *Manifest) { m.Permissions = []string{"links"} }, "device"},
 		{"scope without links", func(m *Manifest) { m.Links = "device" }, "does not ask for the links permission"},
@@ -120,7 +120,7 @@ func TestMinGlossaAboveTheRunningVersionIsRefused(t *testing.T) {
 	defer setVersion("0.7.0")()
 	m := good()
 	m.MinGlossa = "0.8.0"
-	if p := m.Validate(CheckOptions{}); !has(p, "needs Glossa 0.8.0 or newer") {
+	if p := m.Validate(CheckOptions{}); !has(p, "needs OpenGlossa 0.8.0 or newer") {
 		t.Fatal(p)
 	}
 	m.MinGlossa = "0.7.0"

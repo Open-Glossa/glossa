@@ -32,8 +32,8 @@ const (
 type Capability string
 
 const (
-	CanImport Capability = "import" // bring things into Glossa
-	CanExport Capability = "export" // send things out of Glossa
+	CanImport Capability = "import" // bring things into OpenGlossa
+	CanExport Capability = "export" // send things out of OpenGlossa
 	CanCite   Capability = "cite"   // offer sources to cite
 )
 

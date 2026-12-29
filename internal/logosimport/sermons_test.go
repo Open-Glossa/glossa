@@ -58,7 +58,7 @@ func sermonsFixture(t *testing.T) Source {
 		blockSQL(1, 14, "heading3", 0, rich(runText("Deep point")), ""),
 		blockSQL(1, 15, "normal", 0, rich(runText("A deleted one")), ""),
 		`UPDATE Blocks SET IsDeleted = 1 WHERE DocumentId = 1 AND BlockId = 'b15'`,
-		// 2: no series, no tags: passages come from the quotes; a quote of a Bible Glossa lacks.
+		// 2: no series, no tags: passages come from the quotes; a quote of a Bible OpenGlossa lacks.
 		`INSERT INTO Documents (ExternalId, ModifiedDate, Title) VALUES ('s2', '2024-04-01T00:00:00Z', 'Short one')`,
 		blockSQL(2, 1, "passage", 0, "", `{"reference":{"raw":"bible+esvce.64.3.16","text":"John 3:16"},"resource":{"abbreviatedTitle":"ESVCE"}}`),
 		blockSQL(2, 2, "normal", 0, "A plain text body", ""),
@@ -171,11 +171,11 @@ func TestReadSermonsMapping(t *testing.T) {
 		t.Errorf("unmapped = %v", reasons)
 	}
 	for _, want := range []string{
-		"sermons with an author or church name, which Glossa sermons do not keep",
-		"sermons with slide settings, which Glossa sermons do not keep",
+		"sermons with an author or church name, which OpenGlossa sermons do not keep",
+		"sermons with slide settings, which OpenGlossa sermons do not keep",
 		"sermons with topic or other tags that are not the theme, which are not kept",
-		"sermons with passage tags that are not Bible passages Glossa has, left out",
-		"sermons with more than 20 passages, which is all a sermon in Glossa can hold; the rest are left out",
+		"sermons with passage tags that are not Bible passages OpenGlossa has, left out",
+		"sermons with more than 20 passages, which is all a sermon in OpenGlossa can hold; the rest are left out",
 	} {
 		if res.Notes[want] != 1 {
 			t.Errorf("note %q = %d; notes %v", want, res.Notes[want], res.Notes)

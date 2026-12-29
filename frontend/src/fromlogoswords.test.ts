@@ -7,7 +7,7 @@ const book = (o: Partial<LogosBook> = {}): LogosBook => ({
 
 describe("sources", () => {
   const fc = (source: string, o = {}) => ({ source, item: "i", name: "Name", kind: "book", confidence: "certain" as const, installed: false, ...o });
-  it("plans a bulk download of certain copies that are not in Glossa yet", () => {
+  it("plans a bulk download of certain copies that are not in OpenGlossa yet", () => {
     const b = (state: string, free: ReturnType<typeof fc>) => book({ state: state as "free", free });
     const plan = bulkPlan([b("free", fc("ccel")), b("free", fc("gutenberg", { confidence: "likely" })), b("already", fc("ccel", { installed: true })), b("free", fc("crosswire", { size: 2097152 }))]);
     expect(plan.length).toBe(2);

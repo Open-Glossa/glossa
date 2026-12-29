@@ -46,7 +46,7 @@ func (s *Service) Register(r *command.Registry) {
 	r.Add(
 		command.Define("meaning.level", "Show how search finds passages and notes by meaning: off, quick (a small model, about 8 MB, downloaded when you choose it) or better (quick plus a sharper model, about 23 MB more).", false,
 			func(_ context.Context, _ *command.Env, _ struct{}) (LevelInfo, error) { return s.info(), nil }),
-		command.Define("meaning.set_level", "Choose off, quick or better for search by meaning. Quick and better download their models from Glossa's GitHub releases once and check them; a lower level deletes what it does not use. Nothing else is sent.", false,
+		command.Define("meaning.set_level", "Choose off, quick or better for search by meaning. Quick and better download their models from OpenGlossa's GitHub releases once and check them; a lower level deletes what it does not use. Nothing else is sent.", false,
 			func(ctx context.Context, _ *command.Env, p SetLevelParams) (LevelInfo, error) {
 				return s.setLevel(ctx, p.Level)
 			}),

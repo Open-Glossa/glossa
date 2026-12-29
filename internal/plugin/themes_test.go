@@ -120,7 +120,7 @@ func TestCheckATheme(t *testing.T) {
 	}
 	// A theme that sets nothing is a problem.
 	dir = writeDir(t, themeManifest(), map[string]string{"theme.css": `body { color: red }`})
-	if r := Check(dir); !has(r.Problems, "none of Glossa's design tokens") {
+	if r := Check(dir); !has(r.Problems, "none of OpenGlossa's design tokens") {
 		t.Fatal(r.Problems)
 	}
 	// A missing stylesheet.

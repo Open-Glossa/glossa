@@ -26,7 +26,7 @@ type Action int
 const (
 	Nothing   Action = iota // neither side changed
 	KeepOther               // only the other side changed: bring its text in
-	KeepOwn                 // only Glossa changed: send its text out
+	KeepOwn                 // only OpenGlossa changed: send its text out
 	Ask                     // both changed: the person decides
 )
 

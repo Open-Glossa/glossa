@@ -297,7 +297,7 @@ class MainActivity : ComponentActivity() {
         /** Where the core writes a file that saveOut then hands over. */
         @JavascriptInterface
         fun savePath(name: String): String =
-            app.inbox.place(applicationContext, name.replace(Regex("[\\x00-\\x1f/\\\\:]"), " ").trim().trimStart('.').ifEmpty { "Glossa" }).absolutePath
+            app.inbox.place(applicationContext, name.replace(Regex("[\\x00-\\x1f/\\\\:]"), " ").trim().trimStart('.').ifEmpty { "OpenGlossa" }).absolutePath
 
         /** Asks where to save a file from savePath. False when it is not written yet. */
         @JavascriptInterface

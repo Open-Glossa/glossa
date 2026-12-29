@@ -15,7 +15,7 @@ import (
 const SermonFolder = "Sermons from Logos"
 
 const (
-	maxSermonPassages = 20 // what a Glossa sermon can hold
+	maxSermonPassages = 20 // what a OpenGlossa sermon can hold
 	maxPointHeading   = 300
 	maxTheme          = 200
 )
@@ -23,7 +23,7 @@ const (
 // SermonData is a sermon to make: what a Sermon Builder document becomes in Glossa.
 type SermonData struct {
 	Title      string
-	Passages   []string // each as Glossa writes a reference
+	Passages   []string // each as OpenGlossa writes a reference
 	PreachedOn string   // YYYY-MM-DD, or empty
 	Theme      string
 	Points     []SermonPoint
@@ -254,7 +254,7 @@ func mapSermon(res *Result, d sermonDoc, blocks []sermonBlockRow) {
 		}
 	}
 	if unknown > 0 {
-		res.note("sermons with blocks of a kind Glossa does not know, kept as plain text")
+		res.note("sermons with blocks of a kind OpenGlossa does not know, kept as plain text")
 	}
 
 	// The description comes first, then the text, then the notes the user wrote in the sermon.
@@ -294,10 +294,10 @@ func mapSermon(res *Result, d sermonDoc, blocks []sermonBlockRow) {
 		}
 	}
 	if lost > 0 {
-		res.note("sermons with passage tags that are not Bible passages Glossa has, left out")
+		res.note("sermons with passage tags that are not Bible passages OpenGlossa has, left out")
 	}
 	if len(passages) > maxSermonPassages {
-		res.note(fmt.Sprintf("sermons with more than %d passages, which is all a sermon in Glossa can hold; the rest are left out", maxSermonPassages))
+		res.note(fmt.Sprintf("sermons with more than %d passages, which is all a sermon in OpenGlossa can hold; the rest are left out", maxSermonPassages))
 		passages = passages[:maxSermonPassages]
 	}
 	data.Passages = passages
@@ -306,7 +306,7 @@ func mapSermon(res *Result, d sermonDoc, blocks []sermonBlockRow) {
 	if m := dateRe.FindString(strings.TrimSpace(d.date)); m != "" {
 		data.PreachedOn = m
 	} else if strings.TrimSpace(d.date) != "" {
-		res.note("sermons whose date Glossa could not read, left out")
+		res.note("sermons whose date OpenGlossa could not read, left out")
 	}
 	series := strings.Join(strings.Fields(d.series), " ")
 	var topics []string
@@ -332,10 +332,10 @@ func mapSermon(res *Result, d sermonDoc, blocks []sermonBlockRow) {
 		res.note("sermons with topic or other tags that are not the theme, which are not kept")
 	}
 	if d.author != "" || d.church != "" {
-		res.note("sermons with an author or church name, which Glossa sermons do not keep")
+		res.note("sermons with an author or church name, which OpenGlossa sermons do not keep")
 	}
 	if d.slides != "" && d.slides != "[]" && d.slides != "{}" {
-		res.note("sermons with slide settings, which Glossa sermons do not keep")
+		res.note("sermons with slide settings, which OpenGlossa sermons do not keep")
 	}
 
 	if len(data.Blocks) == 0 && data.Title == "" {
@@ -369,7 +369,7 @@ func passageBlock(raw string, res *Result) (*SermonQuote, string) {
 	}
 	r, err := ParseRef(p.Reference.Raw)
 	if err != nil {
-		res.note("verse quotes whose passage Glossa could not read, kept as their reference text")
+		res.note("verse quotes whose passage OpenGlossa could not read, kept as their reference text")
 		return nil, quoteLines(p.Reference.Text)
 	}
 	q := &SermonQuote{Display: r.String(), OSIS: osisOf(r)}

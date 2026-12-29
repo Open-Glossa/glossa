@@ -117,7 +117,7 @@ export function shape(m: Mappable, f: GField, doc: Doc): Shaped {
       const s = String(v ?? "").trim().toLowerCase();
       if (!s) return { skip: "" };
       const hit = (optionsOf(m.def) || []).find((o) => o.name.toLowerCase() === s);
-      return hit ? { value: hit.id } : { skip: `Any has no option called “${plain(s, 30)}” in ${plain(m.def.name, 30)}, so Glossa left it empty.` };
+      return hit ? { value: hit.id } : { skip: `Any has no option called “${plain(s, 30)}” in ${plain(m.def.name, 30)}, so OpenGlossa left it empty.` };
     }
     case "date": {
       if (f.id === "preachedOn") return v ? { value: { $date: v + "T00:00:00Z" } } : { skip: "" };
@@ -139,7 +139,7 @@ export function shape(m: Mappable, f: GField, doc: Doc): Shaped {
         if (id) ids.push(id);
         else missing.push(n);
       }
-      const why = missing.length ? `Any has no ${missing.length === 1 ? "option" : "options"} called ${missing.map((x) => "“" + plain(x, 20) + "”").join(", ")} in ${plain(m.def.name, 30)}, so Glossa left ${missing.length === 1 ? "it" : "them"} out.` : undefined;
+      const why = missing.length ? `Any has no ${missing.length === 1 ? "option" : "options"} called ${missing.map((x) => "“" + plain(x, 20) + "”").join(", ")} in ${plain(m.def.name, 30)}, so OpenGlossa left ${missing.length === 1 ? "it" : "them"} out.` : undefined;
       return ids.length ? { value: ids, skip: why } : { skip: why };
     }
   }

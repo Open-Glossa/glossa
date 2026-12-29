@@ -19,9 +19,9 @@ export const plainTitle = (s: string): string => plainText(s, 100);
 
 // The three choices of a note that changed in both places, in Obsidian's words.
 export const CHOICES: Partial<Record<"glossa" | "theirs" | "both", { label: string; hint?: string }>> = {
-  theirs: { label: "Use Obsidian’s text", hint: "Replaces the note in Glossa with the text in the file." },
-  glossa: { label: "Keep Glossa’s text", hint: "Keeps the note and rewrites the file from it." },
-  both: { label: "Keep both", hint: "Puts the file’s text in a new note, then rewrites the file from Glossa’s note." },
+  theirs: { label: "Use Obsidian’s text", hint: "Replaces the note in OpenGlossa with the text in the file." },
+  glossa: { label: "Keep OpenGlossa’s text", hint: "Keeps the note and rewrites the file from it." },
+  both: { label: "Keep both", hint: "Puts the file’s text in a new note, then rewrites the file from OpenGlossa’s note." },
 };
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -68,7 +68,7 @@ function skippedList(list: { path: string; reason: string }[]): string {
 }
 
 export function conflictsLine(n: number): string {
-  return `${plural(n, "note", "notes")} changed in both Glossa and Obsidian and ${n === 1 ? "was" : "were"} left as ${n === 1 ? "it is" : "they are"}. Sync with Obsidian now lists ${n === 1 ? "it" : "them"} so you can choose.`;
+  return `${plural(n, "note", "notes")} changed in both OpenGlossa and Obsidian and ${n === 1 ? "was" : "were"} left as ${n === 1 ? "it is" : "they are"}. Sync with Obsidian now lists ${n === 1 ? "it" : "them"} so you can choose.`;
 }
 
 // exportLines: what an export did.
@@ -103,7 +103,7 @@ export function importLines(r: ImportCountsOut): string[] {
   const out = [`${plural(r.created, "note", "notes")} made, ${r.updated} updated, ${r.unchanged} already up to date.`];
   if (r.links) out.push(`${plural(r.links, "[[link]] was", "[[links]] were")} turned into plain words.`);
   if (r.embeds) out.push(`${plural(r.embeds, "embed (![[…]]) was", "embeds (![[…]]) were")} left as text, because a note cannot show another note or a picture inside it.`);
-  if (r.glossaNewer) out.push(`${plural(r.glossaNewer, "note has", "notes have")} newer changes in Glossa and ${r.glossaNewer === 1 ? "was" : "were"} left alone. Exporting sends ${r.glossaNewer === 1 ? "it" : "them"}.`);
+  if (r.glossaNewer) out.push(`${plural(r.glossaNewer, "note has", "notes have")} newer changes in OpenGlossa and ${r.glossaNewer === 1 ? "was" : "were"} left alone. Exporting sends ${r.glossaNewer === 1 ? "it" : "them"}.`);
   if (r.conflicts) out.push(conflictsLine(r.conflicts));
   if (r.skipped.length) out.push(`${plural(r.skipped.length, "file was", "files were")} skipped: ${skippedList(r.skipped)}.`);
   for (const n of r.notes.slice(0, 3)) out.push(n + ".");
@@ -127,7 +127,7 @@ export function syncLines(r: { written: number; updated: number; pulled: number;
   const out: string[] = [];
   const there = r.written + r.updated;
   const here = (r.imported ? r.imported.created + r.imported.updated : 0) + r.pulled;
-  out.push(there || here ? `${plural(there, "file", "files")} written in Obsidian, ${plural(here, "note", "notes")} brought in or updated in Glossa.` : "Everything is up to date.");
+  out.push(there || here ? `${plural(there, "file", "files")} written in Obsidian, ${plural(here, "note", "notes")} brought in or updated in OpenGlossa.` : "Everything is up to date.");
   if (r.imported && r.imported.embeds) out.push(`${plural(r.imported.embeds, "embed (![[…]]) was", "embeds (![[…]]) were")} left as text.`);
   if (r.skipped.length) out.push(`${plural(r.skipped.length, "item was", "items were")} skipped: ${skippedList(r.skipped)}.`);
   if (r.more) out.push("That took a while, so it stopped. Sync again to carry on.");

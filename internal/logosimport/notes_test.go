@@ -54,7 +54,7 @@ func TestParseRef(t *testing.T) {
 		{"bible.1.1.1", 1001001, 1001001, false},
 		{"bible.87.22", 66022001, 66022999, false},
 		{"bible.40.2.1", 67002001, 67002001, false}, // Tobit
-		{"bible.42.1.1", 0, 0, true},                // a book Glossa does not number
+		{"bible.42.1.1", 0, 0, true},                // a book OpenGlossa does not number
 		{"gregnaz.1.29.8", 0, 0, true},
 		{"bible.64.99.1", 0, 0, true},
 	}

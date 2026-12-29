@@ -40,7 +40,7 @@ type Manager struct {
 	dir     string
 	secrets secrets.Store
 	reg     *command.Registry
-	builtin fs.FS // the plugins that ship with Glossa: one folder each, with plugin.json
+	builtin fs.FS // the plugins that ship with OpenGlossa: one folder each, with plugin.json
 	// Emit tells the interface something changed (event "plugin:changed" with the plugin's id). Optional.
 	Emit func(event string, data any)
 	// Net and Limits tune the plugins' runtimes; zero values are the defaults.
@@ -185,13 +185,13 @@ type Info struct {
 	Sends       string        `json:"sends,omitempty" desc:"One plain sentence: exactly what it sends and where"`
 	Enabled     bool          `json:"enabled"`
 	NotReviewed bool          `json:"not_reviewed" desc:"Installed from a file, not from the reviewed store"`
-	BuiltIn     bool          `json:"built_in" desc:"Came with Glossa"`
+	BuiltIn     bool          `json:"built_in" desc:"Came with OpenGlossa"`
 	Permissions []string      `json:"permissions" desc:"What it can do, in plain words"`
-	Status      string        `json:"status,omitempty" enum:"stopped" desc:"stopped when Glossa stopped it"`
+	Status      string        `json:"status,omitempty" enum:"stopped" desc:"stopped when OpenGlossa stopped it"`
 	StatusText  string        `json:"status_text,omitempty"`
 	Menus       []Menu        `json:"menus,omitempty"`
 	Card        *Card         `json:"card,omitempty"`
-	CanSync     bool          `json:"can_sync" desc:"It joins Sync now and the sync when Glossa opens"`
+	CanSync     bool          `json:"can_sync" desc:"It joins Sync now and the sync when OpenGlossa opens"`
 	SyncWords   *SyncWords    `json:"sync_words,omitempty" desc:"The words of its sync button and switch, when they are not the usual ones"`
 	Links       int           `json:"links" desc:"How many links to outside items it keeps"`
 	Commands    []CommandInfo `json:"commands,omitempty" desc:"Commands it adds for other apps and AI tools; they are there only while it is on"`

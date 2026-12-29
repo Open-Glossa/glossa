@@ -1,4 +1,4 @@
-# Public key for Glossa updates (Ed25519, base64). Every update's signature is checked against it.
+# Public key for OpenGlossa updates (Ed25519, base64). Every update's signature is checked against it.
 # The private half is a GitHub Actions secret (GLOSSA_UPDATE_KEY), never in this repository.
 # See docs/releasing.md, "Make the signing key" and "Rotating". Lines starting with # are ignored.
 QDUNjwb87hijXZqTYrSz4d+UD5ItLDXhmpteOAPenWs=

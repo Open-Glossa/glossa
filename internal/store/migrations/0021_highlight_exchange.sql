@@ -5,9 +5,9 @@
 -- "orange", "orange-strikethrough", "orange-outline" (any colour with -underline, -strikethrough or -outline). Every
 -- existing highlight stays exactly as it is.
 
--- What a highlight carries that Glossa has no column for: the id it had in the file it came from (so importing the
--- same file twice adds nothing twice), its note and tags, and every field and selector Glossa does not know, kept
--- as JSON so a file can pass through Glossa without losing anything.
+-- What a highlight carries that OpenGlossa has no column for: the id it had in the file it came from (so importing the
+-- same file twice adds nothing twice), its note and tags, and every field and selector OpenGlossa does not know, kept
+-- as JSON so a file can pass through OpenGlossa without losing anything.
 CREATE TABLE highlight_extras (
     highlight_id  TEXT PRIMARY KEY REFERENCES highlights(id),
     annotation_id TEXT NOT NULL DEFAULT '',

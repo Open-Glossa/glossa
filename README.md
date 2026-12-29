@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/store/logo-300.png" alt="Glossa logo: a pen nib with a cross" width="96" height="96">
+<img src="docs/store/logo-300.png" alt="OpenGlossa logo: a pen nib with a cross" width="96" height="96">
 
-# Glossa
+# OpenGlossa
 
 **Read the Bible, write your sermons and keep your work.**
 
-Glossa is a free Bible study app for Windows, Mac and Linux.
+OpenGlossa is a free Bible study app for Windows, Mac and Linux.
 It works without the internet, and there is no account or subscription.
 
 [![Latest release](https://img.shields.io/github/v/release/Perlsowisdom/glossa?include_prereleases&label=release)](https://github.com/Perlsowisdom/glossa/releases)
@@ -16,18 +16,18 @@ It works without the internet, and there is no account or subscription.
 [![Status: early version](https://img.shields.io/badge/status-early%20version-orange.svg)](#how-to-start)
 [![Part of the Free Use Ecosystem](https://bible.helloao.org/docs/badges/free-use-ecosystem-readme-black.svg)](https://bible.helloao.org)
 
-[**Download Glossa**](https://github.com/Perlsowisdom/glossa/releases) · [Screenshots](#screenshots) · [Get started](#how-to-start) · [Privacy](docs/privacy.md) · [Write a plugin](docs/plugin-tutorial.md)
+[**Download OpenGlossa**](https://github.com/Perlsowisdom/glossa/releases) · [Screenshots](#screenshots) · [Get started](#how-to-start) · [Privacy](docs/privacy.md) · [Write a plugin](docs/plugin-tutorial.md)
 
 <img src="docs/images/read.png" alt="Romans 8 in two translations side by side, with your notes on the chapter beside it" width="900">
 
 </div>
 
-## Why use Glossa
+## Why use OpenGlossa
 
 - **You keep your work.** Your notes and sermons are saved on your own computer. You can save copies in common file types at any time.
 - **You can write as you study.** Your notes and sermons sit next to the Bible text.
 - **It is free.** The code is open, so anyone can see how it works or help improve it.
-- **It is private.** Glossa does not track you or show ads. [This page lists everything it sends over the internet](docs/privacy.md). The AI helper is optional, and it is off until you set it up.
+- **It is private.** OpenGlossa does not track you or show ads. [This page lists everything it sends over the internet](docs/privacy.md). The AI helper is optional, and it is off until you set it up.
 
 ## What you can do
 
@@ -52,7 +52,7 @@ You can also keep two computers in step using a shared folder, add features with
 
 ## How to start
 
-1. **Download Glossa** from the [download page](https://github.com/Perlsowisdom/glossa/releases) and install it.
+1. **Download OpenGlossa** from the [download page](https://github.com/Perlsowisdom/glossa/releases) and install it.
 
    | Your computer | File to download |
    | --- | --- |
@@ -61,9 +61,9 @@ You can also keep two computers in step using a shared folder, add features with
    | Ubuntu, Debian or Mint | the file ending in `linux-amd64.deb` |
    | Other Linux | the file ending in `linux-amd64.tar.gz` |
 
-   Your computer may warn you the first time, because Glossa is not yet signed by a company Windows or Apple knows. The [install guide](docs/installing.md) shows what to click.
+   Your computer may warn you the first time, because OpenGlossa is not yet signed by a company Windows or Apple knows. The [install guide](docs/installing.md) shows what to click.
 
-2. **Choose a Bible.** Glossa asks you the first time you open it. Tick one or more, then press **Download**.
+2. **Choose a Bible.** OpenGlossa asks you the first time you open it. Tick one or more, then press **Download**.
 
 3. **Write your first note** on any passage.
 
@@ -71,16 +71,16 @@ You can also keep two computers in step using a shared folder, add features with
 <img src="docs/images/first.png" alt="The first screen, where you choose a Bible and press Download" width="600">
 </div>
 
-**Moving from Logos?** Glossa can copy over your own notes, highlights, sermons, lists and reading plans. It does not change anything in Logos, and it cannot copy the books you bought there.
+**Moving from Logos?** OpenGlossa can copy over your own notes, highlights, sermons, lists and reading plans. It does not change anything in Logos, and it cannot copy the books you bought there.
 
-Glossa is still an early version, so keep a backup of anything important. If something goes wrong or you have an idea, [tell us](https://github.com/Perlsowisdom/glossa/issues).
+OpenGlossa is still an early version, so keep a backup of anything important. If something goes wrong or you have an idea, [tell us](https://github.com/Perlsowisdom/glossa/issues).
 
-## Help build Glossa
+## Help build OpenGlossa
 
-See [how to contribute](CONTRIBUTING.md). Developers can also read about [building Glossa and using it from the command line](docs/building.md).
+See [how to contribute](CONTRIBUTING.md). Developers can also read about [building OpenGlossa and using it from the command line](docs/building.md).
 
 ## Licence
 
-Glossa is free software under the [GNU Affero General Public License, version 3](LICENSE). In short, you may use, change and share it, and if you share a changed version you must share its code too.
+OpenGlossa is free software under the [GNU Affero General Public License, version 3](LICENSE). In short, you may use, change and share it, and if you share a changed version you must share its code too.
 
-Plugins may use any licence if they only use the [plugin interface](LICENSE-EXCEPTION.md). Some files for plugin writers use the Apache 2.0 licence. [NOTICE](NOTICE) lists them, and [this page](THIRD-PARTY-NOTICES.md) lists the other software inside Glossa.
+Plugins may use any licence if they only use the [plugin interface](LICENSE-EXCEPTION.md). Some files for plugin writers use the Apache 2.0 licence. [NOTICE](NOTICE) lists them, and [this page](THIRD-PARTY-NOTICES.md) lists the other software inside OpenGlossa.

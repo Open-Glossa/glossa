@@ -378,7 +378,7 @@ func TestIncludedPluginsGetTheFilesOfTheGlossaThatRuns(t *testing.T) {
 		}
 		return l.Installed[0]
 	}
-	// A new Glossa brings new files for the same version, and the plugin stays on.
+	// A new OpenGlossa brings new files for the same version, and the plugin stays on.
 	if i := next(ship(words("New words."))); !strings.HasPrefix(i.Description, "New words.") || !i.Enabled || !i.BuiltIn {
 		t.Fatalf("%+v", i)
 	}
@@ -389,7 +389,7 @@ func TestIncludedPluginsGetTheFilesOfTheGlossaThatRuns(t *testing.T) {
 	if i := next(ship(more)); !strings.HasPrefix(i.Description, "New words.") || !i.Enabled {
 		t.Fatalf("%+v", i)
 	}
-	// An older Glossa does not put back an older version.
+	// An older OpenGlossa does not put back an older version.
 	older := func(b string) string {
 		return strings.Replace(words("Older.")(b), `"version": "1.0.0"`, `"version": "0.9.0"`, 1)
 	}
@@ -406,7 +406,7 @@ func TestIncludedPluginsAreAddedBackWithNoDownload(t *testing.T) {
 	}
 	g := newMgr(t, fixture)
 	var l ListOut
-	// The first time the library is used, what ships with Glossa is installed, turned off, with no download.
+	// The first time the library is used, what ships with OpenGlossa is installed, turned off, with no download.
 	g.run(t, "plugin.list", nil, &l)
 	if len(l.Installed) != 1 || len(l.Included) != 0 || l.Installed[0].ID != "readwise" || !l.Installed[0].BuiltIn || l.Installed[0].NotReviewed || l.Installed[0].Enabled {
 		t.Fatalf("%+v", l)
@@ -439,14 +439,14 @@ func TestIncludedPluginsAreAddedBackWithNoDownload(t *testing.T) {
 		t.Fatal("it cannot be added back after removing")
 	}
 	if err := g.run(t, "plugin.add_back", IDParams{ID: "other"}, nil); err == nil {
-		t.Fatal("added back something that does not come with Glossa")
+		t.Fatal("added back something that does not come with OpenGlossa")
 	}
 	// A plugin from a file may not take a built-in id.
 	files := fixtureFiles(t)
 	files["plugin.json"] = strings.Replace(files["plugin.json"], `"fixture-connection"`, `"readwise"`, 1)
 	var chk CheckOut
 	g.run(t, "plugin.check_file", PathParams{Path: zipOf(t, files)}, &chk)
-	if chk.OK() || !has(chk.Problems, "comes with Glossa") {
+	if chk.OK() || !has(chk.Problems, "comes with OpenGlossa") {
 		t.Fatalf("%+v", chk.Problems)
 	}
 }

@@ -110,7 +110,7 @@ export async function reportProblem(): Promise<void> {
   try {
     text = (await run<{ text: string }>("problems.report", {})).text;
   } catch (e) {
-    await ask(DIALOG_TITLE, "Glossa could not build the report: " + errorText(parseError(e)), "OK", false);
+    await ask(DIALOG_TITLE, "OpenGlossa could not build the report: " + errorText(parseError(e)), "OK", false);
     return;
   }
   const idLabel = "problem-title";

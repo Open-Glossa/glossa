@@ -42,7 +42,7 @@ type zReq struct {
 	header              http.Header
 }
 
-// zFake serves the part of Zotero's API Glossa uses, and records what it was asked.
+// zFake serves the part of Zotero's API OpenGlossa uses, and records what it was asked.
 type zFake struct {
 	t       *testing.T
 	srv     *httptest.Server
@@ -479,7 +479,7 @@ func TestZoteroBackoffAndRetryAfter(t *testing.T) {
 	g.waits = nil
 	g.web.rateLimited = 100
 	_, err := g.items(map[string]any{"limit": 1})
-	if text := zErrText(err); !strings.Contains(text, "asked Glossa to slow down") || len(g.waits) != 3 {
+	if text := zErrText(err); !strings.Contains(text, "asked OpenGlossa to slow down") || len(g.waits) != 3 {
 		t.Errorf("gave up: %v waits=%v", err, g.waits)
 	}
 
@@ -602,7 +602,7 @@ func TestZoteroNeverShowsTheKey(t *testing.T) {
 	_, err = g.items(map[string]any{"limit": 1})
 	fmt.Fprint(&all, err, g.button())
 	if strings.Contains(all.String(), zSecretKey) {
-		t.Error("the key appeared in something Glossa shows")
+		t.Error("the key appeared in something OpenGlossa shows")
 	}
 }
 

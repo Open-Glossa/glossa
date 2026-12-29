@@ -47,7 +47,7 @@ func ParseRef(ref string) (verse.Range, error) {
 	num := func(s string) int { n, _ := strconv.Atoi(s); return n }
 	book, ok := glossaBook(num(m[2]))
 	if !ok {
-		return verse.Range{}, fmt.Errorf("book %s is not one Glossa has", m[2])
+		return verse.Range{}, fmt.Errorf("book %s is not one OpenGlossa has", m[2])
 	}
 	b, _ := verse.BookByNumber(book)
 	sc, sv := 1, 1

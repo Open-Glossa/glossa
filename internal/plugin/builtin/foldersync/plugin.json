@@ -2,14 +2,14 @@
   "id": "foldersync",
   "name": "Folder sync",
   "version": "1.0.0",
-  "author": "Glossa",
+  "author": "OpenGlossa",
   "licence": "Apache-2.0",
   "minGlossa": "0.7.0",
   "apiVersion": 1,
   "kind": "sync",
   "main": "main.js",
-  "description": "Syncs Glossa through a folder you already share between devices, such as OneDrive, Dropbox, iCloud or Syncthing.",
-  "sends": "Glossa puts encrypted sync files in a “Glossa Sync” folder inside the folder you choose. Your sync service copies them and can't read them.",
+  "description": "Syncs OpenGlossa through a folder you already share between devices, such as OneDrive, Dropbox, iCloud or Syncthing.",
+  "sends": "OpenGlossa puts encrypted sync files in a “Glossa Sync” folder inside the folder you choose. Your sync service copies them and can't read them.",
   "permissions": ["folder:sync"],
   "settings": {
     "fields": [
@@ -17,7 +17,7 @@
         "id": "folder",
         "type": "folder",
         "label": "Folder to sync through",
-        "help": "Pick a folder your sync service already copies. Glossa makes a “Glossa Sync” folder in it."
+        "help": "Pick a folder your sync service already copies. OpenGlossa makes a “Glossa Sync” folder in it."
       }
     ]
   }

@@ -77,7 +77,7 @@ export function conflictCards(conflicts: SyncConflict[], names: Record<string, s
       return h("div", { class: "any-sides-card plugin-conflict", "data-item": c.item_id, "data-removed": c.removed ? "1" : null },
         h("p", {}, h("strong", {}, c.title || "(untitled)"), c.removed ? h("span", { class: "badge warn plugin-removed" }, `Page removed in ${name}`) : null),
         h("div", { class: "any-sides" },
-          h("div", { class: "any-side" }, h("h4", {}, "In Glossa"), h("p", { class: "any-side-text" }, c.glossa_excerpt || "(empty)")),
+          h("div", { class: "any-side" }, h("h4", {}, "In OpenGlossa"), h("p", { class: "any-side-text" }, c.glossa_excerpt || "(empty)")),
           h("div", { class: "any-side" }, h("h4", {}, `In ${name}`), h("p", { class: "any-side-text" }, c.removed ? "This page is no longer there." : c.theirs_excerpt || "(empty)"))),
         h("div", { class: "row wrap" }, choicesFor(c, name).map((o) => h("span", { class: "plugin-choice" },
           button(o.label, () => settle(c, o.choice), { "data-choice": o.choice, title: o.hint, class: o.choice === "glossa" ? "primary" : "" })))));

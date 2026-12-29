@@ -115,7 +115,7 @@ func TestSendThisTimeGivesTheFileAndAsksAgainNextCall(t *testing.T) {
 	if c.allowed.Count(context.Background(), "demo-tool") != 0 {
 		t.Fatal("Send this time was remembered")
 	}
-	// The question is made by Glossa from the book, the plugin and the hosts it declared.
+	// The question is made by OpenGlossa from the book, the plugin and the hosts it declared.
 	q := c.asked[0]
 	if q.Book != "Bought" || q.Plugin == "" || strings.Join(q.Hosts, ",") != "drive.example.com,example.com" {
 		t.Fatalf("%+v", q)
@@ -218,7 +218,7 @@ func TestAnAllowedBookIsStillRefusedWhenItsLicenceNowForbidsIt(t *testing.T) {
 	}
 }
 
-// With no stand-in for the person, the question goes out as an event of the call, made by Glossa, and the answer comes back by its number.
+// With no stand-in for the person, the question goes out as an event of the call, made by OpenGlossa, and the answer comes back by its number.
 func TestTheQuestionIsAnEventGlossaDrawsAndTheAnswerComesBackByNumber(t *testing.T) {
 	c, id := newConfirmRig(t, "")
 	c.svc.ConfirmFile = nil

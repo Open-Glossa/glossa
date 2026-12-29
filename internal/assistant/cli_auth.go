@@ -85,14 +85,14 @@ type CLIIDParams struct {
 func (s *service) authTarget(ctx context.Context, p CLIIDParams) (Preset, authKind, CLIInfo, error) {
 	k, ok := authKinds[p.ID]
 	if !ok {
-		return Preset{}, k, CLIInfo{}, command.Errorf("invalid", "%q is not a tool Glossa signs in through. Use claude-code or codex.", p.ID)
+		return Preset{}, k, CLIInfo{}, command.Errorf("invalid", "%q is not a tool OpenGlossa signs in through. Use claude-code or codex.", p.ID)
 	}
 	for _, pr := range Presets {
 		if pr.ID == p.ID && pr.CLI {
 			return pr, k, s.detect(ctx, pr), nil
 		}
 	}
-	return Preset{}, k, CLIInfo{}, command.Errorf("invalid", "%q is not a tool Glossa signs in through.", p.ID)
+	return Preset{}, k, CLIInfo{}, command.Errorf("invalid", "%q is not a tool OpenGlossa signs in through.", p.ID)
 }
 
 func (s *service) cliStatus(ctx context.Context, _ *command.Env, p CLIIDParams) (CLIStatus, error) {

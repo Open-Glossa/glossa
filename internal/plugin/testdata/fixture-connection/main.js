@@ -43,7 +43,7 @@ glossa.register({
   async sync(call) {
     return {
       checked: 12, updatedThere: 3, updatedHere: 2,
-      conflicts: [{ kind: "note", itemId: "note-conflict", title: "A note that changed twice", glossaExcerpt: "Glossa words", theirsExcerpt: "Their words" }],
+      conflicts: [{ kind: "note", itemId: "note-conflict", title: "A note that changed twice", glossaExcerpt: "OpenGlossa words", theirsExcerpt: "Their words" }],
     };
   },
   async resolve(call) {

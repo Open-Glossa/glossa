@@ -103,7 +103,7 @@ const bdbRights = "OSHB Hebrew Lexicon (github.com/openscriptures/HebrewLexicon)
 const fathersRights = "Fathers.zip (github.com/narski00/bible-commentaries): \"Public Domain. Old printed translations whose " +
 	"copyright has expired, and translations by AI (marked) that the Historical Christian Faith project has given to the " +
 	"public domain. Selected and arranged by verse from its Commentaries Database and Writings Database.\" Excerpts whose " +
-	"source or rights were unclear were left out by the packager. Glossa leaves out the AI translations and those dated after 1930."
+	"source or rights were unclear were left out by the packager. OpenGlossa leaves out the AI translations and those dated after 1930."
 
 var datasets = []dataset{
 	{source: "stepbible", id: "TAHOT", name: "Hebrew Old Testament with Strong's numbers (STEPBible TAHOT)", abbr: "TAHOT",
@@ -138,7 +138,7 @@ var datasets = []dataset{
 		lang: "en", kind: "dictionary",
 		about: "The Hebrew word, transliteration, part of speech and a short English gloss for every Hebrew Strong's " +
 			"number. The longer definitions in this file come from the Abridged BDB of Online Bible, which asks for " +
-			"permission before use, so Glossa keeps only the glosses written by Tyndale House.",
+			"permission before use, so OpenGlossa keeps only the glosses written by Tyndale House.",
 		rights: stepRights + "\nTBESH: \"Meaning: These are based on the Abridged BDB by Online Bible, © Larry Pierce of " +
 			"OnlineBible.net. They are for guidance only. Permission should be gained from Online Bible before these are " +
 			"applied in any project.\" (Not installed.)",
@@ -173,7 +173,7 @@ var datasets = []dataset{
 		files: []string{"Fathers.zip"}, size: 54227894, install: installFathers},
 	{source: "openbible", id: "cross-references", name: "Cross-references (OpenBible.info)", abbr: "OBXR",
 		lang: "en", kind: "commentary",
-		about: "About 340,000 cross-references between Bible verses, ranked by readers' votes. Glossa keeps the 25 " +
+		about: "About 340,000 cross-references between Bible verses, ranked by readers' votes. OpenGlossa keeps the 25 " +
 			"best for each verse.",
 		rights: "OpenBible.info cross-references: \"licensed under a Creative Commons Attribution License\" (CC BY 4.0). " +
 			"From the Free Use Bible API (bible.helloao.org), which changed the data to fit its format.",
