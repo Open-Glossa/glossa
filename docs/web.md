@@ -39,6 +39,7 @@ Only one tab can have Glossa open, because two would save over each other.
 | Sync, the assistant, API.Bible, other apps (local API), updates | Each needs a folder, a program or a server a web page does not have, or has not been made to work in one. |
 | Saving as PDF, printing | The PDF writer needs the computer's fonts. Word, HTML and Markdown work. |
 | Search by meaning (the downloaded models) | The models are release files, which a web page may not read. |
+| Greek and Hebrew added to a downloaded Bible | Adding the word data takes many minutes in a browser, and nothing can be read meanwhile. |
 | Keys for online services | There is no keychain, so a key is forgotten when the page closes. |
 
 Plugins that only work with the network may fail, and have not been tried.
