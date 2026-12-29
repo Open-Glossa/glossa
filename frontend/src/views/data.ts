@@ -1,11 +1,11 @@
-// Your data: export and import in open formats, backups now, and the automatic backup schedule.
+// Your library: backups and their schedule, export in open formats, and import.
 
 import { ask } from "../ask";
 import { Message, pick, run, saveFile, shownPath } from "../api";
 import { inPhoneApp } from "../phone";
 import { size } from "./bibles";
 import { chip, segmented, segmentedValue, setSegmented, settingRow, switchInput } from "../controls";
-import { button, clear, h } from "../dom";
+import { button, h } from "../dom";
 
 const TYPES: [string, string][] = [
   ["note", "Notes"], ["highlight", "Highlights"], ["list", "Lists"], ["collection", "Collections"],
@@ -21,17 +21,13 @@ function counts(c: Record<string, number> | undefined): string {
 }
 
 
-export function dataSection(): { el: HTMLElement; show: () => void } {
+type Part = { el: HTMLElement; show: () => void };
+
+export function exportSection(): Part {
   const msg = new Message();
   const phone = inPhoneApp(); // a phone chooses files, not folders
-  const boxes = TYPES.map(([value, label]) => {
-    return chip({ label, value, checked: true });
-  });
+  const boxes = TYPES.map(([value, label]) => chip({ label, value, checked: true }));
   const history = switchInput(false, () => {});
-  const every = segmented<string>({ label: "Automatic backups", options: [["off", "Off"], ["daily", "Daily"], ["weekly", "Weekly"]], value: "off", onChange: () => {} });
-  const keep = h("input", { type: "number", min: "1", max: "100", value: "7", id: "backup-keep" }) as HTMLInputElement;
-  const list = h("ul", { class: "plain" });
-
   const chosen = () => boxes.map((b) => b.querySelector("input") as HTMLInputElement).filter((b) => b.checked).map((b) => b.value);
 
   async function exportTo(kind: "folder" | "zip") {
@@ -45,6 +41,20 @@ export function dataSection(): { el: HTMLElement; show: () => void } {
     if (r) msg.ok(`Exported ${counts(r.counts)} to ${shownPath(r.path)}.`);
   }
 
+  const el = h("div", { class: "data-page" },
+    h("div", { class: "settings-card" },
+      h("fieldset", { class: "setting-block" }, h("legend", {}, "What to export"), h("div", { class: "chip-row" }, boxes)),
+      settingRow("Include the change history", undefined, history),
+      settingRow("Export", phone ? "One .zip file, saved where you choose." : "To a folder, or as one .zip file.",
+        h("div", { class: "row wrap" }, phone ? null : button("Export to a folder", () => exportTo("folder"), { class: "primary" }), button("Export as .zip", () => exportTo("zip"), phone ? { class: "primary" } : {})), undefined, true)),
+    msg.el);
+  return { el, show: () => {} };
+}
+
+export function importSection(): Part {
+  const msg = new Message();
+  const phone = inPhoneApp();
+
   async function importFrom(kind: "file" | "folder") {
     const path = await msg.attempt(() => pick(kind, kind === "file" ? "Choose an export .zip" : "Choose an export folder"));
     if (!path) return;
@@ -54,19 +64,38 @@ export function dataSection(): { el: HTMLElement; show: () => void } {
     if (r) msg.ok(`Imported: created ${counts(r.created)}; updated ${counts(r.updated)}.`);
   }
 
+  const el = h("div", { class: "data-page" },
+    h("div", { class: "settings-card" },
+      settingRow("Import", "Merge an export into this library. OpenGlossa asks first.",
+        h("div", { class: "row wrap" }, button("Import a .zip", () => importFrom("file"), { class: "primary" }), phone ? null : button("Import a folder", () => importFrom("folder"))), undefined, true)),
+    msg.el);
+  return { el, show: () => {} };
+}
+
+export function backupsSection(): Part {
+  const msg = new Message();
+  const every = segmented<string>({ label: "Automatic backups", options: [["off", "Off"], ["daily", "Daily"], ["weekly", "Weekly"]], value: "off", onChange: () => void saveSchedule() });
+  const keep = h("input", { type: "number", min: "1", max: "100", value: "7", id: "backup-keep" }) as HTMLInputElement;
+  keep.addEventListener("change", () => void saveSchedule());
+  const keepRow = settingRow("Copies to keep", "Older automatic copies are deleted.", keep, "backup-keep", true);
+  const last = h("small", { class: "hint backup-last" }, "No backups yet.");
+  const lastRow = settingRow("Last backup", undefined, button("Back up now", () => void backupNow(), { class: "primary" }));
+  lastRow.querySelector(".setting-text")!.append(last);
+
   async function backupNow() {
     msg.info("Backing up…");
     const r = await msg.attempt(() => run<{ path: string; bytes: number }>("backup.create"));
     if (r) {
-      msg.ok(`Backed up ${size(r.bytes)} to ${r.path}.`);
+      msg.ok(`Backed up ${size(r.bytes)} to ${shownPath(r.path)}.`);
       refresh();
     }
   }
 
   async function saveSchedule() {
     const n = Number(keep.value);
-    if (await msg.attempt(() => run("backup.settings.set", { every: segmentedValue(every), keep: n >= 1 && n <= 100 ? n : 7 }))) {
-      msg.ok(segmentedValue(every) === "off" ? "Automatic backups are off." : `Backing up ${segmentedValue(every)}, keeping ${keep.value} copies.`);
+    const on = segmentedValue(every);
+    if (await msg.attempt(() => run("backup.settings.set", { every: on, keep: n >= 1 && n <= 100 ? n : 7 }))) {
+      msg.ok(on === "off" ? "Automatic backups are off." : `Backing up ${on}, keeping ${keep.value} copies.`);
       await msg.attempt(() => run("backup.auto"));
       refresh();
     }
@@ -77,32 +106,18 @@ export function dataSection(): { el: HTMLElement; show: () => void } {
     if (s) {
       setSegmented(every, s.every || "off");
       if (s.keep) keep.value = String(s.keep);
+      keepRow.hidden = !s.every || s.every === "off";
     }
     const copies = await msg.attempt(() => run<BackupInfo[]>("backup.list"));
-    if (!copies) return;
-    clear(list, ...(copies.length ? copies.slice(0, 10).map((c) => h("li", {},
-      h("code", {}, c.path), " ", h("span", { class: "hint" },
-        `${size(c.bytes)}${c.time ? ", " + new Date(c.time).toLocaleString() : ""}${c.scheduled ? ", scheduled" : ""}`)))
-      : [h("li", { class: "hint" }, "No backups yet.")]));
+    const c = copies?.[0];
+    if (c) last.textContent = [c.time ? new Date(c.time).toLocaleString() : "", size(c.bytes), shownPath(c.path)].filter(Boolean).join(" · ");
   }
 
-  const el = h("div", { class: "data-page" },
-    h("h3", { id: "data-h" }, "Export and import"),
-    h("div", { class: "settings-card" },
-      h("fieldset", { class: "setting-block" }, h("legend", {}, "What to export"), h("div", { class: "chip-row" }, boxes),
-        h("p", { class: "hint" }, "Markdown and JSON, in open formats that other tools can read.")),
-      settingRow("Include the change history", undefined, history),
-      settingRow("Export", phone ? "One .zip file, saved where you choose." : "To a folder, or as one .zip file.",
-        h("div", { class: "row wrap" }, phone ? null : button("Export to a folder", () => exportTo("folder"), { class: "primary" }), button("Export as .zip", () => exportTo("zip"), phone ? { class: "primary" } : {}))),
-      settingRow("Import", "Merge an export into this library. OpenGlossa asks first.",
-        h("div", { class: "row wrap" }, button("Import a .zip", () => importFrom("file")), phone ? null : button("Import a folder", () => importFrom("folder"))))),
+  const el = h("div", { class: "settings-part" },
     h("h3", {}, "Backups"),
     h("div", { class: "settings-card" },
-      settingRow("Your library", "A complete copy of your library database, made safely while OpenGlossa runs.", button("Back up now", backupNow)),
-      settingRow("Automatic backups", undefined, every),
-      settingRow("Copies to keep", undefined, h("div", { class: "row wrap" }, keep, button("Save schedule", saveSchedule)), "backup-keep"),
-      h("div", { class: "setting-block" }, list)),
+      settingRow("Automatic backups", "Complete copies of your library, made while OpenGlossa runs.", every, undefined, true),
+      keepRow, lastRow),
     msg.el);
-
-  return { el, show: refresh };
+  return { el, show: () => void refresh() };
 }

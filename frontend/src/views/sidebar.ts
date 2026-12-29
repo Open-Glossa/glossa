@@ -1,5 +1,5 @@
 // Study tools, the panel on the right beside whatever is open. Its tabs are Passage (views/passage.ts), Word,
-// Compare and AI chat (views/chat.ts); Settings → Study tools chooses which show and in what order. It
+// Compare and AI chat (views/chat.ts); Settings → Reading chooses which show and in what order. It
 // opens and closes with the toggle on the right rail (shell/rightrail.ts), Ctrl+. and its own close button. Tools
 // follow the passage in the Reader and load only while they are visible. At phone width it is a sheet.
 
@@ -264,7 +264,7 @@ function makeSidebar() {
   document.addEventListener("glossa:book-section", passageStale);
   document.addEventListener("glossa:marks-changed", passageStale);
 
-  // Settings → Your data → Assistant model changes the assistant: the chat (when it is the tool shown) reads its settings again now.
+  // Settings → Assistant changes the assistant: the chat (when it is the tool shown) reads its settings again now.
   document.addEventListener("glossa:assistant-changed", () => {
     tools.chat.stale = true;
     if (prefs.sidebar.open && activeTool(prefs.sidebar.tools, prefs.sidebar.tool) === "chat") load("chat");

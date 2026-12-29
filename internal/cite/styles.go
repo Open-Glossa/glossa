@@ -111,7 +111,7 @@ func (d *Downloader) require(ctx context.Context, env *command.Env) error {
 		return err
 	}
 	if !on {
-		return command.Errorf("off", "Downloading styles is turned off. Turn it on in Settings → Citations first.")
+		return command.Errorf("off", "Downloading styles is turned off. Turn it on in Settings → Books and Bibles first.")
 	}
 	return nil
 }

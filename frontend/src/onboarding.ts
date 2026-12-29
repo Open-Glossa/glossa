@@ -25,7 +25,7 @@ interface Start {
   hidden?: boolean; // the list was hidden or finished
 }
 
-const WEB_SAVED = "Your notes and Bibles are saved only in this browser, on this device. They do not sync. Clearing this site's data in your browser's settings deletes them. To keep a copy of your notes, use Settings, Your data, Export.";
+const WEB_SAVED = "Your notes and Bibles are saved only in this browser, on this device. They do not sync. Clearing this site's data in your browser's settings deletes them. To keep a copy of your notes, use Settings, Your library, Export.";
 
 const KEY = "glossa.start";
 const start = () => loadPref<Start>(KEY, {});

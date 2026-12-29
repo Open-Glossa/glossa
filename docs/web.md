@@ -48,4 +48,4 @@ Plugins that only work with the network may fail, and have not been tried.
 
 The browser owns the storage. Clearing its site data deletes the library, and Safari deletes the data of a site not
 visited for seven days of use unless the site has been added to the home screen. OpenGlossa asks the browser to keep the
-data (`navigator.storage.persist`), which a browser may refuse. Settings, Your data, saves copies in open formats.
+data (`navigator.storage.persist`), which a browser may refuse. Settings, Your library, saves copies in open formats.

@@ -1,4 +1,4 @@
-// The words for Settings → Your data → Import from Logos: what the preview and the report say.
+// The words for Settings → Your library → Import from Logos: what the preview and the report say.
 // Kept apart from the page so they can be tested.
 
 import { plural } from "./helpers";

@@ -1,4 +1,4 @@
-// Settings → Your data → Import from Logos: find the user's own Logos data, show what could be
+// Settings → Your library → Import from Logos: find the user's own Logos data, show what could be
 // imported with samples and what cannot be placed, import after a confirmation, and take an import
 // back. Glossa reads a temporary copy; nothing in Logos is ever changed.
 
@@ -88,7 +88,7 @@ export function logosSection(): { el: HTMLElement; show: () => void } {
   }
 
   const el = h("section", { id: "logos-card", "aria-labelledby": "logos-h" },
-    h("h3", { id: "logos-h" }, "Import from Logos"),
+    h("h3", { id: "logos-h" }, "Your Logos data"),
     h("div", { class: "settings-card" },
       settingRow("Your own Logos data", "Notes, highlights, clippings, lists, reading plans and sermons. OpenGlossa reads a copy of your Logos files, shows what it found, and imports only after you say so. Logos books cannot be imported.",
         button("Look for my Logos data", () => void preview(), { id: "logos-find" })),

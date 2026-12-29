@@ -1,7 +1,7 @@
 // Updates for the direct download. On unless the person turns them off (ADR 0016): the core checks once
 // a day. When a newer version is known, a small notice offers "Install and restart" or "Later", and the
 // rail shows an Update entry until the version is installed. "Later" hides the notice for that version
-// until the next start. A failed check says nothing here; Settings → Updates shows the last error.
+// until the next start. A failed check says nothing here; Settings → About shows the last error.
 // The Microsoft Store build has no updater, so the commands are missing and nothing shows.
 
 import { Message, onEvent, run } from "./api";
@@ -125,7 +125,7 @@ export async function startUpdates(): Promise<void> {
   await refreshUpdates();
 }
 
-// checkForUpdates runs the check that Settings → Updates runs, and says what it found in one line.
+// checkForUpdates runs the check that Settings → About runs, and says what it found in one line.
 export async function checkForUpdates(): Promise<string> {
   try {
     const r = await run<{ newer?: boolean; latest?: string; message?: string }>("update.check");
@@ -138,7 +138,7 @@ export async function checkForUpdates(): Promise<string> {
 
 // updateSection is the top of the Help popover: the newer version with its two buttons, or the version
 // with a check the person presses. It reads the settings only; nothing is asked of GitHub until the
-// check is pressed. openSettings opens Settings → Updates.
+// check is pressed. openSettings opens Settings → About.
 export function updateSection(openSettings: () => void): HTMLElement {
   const box = h("div", { class: "help-update" });
   const paint = async (note = "") => {
@@ -169,7 +169,7 @@ export function updateSection(openSettings: () => void): HTMLElement {
       box.replaceChildren(
         h("p", {}, helpVersionLine(info.current)),
         h("p", { class: "hint" }, CHECKS_OFF_LINE),
-        button("Open Settings, Updates", openSettings, { class: "link" }));
+        button("Open Settings, About", openSettings, { class: "link" }));
       return;
     }
     const check = button("Check for updates", () => {

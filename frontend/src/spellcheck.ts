@@ -1,6 +1,6 @@
 // Spell checking in the places people write prose: the note and sermon editors, page titles and the
 // chat box. The web view does the checking with the system's own dictionaries and language, so
-// nothing is sent anywhere. "Check spelling" (Settings → Writing) is on by default and kept on this
+// nothing is sent anywhere. "Check spelling" (Settings → Reading) is on by default and kept on this
 // device. Fields that take references, searches or addresses set spellcheck="false" themselves.
 
 const KEY = "glossa.spellcheck";

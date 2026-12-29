@@ -83,7 +83,7 @@ Nothing about your library is sent.
 
 ## Free books from CCEL (ccel.org)
 
-Off until you turn it on: the switch "Christian Classics Ethereal Library (ccel.org)" in Settings → Free books, or
+Off until you turn it on: the switch "Christian Classics Ethereal Library (ccel.org)" in Settings → Books and Bibles, or
 `ccel.settings {"enable": true}`. Turning it off stops every request; the cached list stays on disk.
 
 Every request is an HTTPS `GET` (or `HEAD`) with the header `User-Agent: Glossa` and no cookies, account,
@@ -103,7 +103,7 @@ nothing, and nothing about your Logos library leaves your computer.
 
 ## Free books from Project Gutenberg (gutenberg.org)
 
-Off until you turn it on: the switch "Project Gutenberg (gutenberg.org)" in Settings → Free books (or the chip
+Off until you turn it on: the switch "Project Gutenberg (gutenberg.org)" in Settings → Books and Bibles (or the chip
 "Project Gutenberg" on the From Logos screen, which asks first), or `gutenberg.settings {"enable": true}`.
 Turning it off stops every request; the cached catalogue stays on disk.
 
@@ -141,7 +141,7 @@ listed above under Bible catalogues.
 
 **On unless you turn it off** (ADR 0016, which changes ADR 0009's "off until you turn it on" for this one
 feature). OpenGlossa checks once a day while it is open; there is no question at first start. Turn it off any time in
-Settings → Updates (the switch "Check for updates automatically", or `update.settings.set {"enabled": false}`):
+Settings → About (the switch "Check for updates automatically", or `update.settings.set {"enabled": false}`):
 then no request is made at all. Someone who answered "No thanks" to the old first-run question stays off; someone
 who never answered is on. The Microsoft Store build has no updater at all; the Store installs its updates.
 
@@ -149,7 +149,7 @@ Every request is an HTTPS `GET` with the header `User-Agent: Glossa`, and nothin
 account, identifier, version of this app, or information about your library or this computer. GitHub sees your IP
 address and which file you ask for, as with any download.
 
-Settings → Updates has a **channel**: Stable (finished releases only) or Preview (the newest release, test versions
+Settings → About has a **channel**: Stable (finished releases only) or Preview (the newest release, test versions
 included). Until you choose, a test version of OpenGlossa is on Preview and any other is on Stable. Which version you
 are on is not sent; the channel only decides which address is asked.
 
@@ -179,7 +179,7 @@ On macOS and Linux the app cannot replace itself, so nothing is downloaded by Op
 
 **Off until you turn it on.** Search by meaning finds verses and notes that say much the same thing in other words.
 It runs on this computer; your searches, notes and library never leave it. The only request is for the model itself,
-made once when you choose Quick or Better in Settings → Search (`meaning.set_level`). With search by meaning off,
+made once when you choose Quick or Better in Settings → Books and Bibles (`meaning.set_level`). With search by meaning off,
 search still follows the links in your library (word meanings, cross-references, notes), which needs no request.
 
 | When | Requests |
@@ -193,7 +193,7 @@ synced. Choosing a lower level deletes what it does not use; nothing is asked ag
 
 ## AI assistant (T36a)
 
-Off until you choose a provider in Settings → Your data → Assistant model (`assistant.config.set`). Choosing one
+Off until you choose a provider in Settings → Assistant (`assistant.config.set`). Choosing one
 sends nothing. Your key is kept in the system keychain and sent only to the provider's address, in an
 `Authorization: Bearer` header (for Claude also `x-api-key`, with `anthropic-version`). ADR 0011 has the
 details.
@@ -388,7 +388,7 @@ after the plugin arrived they were copied into the plugin's own links, and the o
 
 ## Citation styles (T40b)
 
-Off until you turn it on: the switch "Download more styles" in Settings → Citations, or `cite.styles.enable`.
+Off until you turn it on: the switch "Download more styles" in Settings → Books and Bibles, or `cite.styles.enable`.
 The citation styles that ship with OpenGlossa (SBL, Chicago, APA) need no internet. When the switch is on:
 
 - **Searching** asks GitHub for the list of style names in the Citation Style Language project's public
@@ -580,7 +580,7 @@ and was approved can read it, and what that plugin sends is limited by the hosts
 
 ## Spell checking (T58)
 
-Settings → Writing → "Check spelling" is on by default and kept on this device only. OpenGlossa sends nothing for it and
+Settings → Reading → "Check spelling" is on by default and kept on this device only. OpenGlossa sends nothing for it and
 ships no dictionary: the checking is done by your operating system's own spell checker, in your system's language,
 through the web view that draws OpenGlossa's window. Your words and your personal dictionary stay with the system.
 For this, the window's own right-click menu (with suggestions and "Add to dictionary") is on in notes, sermons,
