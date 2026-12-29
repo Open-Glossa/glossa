@@ -3,10 +3,12 @@
 
 import { Module, run } from "./api";
 import { biblesChanged } from "./bibles";
+import { inWebApp } from "./phone";
 
 // plainCopy names the Free Use Bible API translation a module is a copy of without word data, or "".
 export function plainCopy(m: { source?: string; tagged?: boolean } | undefined): "BSB" | "eng_kjv" | "" {
-  if (!m || m.tagged) return "";
+  // Not in the web version: there, bible.words runs for many minutes and the page cannot read a verse meanwhile.
+  if (!m || m.tagged || inWebApp()) return "";
   return (/bible\.helloao\.org\/api\/(BSB|eng_kjv)\/$/.exec(m.source ?? "")?.[1] as "BSB" | "eng_kjv" | undefined) ?? "";
 }
 
@@ -30,6 +32,7 @@ export async function addDictionaries(): Promise<void> {
 
 // addGreekHebrew gives each plain copy its words, then gets the dictionaries. say is told how far it is.
 export async function addGreekHebrew(modules: Module[], say: (text: string) => void): Promise<void> {
+  if (inWebApp()) return;
   await run("bible.sources", { enable: true });
   for (const m of modules) {
     const item = plainCopy(m);
