@@ -39,7 +39,9 @@ try {
 
   await page.goto(url);
   await ready();
-  assert.match(await page.textContent(".first-saved"), /saved only in this browser/);
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  assert.match(await page.textContent("dialog.confirm"), /saved only in this browser/);
+  await page.getByRole("button", { name: "Cancel" }).click();
 
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.evaluate(() => { window.picked = window.go.main.App.PickFiles("Add"); })]);
   await chooser.setFiles({ name: "grace.md", mimeType: "text/markdown", buffer: Buffer.from("# Grace\n\nBy grace you have been saved through faith.\n") });
