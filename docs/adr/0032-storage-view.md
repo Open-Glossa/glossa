@@ -1,6 +1,6 @@
 # 0032: Seeing where books are kept, and freeing space
 
-Status: Proposed (the user approved the first step on 25 December 2026). Builds on ADR 0013 (folder sync).
+Status: Accepted 25 December 2026. Asked whether to build this first step, the user said "Yes", and later chose "Merge all of it" for the pull request that held it (PR 7). Builds on ADR 0013 (folder sync).
 
 ## Decision
 

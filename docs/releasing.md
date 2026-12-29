@@ -48,7 +48,7 @@ release" below.
 
 ## Update channels and the on-by-default check
 
-Updates are **on by default** (ADR 0016, proposed): the app checks once a day, shows a notice with "Install and
+Updates are **on by default** (ADR 0016): the app checks once a day, shows a notice with "Install and
 restart" and "Later" when a newer version is ready, and installs only when the person clicks. There is no
 first-run question. An install whose user once answered "No thanks" stays off; one that never answered is on.
 The switch is in Settings → About, and `docs/privacy.md` lists exactly what is sent. The Store build has no
