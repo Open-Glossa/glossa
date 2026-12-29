@@ -9,9 +9,8 @@
 
 **Read the Bible, write your sermons and keep your work.**
 
-OpenGlossa is a free Bible study app for Windows, Mac and Linux.
-It works without the internet, and there is no account or subscription.
-Your work is not locked in: it is [built to be open](#built-to-be-open).
+Bible study that isn't locked into one ecosystem. Free, open source, and your notes and library go wherever you go. No account needed.
+OpenGlossa runs on Windows, Mac and Linux, works without the internet and is [built to be open](#built-to-be-open).
 
 [![Latest release](https://img.shields.io/github/v/release/Perlsowisdom/glossa?include_prereleases&label=release)](https://github.com/Perlsowisdom/glossa/releases)
 [![CI](https://github.com/Perlsowisdom/glossa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Perlsowisdom/glossa/actions/workflows/ci.yml)
