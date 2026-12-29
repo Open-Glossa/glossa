@@ -68,7 +68,8 @@ type Field struct {
 	Help    string   `json:"help,omitempty"`
 	Scope   string   `json:"scope,omitempty"` // device (the default) or library
 	Options []Option `json:"options,omitempty"`
-	Hidden  bool     `json:"hidden,omitempty"` // kept for the plugin, not drawn
+	Default string   `json:"default,omitempty"` // select: the option in force until the person chooses
+	Hidden  bool     `json:"hidden,omitempty"`  // kept for the plugin, not drawn
 }
 
 // Button is a button on a plugin's settings card.
@@ -572,6 +573,9 @@ func (m Manifest) validateInterface() []string {
 			needs(PermSettings, "is kept as a setting")
 			if len(f.Options) == 0 {
 				bad("The choice %q has no options.", f.Label)
+			}
+			if f.Default != "" && !slices.ContainsFunc(f.Options, func(o Option) bool { return o.Value == f.Default }) {
+				bad("The default of the choice %q is not one of its options.", f.Label)
 			}
 			for _, o := range f.Options {
 				if msg := CheckWords("The option "+strconv.Quote(o.Label), o.Label, 60); msg != "" {

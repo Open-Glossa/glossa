@@ -38,6 +38,7 @@
         "id": "way",
         "type": "select",
         "label": "How OpenGlossa reaches Calibre",
+        "default": "server",
         "help": "Highlights need the content server, which you turn on in Calibre. The library folder works for books only.",
         "options": [
           { "value": "server", "label": "Calibre’s content server" },
@@ -66,6 +67,7 @@
         "id": "highlights",
         "type": "select",
         "label": "Highlights",
+        "default": "in",
         "help": "Sending highlights to Calibre works only if its content server accepts them.",
         "options": [
           { "value": "in", "label": "Bring Calibre’s highlights into OpenGlossa" },
@@ -76,6 +78,7 @@
       { "id": "last", "type": "text", "label": "What the last check said", "hidden": true }
     ],
     "buttons": [
+      { "id": "add", "label": "Add books from Calibre…", "when": "ready" },
       { "id": "test", "label": "Check Calibre" }
     ]
   }

@@ -69,7 +69,7 @@ func TestOffUntilPairedAndNothingAskedBeforeThat(t *testing.T) {
 	if len(es) != 2 || es[0].Label != "Import from Any…" || es[1].Label != "Sync with Any now" || es[1].Action != "sync" {
 		t.Fatalf("%+v", es)
 	}
-	if b := g.buttons(); b != "Unpair | Choose space… | Check Any" {
+	if b := g.buttons(); b != "Import from Any… | Unpair | Choose space… | Check Any" {
 		t.Fatal(b)
 	}
 	if !g.usable() {

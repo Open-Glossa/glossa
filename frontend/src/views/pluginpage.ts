@@ -117,6 +117,8 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
       cardEl.append(settings);
       void drawCard(settings, p.id, noteFor(p.id), () => void show());
       if (sync && p.can_sync) cardEl.append(syncRow(p, sync));
+      // A sync plugin only holds the files; sync itself is turned on in Settings, Sync.
+      if (p.kind === "sync") cardEl.append(h("div", { class: "row" }, button("Set up sync", () => host.open("sync"), { "data-plugin-setup-sync": p.id })));
     }
     put(cardEl,
       p.commands?.length ? h("div", { class: "plugin-commands", "data-plugin-commands": p.id },
@@ -250,7 +252,7 @@ function fieldRow(id: string, f: CardField, note: Message, redraw: () => void): 
       return settingRow(f.label, hint, switchInput(f.value === true, (on) => void save(on), { "aria-label": f.label, "data-field": f.id }));
     case "select": {
       const sel = h("select", { "aria-label": f.label, "data-field": f.id }, [h("option", { value: "" }, "Choose…"), ...(f.options ?? []).map((o) => h("option", { value: o.value }, o.label))]) as HTMLSelectElement;
-      sel.value = typeof f.value === "string" ? f.value : "";
+      sel.value = typeof f.value === "string" && f.value ? f.value : f.default ?? "";
       sel.addEventListener("change", () => sel.value && void save(sel.value));
       return settingRow(f.label, hint, sel);
     }

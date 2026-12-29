@@ -116,6 +116,9 @@
       if (slash < 0 || !c) throw plain("There is no such recording.");
       return c.chapter(call.source.slice(slash + 1), call.book, call.chapter);
     },
+    async status() {
+      return [{ text: "To listen, open a Bible in the Reader and choose Listen.", tone: "ok" }];
+    },
     async button({ id }) {
       if (id !== "test") return;
       if (!await glossa.secret.get()) throw plain("Save your Bible Brain key first.");

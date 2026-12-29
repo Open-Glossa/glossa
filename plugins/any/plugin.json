@@ -44,6 +44,7 @@
     ],
     "buttons": [
       { "id": "pair", "label": "Pair with Any", "when": "notReady" },
+      { "id": "import", "label": "Import from Any…", "when": "ready" },
       { "id": "unpair", "label": "Unpair", "when": "ready" },
       { "id": "space", "label": "Choose space…", "when": "ready" },
       { "id": "check", "label": "Check Any" }

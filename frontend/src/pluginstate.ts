@@ -3,7 +3,7 @@
 
 import type { Kind } from "./pluginlist";
 
-export interface Field { id: string; type: "text" | "secret" | "select" | "checkbox" | "folder" | "loopback"; label: string; help?: string; scope?: string; options?: { value: string; label: string }[]; hidden?: boolean }
+export interface Field { id: string; type: "text" | "secret" | "select" | "checkbox" | "folder" | "loopback"; label: string; help?: string; scope?: string; options?: { value: string; label: string }[]; default?: string; hidden?: boolean }
 export interface CardField extends Field { value?: unknown; set: boolean }
 export interface Card { id: string; name: string; fields: CardField[]; buttons: { id: string; label: string; action?: string }[]; status: { text: string; tone?: string }[]; problem?: string; allowed_books?: number }
 export interface Info {

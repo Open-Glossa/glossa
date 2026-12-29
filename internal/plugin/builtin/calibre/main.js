@@ -795,7 +795,7 @@
     const mode = await highlightMode();
     if (mode === "off") return { ...empty, skipped: "Syncing highlights is turned off in this plugin’s settings." };
     const books = (await glossa.links.list("book")).map(bookLink).filter((b) => !!b && b.fmt === "EPUB");
-    if (!books.length) return { ...empty, skipped: "No book in OpenGlossa is from Calibre yet. Add one with “Add books from Calibre…”." };
+    if (!books.length) return { ...empty, skipped: "No book in OpenGlossa is from Calibre yet. Add one from the Library’s Add books." };
     const cl = await server();
     try {
       await new Catalogue(cl).check();
@@ -867,6 +867,7 @@
       if (call.id === "add") return addFlow();
     },
     async button(call) {
+      if (call.id === "add") return addFlow();
       if (call.id !== "test") return;
       const lines = await status();
       await put("last", lines.map((l) => l.text).join(" "));

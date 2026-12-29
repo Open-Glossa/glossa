@@ -229,6 +229,7 @@
       const c = await check();
       await remember(c);
       lines.push({ text: c.text, tone: c.ok ? "ok" : "warn" });
+      if (c.ok) lines.push({ text: "To cite, choose Insert, then Citation, in a note or sermon.", tone: "ok" });
       lines.push({ text: await webKey() ? "A Zotero key is saved on this computer." : "No Zotero key saved." });
       return lines;
     }

@@ -13,7 +13,7 @@ export async function syncAll(reason: "now" | "start" | "all"): Promise<SyncResu
   const mode = await highlightMode();
   if (mode === "off") return { ...empty, skipped: "Syncing highlights is turned off in this plugin’s settings." };
   const books = (await glossa.links.list("book")).map(bookLink).filter((b): b is BookLink => !!b && b.fmt === "EPUB");
-  if (!books.length) return { ...empty, skipped: "No book in OpenGlossa is from Calibre yet. Add one with “Add books from Calibre…”." };
+  if (!books.length) return { ...empty, skipped: "No book in OpenGlossa is from Calibre yet. Add one from the Library’s Add books." };
   const cl = await server();
   try {
     await new Catalogue(cl).check();

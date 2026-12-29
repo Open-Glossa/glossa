@@ -13,7 +13,7 @@ OpenGlossa talks only to Calibre on this computer. It never connects to another 
 
 ## What it does
 
-- **Add books from Calibre…** (in the Library's Add books menu) searches the library and lets you choose, for each book, its EPUB or its PDF. A book with no EPUB or PDF is listed with a plain note and can't be added. OpenGlossa adds the book the way it adds any book, so its format check and its duplicate rule apply; a book you already have is linked, not added twice.
+- **Add books from Calibre…** (in the Library’s Add books menu, and on Calibre’s page in Settings) searches the library and lets you choose, for each book, its EPUB or its PDF. A book with no EPUB or PDF is listed with a plain note and can't be added. OpenGlossa adds the book the way it adds any book, so its format check and its duplicate rule apply; a book you already have is linked, not added twice.
 - **Check Calibre** (in the plugin's settings) says whether OpenGlossa can reach the content server, or the folder you chose.
 - **Sync highlights with Calibre now** (content server only) places Calibre's highlights on the linked book in OpenGlossa. Only books added as EPUB take part; a PDF book is not synced.
 
