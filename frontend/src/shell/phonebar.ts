@@ -3,7 +3,7 @@
 // the other places, the Reader's tools while reading, and what is needed less often.
 
 import { h } from "../dom";
-import { panes, restore, type TabKind } from "../document/grid";
+import { isReading, panes, restore, type TabKind } from "../document/grid";
 import { tabList } from "../gridhook";
 import { icon } from "../icons";
 import { startList } from "../onboarding";
@@ -63,11 +63,19 @@ export function phoneBar(hooks: PhoneHooks) {
   let tools: RailTool[] = [];
   onRailTools((list) => { tools = list; });
   const reading = () => place === "reader" || place === "study";
+  const shownTab = () => tabList()?.tabs().find((t) => t.current);
+  let lastRead = ""; // the tab last read from, which Reader goes back to
 
   const item = (ic: Node, label: string, run: () => void, attrs: Record<string, unknown> = {}) =>
     h("button", { type: "button", class: "phone-tab", onclick: run, ...attrs }, ic, h("span", {}, label));
   const popup = { "aria-haspopup": "dialog", "aria-expanded": "false" };
-  const reader = item(icon("reader"), "Reader", () => { closePopover(); hooks.go("reader"); });
+  // The Reader's tabs also hold searches, documents and notes. From those, and from other places, Reader goes to the text.
+  const reader = item(icon("reader"), "Reader", () => {
+    closePopover();
+    hooks.go("reader");
+    const tab = shownTab();
+    if (tab && !isReading(tab.kind)) tabList()?.read(lastRead);
+  });
   const count = h("span", { class: "tab-count", "aria-hidden": "true" });
   const tabs = item(count, "Tabs", () => { hooks.makeReader(); togglePopover(tabs, tabSheet, { label: "Open tabs", className: "phone-sheet" }); }, popup);
   const menu = item(icon("menu"), "Menu", () => togglePopover(menu, menuSheet, { label: "Menu", className: "phone-sheet" }), popup);
@@ -81,7 +89,14 @@ export function phoneBar(hooks: PhoneHooks) {
     count.replaceChildren(tabBadge(n ? String(n) : "", getComputedStyle(document.body).fontFamily));
     tabs.setAttribute("aria-label", n ? `Tabs, ${n} open` : "Tabs");
   }
-  document.addEventListener("glossa:pane-changed", paintCount);
+  // Reader is marked only while a Bible, commentary or book is on the screen. Menu opens a sheet and is not a place.
+  function paintReader() {
+    const tab = shownTab();
+    if (tab && isReading(tab.kind)) lastRead = tab.id;
+    if (reading() && (!tab || isReading(tab.kind))) reader.setAttribute("aria-current", "page");
+    else reader.removeAttribute("aria-current");
+  }
+  document.addEventListener("glossa:pane-changed", () => { paintCount(); paintReader(); });
   paintCount();
 
   function tabSheet(): HTMLElement {
@@ -138,9 +153,7 @@ export function phoneBar(hooks: PhoneHooks) {
     el: h("nav", { class: "phone-bar", "aria-label": "Places" }, reader, tabs, menu),
     setContext(p: PlaceId) {
       place = p;
-      // Menu opens a sheet and is not a place, so on the other screens nothing is marked.
-      if (reading()) reader.setAttribute("aria-current", "page");
-      else reader.removeAttribute("aria-current");
+      paintReader();
     },
   };
 }

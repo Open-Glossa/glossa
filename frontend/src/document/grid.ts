@@ -164,6 +164,20 @@ export function activeTab(p: Pane): Tab | null {
   return p.tabs.find((t) => t.id === p.active) ?? p.tabs[0] ?? null;
 }
 
+// What is read, as against searched, listed or written.
+export function isReading(kind: TabKind): boolean {
+  return kind === "bible" || kind === "commentary" || kind === "book";
+}
+
+// readingTab is the tab to go back to for reading: `last` if it still holds something to read, else the selected pane's
+// tab if it does, else the first that does.
+export function readingTab(g: Grid, last: string): string | null {
+  const read = panes(g).flatMap((p) => p.tabs).filter((t) => isReading(t.kind));
+  const pane = selectedPane(g);
+  const here = pane && activeTab(pane)?.id;
+  return (read.find((t) => t.id === last) ?? read.find((t) => t.id === here) ?? read[0])?.id ?? null;
+}
+
 // paneRef is the passage a pane shows: the grid's when linked, its own otherwise.
 export function paneRef(g: Grid, p: Pane): string {
   return p.linked ? g.passage : p.ref || g.passage;

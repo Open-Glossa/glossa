@@ -67,6 +67,7 @@ export interface TabList {
   select(id: string): void;
   close(id: string): void;
   add(): void;
+  read(last: string): void; // shows something to read: the tab `last` if it can, or a new Bible tab when there is none
   canReopen(): boolean;
   reopen(): void;
 }
