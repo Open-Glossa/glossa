@@ -26,9 +26,11 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/all"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
+	"github.com/Perlsowisdom/glossa/internal/datadir"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/library"
 	"github.com/Perlsowisdom/glossa/internal/localapi"
+	"github.com/Perlsowisdom/glossa/internal/mcp"
 	"github.com/Perlsowisdom/glossa/internal/plugin"
 	"github.com/Perlsowisdom/glossa/internal/problems"
 	"github.com/Perlsowisdom/glossa/internal/store"
@@ -205,16 +207,43 @@ func (a *App) Run(id, params string) (string, error) {
 	return string(b), err
 }
 
-// libraryPath is library.db in the user's config folder, or GLOSSA_LIBRARY when set, as for the CLI.
-func libraryPath() string {
+// libraryPath is library.db in the folder the person keeps their data in, or GLOSSA_LIBRARY when set, as for
+// the CLI. move carries out a move of the library asked for in an earlier run; only the main window does that.
+func libraryPath(move bool) string {
 	if p := appdir.Getenv("GLOSSA_LIBRARY"); p != "" {
 		return p
 	}
-	dir, err := os.UserConfigDir()
+	def, err := datadir.Default()
 	if err != nil {
 		log.Fatal(err)
 	}
-	return filepath.Join(appdir.DataDir(dir, log.Printf), "library.db")
+	var dir string
+	if move {
+		dir, err = datadir.Apply(context.Background(), def)
+	} else {
+		dir, err = datadir.Current(def)
+	}
+	if err != nil {
+		stopWithMessage(err.Error())
+	}
+	return filepath.Join(dir, "library.db")
+}
+
+// stopWithMessage tells the person why the app cannot start, then ends it. A desktop app has no console, so
+// a logged error would look like nothing happening.
+func stopWithMessage(message string) {
+	_ = wails.Run(&options.App{
+		Title:       "OpenGlossa",
+		Width:       480,
+		Height:      240,
+		StartHidden: true,
+		AssetServer: &assetserver.Options{Assets: frontend.Dist},
+		OnStartup: func(ctx context.Context) {
+			_, _ = runtime.MessageDialog(ctx, runtime.MessageDialogOptions{Type: runtime.ErrorDialog, Title: "OpenGlossa", Message: message})
+			runtime.Quit(ctx)
+		},
+	})
+	log.Fatal(message)
 }
 
 // memoryLimit is the Go heap's soft limit (ADR 0008) unless GOMEMLIMIT is set. The 10,000-book
@@ -234,18 +263,18 @@ func main() {
 	if i := slices.Index(os.Args, "mcp-assistant"); i > 0 {
 		// Claude Code and Codex start the app's executable like this to read the library
 		// (assistant.CLIAgent); no window opens.
-		serveAssistantMCP(os.Args[1:i])
+		serveAssistantMCP(os.Args[1:i], slices.Contains(os.Args[i+1:], assistant.InAppArg))
 		return
 	}
 	setMemoryLimit()
 	mode := windowlink.ParseMode(os.Args[1:])
 	if mode == windowlink.Library {
 		// The library window (ADR 0026): the same library, the library view only, no background services.
-		runLibraryWindow(libraryPath())
+		runLibraryWindow(libraryPath(false))
 		return
 	}
 	migrateWebViewData()
-	lib := libraryPath()
+	lib := libraryPath(true)
 	s, err := store.Open(lib)
 	if err != nil {
 		log.Fatal(err)
@@ -288,11 +317,14 @@ func main() {
 }
 
 // serveAssistantMCP serves the assistant's read-only tools on standard input and output, for the
-// command-line tool the assistant started. flags may hold -library <path>.
-func serveAssistantMCP(flags []string) {
-	lib := libraryPath()
+// command-line tool the assistant started. flags may hold -library <path>. inApp is true when OpenGlossa's own
+// assistant started it; otherwise it is another app, and the person's choice about notes and sermons holds.
+func serveAssistantMCP(flags []string, inApp bool) {
+	var lib string
 	if i := slices.Index(flags, "-library"); i >= 0 && i+1 < len(flags) {
 		lib = flags[i+1]
+	} else {
+		lib = libraryPath(false)
 	}
 	s, err := store.Open(lib)
 	if err != nil {
@@ -300,7 +332,11 @@ func serveAssistantMCP(flags []string) {
 	}
 	defer s.Close()
 	reg := all.Registry(filepath.Dir(lib), secrets.OS())
-	if err := assistant.ServeMCP(context.Background(), reg, &command.Env{Store: s}, "app", os.Stdin, os.Stdout); err != nil {
+	access := func() mcp.Access { return mcp.LoadAccess(filepath.Dir(lib)) }
+	if inApp {
+		access = nil
+	}
+	if err := assistant.ServeMCP(context.Background(), reg, &command.Env{Store: s}, "app", access, os.Stdin, os.Stdout); err != nil {
 		log.Print(err)
 	}
 }

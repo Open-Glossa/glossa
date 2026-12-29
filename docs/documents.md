@@ -58,7 +58,7 @@ text as a heading to write under. The address `#sermons/<id>` opens one document
 
 ## Sermons from Logos
 
-Settings → Your data → Import from Logos also brings in Sermon Builder documents (T22b). Each becomes a
+Settings → Your library → Import from Logos also brings in Sermon Builder documents (T22b). Each becomes a
 sermon: title, the passages the sermon is tagged with (or, failing that, the verses it quotes; up to 20),
 date preached, and as theme the series (or else the topic tags). The outline is the headings, and the text
 is the body: paragraphs, lists, quotes, illustrations and questions, clippings as quotes with their source,

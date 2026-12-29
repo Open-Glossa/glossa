@@ -1,20 +1,19 @@
-// Settings: grouped pages down the left side, in five folding groups: Look and reading (Appearance, Writing,
-// Right sidebar), Books (Bibles online, Free books, Citations), Your data (Your data, Sync, Privacy, Assistant model),
-// Plugins (Plugins, Find new plugins, Other apps, each plugin's own page) and Advanced (Updates, Commands, About). Pages are
-// addressed as #settings/<page>, so Help and the sidebar can link straight to one.
+// Settings: one list of pages down the left side (settingsnav.ts). Some rows open a page of their own, such as
+// Export or Commands, which leads back. Pages are addressed as #settings/<page>, so Help and the sidebar can link
+// straight to one; the address of a page that was merged into another opens that one at the right section.
 
 import { inPhoneApp, inWebApp, onPhone } from "../phone";
 import { ask } from "../ask";
 import { Message, RunError, onEvent, run } from "../api";
 import { AssistantConfig, CLIInfo, CLIStatus, LOCAL_CHOICES, ONLINE_CHOICES, SUBSCRIPTIONS, providerLine, subscriptionView } from "../assistantwords";
-import { segmented, settingRow, tick, toggleSwitch, named, tip } from "../controls";
+import { goRow, segmented, settingRow, tick, toggleSwitch } from "../controls";
 import { badge, button, clear, field, h } from "../dom";
 import { icon, nibMark } from "../icons";
 import { openLogFolder, reportProblem } from "../problems";
 import { railControls } from "../shell/rail";
 import { APP_THEMES, DARK_COLOURS, ToolId, moveTool, showTool, toolLabel } from "../shellwords";
-import { loadPref, prefs, savePref, setPrefs } from "../state";
-import { FOLD_KEY, NAV_GROUPS, NavGroup, groupOf, isOpen, normalizeFold, opened, toggled } from "../settingsnav";
+import { prefs, setPrefs } from "../state";
+import { NAV, parentOf, target } from "../settingsnav";
 import { commandsView } from "./commands";
 import { citationsSection } from "./citations";
 import { pageId, worksOnPhone } from "../pluginlist";
@@ -23,7 +22,8 @@ import { Info, PluginList } from "../pluginstate";
 import { ManagerHost, browsePageSection, pluginsSection } from "./plugins";
 import { backToPlugins, pluginPage } from "./pluginpage";
 import { applyInstalledThemes, chooseTheme, chosenThemeId } from "../themes";
-import { dataSection } from "./data";
+import { backupsSection, exportSection, importSection } from "./data";
+import { locationSection } from "./location";
 import { logosSection } from "./logos";
 import { readingControls } from "./reader";
 import { speechSettings } from "./speechsettings";
@@ -43,91 +43,54 @@ interface KeyStatus {
 }
 
 interface PageView { el: HTMLElement; show?: () => void; focus?: () => void }
-interface Page { id: string; label: string; make: (host: ManagerHost) => PageView }
+interface Page { id: string; make: (host: ManagerHost) => PageView }
 
 const PAGES: Page[] = [
-  { id: "appearance", label: "Appearance", make: appearancePage },
-  { id: "writing", label: "Writing", make: writingPage },
-  { id: "sidebar", label: "Study tools", make: sidebarPage },
-  { id: "search", label: "Search", make: searchPage },
-  { id: "online", label: "Bibles online", make: apiBiblePage },
-  { id: "freebooks", label: "Free books", make: freeBooksPage },
-  { id: "citations", label: "Citations", make: citationsPage },
-  { id: "data", label: "Your data", make: dataPage },
-  { id: "storage", label: "Storage", make: storagePage },
-  { id: "sync", label: "Sync", make: syncPage },
-  { id: "privacy", label: "Privacy", make: privacyPage },
-  { id: "model", label: "Assistant model", make: modelPage },
-  { id: "plugins", label: "Plugins", make: pluginsPage },
-  { id: "plugins-browse", label: "Find new plugins", make: browsePage },
-  { id: "apps", label: "Other apps", make: appsPage },
-  { id: "updates", label: "Updates", make: updatesPage },
-  { id: "commands", label: "Commands", make: commandsPage },
-  { id: "about", label: "About", make: aboutPage },
+  { id: "appearance", make: appearancePage },
+  { id: "reading", make: readingPage },
+  { id: "books", make: booksPage },
+  { id: "online", make: apiBiblePage },
+  { id: "library", make: libraryPage },
+  { id: "storage", make: storagePage },
+  { id: "export", make: (host) => sectionPage(host, "library", "Export", "Markdown and JSON, in open formats that other apps can read.", exportSection()) },
+  { id: "import", make: (host) => sectionPage(host, "library", "Import", "Bring in an export made by OpenGlossa.", importSection()) },
+  { id: "logos", make: (host) => sectionPage(host, "library", "Import from Logos", null, logosSection()) },
+  { id: "sync", make: syncPage },
+  { id: "model", make: modelPage },
+  { id: "privacy", make: privacyPage },
+  { id: "plugins", make: pluginsPage },
+  { id: "plugins-browse", make: browsePage },
+  { id: "apps", make: appsPage },
+  { id: "about", make: aboutPage },
+  { id: "commands", make: commandsPage },
 ];
 
+const labelOf = (id: string) => NAV.find(([n]) => n === id)?.[1] ?? "Settings";
+
 export function settingsView() {
-  const staticPages = PAGES;
-  // Each installed plugin that has settings gets its own page, under "Plugins" after Glossa's own pages there.
+  // Each installed plugin that has settings gets its own page, reached from Plugins.
   let pluginPages: Page[] = [];
-  const allPages = () => [...staticPages, ...pluginPages];
+  const allPages = () => [...PAGES, ...pluginPages];
   const made = new Map<string, PageView>();
   const links = new Map<string, HTMLAnchorElement>();
   const body = h("div", { class: "settings-page" });
   let current = "appearance";
-  let fold = normalizeFold(loadPref<unknown>(FOLD_KEY, {}));
-  let hideUpdates = false;
-  // Pages for things a web page cannot do: there is no folder to sync, no model it may call and no app beside it.
-  const hidden = (id: string) => (id === "updates" && hideUpdates) || (inWebApp() && ["updates", "sync", "model", "apps", "online"].includes(id));
+  // Pages for things a web page cannot do: there is no folder to sync and no model it may call.
+  const hidden = (id: string) => inWebApp() && ["sync", "model"].includes(id);
+  const listed = NAV.filter(([id]) => !hidden(id));
 
-  const pageOf = (id: string) => staticPages.find((p) => p.id === id)!;
-  const link = (p: Page) => {
-    const a = h("a", { href: `#settings/${p.id}` }, p.label);
+  const select = h("select", { class: "settings-select", "aria-label": "Settings page" },
+    listed.map(([id, label]) => h("option", { value: id }, label))) as HTMLSelectElement;
+  select.addEventListener("change", () => open(select.value, true));
+  const nav = h("nav", { class: "settings-nav", "aria-label": "Settings pages" }, h("ul", { class: "plain" }, listed.map(([id, label]) => {
+    const a = h("a", { href: `#settings/${id}` }, label);
     a.addEventListener("click", (e) => {
       e.preventDefault();
-      open(p.id, true);
+      open(id, true);
     });
-    links.set(p.id, a);
-    if (p.id === navId(current)) a.setAttribute("aria-current", "page");
-    return h("li", { hidden: hidden(p.id) }, a);
-  };
-
-  // One group of the page list: a heading that is a button (it folds the group) over the pages.
-  const groupEls = new Map<string, { box: HTMLElement; head: HTMLButtonElement; list: HTMLElement }>();
-  const select = h("select", { class: "settings-select", "aria-label": "Settings page" }) as HTMLSelectElement;
-  select.addEventListener("change", () => open(select.value, true));
-  // Plugins is one entry with no heading: the store and each plugin's own options are reached from that page.
-  const groupPages = (g: NavGroup): Page[] => g.id === "plugins" ? [pageOf("plugins")] : g.pages.map(pageOf);
-  const navId = (id: string) => (groupOf(id) === "plugins" ? "plugins" : id);
-  const nav = h("nav", { class: "settings-nav", "aria-label": "Settings pages" }, NAV_GROUPS.map((g) => {
-    const list = h("ul", { class: "plain", id: `settings-group-${g.id}` }, groupPages(g).map(link));
-    const head = h("button", { type: "button", class: "settings-group-head", "aria-controls": list.id, "data-group": g.id },
-      h("span", { class: "settings-chevron", "aria-hidden": "true" }, icon("chevron")), g.label) as HTMLButtonElement;
-    head.addEventListener("click", () => {
-      fold = toggled(g, fold, current);
-      savePref(FOLD_KEY, fold);
-      paintFold();
-    });
-    const box = h("div", { class: "settings-group", "data-settings-group": g.id }, g.id === "plugins" ? null : h("h2", {}, head), list);
-    groupEls.set(g.id, { box, head, list });
-    return box;
-  }));
-
-  function paintFold() {
-    for (const g of NAV_GROUPS) {
-      const e = groupEls.get(g.id)!;
-      const on = g.id === "plugins" || isOpen(g, fold, current);
-      e.head.setAttribute("aria-expanded", String(on));
-      e.list.hidden = !on;
-      e.box.classList.toggle("folded", !on);
-    }
-  }
-
-  function paintSelect() {
-    clear(select, NAV_GROUPS.map((g) => h("optgroup", { label: g.label },
-      groupPages(g).filter((p) => !hidden(p.id)).map((p) => h("option", { value: p.id, selected: p.id === navId(current) }, p.label)))));
-    select.value = navId(current);
-  }
+    links.set(id, a);
+    return h("li", {}, a);
+  })));
 
   const host: ManagerHost = {
     changed: () => void refreshPlugins(),
@@ -137,8 +100,8 @@ export function settingsView() {
 
   function setPluginPages(installed: Info[]) {
     const next: Page[] = installed.filter((p) => (p.card || p.commands?.length) && p.kind !== "theme")
-      .map((p) => ({ id: pageId(p.id), label: p.name, make: () => pluginPage(p.id, host) }));
-    if (next.map((p) => p.id + p.label).join("|") === pluginPages.map((p) => p.id + p.label).join("|")) return;
+      .map((p) => ({ id: pageId(p.id), make: () => pluginPage(p.id, host) }));
+    if (next.map((p) => p.id).join("|") === pluginPages.map((p) => p.id).join("|")) return;
     pluginPages = next;
     for (const [id, pg] of made) if (id.startsWith("plugin-") && !next.some((p) => p.id === id)) { pg.el.remove(); made.delete(id); }
   }
@@ -149,29 +112,25 @@ export function settingsView() {
     } catch { /* the pages are drawn again at the next visit */ }
   }
 
-  // On a phone Settings is the list of pages, then one page with the way back to the list (phone.css shows one of the two).
-  // The pages under Plugins go back to it.
-  const underPlugins = () => current !== "plugins" && groupOf(current) === "plugins";
+  // On a phone Settings is the list of pages, then one page with the way back (phone.css shows one of the two).
+  // A page reached from another goes back to that one.
+  const up = () => (parentOf(current) === current ? null : parentOf(current));
   const backTo = h("span", {}, "Settings");
-  const toList = h("button", { type: "button", class: "phone-only settings-back", onclick: () => underPlugins() ? open("plugins", true) : list() }, icon("prev"), backTo);
+  const toList = h("button", { type: "button", class: "phone-only settings-back", onclick: () => { const to = up(); if (to) open(to, true); else list(); } }, icon("prev"), backTo);
   const el = h("div", { class: "view settings" }, toList, h("h1", {}, "Settings"), select, h("div", { class: "settings-body" }, nav, body));
   function list() {
     el.dataset.at = "list";
     history.replaceState(null, "", "#settings");
     el.closest("main")?.scrollTo(0, 0);
   }
-  // The Microsoft Store build has no updater, so the page is not offered there.
-  void run("update.settings.get").catch(() => {
-    hideUpdates = true;
-    links.get("updates")?.parentElement?.setAttribute("hidden", "");
-    paintSelect();
-  });
 
-  function open(id: string, focus = false) {
-    const p = allPages().find((x) => x.id === id) ?? staticPages[0];
+  function open(address: string, focus = false) {
+    const to = target(address);
+    const p = allPages().find((x) => x.id === to.page) ?? PAGES[0];
+    const moved = current !== p.id;
     current = p.id;
-    backTo.textContent = underPlugins() ? "Plugins" : "Settings";
-    if (el.dataset.at === "list") el.closest("main")?.scrollTo(0, 0);
+    backTo.textContent = up() ? labelOf(up()!) : "Settings";
+    if (moved || el.dataset.at === "list") el.closest("main")?.scrollTo(0, 0);
     el.dataset.at = "page";
     let page = made.get(p.id);
     if (!page) {
@@ -181,34 +140,27 @@ export function settingsView() {
     }
     for (const [pid, pg] of made) pg.el.hidden = pid !== p.id;
     for (const [lid, a] of links) {
-      if (lid === navId(p.id)) a.setAttribute("aria-current", "page");
+      if (lid === parentOf(p.id)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
-    const kept = opened(fold, p.id);
-    if (kept !== fold) { fold = kept; savePref(FOLD_KEY, fold); }
-    paintFold();
-    paintSelect();
+    select.value = parentOf(p.id);
     history.replaceState(null, "", `#settings/${p.id}`);
     page.show?.();
     if (focus) (page.focus ? page.focus() : page.el.querySelector<HTMLElement>("h2")?.focus());
+    if (to.section) page.el.querySelector(`[data-section="${to.section}"]`)?.scrollIntoView({ block: "start" });
   }
-
-  paintFold();
-  paintSelect();
 
   return {
     el,
     show: () => {
       const asked = /^#settings\/([\w-]+)/.exec(location.hash)?.[1];
       if (onPhone() && !asked) { list(); void refreshPlugins(); return; }
-      // The Connections page is gone: its links go to Plugins.
-      const want = asked === "connections" ? "plugins" : asked;
-      const go = () => open(want && allPages().some((p) => p.id === want) ? want : current);
+      const go = () => open(asked && allPages().some((p) => p.id === target(asked).page) ? asked : current);
       // A plugin's page is only known once the list of plugins is read.
-      if (want?.startsWith("plugin-") && !allPages().some((p) => p.id === want)) void refreshPlugins().then(go);
+      if (asked?.startsWith("plugin-") && !allPages().some((p) => p.id === asked)) void refreshPlugins().then(go);
       else { go(); void refreshPlugins(); }
     },
-    focus: () => links.get(navId(current))?.focus(),
+    focus: () => links.get(parentOf(current))?.focus(),
   };
 }
 
@@ -229,11 +181,30 @@ function underPluginsEl(host: ManagerHost, title: string, intro: string | null, 
   return el;
 }
 
+// backLink leads from a page reached from another back to it.
+function backLink(host: ManagerHost, page: string): HTMLElement {
+  return button(`‹ ${labelOf(page)}`, () => host.open(page), { class: "link plugin-back" });
+}
+
+interface Section { el: HTMLElement; show?: () => void; focus?: () => void }
+
+// sectionPage is a page of one section, reached from a row on another page.
+function sectionPage(host: ManagerHost, parent: string, title: string, intro: string | null, sec: Section): PageView {
+  const el = pageEl(title, intro, sec.el);
+  el.prepend(backLink(host, parent));
+  return { el, show: sec.show, focus: sec.focus };
+}
+
+// part marks a section with the address that used to be its page, so that address still finds it.
+function part(address: string, sec: Section): Section {
+  sec.el.dataset.section = address;
+  return sec;
+}
+
 function pageEl(title: string, intro: string | null, ...children: (Node | null)[]): HTMLElement {
-  const [mark, line] = intro ? tip(intro, title) : [undefined, null];
   return h("section", { class: "settings-section" },
-    named(h("h2", { tabindex: "-1" }, title), mark),
-    line,
+    h("h2", { tabindex: "-1" }, title),
+    intro ? h("p", { class: "hint settings-lead" }, intro) : null,
     children);
 }
 
@@ -241,7 +212,6 @@ function pageEl(title: string, intro: string | null, ...children: (Node | null)[
 
 function appearancePage(): PageView {
   const rail = h("div", {});
-  const reading = h("div", {});
   const looks = h("div", { class: "theme-choices", role: "radiogroup", "aria-label": "Theme" });
   async function drawLooks() {
     const list = await applyInstalledThemes();
@@ -263,37 +233,46 @@ function appearancePage(): PageView {
     h("div", { class: "settings-card", "data-appearance": "themes" },
       settingRow("Light or dark", undefined, theme), looks),
     h("h3", { class: "wide-only" }, "Rail"),
-    h("div", { class: "settings-card wide-only" }, rail),
-    h("h3", {}, "Reading"),
-    h("div", { class: "settings-card" }, reading));
+    h("div", { class: "settings-card wide-only" }, rail));
   return {
     el,
     show: () => {
       void drawLooks();
       clear(rail, railControls());
-      clear(reading, readingControls(), toggleSwitch({
-        label: "Show tagged words", checked: prefs.reading.taggedWords,
-        hint: "Underline words that carry Strong's numbers and reach them with the keyboard. A click looks one up either way.",
-        onChange: (taggedWords) => setPrefs({ reading: { ...prefs.reading, taggedWords } }),
-      }), speechSettings());
     },
   };
 }
 
-function writingPage(): PageView {
-  const el = pageEl("Writing", null,
+function readingPage(): PageView {
+  const text = h("div", {});
+  const tools = part("sidebar", studyToolsSection());
+  const writing = h("div", { class: "settings-part", "data-section": "writing" },
+    h("h3", {}, "Writing"),
     h("div", { class: "settings-card" }, toggleSwitch({
       label: "Check spelling", checked: spellOn(),
-      hint: "Underline misspelt words in notes, sermons, titles and the chat box, in your computer's language. It uses your computer's own dictionary and sends nothing anywhere. Kept on this device.",
+      hint: "Underline misspelt words in what you write, using your computer's dictionary. Nothing is sent.",
       onChange: (on) => setSpell(on),
     })));
-  return { el };
+  const el = pageEl("Reading", "How text looks and sounds, and what sits beside it.",
+    h("h3", {}, "Text"), h("div", { class: "settings-card" }, text), writing, tools.el);
+  return {
+    el,
+    show: () => {
+      clear(text, readingControls(), toggleSwitch({
+        label: "Show tagged words", checked: prefs.reading.taggedWords,
+        hint: "Underline words that carry Strong's numbers and reach them with the keyboard. A click looks one up either way.",
+        onChange: (taggedWords) => setPrefs({ reading: { ...prefs.reading, taggedWords } }),
+      }), speechSettings());
+      tools.show?.();
+    },
+  };
 }
 
-function sidebarPage(): PageView {
-  const list = h("ol", { class: "tool-order" });
+function studyToolsSection(): Section {
+  const list = h("ol", { class: "tool-order settings-card" });
   const toggle = button("", () => setPrefs({ sidebar: { ...prefs.sidebar, open: !prefs.sidebar.open } }));
-  const el = pageEl("Study tools", "Choose which study tools show, and their order.", list,
+  const el = h("div", { class: "settings-part" },
+    h("h3", {}, "Study tools"), h("p", { class: "hint" }, "Choose which study tools show, and their order."), list,
     h("div", { class: "row wrap" }, toggle));
 
   function render(focus?: { id: ToolId; which: "up" | "down" | "box" }) {
@@ -329,7 +308,7 @@ function sidebarPage(): PageView {
   return { el, show: () => render() };
 }
 
-function apiBiblePage(): PageView {
+function apiBiblePage(host: ManagerHost): PageView {
   const msg = new Message();
   const status = h("div", { "aria-live": "polite", class: "key-status" });
   const key = h("input", { type: "password", autocomplete: "off", spellcheck: "false", placeholder: "Paste your key" });
@@ -371,15 +350,18 @@ function apiBiblePage(): PageView {
       s.cached_items ? h("span", { class: "hint" }, ` ${s.cached_items} passages cached.`) : null));
   }
 
-  return { el: pageEl("Bibles online", null, h("h3", {}, "API.Bible"), form), show: () => check(false), focus: () => key.focus() };
+  const el = pageEl("Bibles online", "Read more translations from API.Bible with your own free key.", form);
+  el.prepend(backLink(host, "books"));
+  return { el, show: () => check(false), focus: () => key.focus() };
 }
 
 // Free books: the Bible catalogues and the two free-book libraries. Each is off until turned on, and each says what it sends.
 // The status commands read local settings only; turning one on is what asks the service for its list.
-function freeBooksPage(): PageView {
+function freeBooksSection(): Section {
   const msg = new Message();
   const card = h("div", { class: "settings-card" });
-  const el = pageEl("Free books", "Bibles and public-domain books to download. Each source is off until you turn it on, and nothing about you or your library is sent.",
+  const el = h("div", { class: "settings-part" },
+    h("h3", {}, "Free books"), h("p", { class: "hint" }, "Each one is off until you turn it on. Nothing about you or your library is sent."),
     card, msg.el);
 
   async function show() {
@@ -393,17 +375,17 @@ function freeBooksPage(): PageView {
       onChange: async (v) => { await set(v); void show(); },
     });
     clear(card,
-      switchFor("Bible catalogues", `Lists of Bibles to download${inWebApp() ? "" : " (CrossWire, eBible.org and others)"}, and the downloads you choose. Turning it on fetches the lists. Find Bibles in Library → Get Bibles.`, cat?.enabled, async (on) => {
+      switchFor("Bible catalogues", `Free Bibles${inWebApp() ? "" : " from CrossWire, eBible.org and others"}. Find them in Library → Get Bibles.`, cat?.enabled, async (on) => {
         if ((await msg.attempt(() => run("bible.sources", { enable: on }))) === undefined || !on) return;
         await msg.attempt(() => run("bible.sources", { refresh: true }));
       }),
       // Neither site lets a web page read from it.
-      ...(inWebApp() ? [] : [switchFor("Christian Classics Ethereal Library (ccel.org)", "When on, OpenGlossa asks ccel.org for its list of books (once a week at most) and, for a book you choose, its rights note and file. Nothing else is sent.", ccel?.enabled, async (on) => {
+      ...(inWebApp() ? [] : [switchFor("Christian Classics Ethereal Library (ccel.org)", "Asks ccel.org for its book list, and for the books you choose.", ccel?.enabled, async (on) => {
         if ((await msg.attempt(() => run("ccel.settings", { enable: on }))) === undefined || !on) return;
         // Turning it on fetches CCEL's list of books once; the cache is kept for a week.
         await msg.attempt(() => run("ccel.refresh"));
       }),
-      switchFor("Project Gutenberg (gutenberg.org)", "When on, OpenGlossa asks gutenberg.org for its catalogue file (once a week at most) and, for a book you choose, its file. Nothing else is sent.", gut?.enabled, async (on) => {
+      switchFor("Project Gutenberg (gutenberg.org)", "Asks gutenberg.org for its catalogue, and for the books you choose.", gut?.enabled, async (on) => {
         if ((await msg.attempt(() => run("gutenberg.settings", { enable: on }))) === undefined || !on) return;
         await msg.attempt(() => run("gutenberg.refresh"));
       })]));
@@ -423,6 +405,28 @@ function changeLink(host: ManagerHost, page: string, what: string): HTMLElement 
   return h("a", { href: `#settings/${page}`, class: "privacy-change", "aria-label": `Change ${what}`, onclick: (e: Event) => { e.preventDefault(); host.open(page); } }, "Change");
 }
 
+interface AiAccess { allow_changes: boolean; keep_writing_private: boolean }
+
+// What AI apps set up with OpenGlossa's MCP server may do (ADR 0036). They do not ask to connect, so these
+// hold for all of them. The web version and the phone app have no MCP server.
+function aiAppsSection(): { el: HTMLElement | null; show: () => Promise<void> } {
+  if (inWebApp() || inPhoneApp()) return { el: null, show: async () => {} };
+  const msg = new Message();
+  const card = h("div", { class: "settings-card" });
+  async function set(params: Partial<AiAccess>) {
+    if ((await msg.attempt(() => run("mcp.settings", params))) !== undefined) msg.ok("Saved. It applies from an AI app’s next request.");
+    await show();
+  }
+  async function show() {
+    const a = await msg.attempt(() => run<AiAccess>("mcp.settings"));
+    if (!a) return;
+    clear(card,
+      toggleSwitch({ label: "Let AI apps make changes", checked: a.allow_changes, hint: "Off, apps such as Claude Desktop can read your library but not change it. Notes and sermons they write are labelled “Written with AI”.", onChange: (on) => void set({ allow_changes: on }) }),
+      toggleSwitch({ label: "Keep notes and sermons private", checked: a.keep_writing_private, hint: "AI apps can use your Bibles and books, but cannot read or change your notes, sermons, lessons or studies.", onChange: (on) => void set({ keep_writing_private: on }) }));
+  }
+  return { el: h("div", {}, h("h3", {}, "AI apps"), card, msg.el), show };
+}
+
 // Privacy is an overview: one row for each feature that can use the network, with where to change it. The status
 // commands read local settings only; none uses the network. The full explanations are in docs/privacy.md.
 function privacyPage(host: ManagerHost): PageView {
@@ -430,8 +434,11 @@ function privacyPage(host: ManagerHost): PageView {
   const el = pageEl("Privacy",
     "OpenGlossa sends nothing about you: no tracking and no usage statistics. Only these features use the internet, and each stays off until you turn it on.",
     card);
+  const aiApps = aiAppsSection();
+  if (aiApps.el) el.append(aiApps.el);
 
   async function show() {
+    void aiApps.show();
     const [key, cat, ai, ccel, gut, plugins, styles, upd, api, meaning] = await Promise.all([
       run<KeyStatus>("apibible.status").catch(() => null),
       run<{ enabled: boolean }>("bible.sources").catch(() => null),
@@ -486,12 +493,10 @@ const LEVEL_NAMES: Record<string, string> = { off: "Off", quick: "Quick", better
 
 // Search: how far search reaches past your own words (ADR 0030). Quick downloads its model once from
 // Glossa's releases on GitHub and checks it; Off deletes it. Searches never leave this computer.
-function searchPage(): PageView {
+function searchSection(): Section {
   const msg = new Message();
   const body = h("div", {});
-  const el = pageEl("Search",
-    "Search already finds other forms of a word and forgives misspellings. Search by meaning finds what is related even when it uses other words.",
-    body, msg.el);
+  const el = h("div", { class: "settings-part" }, h("h3", {}, "Search"), body, msg.el);
 
   async function set(level: string, size: number) {
     if (size) msg.info(`Downloading the model (${Math.round(size / 1e6)} MB)…`);
@@ -517,12 +522,10 @@ function searchPage(): PageView {
 // Updates: on unless turned off (ADR 0016). The check is one HTTPS GET of the release's latest.json on
 // GitHub (the Preview channel also reads the release list); a download is signed and checked before it
 // runs (docs/privacy.md).
-function updatesPage(): PageView {
+function updatesSection(): Section {
   const msg = new Message();
   const body = h("div", {});
-  const el = pageEl("Updates",
-    "OpenGlossa can look for new versions on its public releases page on GitHub, once a day. It sends only that web request: no account, no identifier.",
-    body, msg.el);
+  const el = h("div", { class: "settings-part" }, h("h3", {}, "Updates"), body, msg.el);
 
   async function setOn(on: boolean) {
     if ((await msg.attempt(() => run("update.settings.set", { enabled: on }))) === undefined) return;
@@ -548,7 +551,9 @@ function updatesPage(): PageView {
   }
   async function show(keep = false) {
     if (!keep) msg.clear();
-    const info = await msg.attempt(() => run<UpdateInfo>("update.settings.get"));
+    // The Microsoft Store build, the phone's store build and the web version have no updater.
+    const info = await run<UpdateInfo>("update.settings.get").catch(() => null);
+    el.hidden = !info;
     if (!info) return;
     const newer = !!info.enabled && !!info.newer;
     const noKey = !info.key_set && !info.manual;
@@ -568,16 +573,39 @@ function updatesPage(): PageView {
   return { el, show: () => void show() };
 }
 
-function dataPage(): PageView {
-  const data = dataSection();
-  const logos = logosSection();
-  if (inPhoneApp()) return { el: pageEl("Your data", null, data.el), show: data.show }; // Logos's files are on a computer
-  return { el: pageEl("Your data", null, data.el, logos.el), show: () => { data.show(); logos.show(); } };
+// Your library: where it is, its backups, the copies of its books, and what goes in and out.
+function libraryPage(host: ManagerHost): PageView {
+  const where = locationSection();
+  const backups = backupsSection();
+  const count = h("span", {});
+  const copies = h("div", { class: "settings-part", "data-section": "storage" },
+    h("h3", {}, "Copies of your books"),
+    h("div", { class: "settings-card" },
+      goRow("Books and Bibles", "See where each one is kept, and free up space.", () => host.open("storage"), count)));
+  const moves = h("div", { class: "settings-part" },
+    h("h3", {}, "Bring in or take out"),
+    h("div", { class: "settings-card" },
+      goRow("Export", "Markdown and JSON that other apps can read.", () => host.open("export")),
+      goRow("Import an OpenGlossa export", undefined, () => host.open("import")),
+      // Logos's files are on a computer.
+      inPhoneApp() ? null : goRow("Import from Logos", "Your own notes, highlights and sermons.", () => host.open("logos"))));
+  const el = pageEl("Your library", "Your notes, highlights, documents and settings, and the copies you keep of them.",
+    where.el, backups.el, copies, moves);
+
+  async function show() {
+    where.show();
+    backups.show();
+    const o = await run<{ books: { kind: string }[] }>("storage.overview").catch(() => null);
+    if (!o) return;
+    const bibles = o.books.filter((b) => b.kind === "bible").length;
+    const books = o.books.length - bibles;
+    count.textContent = `${books} book${books === 1 ? "" : "s"}, ${bibles} Bible${bibles === 1 ? "" : "s"}`;
+  }
+  return { el, show: () => void show() };
 }
 
-function storagePage(): PageView {
-  const s = storageSection();
-  return { el: pageEl("Storage", null, s.el), show: s.show };
+function storagePage(host: ManagerHost): PageView {
+  return sectionPage(host, "library", "Copies of your books", "Where each book and Bible is kept.", storageSection());
 }
 
 function syncPage(): PageView {
@@ -585,11 +613,28 @@ function syncPage(): PageView {
   return { el: pageEl("Sync", "Keeps your notes, highlights, sermons, lists, plans and books the same on every device you use, through a folder you already sync.", s.el), show: s.show, focus: s.focus };
 }
 
-function citationsPage(): PageView {
-  const s = citationsSection();
+// Books and Bibles: where new ones come from, and how they are searched and cited.
+function booksPage(host: ManagerHost): PageView {
+  const free = part("freebooks", freeBooksSection());
+  const search = part("search", searchSection());
+  const cite = part("citations", citationsSection());
+  const key = h("span", {});
+  // API.Bible does not let a web page read from it.
+  const online = inWebApp() ? null : h("div", { class: "settings-part" },
+    h("h3", {}, "Bibles online"),
+    h("div", { class: "settings-card" },
+      goRow("API.Bible", "Read more translations with your own free key.", () => host.open("online"), key)));
+  const el = pageEl("Books and Bibles", "Where new books and Bibles come from, and how you search and cite them.",
+    free.el, online, search.el, cite.el);
+
   return {
-    el: pageEl("Citations", "The style that notes and sermons cite in, and more styles to download.", s.el),
-    show: s.show, focus: s.focus,
+    el,
+    show: () => {
+      free.show?.();
+      search.show?.();
+      cite.show?.();
+      if (online) void run<KeyStatus>("apibible.status").then((s) => { key.textContent = s.key_set ? "Key set" : "No key"; }).catch(() => {});
+    },
   };
 }
 
@@ -609,7 +654,7 @@ function modelPage(): PageView {
   let tools: CLIInfo[] = []; // Claude Code and Codex, found or not
   const statuses = new Map<string, CLIStatus>(); // what each tool says about its sign-in (assistant.cli.status)
   let signingIn = ""; // the tool whose sign-in is waiting on the browser
-  const subs = h("div", { class: "subscriptions settings-card", hidden: inPhoneApp() }); // they need a program on this computer
+  const subs = h("div", { class: "subscriptions", hidden: inPhoneApp() }); // they need a program on this computer
 
   function toggle(open: boolean) {
     chips.hidden = !open;
@@ -655,9 +700,10 @@ function modelPage(): PageView {
     const on = SUBSCRIPTIONS.find((x) => x.id === cfg?.provider);
     clear(subs,
       h("h3", {}, "Your subscriptions"),
-      h("div", { class: "row wrap", role: "group", "aria-label": "Your subscriptions" }, SUBSCRIPTIONS.map((x) =>
-        h("button", { type: "button", class: "provider-chip", "aria-pressed": String(cfg?.provider === x.id), "data-sub": x.id, onclick: () => void pickSub(x.id) }, x.chip))),
-      on ? subPanel(on.id) : h("p", { class: "hint" }, "Choose one to use your Claude or ChatGPT subscription through its own tool, with no key."));
+      h("div", { class: "settings-card" }, h("div", { class: "setting-block" },
+        h("div", { class: "row wrap", role: "group", "aria-label": "Your subscriptions" }, SUBSCRIPTIONS.map((x) =>
+          h("button", { type: "button", class: "provider-chip", "aria-pressed": String(cfg?.provider === x.id), "data-sub": x.id, onclick: () => void pickSub(x.id) }, x.chip))),
+        on ? subPanel(on.id) : h("p", { class: "hint" }, "Choose one to use your Claude or ChatGPT subscription through its own tool, with no key."))));
   }
 
   function subPanel(id: string): HTMLElement {
@@ -840,7 +886,7 @@ function modelPage(): PageView {
     if (SUBSCRIPTIONS.some((x) => x.id === cfg?.provider)) void loadStatus(cfg!.provider);
   }
 
-  const el = pageEl("Assistant model", "Online services use a key kept in your system keychain. Claude Code and Codex use the account already set up on this computer. The assistant only reads your library; what it writes comes as a draft that you check and install yourself.",
+  const el = pageEl("Assistant", "Online services use a key kept in your system keychain. Claude Code and Codex use the account already set up on this computer. The assistant only reads your library; what it writes comes as a draft that you check and install yourself.",
     h("div", { class: "settings-card" }, settingRow("Provider", "Who answers the assistant’s questions. Choosing sends nothing.", h("div", { class: "row wrap provider-row" }, current, change))),
     subs, chips, saved, details, msg.el);
   return { el, show };
@@ -899,12 +945,13 @@ function appsPage(host: ManagerHost): PageView {
   return { el, show };
 }
 
-function commandsPage(): PageView {
+function commandsPage(host: ManagerHost): PageView {
   const v = commandsView();
+  v.el.prepend(backLink(host, "about"));
   return { el: v.el, show: v.show, focus: v.focus };
 }
 
-function aboutPage(): PageView {
+function aboutPage(host: ManagerHost): PageView {
   const msg = new Message();
   const info = h("div", { class: "settings-card" });
   const problems = h("div", { class: "settings-card" });
@@ -933,7 +980,12 @@ function aboutPage(): PageView {
           inPhoneApp() ? null : button("Open the log folder", () => void openLogFolder(msg)),
           button("Report a problem…", () => void reportProblem()))));
   }
-  const el = pageEl("About OpenGlossa", "A free, open-source Bible study app that works offline.", info, h("h3", {}, "Problems"), problems, msg.el);
+  const updates = part("updates", updatesSection());
+  const advanced = h("div", { class: "settings-part" },
+    h("h3", {}, "Advanced"),
+    h("div", { class: "settings-card" },
+      goRow("Commands", "Everything OpenGlossa does, to run by name.", () => host.open("commands"))));
+  const el = pageEl("About OpenGlossa", "A free, open-source Bible study app that works offline.", info, updates.el, h("h3", {}, "Problems"), problems, advanced, msg.el);
   el.querySelector("h2")!.prepend(nibMark());
-  return { el, show };
+  return { el, show: () => { updates.show?.(); void show(); } };
 }

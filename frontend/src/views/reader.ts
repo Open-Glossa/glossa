@@ -206,7 +206,7 @@ export function readerView() {
   return { el, show, print, focus: () => grid.focus() };
 }
 
-// readingControls are the Read mode settings, in the Aa popover and in Settings → Appearance.
+// readingControls are the Read mode settings, in the Aa popover and in Settings → Reading.
 export function readingControls(): HTMLElement {
   const size = h("output", { "aria-live": "polite", class: "size-out" }, `${prefs.reading.size}%`);
   const set = (patch: Partial<ReadingPrefs>) => {

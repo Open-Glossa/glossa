@@ -107,7 +107,7 @@ theme sets the same names. A test checks that this list and `style.css` match.
 
 ## Asking the assistant to write one
 
-The in-app assistant (Settings → Your data → Assistant model) can write a theme. Ask in the chat, for example "make a theme in soft
+The in-app assistant (Settings → Assistant) can write a theme. Ask in the chat, for example "make a theme in soft
 greens with a larger reading font". The assistant reads OpenGlossa's theme guide only when it needs it; the chat shows
 that as a line you can open to see exactly what was sent (about 8 KB).
 

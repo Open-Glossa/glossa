@@ -18,6 +18,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command/core"
 	"github.com/Perlsowisdom/glossa/internal/connect"
 	"github.com/Perlsowisdom/glossa/internal/csl"
+	"github.com/Perlsowisdom/glossa/internal/datadir"
 	"github.com/Perlsowisdom/glossa/internal/document"
 	"github.com/Perlsowisdom/glossa/internal/export"
 	"github.com/Perlsowisdom/glossa/internal/folder"
@@ -29,6 +30,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/lists"
 	"github.com/Perlsowisdom/glossa/internal/localapi"
 	"github.com/Perlsowisdom/glossa/internal/logosimport"
+	"github.com/Perlsowisdom/glossa/internal/mcp"
 	"github.com/Perlsowisdom/glossa/internal/meaning"
 	"github.com/Perlsowisdom/glossa/internal/picture"
 	"github.com/Perlsowisdom/glossa/internal/plan"
@@ -73,11 +75,13 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	atlas.Register(r, dataDir)
 	audio.Register(r)
 	backup.Register(r, dataDir)
+	datadir.Register(r, datadir.Default, dataDir)
 	reader.Register(r)
 	export.Register(r, dataDir, bibles)
 	lists.Register(r)
 	plan.Register(r)
 	report.Register(r)
+	mcp.Register(r, dataDir)
 	document.Register(r)
 	folder.Register(r)
 	picture.Register(r)

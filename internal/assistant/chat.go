@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/mcp"
 )
 
 // Event is one step of a reply, sent as the "assistant:event" event while assistant.chat runs.
@@ -81,7 +82,9 @@ const SystemPrompt = `You are the study assistant in OpenGlossa, a Bible study a
 - When the person asks you to write a plugin or a theme for OpenGlossa, call plugin_authoring_guide first and follow it. You only write a draft; the person installs it themselves, and you cannot.
 - Quoted text is under the licences of the works it comes from. Quote it only as far as the tools sent it, and do not reproduce more of a work than you were sent, from memory or in any other way.
 - Some tool results are shortened or withheld because of a work's licence. Say so when it matters and do not fill in the missing text.
-- Be accurate and brief.`
+- Be accurate and brief.
+
+` + mcp.Guidance
 
 // maxRounds bounds how many times one question may call tools.
 const maxRounds = 8
@@ -127,7 +130,7 @@ func (s *service) chat(ctx context.Context, env *command.Env, p ChatParams) (Cha
 		return ChatResult{}, err
 	}
 	if _, isAgent := cur.p.(Agent); !isAgent && cur.model == "" {
-		return ChatResult{}, command.Errorf("unavailable", "Choose a model in Settings → Your data → Assistant model.")
+		return ChatResult{}, command.Errorf("unavailable", "Choose a model in Settings → Assistant.")
 	}
 	if !cur.conf.Confirmed {
 		return ChatResult{}, command.Errorf("unavailable", "First confirm what is sent to %s (assistant.preview shows it; assistant.config.set with confirm agrees).", cur.preset.Label)
@@ -334,7 +337,7 @@ func (s *service) save(ctx context.Context, env *command.Env, p SaveParams) (jso
 	if title == "" {
 		title, _ = Budget(strings.Join(strings.Fields(entries[0].Text), " "), 60)
 	}
-	raw, _ := json.Marshal(map[string]any{"title": title, "body": Transcript(entries)})
+	raw, _ := json.Marshal(map[string]any{"title": title, "body": mcp.LabelAI(Transcript(entries))})
 	res, err := s.reg.Run(ctx, env, "note.create", raw)
 	if err != nil {
 		return nil, err

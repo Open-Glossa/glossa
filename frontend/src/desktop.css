@@ -137,7 +137,7 @@
   .sermon-table-wrap, .bin-list { border: 0; }
   .work-side { top: 0; height: calc(100vh - 16px); border: 0; border-radius: var(--radius-l) 0 0 var(--radius-l); background: var(--panel); }
   .work-foot { border: 0; }
-  .work-sec-toggle, .settings-group-head { font-size: var(--text-s); font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .work-sec-toggle { font-size: var(--text-s); font-weight: 600; letter-spacing: 0; text-transform: none; }
   .work-link { min-height: 36px; border-radius: var(--radius-m); }
   .work-link[aria-current="page"] { background: var(--fill-soft); color: var(--fill-soft-fg); }
   .work-card { border: 0; border-radius: var(--radius-l); padding: var(--space-4) var(--space-4); background: var(--panel); }
@@ -150,7 +150,6 @@
   table.list button.primary { background: var(--fill-soft); border-color: transparent; color: var(--fill-soft-fg); padding: var(--space-1) var(--space-4); }
 
   /* Settings */
-  .settings-group h2 { font-size: var(--text-s); }
   .settings-nav a { padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); }
   .settings-nav a[aria-current="page"] { background: var(--fill-soft); color: var(--fill-soft-fg); }
   .settings-card { border: 0; border-radius: var(--radius-l); padding: var(--space-1) var(--space-5); }

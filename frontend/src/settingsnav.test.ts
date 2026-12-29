@@ -1,39 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { NAV_GROUPS, groupOf, isOpen, normalizeFold, opened, toggled } from "./settingsnav";
+import { MERGED, NAV, PARENT, parentOf, target } from "./settingsnav";
 
-const plugins = NAV_GROUPS.find((g) => g.id === "plugins")!;
-const look = NAV_GROUPS.find((g) => g.id === "look")!;
+const listed = NAV.map(([id]) => id);
 
-describe("Settings groups", () => {
-  it("puts each page, and every plugin's own page, in its group", () => {
-    expect(groupOf("freebooks")).toBe("books");
-    expect(groupOf("model")).toBe("data");
-    expect(groupOf("plugins-browse")).toBe("plugins");
-    expect(groupOf("apps")).toBe("plugins");
-    expect(groupOf("plugin-any")).toBe("plugins");
-    expect(groupOf("connections")).toBeUndefined();
+describe("Settings pages", () => {
+  it("keeps every other page, and every plugin's own page, under a listed one", () => {
+    for (const parent of Object.values(PARENT)) expect(listed).toContain(parent);
+    expect(parentOf("storage")).toBe("library");
+    expect(parentOf("plugin-any")).toBe("plugins");
+    expect(parentOf("privacy")).toBe("privacy");
   });
 
-  it("starts with every group open except Plugins", () => {
-    expect(NAV_GROUPS.filter((g) => !isOpen(g, {}, "appearance")).map((g) => g.id)).toEqual(["plugins"]);
-  });
-
-  it("opens the group that holds the shown page, even when it was folded", () => {
-    expect(isOpen(plugins, { plugins: false }, "plugin-any")).toBe(true);
-    expect(isOpen(look, { look: false }, "appearance")).toBe(true);
-    expect(isOpen(look, { look: false }, "sync")).toBe(false);
-  });
-
-  it("remembers a fold and an unfold, and ignores junk", () => {
-    expect(toggled(look, {}, "sync")).toEqual({ look: false });
-    expect(toggled(plugins, { look: false }, "sync")).toEqual({ look: false, plugins: true });
-    expect(normalizeFold({ look: "no", plugins: true, nope: true })).toEqual({ plugins: true });
-    expect(normalizeFold(null)).toEqual({});
-  });
-
-  it("keeps a group open after a page in it was opened", () => {
-    expect(opened({}, "plugin-any")).toEqual({ plugins: true });
-    expect(opened({ look: false }, "writing")).toEqual({ look: true });
-    expect(opened({}, "writing")).toEqual({});
+  it("sends the address of a merged page to its section", () => {
+    for (const page of Object.values(MERGED)) expect(listed).toContain(page);
+    expect(target("freebooks")).toEqual({ page: "books", section: "freebooks" });
+    expect(target("data")).toEqual({ page: "library", section: "data" });
+    expect(target("sync")).toEqual({ page: "sync" });
+    expect(target("connections")).toEqual({ page: "plugins" });
   });
 });

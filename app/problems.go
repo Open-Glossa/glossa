@@ -15,6 +15,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/datadir"
 	"github.com/Perlsowisdom/glossa/internal/problems"
 )
 
@@ -71,6 +72,19 @@ func (a *App) OpenLogFolder() error {
 		return err
 	}
 	return openExternal(a.ctx, dir, true)
+}
+
+// OpenDataFolder shows the folder that holds the library in the file manager.
+func (a *App) OpenDataFolder() error {
+	res, err := a.reg.Run(a.ctx, a.env, "location.get", nil)
+	if err != nil {
+		return err
+	}
+	info, ok := res.(datadir.Info)
+	if !ok {
+		return errors.New("the library folder is not known")
+	}
+	return openExternal(a.ctx, info.Dir, true)
 }
 
 func openExternal(ctx context.Context, target string, folder bool) error {

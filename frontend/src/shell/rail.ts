@@ -141,7 +141,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   };
   onSync(paintSync);
 
-  // A newer version is ready: shown until it is installed, even after "Later" on the notice. Opens Settings → Updates.
+  // A newer version is ready: shown until it is installed, even after "Later" on the notice. Opens Settings → About.
   const updateBtn = item("a", "download", "Update", { href: "#settings/updates", class: "rail-item rail-update", hidden: true });
   updateBtn.addEventListener("click", (e) => {
     e.preventDefault();
@@ -151,7 +151,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
     const u = updateReady();
     updateBtn.hidden = !u;
     if (!u) return;
-    const label = `OpenGlossa ${u.version} is ready. Open Settings, Updates.`;
+    const label = `OpenGlossa ${u.version} is ready. Open Settings, About.`;
     updateBtn.title = label;
     updateBtn.setAttribute("aria-label", label);
   };

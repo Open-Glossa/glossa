@@ -1,4 +1,4 @@
-// Settings → Citations: the style notes and sermons cite in unless they choose their own, and more styles
+// Settings → Books and Bibles: the style notes and sermons cite in unless they choose their own, and more styles
 // from the Citation Style Language project. Downloading is a network feature, so it has a switch that
 // is off until turned on, with the exact sentence beside it. The words matched when searching never leave
 // this computer (internal/cite/styles.go).
@@ -15,11 +15,10 @@ interface StyleInfo { style: string; default: string }
 
 export function citationsSection(): { el: HTMLElement; show: () => void; focus: () => void } {
   const msg = new Message();
-  const chosen = h("div", { class: "settings-card" });
-  const more = h("div", { class: "settings-card" });
+  const chosen = h("div", {});
+  const more = h("div", {});
   const el = h("div", { class: "citations-page" },
-    h("h3", {}, "Default style"), chosen,
-    h("h3", {}, "More styles"), more, msg.el);
+    h("h3", {}, "Citations"), h("div", { class: "settings-card" }, chosen, more), msg.el);
 
   let styles: (StyleLike & { source: string })[] = [];
   let online: Online = { enabled: false, sends: STYLES_SENDS };
@@ -59,7 +58,7 @@ export function citationsSection(): { el: HTMLElement; show: () => void; focus: 
       if (ok !== undefined) msg.info("Saved. Notes and sermons that have not chosen their own style use it.");
     });
     clear(chosen,
-      settingRow("Cite in this style", "Footnotes at the foot of the page, or the author and year in the text. A note or sermon can choose its own from its ⋯ menu.", sel, "cite-default"));
+      settingRow("Cite in this style", "A note or sermon can choose its own from its ⋯ menu.", sel, "cite-default"));
   }
 
   function drawMore() {

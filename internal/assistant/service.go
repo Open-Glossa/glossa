@@ -337,21 +337,21 @@ func (s *service) current(ctx context.Context, env *command.Env) (current, error
 	}
 	pr, ok := preset(c.Provider)
 	if !ok {
-		return current{}, command.Errorf("unavailable", "The assistant is off. Choose a provider in Settings → Your data → Assistant model.")
+		return current{}, command.Errorf("unavailable", "The assistant is off. Choose a provider in Settings → Assistant.")
 	}
 	v := s.view(c)
 	if pr.CLI {
 		return s.currentCLI(ctx, env, pr, v)
 	}
 	if v.BaseURL == "" {
-		return current{}, command.Errorf("unavailable", "Give the address of the %s provider in Settings → Your data → Assistant model.", pr.Label)
+		return current{}, command.Errorf("unavailable", "Give the address of the %s provider in Settings → Assistant.", pr.Label)
 	}
 	key, err := s.keys.Get(keyName(pr.ID))
 	if err != nil && !errors.Is(err, secrets.ErrNotFound) {
 		return current{}, command.Errorf("failed", "could not read the key from the system keychain: %v", err)
 	}
 	if key == "" && pr.NeedsKey {
-		return current{}, command.Errorf("unavailable", "Save your %s key in Settings → Your data → Assistant model first.", pr.Label)
+		return current{}, command.Errorf("unavailable", "Save your %s key in Settings → Assistant first.", pr.Label)
 	}
 	return current{preset: pr, addr: v.BaseURL, model: v.Model, local: v.Local, conf: v, p: s.newProvider(v.BaseURL, key, pr)}, nil
 }
@@ -359,7 +359,7 @@ func (s *service) current(ctx context.Context, env *command.Env) (current, error
 func (s *service) currentCLI(ctx context.Context, env *command.Env, pr Preset, v Config) (current, error) {
 	info := s.detect(ctx, pr)
 	if !info.Found {
-		return current{}, command.Errorf("unavailable", "%s was not found on this computer. Install it (%s), sign in once in a terminal, then choose it again in Settings → Your data → Assistant model.", pr.Label, info.InstallURL)
+		return current{}, command.Errorf("unavailable", "%s was not found on this computer. Install it (%s), sign in once in a terminal, then choose it again in Settings → Assistant.", pr.Label, info.InstallURL)
 	}
 	exe, err := os.Executable()
 	if err != nil {

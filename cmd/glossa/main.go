@@ -19,7 +19,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,6 +28,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/all"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
+	"github.com/Perlsowisdom/glossa/internal/datadir"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/mcp"
 	"github.com/Perlsowisdom/glossa/internal/store"
@@ -45,7 +45,7 @@ func main() {
 
 func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	fs := flag.NewFlagSet("glossa", flag.ContinueOnError)
-	lib := fs.String("library", defaultLibrary(), "path to library.db")
+	lib := fs.String("library", "", "path to library.db (default: the one the app uses)")
 	format := fs.String("format", "auto", "output of help and describe: auto, text or json")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -61,6 +61,11 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	text, err := wantText(*format, stdout)
 	if err != nil {
 		return err
+	}
+	if *lib == "" {
+		if *lib, err = defaultLibrary(); err != nil {
+			return err
+		}
 	}
 	reg := all.Registry(filepath.Dir(*lib), secrets.OS())
 	out := json.NewEncoder(stdout)
@@ -123,7 +128,8 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		}
 		defer closeEnv()
 		// The core tools pass book text through the licence gate, as mcp-assistant does (docs/mcp.md).
-		s := &mcp.Server{Reg: reg, Env: env, Name: "glossa", Version: core.Version, Core: assistant.CoreTools(reg, env), Gate: assistant.TextGate(reg, env)}
+		s := &mcp.Server{Reg: reg, Env: env, Name: "glossa", Version: core.Version, Core: assistant.CoreTools(reg, env), Gate: assistant.TextGate(reg, env),
+			Access: mcpAccess(*lib)}
 		return s.Serve(context.Background(), stdin, stdout)
 	case "mcp-assistant":
 		// Only the assistant's read-only tools, through the licence gate (docs/mcp.md).
@@ -132,9 +138,18 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 			return err
 		}
 		defer closeEnv()
-		return assistant.ServeMCP(context.Background(), reg, env, core.Version, stdin, stdout)
+		access := mcpAccess(*lib)
+		if len(args) > 1 && args[1] == assistant.InAppArg {
+			access = nil
+		}
+		return assistant.ServeMCP(context.Background(), reg, env, core.Version, access, stdin, stdout)
 	}
 	return fmt.Errorf("unknown subcommand %q", args[0])
+}
+
+// mcpAccess reads what the person lets AI apps do with the library at lib.
+func mcpAccess(lib string) func() mcp.Access {
+	return func() mcp.Access { return mcp.LoadAccess(filepath.Dir(lib)) }
 }
 
 func describe(reg *command.Registry, id string, text bool, out *json.Encoder, w io.Writer) error {
@@ -277,13 +292,19 @@ func openEnv(path string) (*command.Env, func(), error) {
 	return &command.Env{Store: s}, func() { s.Close() }, nil
 }
 
-func defaultLibrary() string {
+// defaultLibrary is the library the app uses. If that was moved to a folder that cannot be found, it is an
+// error: opening the old place instead would split the person's notes between two libraries.
+func defaultLibrary() (string, error) {
 	if p := appdir.Getenv("GLOSSA_LIBRARY"); p != "" {
-		return p
+		return p, nil
 	}
-	dir, err := os.UserConfigDir()
+	def, err := datadir.Default()
 	if err != nil {
-		dir = "."
+		return "library.db", nil // no config folder: use the current one, as before
 	}
-	return filepath.Join(appdir.DataDir(dir, log.Printf), "library.db")
+	dir, err := datadir.Current(def)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "library.db"), nil
 }

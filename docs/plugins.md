@@ -506,7 +506,7 @@ entry for `note`, and a `secret` field in `settings`.
 
 ## Asking the assistant to write one
 
-The in-app assistant (Settings → Your data → Assistant model) can write a plugin or a theme for you. Ask in the chat, in your own
+The in-app assistant (Settings → Assistant) can write a plugin or a theme for you. Ask in the chat, in your own
 words: for example "write a plugin that counts the words in my sermons" or "make a theme with a dark blue
 background". Only ask when you want one; ordinary questions do not load any of this.
 

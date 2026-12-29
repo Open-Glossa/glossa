@@ -491,7 +491,7 @@ export default [
     async run(t) {
       const { page } = t;
       await fresh(t, "#reader");
-      await page.evaluate(() => { location.hash = "#settings/appearance"; });
+      await page.evaluate(() => { location.hash = "#settings/reading"; });
       const sel = page.locator("select[data-setting=voice]");
       await sel.waitFor({ timeout: 10000 });
       await page.waitForFunction(() => document.querySelector("select[data-setting=voice]")?.options.length > 1, null, { timeout: 5000 });
@@ -521,7 +521,7 @@ export default [
       await page.reload();
       await page.waitForSelector(".shell", { timeout: 30000 });
       await installStub(page);
-      await page.evaluate(() => { location.hash = "#settings/appearance"; });
+      await page.evaluate(() => { location.hash = "#settings/reading"; });
       await page.waitForFunction(() => document.querySelector("select[data-setting=voice]")?.options.length > 1, null, { timeout: 8000 });
       t.assert.equal(await page.locator("select[data-setting=voice]").inputValue(), "Test Stimme");
       t.assert.equal(await page.locator("[data-speech] .seg-input:checked").inputValue(), "1.5");
@@ -553,7 +553,7 @@ export default [
       await t.shot();
       await page.keyboard.press("Escape");
       // Settings says the same, and the voice list is empty
-      await page.evaluate(() => { location.hash = "#settings/appearance"; });
+      await page.evaluate(() => { location.hash = "#settings/reading"; });
       await page.locator("[data-speech-status]").waitFor({ timeout: 10000 });
       await page.waitForFunction((m) => document.querySelector("[data-speech-status]")?.textContent === m, NO_ENGINE, { timeout: 5000 });
       t.assert.equal(await page.locator("[data-speech-test]").isDisabled(), true);

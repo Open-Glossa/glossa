@@ -1,4 +1,4 @@
-// Settings → Storage: the places books and Bibles are kept (folders here, the synced copy, other
+// Settings → Your library → Books and Bibles: the places books and Bibles are kept (folders here, the synced copy, other
 // devices), which places have each one, and keeping a book on this device or freeing its space.
 // The rules are in the core (storage.overview, storage.free, sync.fetch).
 
@@ -90,7 +90,7 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
   const [freeMark, freeLine] = inPhoneApp() ? [] : tip("Free up space removes only copies that came from your other devices, after checking the synced copy. If a cloud app carries your sync folder, make sure it has finished uploading first. Other devices are shown as they were at their last sync.", "freeing up space");
   const el = h("div", {},
     h("h3", {}, "Places"), places,
-    named(h("h3", {}, "Books and Bibles"), freeMark), freeLine ?? null,
+    named(h("h3", {}, "All books and Bibles"), freeMark), freeLine ?? null,
     h("div", { class: "row wrap" }, search, filter),
     msg.el, books);
   return { el, show: () => void load() };

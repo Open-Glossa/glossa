@@ -1,4 +1,4 @@
-// Settings → Appearance → Reading: Read aloud. The voice (the computer's own voices, grouped by language), the speed,
+// Settings → Reading: Read aloud. The voice (the computer's own voices, grouped by language), the speed,
 // and a Test voice button. Kept on this device (readaloud.ts speechPrefs). Nothing is downloaded or sent.
 
 import { segmented, settingRow } from "../controls";

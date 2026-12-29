@@ -9,7 +9,7 @@ import { openNoteInStudy } from "./layout.e2e.mjs";
 
 const SIZES = [[900, 700]];
 const THEMES = ["light", "dark"];
-const SETTINGS = ["appearance", "writing", "sidebar", "online", "freebooks", "citations", "search", "data", "sync", "privacy", "model", "plugins", "updates", "about"];
+const SETTINGS = ["appearance", "reading", "books", "online", "library", "storage", "export", "import", "logos", "sync", "privacy", "model", "plugins", "about"];
 
 // audit runs in the page and says what looks wrong, one line each.
 export const audit = () => {
