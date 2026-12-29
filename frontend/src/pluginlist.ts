@@ -3,6 +3,10 @@
 // without the interface.
 
 export type Kind = "connection" | "tool" | "sync" | "theme";
+// licenceName is a plugin's licence as people read it. The store's name for "not open source" gets plain words.
+export const CLOSED_SOURCE = "LicenseRef-Proprietary";
+export const licenceName = (licence: string): string => (licence === CLOSED_SOURCE ? "Closed source" : licence);
+
 export interface Searchable { name: string; description?: string; author?: string; kind: Kind }
 
 export const KIND_WORDS: Record<Kind, string> = { connection: "Connection", tool: "Tool", sync: "Sync", theme: "Theme" };

@@ -188,9 +188,8 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ### Plugin store and manager (T54a, T63a, 3 December 2026)
 
-- The store's licence list is the user's decision. `allowed-licences.json` in `Perlsowisdom/glossa-plugins` is a proposal
-  (MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, 0BSD, Unlicense); changing it is a one-file change in that
-  repository. ADR 0017, T54a addendum. [3 Dec]
+- The user decided the store lists closed source plugins (ADR 0038, 29 December). `allowed-licences.json` in
+  `Perlsowisdom/glossa-plugins` holds the list; changing it is a one-file change in that repository. [29 Dec]
 - The store's list is not signed in v1. Each download is pinned by the SHA-256 in the list, which is fetched over HTTPS from
   GitHub. Signing the list is a later step. [3 Dec]
 - The download hosts are fixed in the Go code (GitHub's own, and the hosts GitHub sends release files on to). If GitHub starts

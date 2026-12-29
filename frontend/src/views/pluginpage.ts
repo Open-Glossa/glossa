@@ -7,7 +7,7 @@ import { cloudLine } from "../cloudwords";
 import { runPluginHandler } from "../connectionentries";
 import { settingRow, switchInput, toggleSwitch } from "../controls";
 import { badge, button, clear, h } from "../dom";
-import { KIND_WORDS } from "../pluginlist";
+import { KIND_WORDS, licenceName } from "../pluginlist";
 import { Card, CardField, Info, PluginList, SyncInfo, forgetUpdate, updateFor } from "../pluginstate";
 import { SyncConflict, lastSynced, syncButton } from "../pluginwords";
 import { flash } from "../listpicker";
@@ -131,7 +131,7 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
       h("div", { class: "plugin-name" }, h("span", { class: "plugin-version" }, `Version ${p.version}`),
         badge(KIND_WORDS[p.kind], ""), p.not_reviewed ? badge("Not reviewed", "warn") : null, p.built_in ? badge("Included", "") : null,
         stopped ? badge(p.status_text ?? "Stopped", "bad") : null),
-      h("p", { class: "hint" }, `By ${p.author}. Licence: ${p.licence}.`)));
+      h("p", { class: "hint" }, `By ${p.author}. Licence: ${licenceName(p.licence)}.`)));
     cardEl.append(h("div", { class: "row" }, button("Remove", () => void remove(p), { class: "danger", "data-plugin-remove": p.id, "aria-label": `Remove ${p.name}` })));
     return cardEl;
   }
