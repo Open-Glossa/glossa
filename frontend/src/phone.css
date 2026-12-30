@@ -358,10 +358,9 @@
   body .flash, body .sync-toast { bottom: calc(var(--phone-bar) + 16px); border-radius: var(--radius-m); }
 
   /* No keyboard on a phone. */
-  :root[data-phone] .help .pop-title, :root[data-phone] .help .keys, :root[data-phone] .help .help-commands { display: none; }
+  :root[data-phone] .help .pop-title, :root[data-phone] .help .help-keys, :root[data-phone] .help .help-commands { display: none; }
   /* Help's links are rows a finger can hit. */
-  .help .pop-links { display: flex; flex-direction: column; align-items: stretch; }
-  .help .pop-links .pop-row { min-height: 48px; }
+  .help .pop-row { min-height: 48px; }
   .popover .pop-row { min-height: var(--control-touch); }
   .privacy-more summary { white-space: normal; }
 }

@@ -11,19 +11,19 @@ import { refitPopover } from "./popover";
 type Child = Node | string | null;
 
 // named gives a name (or heading) its explanation, when there is something to explain: a tooltip when the
-// pointer is on the words, and the text on the page when they are pressed (for touch and the keyboard).
-// It returns the name and that line. hid lets a control point at the line as its description. Settings
-// pages write the line out, so there a press on a switch's name works the switch, as any label does.
+// pointer is on the words, and a line on the page. It returns the name and that line. hid lets a control
+// point at the line as its description. A control's own label keeps working the control when pressed; its
+// line shows on keyboard focus and on a touch screen (style.css). Any other name shows its line when pressed.
 export function named(name: HTMLElement, text?: string, hid = id("tip")): [HTMLElement, HTMLElement | null] {
   if (!text) return [name, null];
   const line = h("small", { class: "hint tip-text", id: hid, hidden: true }, text);
+  if (name instanceof HTMLLabelElement) {
+    name.title = text;
+    return [name, line];
+  }
   const mark = h("button", { type: "button", class: "tip", title: text, "aria-expanded": "false", "aria-controls": hid }, ...name.childNodes);
-  mark.addEventListener("pointerenter", () => { if (mark.closest(".settings-section")) mark.removeAttribute("title"); });
   mark.addEventListener("click", () => {
-    if (mark.closest(".settings-section")) {
-      if (name instanceof HTMLLabelElement) name.control?.click();
-      return;
-    }
+    if (mark.closest(".settings-section")) return; // the line is already written out there
     line.hidden = !line.hidden;
     mark.setAttribute("aria-expanded", String(!line.hidden));
     refitPopover(); // a popover that grew stays on screen

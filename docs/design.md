@@ -76,8 +76,10 @@ Don't write dark colours out in a screen; use the tokens at the top of `style.cs
 
 ## Explanations
 
-- No ? marks. The name itself carries the explanation (`named`): hovering the words shows it, and pressing them
-  writes it under the name, so it works by touch and keyboard too.
+- Usability comes before looks. Nothing that makes a screen look cleaner may make it harder to use.
+- No ? marks. The name itself carries the explanation (`named`): hovering the words shows it. Where the name is a
+  control's label, pressing it still works the control, and the line shows on keyboard focus and on touch screens.
+  Other names show the line when pressed.
 
 ## Control sizes
 

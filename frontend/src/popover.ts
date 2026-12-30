@@ -26,9 +26,9 @@ let current: Open | null = null;
 
 // popRow is a row that leads on from a popover ("All settings…"): the whole width, with an arrow, not an
 // underlined link (docs/design.md, "Popovers").
-export function popRow(label: string, onclick: () => void, attrs: Record<string, string> = {}): HTMLButtonElement {
-  const b = button(label, onclick, { ...attrs, class: `pop-row ${attrs.class ?? ""}`.trim() });
-  b.append(icon("chevron"));
+export function popRow(label: string, lead: string, onclick: () => void, attrs: Record<string, string> = {}): HTMLButtonElement {
+  const b = button("", onclick, { ...attrs, class: `pop-row ${attrs.class ?? ""}`.trim() });
+  b.append(icon(lead), h("span", {}, label), icon("chevron"));
   return b;
 }
 
@@ -151,7 +151,7 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
   // Clicking a menu item does its job and closes the menu.
   if (o.menu) el.addEventListener("click", (e) => { if ((e.target as Element).closest("button")) close(true); });
 
-  const first = el.querySelector<HTMLElement>("input, select, textarea, button, a[href], [tabindex]:not([tabindex='-1'])");
+  const first = el.querySelector<HTMLElement>("input, select, textarea, button:not(.tip), a[href], [tabindex]:not([tabindex='-1'])");
   // A sheet that marks where the reader is (the passage chooser's book) starts there, so a phone's keyboard does not come up over the choices.
   const here = scrim && first instanceof HTMLInputElement ? el.querySelector<HTMLElement>("button[aria-current='true']") : null;
   (here ?? first ?? el).focus();

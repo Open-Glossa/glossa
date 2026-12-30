@@ -189,7 +189,10 @@ main { grid-column: 2; grid-row: 1; overflow: auto; min-width: 0; min-height: 0;
 .flyout { width: 320px; }
 .search-flyout input { font-size: var(--text-l); }
 .flyout.search-drop-pop { width: min(440px, calc(100vw - 80px)); }
-.search-drop input { width: 100%; }
+.search-drop form { position: relative; }
+.search-drop form .icon { position: absolute; left: var(--space-3); top: 50%; width: 18px; height: 18px; margin-top: -9px; color: var(--muted); pointer-events: none; }
+.search-drop form input[type=search] { width: 100%; box-sizing: border-box; border-radius: var(--radius-full); padding-left: var(--space-10); }
+.search-drop-results:empty { display: none; }
 .search-drop-results { max-height: min(60vh, 520px); overflow-y: auto; margin: var(--space-1) -4px var(--space-2); padding: 0 var(--space-1); }
 .search-drop-group + .search-drop-group { border-top: 1px solid var(--line); margin-top: var(--space-1); }
 .search-drop-hit { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; border: 0; background: none; padding: var(--space-1) var(--space-1); border-radius: var(--radius-s); }
@@ -202,7 +205,29 @@ main { grid-column: 2; grid-row: 1; overflow: auto; min-width: 0; min-height: 0;
 button.pop-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; min-height: var(--control-m);
   padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-m); background: none; font-weight: 600; text-align: left; white-space: normal; }
 button.pop-row:hover:not(:disabled), button.pop-row:focus-visible { background: var(--ghost-hover); }
-.pop-row .icon { flex: none; width: 16px; height: 16px; color: var(--muted); transform: rotate(-90deg); }
+.pop-row > span { flex: 1; min-width: 0; }
+.pop-row .icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.pop-row > .icon:last-child { width: 16px; height: 16px; transform: rotate(-90deg); }
+/* A summary that looks like the rows around it: the keyboard shortcuts, folded away in Help. */
+.help-keys > summary { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-m); padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-m); font-weight: 600; cursor: pointer; list-style: none; }
+.help-keys > summary::-webkit-details-marker { display: none; }
+.help-keys > summary:hover, .help-keys > summary:focus-visible { background: var(--ghost-hover); }
+.help-keys[open] > summary > .icon:last-child { transform: none; }
+.help-keys > dl { padding: var(--space-2); font-size: var(--text-s); }
+.popover .pop-body.help { width: 320px; max-width: 100%; box-sizing: border-box; }
+.rail-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); max-width: 24rem; }
+.rail-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-1);
+  border-radius: var(--radius-m); background: var(--chip-bg); color: var(--muted); font-size: var(--text-xs); cursor: pointer; user-select: none;
+  transition: background-color .15s, color .15s; }
+.rail-tile input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.rail-tile .icon { width: 20px; height: 20px; }
+.rail-tile:has(input:checked) { background: var(--fill-soft); color: var(--fill-soft-fg); font-weight: 600; }
+.rail-tile:has(input:checked)::after { content: ""; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; background: currentColor;
+  clip-path: polygon(12% 50%, 0 64%, 40% 100%, 100% 22%, 87% 9%, 39% 72%); }
+.rail-tile:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* In a pop-up, space sets the settings apart; lines are for the settings pages' cards. */
+.popover .rail-controls .setting { border-bottom: 0; }
 dl.keys { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--text-m); }
 dl.keys dd { margin: 0; }
 kbd { font-family: inherit; font-size: var(--text-s); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--radius-xs); padding: 0 var(--space-1); background: var(--panel); }
@@ -425,6 +450,8 @@ input.switch:hover:not(:disabled) { filter: brightness(1.06); }
 /* A name with something to explain (controls.ts, named): it reads as the name it is. */
 button.tip { display: inline; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: inherit; font: inherit; text-align: left; white-space: normal; cursor: help; }
 .tip-text[hidden] { display: none; }
+.setting:has(label.setting-label):has(:focus-visible) .tip-text[hidden] { display: block; }
+@media (hover: none) { .setting:has(label.setting-label) .tip-text[hidden] { display: block; } }
 button.plugin-back { display: block; margin-bottom: var(--space-2); text-decoration: none; }
 label.setting-label { cursor: pointer; }
 .setting-text .hint { margin: 0; max-width: 34rem; }
@@ -2060,7 +2087,8 @@ table.list th[aria-sort="ascending"] .th-sort, table.list th[aria-sort="descendi
 .sync-unlock input[type=password] { width: 100%; margin: var(--space-1) 0; }
 .sync-unlock .check { display: flex; gap: var(--space-2); align-items: center; margin: var(--space-1) 0 var(--space-2); }
 .rail-update::after, .rail-has-update::after { content: ""; position: absolute; top: 9px; left: 24px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); border: 2px solid var(--rail-bg, var(--bg)); }
-.help-update { margin-bottom: var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); }
+.help-update { margin-bottom: var(--space-2); }
+.help-update:empty { display: none; }
 .help-update p { margin: 0 0 var(--space-2); }
 .help-update .row { gap: var(--space-2); flex-wrap: wrap; }
 .rail-sync::after { content: ""; position: absolute; top: 9px; left: 24px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); border: 2px solid var(--rail-bg, var(--bg)); }

@@ -4,10 +4,10 @@
 // back over the page when the pointer reaches the left edge, from the "show rail" button, or from
 // Alt+0 or F6. Focus (a note or sermon in Read mode) hides the rail the same way, whatever the setting, and Esc puts it away. At phone width shell/phonebar.ts takes its place.
 
-import { chip, named, segmented, settingRow, toggleSwitch } from "../controls";
+import { named, segmented, settingRow, toggleSwitch } from "../controls";
 import { h } from "../dom";
 import { icon } from "../icons";
-import { closePopover, popRow, popoverOpen, togglePopover } from "../popover";
+import { closePopover, popRow, popoverOpen, refitPopover, togglePopover } from "../popover";
 import {
   HIDEABLE, PLACES, PlaceId, RAIL_PLACES, ReaderMode, addRecent, railPlaces, toggleHidden,
 } from "../shellwords";
@@ -120,7 +120,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
     h("h2", { class: "pop-title" }, "Rail settings"),
     railControls(),
     h("div", { class: "pop-links" },
-      popRow("All settings…", () => { closePopover(); hooks.settings(); }, { "aria-keyshortcuts": "Control+," }))),
+      popRow("All settings", "sliders", () => { closePopover(); hooks.settings(); }, { "aria-keyshortcuts": "Control+," }))),
   { label: "Rail settings", side: "right", onClose: afterPopover }));
   const helpBtn = item("button", "help", "Help", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" });
   helpBtn.addEventListener("click", () => togglePopover(helpBtn, () => helpContent(hooks), { label: "Help", side: "right", onClose: afterPopover }));
@@ -247,7 +247,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
         },
         done: closePopover,
       });
-      drop.el.append(h("div", { class: "pop-links" }, popRow("More ways to search…", () => {
+      drop.el.append(h("div", { class: "pop-links" }, popRow("More ways to search", "filter", () => {
         closePopover();
         hooks.go("search");
       })));
@@ -296,6 +296,12 @@ export function railControls(): HTMLElement {
   const r = prefs.rail;
   const set = (patch: Partial<typeof r>) => setPrefs({ rail: { ...prefs.rail, ...patch } });
   const [showName, showLine] = named(h("span", { class: "setting-label", id: "rail-show" }, "Show on the rail"), "The Reader and Study are always there.");
+  // Each thing that can be on the rail is a tile with the icon it has there.
+  const tile = (name: string, label: string, checked: boolean, onChange: (on: boolean) => void, title?: string) => {
+    const input = h("input", { type: "checkbox", checked });
+    input.addEventListener("change", () => onChange(input.checked));
+    return h("label", { class: "rail-tile", title }, input, icon(name), h("span", {}, label));
+  };
   return h("div", { class: "rail-controls" },
     settingRow("Width", "Icons only, or icons with their names.", segmented({
       label: "Rail width", value: r.width, small: true,
@@ -304,12 +310,11 @@ export function railControls(): HTMLElement {
     })),
     h("div", { class: "setting stacked" },
       h("div", { class: "setting-text" }, showName, showLine),
-      h("div", { class: "chips-row", role: "group", "aria-labelledby": "rail-show" },
-        HIDEABLE.map((p) => chip({ label: placeLabel(p), checked: !r.hidden.includes(p), onChange: (on) => setPrefs({ rail: toggleHidden(prefs.rail, p, !on) }) })))),
+      h("div", { class: "rail-tiles", role: "group", "aria-labelledby": "rail-show" },
+        HIDEABLE.map((p) => tile(ICONS[p], placeLabel(p), !r.hidden.includes(p), (on) => setPrefs({ rail: toggleHidden(prefs.rail, p, !on) }))),
+        tile("grid", "Layout", r.gridOnRail, (gridOnRail) => set({ gridOnRail }), "Grid presets, in Study. When off, they are in the More menu."))),
     toggleSwitch({ label: "Hide automatically", checked: r.autoHide, onChange: (autoHide) => set({ autoHide }),
-      hint: "The rail comes back when you point at the left edge of the window, or press Alt+0." }),
-    toggleSwitch({ label: "Grid presets on the rail", checked: r.gridOnRail, onChange: (gridOnRail) => set({ gridOnRail }),
-      hint: "In Study. When off, they are in the More menu." }));
+      hint: "The rail comes back when you point at the left edge of the window, or press Alt+0." }));
 }
 
 export function helpContent(hooks: Pick<RailHooks, "settings">): HTMLElement {
@@ -330,11 +335,13 @@ export function helpContent(hooks: Pick<RailHooks, "settings">): HTMLElement {
     ["Ctrl+,", "Settings"],
   ];
   return h("div", { class: "pop-body help" },
-    updateSection(() => { closePopover(); hooks.settings("updates"); }),
-    h("h2", { class: "pop-title" }, "Keyboard shortcuts"),
-    h("dl", { class: "keys" }, keys.map(([k, what]) => [h("dt", {}, h("kbd", {}, k)), h("dd", {}, what)])),
-    h("div", { class: "pop-links" },
-      popRow("Every command OpenGlossa has…", () => { closePopover(); hooks.settings("commands"); }, { class: "help-commands" }),
-      popRow("Report a problem…", () => void reportProblem()),
-      popRow("About OpenGlossa", () => { closePopover(); hooks.settings("about"); })));
+    h("h2", { class: "pop-title" }, "Help"),
+    updateSection(),
+    // The list of shortcuts is long, so it stays folded until asked for.
+    h("details", { class: "help-keys", ontoggle: () => refitPopover() },
+      h("summary", { class: "pop-row" }, icon("keyboard"), h("span", {}, "Keyboard shortcuts"), icon("chevron")),
+      h("dl", { class: "keys" }, keys.map(([k, what]) => [h("dt", {}, h("kbd", {}, k)), h("dd", {}, what)]))),
+    popRow("All commands", "list", () => { closePopover(); hooks.settings("commands"); }, { class: "help-commands" }),
+    popRow("Report a problem", "pen", () => void reportProblem()),
+    popRow("About OpenGlossa", "info", () => { closePopover(); hooks.settings("about"); }));
 }
