@@ -489,10 +489,11 @@ const LEVEL_HINTS: Record<string, string> = {
   quick: "Also finds verses and notes that say the same thing in other words, with a small model that runs on this computer.",
   better: "Also checks the best matches again with a second, sharper model, so the closest come first. Searches take a moment longer.",
 };
-const LEVEL_NAMES: Record<string, string> = { off: "Off", quick: "Quick", better: "Better" };
+const LEVEL_NAMES: Record<string, string> = { off: "Off", quick: "Standard", better: "Thorough" };
 
 // Search: how far search reaches past your own words (ADR 0030). Quick downloads its model once from
 // Glossa's releases on GitHub and checks it; Off deletes it. Searches never leave this computer.
+// The commands call the levels quick and better; people see Standard and Thorough.
 function searchSection(): Section {
   const msg = new Message();
   const body = h("div", {});
