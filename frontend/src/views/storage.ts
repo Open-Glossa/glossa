@@ -25,17 +25,23 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
   const missing = h("div", {});
   const books = h("div", { class: "settings-card" });
   const search = h("input", { type: "search", placeholder: "Find a book", "aria-label": "Find a book" }) as HTMLInputElement;
-  let onlyOne = false;
+  let show: "all" | "one" | "free" = "all";
   // "Only one copy" means something only where there can be a second: the synced copy or another device. A synced
   // copy that cannot be read would make every book look like its only one, so then nothing is said either.
   let compare = false;
   let data: Overview = { places: [], books: [] };
   let busy = false;
 
-  const filter = segmented({ label: "Which books to list", options: [["all", "All"], ["one", "Only one copy"]], value: "all", onChange: (v) => { onlyOne = v === "one"; paintBooks(); } });
+  const filter = segmented({ label: "Which books to list", options: [["all", "All"], ["one", "Only one copy"], ["free", "Can free space"]], value: "all", onChange: (v) => { show = v as typeof show; paintBooks(); } });
   const list = h("div", {}, h("h3", {}, "Your books"), h("div", { class: "row wrap" }, search, filter), books);
   list.hidden = true; // until the places are known
   search.addEventListener("input", () => paintBooks());
+
+  // showLone narrows the list to the books with one copy and brings it into view.
+  function showLone() {
+    filter.querySelector<HTMLInputElement>('input[value="one"]')?.click();
+    list.scrollIntoView({ block: "start" });
+  }
 
   function statusCard(kind: "ok" | "warn", mark: string, title: string, text: string, action?: HTMLElement): HTMLElement {
     return h("div", { class: "copies-status" },
@@ -53,7 +59,7 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
     if (sync && !sync.online) return clear(status, statusCard("warn", "sync", "Your synced copy can't be checked", sync.note ? sync.note[0].toUpperCase() + sync.note.slice(1) : "", openSync("Open Sync")));
     if (!compare) return clear(status, statusCard("warn", "sync", "Sync is off", "OpenGlossa isn't keeping a second copy of your books.", openSync("Set up sync")));
     clear(status, lone
-      ? statusCard("warn", "copy", `${plural(lone, "book")} ${lone === 1 ? "has" : "have"} only one copy`, "If that place is lost, so is the book.")
+      ? statusCard("warn", "copy", `${plural(lone, "book")} ${lone === 1 ? "has" : "have"} only one copy`, "If that place is lost, so is the book.", button("Show them", showLone))
       : statusCard("ok", "check", "Everything has a second copy", "Nothing depends on a single place."));
   }
 
@@ -124,7 +130,7 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
 
   function paintBooks() {
     const q = search.value.trim().toLowerCase();
-    const found = data.books.filter((b) => (!(compare && onlyOne) || b.places.length === 1) && b.title.toLowerCase().includes(q));
+    const found = data.books.filter((b) => (!compare || show === "all" || (show === "one" ? b.places.length === 1 : b.can_free)) && b.title.toLowerCase().includes(q));
     clear(books, found.length ? found.map(bookRow) : h("p", { class: "hint" }, data.books.length ? "Nothing matches." : "No books yet."));
   }
 
@@ -150,6 +156,6 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
     paintBooks();
   }
 
-  const el = h("div", {}, status, places, msg.el, missing, list);
+  const el = h("div", {}, status, msg.el, missing, places, list); // what needs doing comes first
   return { el, show: () => void load() };
 }
