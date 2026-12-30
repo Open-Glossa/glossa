@@ -1,6 +1,7 @@
 // Settings → Storage, between two real apps on their own empty libraries, with a temporary folder standing in for the synced one.
 // A book one app downloaded can have its space freed and be kept again; a book with only one copy, and a file the person added,
-// offer no removal and are refused. Screenshots: storage-before.png, storage-freed.png.
+// offer no removal and are refused.
+// Screenshots: storage-before.png, storage-freed.png.
 
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -59,6 +60,7 @@ export default [
         t.assert.equal(downloaded().length, 1);
 
         await free("Shared book").click();
+        await page.locator("dialog.confirm").getByRole("button", { name: "Free up space" }).click();
         const keep = row("Shared book").getByRole("button", { name: "Keep on this device" });
         await keep.waitFor({ timeout: 30000 });
         t.assert.equal(downloaded().length, 0, "the file is still there");

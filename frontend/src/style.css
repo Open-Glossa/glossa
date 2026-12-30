@@ -2587,6 +2587,19 @@ button.link.danger-link { color: var(--bad); }
 /* Settings → Your library → Books and Bibles: one row for each place and each book. */
 .storage-row { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; flex-wrap: wrap; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
 .storage-row:last-child { border-bottom: 0; }
+.copies-status { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; padding: var(--space-4); margin: var(--space-4) 0; border-radius: var(--radius-l); background: var(--panel); border: 1px solid var(--line); }
+.copies-status .grow { min-width: 12rem; }
+.copies-status strong { display: block; font-size: var(--text-l); }
+.copies-status small { display: block; }
+.copies-mark { display: grid; place-items: center; width: var(--control-touch); height: var(--control-touch); border-radius: var(--radius-full); }
+.copies-mark.ok { background: var(--ok-bg); color: var(--ok); }
+.copies-mark.warn { background: var(--warn-bg); color: var(--warn); }
+.copies-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: var(--space-3); margin: var(--space-4) 0; }
+.copies-place { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; padding: var(--space-4); border-radius: var(--radius-l); background: var(--panel); border: 1px solid var(--line); }
+.copies-place .icon { flex: none; color: var(--accent); }
+.copies-count { font-size: var(--text-2xl); font-weight: 600; margin-top: var(--space-2); }
+.copies-path { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.copies-missing small { display: block; overflow-wrap: anywhere; }
 .storage-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
 .storage-row small { display: block; }
 
