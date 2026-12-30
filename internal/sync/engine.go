@@ -10,6 +10,8 @@ package sync
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -100,6 +102,20 @@ func Initialize(ctx context.Context, t Transport, password string, p KDFParams) 
 	if err := CheckPassword(password); err != nil {
 		return err
 	}
+	return initialize(ctx, t, password, false, p)
+}
+
+// InitializeOpen sets up an empty folder for sync without a password: the files are encrypted with a random secret that
+// is written into the key file, so any device that can read the folder can join.
+func InitializeOpen(ctx context.Context, t Transport, p KDFParams) error {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return err
+	}
+	return initialize(ctx, t, base64.RawStdEncoding.EncodeToString(b), true, p)
+}
+
+func initialize(ctx context.Context, t Transport, secret string, open bool, p KDFParams) error {
 	if err := p.valid(); err != nil {
 		return err
 	}
@@ -108,9 +124,12 @@ func Initialize(ctx context.Context, t Transport, password string, p KDFParams) 
 	} else if !errors.Is(err, ErrNotExist) {
 		return err
 	}
-	d, err := newKeyDoc(password, p, time.Now().UnixMilli())
+	d, err := newKeyDoc(secret, p, time.Now().UnixMilli())
 	if err != nil {
 		return err
+	}
+	if open {
+		d.Open = secret
 	}
 	raw, _ := json.Marshal(d)
 	if err := t.Create(ctx, keyName, raw); err != nil {
@@ -131,7 +150,7 @@ func IsInitialised(ctx context.Context, t Transport) (bool, error) {
 	return err == nil, err
 }
 
-// Open derives the key from the password and checks it against the folder. A wrong password is
+// Open derives the key from the password (empty for a copy made without one) and checks it against the folder. A wrong password is
 // ErrWrongPassword; nothing is read or written until the password is right.
 func Open(ctx context.Context, st *store.Store, t Transport, password string) (*Engine, error) {
 	raw, err := t.Read(ctx, keyName)

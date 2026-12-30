@@ -1,7 +1,7 @@
 // Settings → Sync: keep this library and your other devices level through a folder your own sync
 // service (OneDrive, Dropbox, Google Drive, iCloud, Syncthing) already copies, or through a sync
 // plugin such as Google Drive. A phone has no such folder, so it offers only the plugins. Setup asks
-// where to keep the synced copy and a password, shows what will be merged, and changes nothing until you confirm. Afterwards
+// where to keep the synced copy and a password (optional with a sync plugin), shows what will be merged, and changes nothing until you confirm. Afterwards
 // the page shows the state, the devices, how books are kept, and any text kept from two edits.
 // Everything calls sync.* commands; the core does the syncing (see ADR 0013).
 
@@ -14,7 +14,7 @@ import { runPluginHandler } from "../connectionentries";
 import { badge, button, clear, field, h } from "../dom";
 import { refreshSync, onSync, plain, showProblem as failed, syncNow } from "../syncstate";
 import {
-  SyncConflict, SyncPreview, SyncStatus, advice, conflictLine, countsText, lastSyncText, pendingText, percent, previewSentences, progressText, sizeText, strengthAdvice,
+  SyncConflict, SyncPreview, SyncStatus, advice, conflictLine, countsText, lastSyncText, pendingText, percent, progressText, sizeText, strengthAdvice,
 } from "../syncwords";
 
 interface Strength { score: number; ok: boolean; hint: string; min_length: number }
@@ -68,208 +68,205 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
   }
 
   // Setup -----------------------------------------------------------------------------------------
+  // The task is "my library on two devices", so there is as little to do as the place allows: with Google Drive it is one
+  // press of "Sign in with Google" on each device. A password is offered, and asked for only when the other device set one.
 
-  function setup(s: SyncStatus, places: { id: string; label: string }[], keep?: { place: string; folder: string; name: string }) {
+  function setup(s: SyncStatus, places: { id: string; label: string }[]) {
     if (!places.length) {
       return void clear(body, h("p", { class: "hint" }, "Syncing on a phone goes through a sync plugin, and none is on this device. Add Google Drive sync back in Plugins."),
         button("Open Plugins", () => { location.hash = "#settings/plugins"; }));
     }
     const msg = new Message();
-    const folder = h("input", { type: "text", spellcheck: "false", autocomplete: "off", placeholder: "For example D:\\OneDrive\\Glossa", id: "sync-folder", value: keep?.folder ?? "" }) as HTMLInputElement;
-    const cloudTip = h("small", { class: "hint cloud-tip", role: "status", "data-cloud-tip": "" });
-    const showCloud = async () => { cloudTip.textContent = cloudLine(await checkCloud(folder.value.trim())); };
-    folder.addEventListener("change", () => void showCloud());
-    const choose = button("Choose…", async () => {
-      const dir = await msg.attempt(() => pick("folder", "Choose the folder your sync service already copies"));
-      if (dir) { folder.value = dir; void showCloud(); }
-    });
-    if (folder.value) void showCloud();
-    const pw = h("input", { type: "password", autocomplete: "new-password", spellcheck: "false" }) as HTMLInputElement;
-    const again = h("input", { type: "password", autocomplete: "new-password", spellcheck: "false" }) as HTMLInputElement;
-    const againField = field("Type the password again", again, "This folder is new, so this password will protect it. Type it once more to be sure.");
-    againField.hidden = true;
     // A phone calls itself "localhost", which says nothing on your other devices.
     const ownName = inPhoneApp() && (!s.device_name || s.device_name === "localhost") ? "Phone" : s.device_name;
-    const name = h("input", { type: "text", autocomplete: "off", spellcheck: "false", value: keep?.name ?? ownName }) as HTMLInputElement;
-    // On by default on a phone, which closes apps often: the password then waits in the phone's secure storage.
-    const remember = h("input", { type: "checkbox", role: "switch", class: "switch", id: "sync-remember", checked: inPhoneApp() }) as HTMLInputElement;
-    const strength = h("p", { class: "sync-strength hint", "aria-live": "polite" });
-    let timer = 0;
-    pw.addEventListener("input", () => {
-      warning.hidden = !pw.value;
-      clearTimeout(timer);
-      timer = window.setTimeout(async () => {
-        if (!pw.value) return void clear(strength);
-        const r = await run<Strength>("sync.password.strength", { password: pw.value }).catch(() => null);
-        if (!r) return;
-        const word = STRENGTH_WORDS[r.score] ?? "";
-        const tip = strengthAdvice(word, r.hint);
-        clear(strength, badge(word, r.ok ? (r.score >= 3 ? "ok" : "warn") : "bad"), tip ? " " : "", tip);
-      }, 150);
-    });
-
-    // The warning is for after a password is chosen; it shows once something is typed.
-    const warning = h("div", { class: "sync-warning", role: "note", hidden: true },
-      h("strong", {}, "Keep this password safe."),
-      " If you lose it, OpenGlossa cannot read the synced copy, and nobody can recover it for you. Nothing on this device is lost: your notes, highlights and books here stay as they are.");
-    let place = places.some((p) => p.id === keep?.place) ? keep!.place : places[0].id;
-    const folderField = h("div", { class: "field" },
-      h("label", { for: "sync-folder" }, "Sync folder"),
-      h("div", { class: "row" }, folder, choose),
-      cloudTip,
-      h("details", { class: "cloud-guide" },
-        h("summary", {}, "Using Google Drive, iCloud, OneDrive or Dropbox"),
-        h("ul", {}, CLOUD_GUIDE.map((g) => h("li", {}, h("strong", {}, g.name + ": "), g.steps))),
-        h("small", { class: "hint" }, CLOUD_GUIDE_NOTE)),
-      h("small", { class: "hint" }, "A folder that OneDrive, Dropbox, Google Drive, iCloud or Syncthing already copies between your devices. OpenGlossa makes a \"Glossa Sync\" folder inside it and sends nothing over the internet itself."));
-    const pluginField = h("div", { class: "field", "data-sync": "plugin-place" });
-    // signInHere puts one "Sign in with Google" button on this page when the build has OpenGlossa's own Google client, so
-    // there is nothing to paste: the plugin's card then asks for no fields.
-    const signInHere = async (id: string) => {
-      const c = await run<PluginCard>("plugin.card", { id }).catch(() => null);
-      if (!c || place !== id || !oneButton(c)) return;
-      const said = new Message();
-      const done = c.status.find((l) => l.tone === "ok");
-      const go = button(done ? "Use another Google account" : "Sign in with Google", async () => {
-        go.disabled = true;
-        said.info("Finish signing in in your browser, then come back here.");
-        try {
-          await run("plugin.enable", { id });
-          await runPluginHandler(id, "button", { id: "signin" }, said);
-        } catch (e) {
-          said.error(e);
-        }
-        go.disabled = false;
-        if (said.el.classList.contains("error")) return;
-        await signInHere(id);
-      }, { class: done ? "" : "primary", "data-sync": "google-signin" }) as HTMLButtonElement;
-      clear(pluginField,
-        done ? h("p", { class: "hint", role: "status" }, "Signed in to Google.") : h("p", { class: "hint" }, "Sign in with the same Google account on every device."),
-        h("div", { class: "row wrap" }, go),
-        said.el);
-    };
-    const showPlace = () => {
-      const p = places.find((x) => x.id === place)!;
-      folderField.hidden = !!place;
-      pluginField.hidden = !place;
-      if (!place) return;
-      clear(pluginField,
-        h("p", { class: "hint" }, `First turn on ${p.label} sync and sign in on its page. Use the same account on every device${place === "googledrive" ? ", and the same Google client ID" : ""}.`),
-        h("div", { class: "row wrap" }, button(`Open ${p.label} sync`, () => { location.hash = `#settings/plugin-${p.id}`; })));
-      if (place === "googledrive") void signInHere(place);
-    };
-    const choice = places.length > 1 ? h("div", { class: "field" },
-      h("span", {}, "Where to keep the synced copy"),
-      segmented({ label: "Where to keep the synced copy", value: place, options: places.map((p) => [p.id, p.label] as [string, string]), onChange: (v) => { place = v; againField.hidden = true; msg.clear(); showPlace(); } })) : null;
-    showPlace();
-    // where is what sync.preview and sync.setup are told: the folder, or the plugin.
-    const where = () => place ? { plugin: place } : { folder: folder.value.trim() };
-    const go = h("button", { type: "submit", class: "primary" }, "Continue");
-    const form = h("form", { class: "sync-setup", "aria-label": "Set up sync" },
-      h("div", { class: "settings-card" },
-        choice,
-        folderField,
-        pluginField,
-        field("Password", pw, "At least 10 characters. Everything in the synced copy is encrypted with it, so the sync service never sees your notes or books."),
-        strength,
-        againField,
-        warning,
-        settingRow("Remember on this device", "Saves the password in this device's secure storage so sync carries on after a restart. Off: OpenGlossa asks for it each time it starts.", remember, "sync-remember"),
-        field("This device's name", name, "Shown on your other devices, for example next to a note changed on both.")),
-      h("div", { class: "row wrap" }, go),
-      msg.el);
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (busy) return;
-      msg.clear();
-      if (!place && !folder.value.trim()) return msg.info("Choose the folder first.");
-      if (!pw.value) return msg.info("Choose a password.");
-      busy = true;
-      go.disabled = true;
+    const name = h("input", { type: "text", autocomplete: "off", spellcheck: "false", value: ownName }) as HTMLInputElement;
+    const nameField = field("This device's name", name, "Shown on your other devices.");
+    const password = () => h("input", { type: "password", autocomplete: "new-password", spellcheck: "false" }) as HTMLInputElement;
+    // start sets sync up and runs the first sync. A library that already has something in it is backed up first when it joins
+    // another device's copy, so nothing needs checking beforehand.
+    const start = async (where: { plugin: string } | { folder: string }, pw: string) => {
+      msg.info("Setting up sync…");
+      const pv = await run<SyncPreview>("sync.preview", { ...where, password: pw });
+      const backup = !pv.new_folder && hasData(pv.this_device);
+      if (backup) await run("backup.create");
+      await run("sync.setup", { ...where, password: pw, device_name: name.value.trim(), remember: !!pw });
+      msg.info("Syncing…");
       try {
-        // Looking at a folder changes nothing: a wrong password is refused here, before anything is set up.
-        const pv = await run<SyncPreview>("sync.preview", { ...where(), password: pw.value });
-        if (pv.new_folder && againField.hidden) {
-          againField.hidden = false;
-          again.focus();
-          return msg.info("There is no sync data there yet. Type the password again to confirm it.");
-        }
-        if (pv.new_folder && again.value !== pw.value) return failed(msg, new Error("The two passwords are not the same."));
-        preview(pv, {
-          intro: pv.new_folder ? "You are starting sync in a new folder." : "You are joining a folder another device started.",
-          start: async (backup) => {
-            if (backup) await run("backup.create");
-            await run("sync.setup", { ...where(), password: pw.value, device_name: name.value.trim(), remember: remember.checked });
-            await run("sync.now");
-          },
-          back: () => setup(s, places, { place, folder: folder.value, name: name.value }),
-        });
-      } catch (e2) {
-        failed(msg, e2, plain(e2).code === "wrong_password" ? "Nothing was changed." : "");
+        await run("sync.now");
+        notice = "Sync is on. Do the same on your other device." + (backup ? " A backup of this library was saved first." : "");
+      } catch {
+        // Set up, but the first sync failed: the page says why and offers Sync now.
+      }
+      await show();
+    };
+    const attempt = async (btn: HTMLButtonElement, work: () => Promise<void>) => {
+      if (busy) return;
+      busy = true;
+      btn.disabled = true;
+      try {
+        await work();
+      } catch (e) {
+        failed(msg, e, "Nothing was changed.");
         msg.el.scrollIntoView({ block: "nearest" }); // it can sit under a phone's bottom bar
       } finally {
         busy = false;
-        go.disabled = false;
+        btn.disabled = false;
       }
-    });
-    clear(body, form);
-  }
+    };
 
-  // finishSetup is for a device that chose a folder but has not confirmed the first sync.
-  async function finishSetup(s: SyncStatus) {
-    const msg = new Message();
-    clear(body, h("p", { class: "hint" }, `Sync is set up with ${s.folder} but has not run yet. Check what will be merged, then start.`), msg.el);
-    if (!s.unlocked) return clear(body, unlockForm(s));
-    try {
-      const pv = await run<SyncPreview>("sync.preview");
-      preview(pv, {
-        intro: "Sync is set up but has not run yet.",
-        start: async (backup) => {
-          if (backup) await run("backup.create");
-          await run("sync.now");
-        },
-        back: () => stop(),
+    // A sync plugin: sign in, and that is all.
+    const pluginPart = (place: { id: string; label: string }) => {
+      const where = { plugin: place.id };
+      const own = password(); // an optional password for a first device
+      const theirs = password(); // the password another device set
+      const join = h("button", { type: "submit", class: "primary" }, "Join") as HTMLButtonElement;
+      const joinForm = h("form", { class: "sync-join", "aria-label": "Type the sync password", hidden: true },
+        field("Your other device set a password", theirs, "Type it to join."), h("div", { class: "row wrap" }, join));
+      // go is what follows sign-in: no password unless one was typed, and ask if the copy already there has one.
+      const go = async () => {
+        try {
+          await start(where, joinForm.hidden ? own.value : theirs.value);
+        } catch (e) {
+          const code = plain(e).code;
+          if (code === "password_needed") {
+            msg.clear();
+            joinForm.hidden = false;
+            action.hidden = true; // one button to press: Join
+            theirs.focus();
+          } else if (code === "no_password") {
+            own.value = theirs.value = "";
+            await start(where, "");
+          } else {
+            throw e;
+          }
+        }
+      };
+      joinForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        msg.clear();
+        if (theirs.value) void attempt(join, async () => {
+          try {
+            await go();
+          } catch (e2) {
+            if (plain(e2).code !== "wrong_password") throw e2;
+            theirs.select();
+            msg.info("That password doesn't match. Try again.");
+          }
+        });
       });
-    } catch (e) {
-      failed(msg, e);
-    }
+      const action = h("div", { class: "row wrap" });
+      const offer = async () => {
+        const c = await run<PluginCard>("plugin.card", { id: place.id }).catch(() => null);
+        if (!c) return;
+        const signedIn = c.status.some((l) => l.tone === "ok");
+        // oneButton: this build has OpenGlossa's own Google client, so there is nothing to paste.
+        if (!signedIn && !(place.id === "googledrive" && oneButton(c))) {
+          return void clear(action, button(`Set up ${place.label}`, () => { location.hash = `#settings/plugin-${place.id}`; }, { class: "primary" }));
+        }
+        const label = signedIn ? `Sync with ${place.label}` : "Sign in with Google";
+        const b = button(label, () => void attempt(b, async () => {
+          if (!signedIn) {
+            const said = new Message();
+            msg.info("Finish signing in in your browser, then come back here.");
+            await run("plugin.enable", { id: place.id });
+            await runPluginHandler(place.id, "button", { id: "signin" }, said);
+            if (said.el.classList.contains("error")) throw new Error(said.el.textContent ?? "Sign-in did not finish.");
+            await offer(); // signed in now, so a failure from here leaves a button that does not ask again
+          }
+          await go();
+        }), { class: "primary", "data-sync": "google-signin" }) as HTMLButtonElement;
+        clear(action, b);
+      };
+      void offer();
+      return h("div", { class: "sync-plugin-part" }, action, joinForm,
+        h("details", { class: "sync-options" }, h("summary", {}, "Options"),
+          field("Password (optional)", own, `Without one, anyone who can open your ${place.label}, including the company that runs it, could read the synced copy.`),
+          nameField));
+    };
+
+    // A folder another sync service copies: it cannot be signed in to, so it needs the folder and a password.
+    const folderPart = () => {
+      const folder = h("input", { type: "text", spellcheck: "false", autocomplete: "off", placeholder: "For example D:\\OneDrive\\Glossa", id: "sync-folder" }) as HTMLInputElement;
+      const cloudTip = h("small", { class: "hint cloud-tip", role: "status", "data-cloud-tip": "" });
+      const showCloud = async () => { cloudTip.textContent = cloudLine(await checkCloud(folder.value.trim())); };
+      folder.addEventListener("change", () => void showCloud());
+      const choose = button("Choose…", async () => {
+        const dir = await msg.attempt(() => pick("folder", "Choose the folder your sync service already copies"));
+        if (dir) { folder.value = dir; void showCloud(); }
+      });
+      const pw = password();
+      const strength = h("p", { class: "sync-strength hint", "aria-live": "polite" });
+      let timer = 0;
+      pw.addEventListener("input", () => {
+        clearTimeout(timer);
+        timer = window.setTimeout(async () => {
+          if (!pw.value) return void clear(strength);
+          const r = await run<Strength>("sync.password.strength", { password: pw.value }).catch(() => null);
+          if (!r) return;
+          const word = STRENGTH_WORDS[r.score] ?? "";
+          const tip = strengthAdvice(word, r.hint);
+          clear(strength, badge(word, r.ok ? (r.score >= 3 ? "ok" : "warn") : "bad"), tip ? " " : "", tip);
+        }, 150);
+      });
+      const go = h("button", { type: "submit", class: "primary" }, "Start syncing") as HTMLButtonElement;
+      const form = h("form", { class: "sync-folder-part", "aria-label": "Sync through a folder" },
+        h("div", { class: "field" },
+          h("label", { for: "sync-folder" }, "Folder your sync service copies"),
+          h("div", { class: "row" }, folder, choose),
+          cloudTip,
+          h("details", { class: "cloud-guide" },
+            h("summary", {}, "Using Google Drive, iCloud, OneDrive or Dropbox"),
+            h("ul", {}, CLOUD_GUIDE.map((g) => h("li", {}, h("strong", {}, g.name + ": "), g.steps))),
+            h("small", { class: "hint" }, CLOUD_GUIDE_NOTE))),
+        field("Password", pw, "At least 10 characters, the same on every device. If you lose it, the synced copy cannot be read."),
+        strength,
+        h("div", { class: "row wrap" }, go));
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        msg.clear();
+        if (!folder.value.trim()) return msg.info("Choose the folder first.");
+        if (!pw.value) return msg.info("Type a password.");
+        void attempt(go, () => start({ folder: folder.value.trim() }, pw.value));
+      });
+      return form;
+    };
+
+    // Plugins lead, because signing in is the shortest way; a folder is one link away.
+    const signIn = places.filter((p) => p.id);
+    const parts = signIn.map(pluginPart);
+    const folderRoute = places.some((p) => !p.id)
+      ? (signIn.length ? h("details", { class: "sync-folder-choice" }, h("summary", {}, "Use a folder instead"), folderPart()) : folderPart())
+      : null;
+    clear(body,
+      h("div", { class: "sync-setup settings-card", "aria-label": "Set up sync" },
+        h("p", {}, "Keep your library the same on your computer and phone."),
+        parts, folderRoute),
+      msg.el);
   }
 
-  // preview shows what the first sync would do and does nothing until the person confirms.
-  function preview(pv: SyncPreview, o: { intro: string; start: (backup: boolean) => Promise<void>; back: () => void }) {
+  // finishSetup is for a device that was set up but has not finished a first sync.
+  async function finishSetup(s: SyncStatus) {
+    if (!s.unlocked) return void clear(body, unlockForm(s));
     const msg = new Message();
-    const t = previewSentences(pv);
-    const backup = h("input", { type: "checkbox", checked: true, id: "sync-backup" }) as HTMLInputElement;
-    const data = hasData(pv.this_device);
-    const start = h("button", { type: "button", class: "primary" }, "Merge and start syncing") as HTMLButtonElement;
-    start.addEventListener("click", async () => {
+    const go = button("Sync now", async () => {
       if (busy) return;
       busy = true;
-      start.disabled = true;
-      msg.info(backup.checked && data ? "Backing up this library, then syncing…" : "Syncing…");
+      go.disabled = true;
+      msg.info("Syncing…");
       try {
-        await o.start(data && backup.checked);
+        const pv = await run<SyncPreview>("sync.preview");
+        if (!pv.new_folder && hasData(pv.this_device)) await run("backup.create");
+        await run("sync.now");
         await show();
       } catch (e) {
-        failed(msg, e, "Nothing was merged into this library.");
-        start.disabled = false;
+        failed(msg, e);
       } finally {
         busy = false;
+        go.disabled = false;
       }
-    });
-    clear(body,
-      h("section", { class: "sync-preview", "aria-labelledby": "sync-preview-h" },
-        h("h3", { id: "sync-preview-h" }, "Check before anything changes"),
-        h("p", { class: "hint" }, o.intro),
-        h("ul", { class: "plain sync-counts" },
-          h("li", { "data-row": "here" }, t.here), h("li", { "data-row": "folder" }, t.folder), h("li", { "data-row": "after" }, t.after)),
-        pv.to_this_device.changes > 0 || pv.to_folder > 0
-          ? h("p", { class: "hint" }, `${pv.to_this_device.changes} change${pv.to_this_device.changes === 1 ? "" : "s"} will come to this device and ${pv.to_folder} will go to the folder.`) : null,
-        h("p", { class: "hint" }, "Nothing on this device or in the folder has been changed yet."),
-        data ? h("label", { class: "check" }, backup, " Back up this library first (recommended). It saves a full copy of your library file in your backups folder.") : null,
-        h("div", { class: "row wrap" }, start, button("Back", o.back)),
-        msg.el));
+    }, { class: "primary" }) as HTMLButtonElement;
+    clear(body, h("p", { class: "hint" }, "Sync is set up but has not finished its first run."),
+      h("div", { class: "row wrap" }, go, button("Turn sync off", () => void stop())), msg.el);
   }
 
   function unlockForm(s: SyncStatus): HTMLElement {
@@ -397,7 +394,6 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
 
     const val = (attr: string | null, t: string | HTMLElement) => h("span", { class: "setting-value", ...(attr ? { "data-sync": attr } : {}) }, t);
     const status = h("div", { class: "settings-card sync-status" },
-      settingRow("Last synced", undefined, val("last", lastSyncText(s.last_sync))),
       settingRow("Waiting to be sent", undefined, val("pending", pendingText(s.pending_changes))),
       s.transport && s.transport !== FOLDER_SYNC
         ? settingRow("Kept in", undefined, val(null, placeName(s.folder ?? "")))
@@ -439,27 +435,42 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     const conflicts = h("div", { class: "sync-conflicts" });
     void loadConflicts(conflicts, msg);
 
+    // What a person comes here for is at the top: is it up to date, and sync now. Everything else is one press further.
+    const headline = s.syncing ? "Syncing…" : problem ? "Sync has a problem" : s.pending_changes ? "Changes waiting to be sent" : "Up to date";
     clear(body,
       s.unlocked ? null : unlockForm(s),
-      transportCard(s, plugins, msg),
-      h("div", { class: "settings-card" }, auto,
-        settingRow("Sync now", "Brings this device and the folder level.",
-          h("div", { class: "row wrap" }, now,
-            h("span", { class: "sync-state" }, s.syncing ? badge("Syncing…") : problem ? badge("Problem", "bad") : badge("Up to date", "ok"))))),
+      h("div", { class: "settings-card sync-now-card" },
+        settingRow(headline, `Last synced: ${lastSyncText(s.last_sync)}`, now)),
       progress,
       problem ? h("p", { class: "msg error", role: "alert" }, `${problem.text}. `, advice(problem.code)) : null,
+      problem?.code === "auth_expired" && s.transport ? h("div", { class: "row wrap" }, button("Sign in again", async () => {
+        try {
+          await runPluginHandler(s.transport!, "button", { id: "signin" }, msg);
+          await run("sync.now");
+          await show();
+        } catch (e) {
+          failed(msg, e);
+        }
+      }, { class: "primary" })) : null,
       msg.el,
-      status,
-      h("h3", {}, "Devices"),
-      h("div", { class: "settings-card" }, h("p", { class: "hint" }, "Devices that have synced through this folder."), devices),
-      h("h3", {}, "Books"),
-      books,
       conflicts,
-      h("h3", {}, "Password"),
-      h("div", { class: "settings-card" },
-        settingRow("Change password", "Not available yet. To use a new password for now, turn sync off here, choose a new folder and set sync up again.",
-          h("button", { type: "button", disabled: true, "aria-disabled": "true" }, "Change password"))),
-      h("div", { class: "row wrap" }, button("Turn sync off on this device", () => void stop(), { class: "danger" })));
+      h("details", { class: "sync-more" },
+        h("summary", {}, "Sync settings"),
+        h("div", { class: "settings-card" }, auto),
+        transportCard(s, plugins, msg),
+        status,
+        h("h3", {}, "Devices"),
+        h("div", { class: "settings-card" }, devices),
+        h("h3", {}, "Books"),
+        books,
+        h("h3", {}, "Password"),
+        h("div", { class: "settings-card" },
+          s.no_password
+            ? settingRow("No password", `Anyone who can open your ${placeName(s.folder ?? "")} could read the synced copy. To add a password, turn sync off on every device, delete the "Glossa Sync" folder there, and set sync up again.`, h("span", {}))
+            : settingRow("Change password", "Not available yet. To use a new password for now, turn sync off here, choose a new folder and set sync up again.",
+              h("button", { type: "button", disabled: true, "aria-disabled": "true" }, "Change password"))),
+        h("div", { class: "row wrap" }, button("Turn sync off on this device", () => void stop(), { class: "danger" }))));
+    if (s.plugin_missing) body.querySelector<HTMLDetailsElement>(".sync-more")!.open = true;
   }
 
   function bookSettings(s: SyncStatus, msg: Message): HTMLElement {

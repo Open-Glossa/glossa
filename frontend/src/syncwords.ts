@@ -9,7 +9,7 @@ export interface SyncProgress {
 export interface SyncBooks { mode: "all" | "opened"; files: number; bytes: number; on_device: number; remote_only: number; remote_bytes: number }
 export interface SyncStatus {
   configured: boolean; folder?: string; device_id: string; device_name: string;
-  unlocked: boolean; password_saved: boolean; last_sync?: number; pending_changes: number; conflicts: number;
+  unlocked: boolean; password_saved: boolean; no_password?: boolean; last_sync?: number; pending_changes: number; conflicts: number;
   folder_bytes?: number; devices?: SyncDevice[]; folder_error?: string; books?: SyncBooks; progress?: SyncProgress;
   automatic: boolean; syncing: boolean; last_error?: string; last_error_code?: string;
   transport?: string; plugin_missing?: boolean;
@@ -110,6 +110,8 @@ export function advice(code: string | undefined): string {
     case "newer_version": return "Update OpenGlossa on this computer.";
     case "forgotten": return "Turn sync off here and set it up again to rejoin.";
     case "locked": return "Enter the sync password.";
+    case "password_needed": return "This synced copy has a password. Type the one chosen when sync was first set up.";
+    case "no_password": return "This synced copy was made without a password. Leave the password empty to join it.";
     default: return "";
   }
 }

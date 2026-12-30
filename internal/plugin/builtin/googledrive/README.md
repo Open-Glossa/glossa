@@ -11,8 +11,9 @@ A computer and a phone must both use it, with the same Google client.
 ## What Google can and cannot see
 
 OpenGlossa asks for one permission only, `drive.file`: it lets OpenGlossa see **only the files and folders it made itself**. It cannot read,
-list or change anything else in your Drive. The files are encrypted by OpenGlossa with your sync password before they leave this computer;
-Google holds scrambled files. OpenGlossa never sees your Google password and the plugin never sees a sign-in token: OpenGlossa runs the
+list or change anything else in your Drive. OpenGlossa encrypts the files before they leave this computer. With a sync password,
+Google holds files it cannot read. The password is optional: without one, the key is kept beside the files, so whoever can
+open your Drive, Google included, could read them. OpenGlossa never sees your Google password and the plugin never sees a sign-in token: OpenGlossa runs the
 sign-in in your web browser and signs each request itself.
 
 Because of `drive.file`, a file you put in the folder yourself, or one made by a different Google client, is invisible to OpenGlossa. **Use the

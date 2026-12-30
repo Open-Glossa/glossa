@@ -611,7 +611,7 @@ function storagePage(host: ManagerHost): PageView {
 
 function syncPage(): PageView {
   const s = syncSection();
-  return { el: pageEl("Sync", "Keeps your notes, highlights, sermons, lists, plans and books the same on every device you use, through a folder you already sync.", s.el), show: s.show, focus: s.focus };
+  return { el: pageEl("Sync", "Your notes, highlights and books, the same on every device.", s.el), show: s.show, focus: s.focus };
 }
 
 // Books and Bibles: where new ones come from, and how they are searched and cited.
