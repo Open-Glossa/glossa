@@ -22,7 +22,8 @@ func RegisterLibrary(r *command.Registry, l *Library) {
 	r.Add(
 		command.Define("bible.modules", "List the installed Bibles with their licences; with kind, the installed commentaries, "+
 			"cross-reference sets, dictionaries or lexicons, or all modules.", false, c.modules),
-		command.Define("bible.install", "Import an OSIS, USFM or USX file or folder, or a SWORD module folder or .zip (every module in it), as a new module. "+
+		command.Define("bible.install", "Import an OSIS, USFM or USX file or folder, or a SWORD module folder or .zip (every module in it), as a new module; or .leaf files, whose notes become a commentary and "+
+			"cross-references a cross-reference set. "+
 			"Its licence is the one the file states, or Personal copy; give licence_type to set another.", false, c.install),
 		command.Define("bible.text_size", "The length of an installed module's text in characters, for the cap on how much goes to AI models.", false, c.textSize),
 		command.Define("bible.set_licence", "Change the licence recorded for an installed Bible.", false, c.setLicence),
@@ -66,7 +67,7 @@ func (c cmds) modules(_ context.Context, _ *command.Env, p ModulesParams) ([]Met
 }
 
 type InstallParams struct {
-	Path          string `json:"path" required:"true" desc:"An OSIS, USFM or USX file, a folder of them, or a .zip archive of them; or a SWORD module folder or .zip (holding mods.d/*.conf)"`
+	Path          string `json:"path" required:"true" desc:"An OSIS, USFM or USX file, a folder of them, or a .zip archive of them; or a SWORD module folder or .zip (holding mods.d/*.conf); or a .leaf file, folder or .zip"`
 	Format        string `json:"format,omitempty" enum:"osis,usfm,usx" desc:"Source format; detected from the file when omitted"`
 	ID            string `json:"id,omitempty" desc:"Module ID (lowercase letters, digits, - and _); made from the abbreviation when omitted"`
 	Name          string `json:"name,omitempty" desc:"Full name; taken from the source when omitted"`
@@ -108,12 +109,19 @@ func (c cmds) install(ctx context.Context, _ *command.Env, p InstallParams) (Ins
 		defer os.RemoveAll(dir)
 		p.Path = contentDir(dir)
 	}
+	var user *licence.Licence
+	if p.LicenceType != "" {
+		user = &lic
+	}
 	if root := SWORDRoot(p.Path); root != "" {
-		var user *licence.Licence
-		if p.LicenceType != "" {
-			user = &lic
-		}
 		res, err := c.installSWORDFolder(ctx, root, p, user)
+		if err != nil {
+			return InstallResult{}, command.Errorf("failed", "%v", err)
+		}
+		return res, nil
+	}
+	if files := leafFiles(p.Path); len(files) > 0 {
+		res, err := c.installLeaf(ctx, files, p, user)
 		if err != nil {
 			return InstallResult{}, command.Errorf("failed", "%v", err)
 		}
