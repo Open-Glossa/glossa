@@ -406,6 +406,8 @@ export default [
         await page.waitForTimeout(500);
         const cited = await j.clipboard();
         j.see("citation-is-full", [QUOTE, "Whitfield", "Harbour Press", "1911"].every((w) => cited.includes(w)), `"Cite" copies the words with author, publisher and year (it copied: ${cited})`);
+        // Dragging across words that are still selected would take hold of them instead of selecting.
+        await page.evaluate(() => document.getSelection()?.removeAllRanges());
         await drag(page, ".doc-book .book-text p", QUOTE);
       }
       await mark(page, /^Copy/);
