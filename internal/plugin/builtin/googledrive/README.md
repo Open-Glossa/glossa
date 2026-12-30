@@ -20,7 +20,8 @@ same client ID on every device.**
 
 ## Setting up your own Google client
 
-Each person makes their own client (OpenGlossa has no shared one). Press "Setup guide" on the plugin's card for the same steps, one at a time:
+A released OpenGlossa may carry its own client (`docs/google-signin.md`): then "Sign in with Google" is all there is to do.
+A build without one asks each person to make their own. Press "Setup guide" on the plugin's card for the same steps, one at a time:
 
 1. Open console.cloud.google.com, sign in, and make a new project (any name).
 2. Menu, APIs & Services, Library, Google Workspace, **Google Drive API**, **Enable**.
