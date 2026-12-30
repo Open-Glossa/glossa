@@ -173,6 +173,8 @@ func parseInline(s string, marks Span) []Span {
 				u.Under = true
 				spans, n = parseInline(rest[3:3+end], u), end+7
 			}
+		case strings.HasPrefix(rest, "^[") && marks.Link == "" && footnoteAt(rest, marks, &spans, &n):
+			// a footnote
 		case rest[0] == '[' && marks.Link == "" && citeAt(rest, marks, &spans, &n):
 			// a citation
 		case rest[0] == '[' && marks.Link == "":
@@ -444,4 +446,50 @@ func citeAt(rest string, marks Span, spans *[]Span, n *int) bool {
 	sp.Cite = &c
 	*spans, *n = []Span{sp}, used
 	return true
+}
+
+// A footnote is written where its mark goes, as in Pandoc and Obsidian: ^[words, *marks* and [@citations]].
+// A bracket with no partner is written with a backslash before it (frontend/src/editor/footnoteformat.ts).
+
+// footnoteAt reads a footnote at the start of rest into one span that holds its words.
+func footnoteAt(rest string, marks Span, spans *[]Span, n *int) bool {
+	body, used, ok := footnoteBody(rest)
+	if !ok {
+		return false
+	}
+	sp := marks
+	sp.Note = parseInline(body, Span{})
+	*spans, *n = []Span{sp}, used
+	return true
+}
+
+// footnoteBody finds where the footnote at the start of s ends, and gives its words and its length.
+func footnoteBody(s string) (string, int, bool) {
+	var b strings.Builder
+	depth := 0
+	for i := 2; i < len(s); i++ {
+		switch s[i] {
+		case '[':
+			if _, used, ok := cite.ParseInline(s[i:]); ok {
+				b.WriteString(s[i : i+used])
+				i += used - 1
+				continue
+			}
+			depth++
+		case ']':
+			if depth == 0 {
+				if strings.TrimSpace(b.String()) == "" {
+					return "", 0, false
+				}
+				return b.String(), i + 1, true
+			}
+			depth--
+		case '\\':
+			if i+1 < len(s) && (s[i+1] == '[' || s[i+1] == ']') {
+				i++
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return "", 0, false
 }

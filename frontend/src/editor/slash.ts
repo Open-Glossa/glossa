@@ -195,6 +195,10 @@ export function slashMenu(doc: Document, editor: LexicalEditor, content: HTMLEle
       case "bibliography":
         insertBibliography(editor);
         break;
+      case "footnote":
+        // After Lexical has put the caret back; the footnote's box then takes the keyboard.
+        setTimeout(() => insert(id, content), 30);
+        return;
       case "verseref":
       case "versequote":
       case "highlight":

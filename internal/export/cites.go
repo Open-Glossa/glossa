@@ -64,12 +64,22 @@ func runSpans(runs []cite.Run, over Span) []Span {
 	return out
 }
 
+// resolveCites numbers the footnotes and renders the citations, both in reading order. A footnote the
+// writer made takes a number in any style; a citation on its own is a footnote only in a note style,
+// and one inside a footnote stays in its words.
 func (bd *builder) resolveCites(d *Doc) error {
 	var cites []cite.Cite
+	footnotes := false
 	d.eachSpans(func(sp []Span) []Span {
 		for _, s := range sp {
 			if s.Cite != nil {
 				cites = append(cites, *s.Cite)
+			}
+			footnotes = footnotes || s.Note != nil
+			for _, in := range s.Note {
+				if in.Cite != nil {
+					cites = append(cites, *in.Cite)
+				}
 			}
 		}
 		return sp
@@ -80,43 +90,34 @@ func (bd *builder) resolveCites(d *Doc) error {
 		if hasBlock {
 			d.dropBibliography(nil)
 		}
+		if footnotes {
+			d.placeNotes(nil, false)
+		}
 		return nil
 	}
 	if bd.s.cites == nil {
+		if footnotes {
+			d.placeNotes(nil, false)
+		}
 		return nil
 	}
 	style := d.Opt.CiteStyle
 	if style == "" {
 		style = bd.s.cites.StyleFor(bd.ctx, bd.env, bd.docID)
 	}
+	class, err := bd.s.cites.Class(style)
+	if err != nil {
+		return err
+	}
+	note := class == "note"
+	if note {
+		numberCites(d, cites)
+	}
 	res, err := bd.s.cites.Render(bd.ctx, bd.env, style, cites)
 	if err != nil {
 		return err
 	}
-	note := res.Style.Class == "note"
-	i := 0
-	d.eachSpans(func(sp []Span) []Span {
-		var out []Span
-		for _, s := range sp {
-			if s.Cite == nil {
-				out = append(out, s)
-				continue
-			}
-			r := res.Citations[i]
-			i++
-			if note {
-				d.Notes = append(d.Notes, Note{Num: r.NoteNumber, Spans: runSpans(r.Runs, Span{})})
-				// The mark sits against the word before it, as in a word processor.
-				if n := len(out); n > 0 && !out[n-1].Break && out[n-1].Foot == 0 {
-					out[n-1].Text = strings.TrimRight(out[n-1].Text, " ")
-				}
-				out = append(out, Span{Text: strconv.Itoa(r.NoteNumber), Foot: r.NoteNumber, Super: true})
-				continue
-			}
-			out = append(out, runSpans(r.Runs, s)...)
-		}
-		return out
-	})
+	d.placeNotes(res.Citations, note)
 	var entries []Block
 	if wantBib {
 		for _, e := range res.Bibliography {
@@ -158,4 +159,75 @@ func (d *Doc) dropBibliography(with []Block) {
 		}
 		d.Pieces[pi].Blocks = out
 	}
+}
+
+// numberCites tells each citation which footnote it will be in.
+func numberCites(d *Doc, cites []cite.Cite) {
+	n, i := 0, 0
+	d.eachSpans(func(sp []Span) []Span {
+		for _, s := range sp {
+			switch {
+			case s.Cite != nil:
+				n++
+				cites[i].Note = n
+				i++
+			case s.Note != nil:
+				n++
+				for _, in := range s.Note {
+					if in.Cite != nil {
+						cites[i].Note = n
+						i++
+					}
+				}
+			}
+		}
+		return sp
+	})
+}
+
+// placeNotes puts a numbered mark where each footnote goes and its words in Doc.Notes, and puts the
+// rendered citations where they were cited (none when there is no citation engine: they stay as typed).
+func (d *Doc) placeNotes(rendered []cite.Rendered, note bool) {
+	num, i := 0, 0
+	mark := func(out []Span, words []Span) []Span {
+		num++
+		d.Notes = append(d.Notes, Note{Num: num, Spans: words})
+		// The mark sits against the word before it, as in a word processor.
+		if n := len(out); n > 0 && !out[n-1].Break && out[n-1].Foot == 0 {
+			out[n-1].Text = strings.TrimRight(out[n-1].Text, " ")
+		}
+		return append(out, Span{Text: strconv.Itoa(num), Foot: num, Super: true})
+	}
+	d.eachSpans(func(sp []Span) []Span {
+		var out []Span
+		for _, s := range sp {
+			switch {
+			case s.Note != nil:
+				var words []Span
+				for k, in := range s.Note {
+					if in.Cite == nil || rendered == nil {
+						words = append(words, in)
+						continue
+					}
+					runs := runSpans(rendered[i].Runs, in)
+					i++
+					// A note style ends a citation with a full stop, which is dropped when the footnote goes on.
+					if note && k+1 < len(s.Note) && len(runs) > 0 {
+						runs[len(runs)-1].Text = strings.TrimSuffix(runs[len(runs)-1].Text, ".")
+					}
+					words = append(words, runs...)
+				}
+				out = mark(out, words)
+			case s.Cite == nil || rendered == nil:
+				out = append(out, s)
+			case note:
+				out = mark(out, runSpans(rendered[i].Runs, Span{}))
+				i++
+			default:
+				out = append(out, runSpans(rendered[i].Runs, s)...)
+				i++
+			}
+		}
+		return out
+	})
 }

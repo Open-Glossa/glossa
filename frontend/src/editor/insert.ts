@@ -18,6 +18,7 @@ export const INSERTS: { id: InsertId; label: string; hint: string; glyph: string
   { id: "versequote", label: "Verse text", hint: "The verses, with the Bible's credit line", glyph: "❝" },
   { id: "highlight", label: "Highlight", hint: "Words you highlighted, with where they are", glyph: "▍" },
   { id: "notelink", label: "Link to a note or sermon", hint: "A chip that opens it", glyph: "¶" },
+  { id: "footnote", label: "Footnote", hint: "A numbered note at the foot of the page", glyph: "¹", keys: `${MOD}Alt+F` },
   { id: "citation", label: "Citation", get hint() { return citationHint(zoteroUsable()); }, glyph: "❡" },
   { id: "bibliography", label: "Bibliography", hint: "The list of the works you cite", glyph: "☰" },
 ];
@@ -25,7 +26,7 @@ export const INSERTS: { id: InsertId; label: string; hint: string; glyph: string
 export function insertsOf(opts: EditorOptions) {
   const can: Record<InsertId, boolean> = {
     verseref: !!opts.onVerseRef, versequote: !!opts.onVerseQuote, highlight: !!opts.onHighlight, notelink: !!opts.onNoteLink,
-    citation: !!opts.cites, bibliography: !!opts.cites
+    footnote: !opts.inline, citation: !!opts.cites, bibliography: !!opts.cites && !opts.inline
   };
   return INSERTS.filter((it) => can[it.id]);
 }
@@ -96,8 +97,11 @@ export function insertMarkdown(editor: LexicalEditor, md: string) {
   editor.focus();
 }
 
-export function runInsert(editor: LexicalEditor, opts: EditorOptions, id: InsertId, anchor: HTMLElement) {
+export function runInsert(editor: LexicalEditor, opts: EditorOptions, id: InsertId, anchor: HTMLElement, footnote?: () => void) {
   switch (id) {
+    case "footnote":
+      footnote?.();
+      break;
     case "verseref": {
       const selected = editor.getEditorState().read(() => {
         const s = $getSelection();

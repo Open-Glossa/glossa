@@ -43,6 +43,8 @@ export interface EditorOptions {
   // Folded sections are remembered under this key (the note's or sermon's id) on this device.
   foldKey?: string;
   nodes?: Klass<LexicalNode>[];
+  // One paragraph of words with no toolbar or menus, as a footnote is written; Enter is done.
+  inline?: { done(): void };
   setup?(editor: LexicalEditor): void | (() => void);
 }
 
@@ -67,4 +69,4 @@ export interface RichEditor {
 }
 
 // The things the Insert control and the slash menu put in, each when the host can do it.
-export type InsertId = "verseref" | "versequote" | "highlight" | "notelink" | "citation" | "bibliography";
+export type InsertId = "verseref" | "versequote" | "highlight" | "notelink" | "footnote" | "citation" | "bibliography";

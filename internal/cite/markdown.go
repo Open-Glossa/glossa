@@ -13,6 +13,7 @@ type Cite struct {
 	Prefix         string `json:"prefix,omitempty" desc:"Words before the citation, e.g. see"`
 	Suffix         string `json:"suffix,omitempty" desc:"Words after the citation, e.g. for more"`
 	SuppressAuthor bool   `json:"suppress_author,omitempty" desc:"Leave out the author (when the sentence names them)"`
+	Note           int    `json:"note,omitempty" desc:"The footnote it is in, for a note style, when the document has footnotes of its own; citations in one footnote share its number"`
 }
 
 // IsBible reports whether the citation is of a Bible version.

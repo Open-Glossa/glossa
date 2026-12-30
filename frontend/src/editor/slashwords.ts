@@ -5,7 +5,7 @@
 import { citationHint, zoteroUsable } from "../connectionstate";
 
 export type SlashId =
-  | "bibliography" | "bullets" | "checks" | "citation" | "code" | "divider" | "h1" | "h2" | "h3" | "highlight" | "ink" | "link" | "notelink" | "numbers" | "picture" | "quote"
+  | "bibliography" | "bullets" | "checks" | "citation" | "code" | "divider" | "footnote" | "h1" | "h2" | "h3" | "highlight" | "ink" | "link" | "notelink" | "numbers" | "picture" | "quote"
   | "table" | "verseref" | "versequote";
 
 export interface SlashItem {
@@ -23,9 +23,10 @@ const ITEMS: SlashItem[] = [
   { id: "bibliography", label: "Bibliography", hint: "The list of the works you cite", icon: "☰", also: ["references", "works", "sources"] },
   { id: "bullets", label: "Bulleted list", hint: "A simple list", icon: "•", also: ["unordered", "list"] },
   { id: "checks", label: "Checkbox list", hint: "Things to tick off", icon: "☐", also: ["todo", "task", "check", "list"] },
-  { id: "citation", label: "Citation", get hint() { return citationHint(zoteroUsable()); }, icon: "❡", also: ["cite", "source", "footnote", "reference"] },
+  { id: "citation", label: "Citation", get hint() { return citationHint(zoteroUsable()); }, icon: "❡", also: ["cite", "source", "reference"] },
   { id: "code", label: "Code", hint: "Words in a fixed-width face", icon: "<>", also: ["monospace", "inline"] },
   { id: "divider", label: "Divider", hint: "A line across the page", icon: "—", also: ["line", "rule", "separator"] },
+  { id: "footnote", label: "Footnote", hint: "A numbered note at the foot of the page", icon: "¹", also: ["endnote", "zotero"] },
   { id: "ink", label: "Handwriting", hint: "Write or draw with a pen, a mouse or a finger", icon: "✎", also: ["ink", "draw", "sketch", "pen", "write", "scribble"] },
   { id: "h1", label: "Heading large", hint: "A main section title", icon: "H1", also: ["title", "section", "point", "big"] },
   { id: "h2", label: "Heading medium", hint: "A section title", icon: "H2", also: ["title", "section", "point", "subheading"] },

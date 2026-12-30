@@ -1,6 +1,8 @@
 // Pure logic for Documents: the folder tree, where an address points, the order of sermons and notes,
 // and the words the bin and the + New menu use. No DOM here, so it is unit-tested (workwords.test.ts).
 
+import { withoutNotes } from "./editor/footnoteformat";
+
 export interface FolderRow {
   id: string;
   name: string;
@@ -135,7 +137,7 @@ export function firstLine(md: string, max = 160): string {
     if (raw === "```ink") ink = drawn = true;
     else if (ink) ink = raw !== "```";
     if (ink || raw === "```") continue;
-    const line = raw.replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/, "")
+    const line = withoutNotes(raw).replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/, "")
       .replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
       .replace(/[*_`~]+/g, "").trim();
     if (line) return line.length > max ? line.slice(0, max - 1).trimEnd() + "…" : line;

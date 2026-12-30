@@ -12,6 +12,7 @@ import { $itemLevel, $setItemLevel } from "./listheading";
 import { $createInkNode, $isInkNode } from "./inknode";
 import { $createPictureNode, $isPictureNode } from "./picturenode";
 import { $createBibliographyNode, $createCiteNode, $isBibliographyNode, $isCiteNode } from "./citenodes";
+import { $createFootnoteNode, $isFootnoteNode } from "./footnotenode";
 
 // Lexical <-> blocks -----------------------------------------------------------------------------
 
@@ -35,6 +36,11 @@ export function spanNodes(spans: Span[]): LexicalNode[] {
     if (s.cite) {
       link = null;
       out.push($createCiteNode(s.cite));
+      continue;
+    }
+    if (s.note !== undefined) {
+      link = null;
+      out.push($createFootnoteNode(s.note));
       continue;
     }
     if (s.br) {
@@ -115,6 +121,7 @@ function inline(parent: ElementNode, link?: string): Span[] {
       out.push(s);
     } else if ($isRefChipNode(c)) out.push({ text: c.getLabel(), link: c.getHref() });
     else if ($isCiteNode(c)) out.push({ text: "", cite: c.getCite() });
+    else if ($isFootnoteNode(c)) out.push({ text: "", note: c.getNote() });
     else if ($isLinkNode(c)) out.push(...inline(c, c.getURL()));
     else if ($isElementNode(c)) out.push(...inline(c, link));
     else out.push({ text: c.getTextContent(), ...(link ? { link } : {}) });
