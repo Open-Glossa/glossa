@@ -20,7 +20,8 @@ same client ID on every device.**
 
 ## Setting up your own Google client
 
-Each person makes their own client (OpenGlossa has no shared one). Press "Setup guide" on the plugin's card for the same steps, one at a time:
+A released OpenGlossa may carry its own client (`docs/google-signin.md`): then "Sign in with Google" is all there is to do.
+A build without one asks each person to make their own. Press "Setup guide" on the plugin's card for the same steps, one at a time:
 
 1. Open console.cloud.google.com, sign in, and make a new project (any name).
 2. Menu, APIs & Services, Library, Google Workspace, **Google Drive API**, **Enable**.
@@ -28,7 +29,7 @@ Each person makes their own client (OpenGlossa has no shared one). Press "Setup 
 4. **Data Access**, Add or Remove Scopes: tick only `.../auth/drive.file`. Save.
 5. **Audience**, **Publish app**, so it is "In production". A client left in "Testing" loses its sign-in after 7 days.
 6. **Clients**, Create client, application type **Desktop app**, Create. Copy the client ID and the client secret into the plugin's card.
-7. Press "Sign in to Google" and allow.
+7. Press "Sign in with Google" and allow.
 
 **The "unverified app" page.** Google may show "Google hasn't verified this app". That is expected for a personal client: the app is yours,
 you made it and trust it, and it was never submitted to Google's review (which needs a website and a privacy page that a personal client

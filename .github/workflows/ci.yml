@@ -57,6 +57,9 @@ jobs:
       - name: Build the macOS app and disk image
         if: runner.os == 'macOS'
         shell: bash
+        env:
+          GLOSSA_GOOGLE_CLIENT_ID: ${{ secrets.GLOSSA_GOOGLE_CLIENT_ID }}
+          GLOSSA_GOOGLE_CLIENT_SECRET: ${{ secrets.GLOSSA_GOOGLE_CLIENT_SECRET }}
         run: |
           bash ./scripts/package-macos.sh
           dmg="$(ls build/bin/OpenGlossa-*-macos-universal.dmg)"
@@ -121,6 +124,9 @@ jobs:
           node-version: 22
       - name: Windows app to try
         shell: pwsh
+        env:
+          GLOSSA_GOOGLE_CLIENT_ID: ${{ secrets.GLOSSA_GOOGLE_CLIENT_ID }}
+          GLOSSA_GOOGLE_CLIENT_SECRET: ${{ secrets.GLOSSA_GOOGLE_CLIENT_SECRET }}
         run: |
           npm ci --prefix frontend
           npm run build --prefix frontend
@@ -151,6 +157,9 @@ jobs:
           npm ci --prefix frontend
           npm run build --prefix frontend
       - name: Build the packages
+        env:
+          GLOSSA_GOOGLE_CLIENT_ID: ${{ secrets.GLOSSA_GOOGLE_CLIENT_ID }}
+          GLOSSA_GOOGLE_CLIENT_SECRET: ${{ secrets.GLOSSA_GOOGLE_CLIENT_SECRET }}
         run: bash ./scripts/package-linux.sh 0.0.0-ci
       - name: Check the .deb
         run: bash ./scripts/check-linux.sh build/bin/OpenGlossa-0.0.0-ci-linux-amd64.deb 0.0.0-ci
@@ -185,6 +194,8 @@ jobs:
       - name: Build the phone APK
         run: bash ./scripts/build-android.sh
         env:
+          GLOSSA_GOOGLE_CLIENT_ID: ${{ secrets.GLOSSA_GOOGLE_CLIENT_ID }}
+          GLOSSA_GOOGLE_CLIENT_SECRET: ${{ secrets.GLOSSA_GOOGLE_CLIENT_SECRET }}
           GLOSSA_ANDROID_KEY: ${{ secrets.GLOSSA_ANDROID_KEY }} # empty for a fork: a debug key signs
       - uses: actions/upload-artifact@v4
         with:

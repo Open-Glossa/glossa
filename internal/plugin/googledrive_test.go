@@ -492,7 +492,7 @@ func TestSignedOutGivesAPlainErrorAndTheCardSaysSo(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if s := g.statusText(t); !strings.Contains(s, "Press “Sign in to Google”") {
+	if s := g.statusText(t); !strings.Contains(s, "Press “Sign in with Google”") {
 		t.Fatalf("%s", s)
 	}
 	g.d.mu.Lock()

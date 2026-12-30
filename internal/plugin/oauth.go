@@ -316,8 +316,9 @@ type authClient struct {
 	open    func(ctx context.Context, url string) error
 	cfg     OAuthConfig
 	creds   func(ctx context.Context) (clientID, clientSecret string, err error)
-	flowMu  sync.Mutex // one sign-in at a time
-	tokenMu sync.Mutex // reading, refreshing and writing the stored sign-in
+	shared  *oauthClient // OpenGlossa's own client, when this plugin may use it
+	flowMu  sync.Mutex   // one sign-in at a time
+	tokenMu sync.Mutex   // reading, refreshing and writing the stored sign-in
 }
 
 func randomToken(n int) (string, error) {
@@ -595,10 +596,12 @@ func (a *authClient) status() (map[string]any, error) {
 	if err != nil {
 		return nil, authError(CodeAuthFailed, "OpenGlossa could not read your computer's password store.")
 	}
-	if b == nil {
-		return map[string]any{"signedIn": false, "scopes": []string{}, "expiresAt": 0}, nil
+	out := map[string]any{"signedIn": false, "scopes": []string{}, "expiresAt": 0}
+	if b != nil {
+		out = b.status(a.nowMs())
 	}
-	return b.status(a.nowMs()), nil
+	out["sharedClient"] = a.shared != nil // no client of the person's own is needed
+	return out, nil
 }
 
 // expiredError clears the sign-in and words the failure.
@@ -632,6 +635,9 @@ func (a *authClient) bearer(ctx context.Context, stale string) (string, error) {
 	_, secret, err := a.creds(ctx)
 	if err != nil {
 		return "", err
+	}
+	if a.shared != nil && b.ClientID == a.shared.ID {
+		secret = a.shared.Secret // signed in with OpenGlossa's client, whatever has been typed since
 	}
 	form := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {b.Refresh}, "client_id": {b.ClientID}}
 	if secret != "" {
@@ -734,8 +740,9 @@ func (r *Runtime) authClient() *authClient {
 				}
 			}
 		}
-		settings, store, id := r.svc.Settings, r.svc.Secret.Store, r.m.ID
+		settings, store, id, shared := r.svc.Settings, r.svc.Secret.Store, r.m.ID, r.svc.sharedClient
 		r.authc = &authClient{id: id, decl: d, store: store, net: r.netc, open: r.svc.OpenBrowser, cfg: r.svc.OAuth,
+			shared: shared,
 			creds: func(ctx context.Context) (string, string, error) {
 				clientID := d.ClientID
 				if field != nil && settings != nil {
@@ -747,6 +754,8 @@ func (r *Runtime) authClient() *authClient {
 					_ = json.Unmarshal(vals[field.ID], &typed)
 					if t := strings.TrimSpace(typed); t != "" {
 						clientID = t
+					} else if shared != nil {
+						return shared.ID, shared.Secret, nil // the secret goes with its own id, never with a typed one
 					}
 				}
 				secret := ""

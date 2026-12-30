@@ -177,6 +177,9 @@ jobs:
 
       - name: Build the setup (NSIS)
         shell: pwsh
+        env:
+          GLOSSA_GOOGLE_CLIENT_ID: ${{ secrets.GLOSSA_GOOGLE_CLIENT_ID }}
+          GLOSSA_GOOGLE_CLIENT_SECRET: ${{ secrets.GLOSSA_GOOGLE_CLIENT_SECRET }}
         run: ./scripts/package-nsis.ps1 -Version ${{ needs.prepare.outputs.version }}
 
       - name: Try the setup
@@ -194,6 +197,8 @@ jobs:
       - name: Build the Store package (MSIX)
         shell: pwsh
         env:
+          GLOSSA_GOOGLE_CLIENT_ID: ${{ secrets.GLOSSA_GOOGLE_CLIENT_ID }}
+          GLOSSA_GOOGLE_CLIENT_SECRET: ${{ secrets.GLOSSA_GOOGLE_CLIENT_SECRET }}
           GLOSSA_MSIX_IDENTITY: ${{ vars.GLOSSA_MSIX_IDENTITY || vars.XEGESIS_MSIX_IDENTITY }}
           GLOSSA_MSIX_PUBLISHER: ${{ vars.GLOSSA_MSIX_PUBLISHER || vars.XEGESIS_MSIX_PUBLISHER }}
           GLOSSA_MSIX_PUBLISHER_DISPLAY: ${{ vars.GLOSSA_MSIX_PUBLISHER_DISPLAY || vars.XEGESIS_MSIX_PUBLISHER_DISPLAY }}
@@ -253,6 +258,9 @@ jobs:
           go test ./...
 
       - name: Build the app and the disk image
+        env:
+          GLOSSA_GOOGLE_CLIENT_ID: ${{ secrets.GLOSSA_GOOGLE_CLIENT_ID }}
+          GLOSSA_GOOGLE_CLIENT_SECRET: ${{ secrets.GLOSSA_GOOGLE_CLIENT_SECRET }}
         run: bash ./scripts/package-macos.sh ${{ needs.prepare.outputs.version }}
 
       - name: Check the disk image
@@ -319,6 +327,9 @@ jobs:
           go test ./...
 
       - name: Build the packages
+        env:
+          GLOSSA_GOOGLE_CLIENT_ID: ${{ secrets.GLOSSA_GOOGLE_CLIENT_ID }}
+          GLOSSA_GOOGLE_CLIENT_SECRET: ${{ secrets.GLOSSA_GOOGLE_CLIENT_SECRET }}
         run: bash ./scripts/package-linux.sh ${{ needs.prepare.outputs.version }}
 
       - name: Check the .deb

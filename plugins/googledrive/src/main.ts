@@ -318,8 +318,8 @@ async function status(): Promise<StatusLine[]> {
   const out: StatusLine[] = [];
   const id = String((await glossa.settings.get("clientId")) || "").trim();
   const auth = await glossa.auth.status();
-  if (!id) out.push({ text: "Paste your Google client ID and secret below. “Setup guide” shows how to make them.", tone: "warn" });
-  else if (!auth.signedIn) out.push({ text: "Not signed in to Google. Press “Sign in to Google”.", tone: "warn" });
+  if (!id && !auth.sharedClient) out.push({ text: "Paste your Google client ID and secret below. “Setup guide” shows how to make them.", tone: "warn" });
+  else if (!auth.signedIn) out.push({ text: "Not signed in to Google. Press “Sign in with Google”.", tone: "warn" });
   else out.push({ text: `Signed in to Google. OpenGlossa keeps its encrypted files in the “${ROOT}” folder in your Drive.`, tone: "ok" });
   const last = String((await glossa.settings.get("lastError")) || "");
   if (last) out.push({ text: last, tone: "problem" });
@@ -333,7 +333,7 @@ const GUIDE = [
   "Under Data Access press Add or Remove Scopes. Tick only the Google Drive API scope that ends in drive.file (it lets OpenGlossa see only the files it makes). Save.",
   "Under Audience press Publish app, so the app is In production. If you leave it in Testing, Google ends your sign-in after 7 days and OpenGlossa has to ask again every week.",
   "Under Clients press Create client. Choose the application type Desktop app, name it OpenGlossa and press Create. Copy the client ID and the client secret into this card.",
-  "Now press Sign in to Google. Google may say it has not verified the app. That is expected: the client is yours, and Google never reviewed it. Choose Advanced, then continue, then allow. Use the same client on your other devices.",
+  "Now press Sign in with Google. Google may say it has not verified the app. That is expected: the client is yours, and Google never reviewed it. Choose Advanced, then continue, then allow. Use the same client on your other devices.",
 ];
 
 async function guide() {
@@ -361,7 +361,7 @@ glossa.register({
       return;
     }
     if (id === "signin") {
-      if (!String((await glossa.settings.get("clientId")) || "").trim()) fail("Paste your Google client ID first. “Setup guide” shows how to make one.");
+      if (!String((await glossa.settings.get("clientId")) || "").trim() && !(await glossa.auth.status()).sharedClient) fail("Paste your Google client ID first. “Setup guide” shows how to make one.");
       try {
         await glossa.auth.signIn({ offline: true });
       } catch (e) {

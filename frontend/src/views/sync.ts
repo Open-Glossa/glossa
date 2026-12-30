@@ -10,6 +10,7 @@ import { Message, checkCloud, pick, run } from "../api";
 import { inPhoneApp } from "../phone";
 import { CLOUD_GUIDE, CLOUD_GUIDE_NOTE, cloudLine } from "../cloudwords";
 import { segmented, settingRow, toggleSwitch } from "../controls";
+import { runPluginHandler } from "../connectionentries";
 import { badge, button, clear, field, h } from "../dom";
 import { refreshSync, onSync, plain, showProblem as failed, syncNow } from "../syncstate";
 import {
@@ -42,6 +43,11 @@ export function syncPlaces(plugins: { id: string; name: string }[], phone: boole
   const others = plugins.filter((p) => p.id !== FOLDER_SYNC).map((p) => ({ id: p.id, label: placeName(p.name) }));
   return phone ? others : [{ id: "", label: "A folder" }, ...others];
 }
+
+interface PluginCard { fields: unknown[]; status: { text: string; tone?: string }[] }
+
+// oneButton says whether a sync plugin's card asks for nothing, so signing in is all there is to do.
+export const oneButton = (c: { fields: unknown[] }): boolean => c.fields.length === 0;
 
 function hasData(counts: Record<string, number>): boolean {
   return countsText(counts) !== "nothing yet";
@@ -117,6 +123,31 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
         h("small", { class: "hint" }, CLOUD_GUIDE_NOTE)),
       h("small", { class: "hint" }, "A folder that OneDrive, Dropbox, Google Drive, iCloud or Syncthing already copies between your devices. OpenGlossa makes a \"Glossa Sync\" folder inside it and sends nothing over the internet itself."));
     const pluginField = h("div", { class: "field", "data-sync": "plugin-place" });
+    // signInHere puts one "Sign in with Google" button on this page when the build has OpenGlossa's own Google client, so
+    // there is nothing to paste: the plugin's card then asks for no fields.
+    const signInHere = async (id: string) => {
+      const c = await run<PluginCard>("plugin.card", { id }).catch(() => null);
+      if (!c || place !== id || !oneButton(c)) return;
+      const said = new Message();
+      const done = c.status.find((l) => l.tone === "ok");
+      const go = button(done ? "Use another Google account" : "Sign in with Google", async () => {
+        go.disabled = true;
+        said.info("Finish signing in in your browser, then come back here.");
+        try {
+          await run("plugin.enable", { id });
+          await runPluginHandler(id, "button", { id: "signin" }, said);
+        } catch (e) {
+          said.error(e);
+        }
+        go.disabled = false;
+        if (said.el.classList.contains("error")) return;
+        await signInHere(id);
+      }, { class: done ? "" : "primary", "data-sync": "google-signin" }) as HTMLButtonElement;
+      clear(pluginField,
+        done ? h("p", { class: "hint", role: "status" }, "Signed in to Google.") : h("p", { class: "hint" }, "Sign in with the same Google account on every device."),
+        h("div", { class: "row wrap" }, go),
+        said.el);
+    };
     const showPlace = () => {
       const p = places.find((x) => x.id === place)!;
       folderField.hidden = !!place;
@@ -125,6 +156,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
       clear(pluginField,
         h("p", { class: "hint" }, `First turn on ${p.label} sync and sign in on its page. Use the same account on every device${place === "googledrive" ? ", and the same Google client ID" : ""}.`),
         h("div", { class: "row wrap" }, button(`Open ${p.label} sync`, () => { location.hash = `#settings/plugin-${p.id}`; })));
+      if (place === "googledrive") void signInHere(place);
     };
     const choice = places.length > 1 ? h("div", { class: "field" },
       h("span", {}, "Where to keep the synced copy"),

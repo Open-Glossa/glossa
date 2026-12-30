@@ -38,7 +38,7 @@
       { "id": "lastError", "type": "text", "label": "What went wrong last time", "hidden": true }
     ],
     "buttons": [
-      { "id": "signin", "label": "Sign in to Google", "when": "notReady" },
+      { "id": "signin", "label": "Sign in with Google", "when": "notReady" },
       { "id": "signout", "label": "Sign out", "when": "ready" },
       { "id": "guide", "label": "Setup guide" }
     ]

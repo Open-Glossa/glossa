@@ -617,6 +617,8 @@ interface AuthStatus {
   scopes: string[];
   /** When the current access token runs out, in milliseconds since 1970 (0 when signed out). OpenGlossa refreshes it by itself. */
   expiresAt: number;
+  /** From status(): OpenGlossa supplies its own sign-in client, so the person need not paste one (Google Drive sync only). */
+  sharedClient?: boolean;
 }
 
 interface GlossaAuth {

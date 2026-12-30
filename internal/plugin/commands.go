@@ -444,8 +444,15 @@ func (m *Manager) card(ctx context.Context, env *command.Env, p IDParams) (CardO
 			device, _ = st.Load(ctx, p.ID, "device")
 			library, _ = st.Load(ctx, p.ID, "library")
 		}
+		// With OpenGlossa's own sign-in client there is nothing to paste: the fields for your own, and the guide to making
+		// one, show only to someone who already typed theirs.
+		own := ""
+		if sharedClient(e) != nil {
+			_ = json.Unmarshal(device[e.Manifest.OAuth.ClientIDField], &own)
+		}
+		oneButton := sharedClient(e) != nil && strings.TrimSpace(own) == ""
 		for _, f := range e.Manifest.Settings.Fields {
-			if f.Hidden {
+			if f.Hidden || (oneButton && (f.ID == e.Manifest.OAuth.ClientIDField || f.ID == e.Manifest.OAuth.ClientSecretField)) {
 				continue
 			}
 			cf := CardField{Field: f}
@@ -466,6 +473,9 @@ func (m *Manager) card(ctx context.Context, env *command.Env, p IDParams) (CardO
 			out.Fields = append(out.Fields, cf)
 		}
 		out.Buttons = m.visibleButtons(ctx, env, e)
+		if oneButton {
+			out.Buttons = slices.DeleteFunc(out.Buttons, func(b Button) bool { return b.ID == "guide" })
+		}
 	}
 	if e.State.Enabled && e.Manifest.Kind != KindTheme && !m.AllOff() {
 		rt, err := m.runtime(env, p.ID)
