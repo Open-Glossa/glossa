@@ -1,13 +1,14 @@
-// Settings → Your library → Books and Bibles: the places books and Bibles are kept (folders here, the synced copy, other
-// devices), which places have each one, and keeping a book on this device or freeing its space.
-// The rules are in the core (storage.overview, storage.free, sync.fetch).
+// Settings → Your library → Copies of your books. At the top, the one thing worth knowing: whether there is a second copy.
+// Then the folders, and any that can't be found. Books are listed one by one only with a synced copy or another device,
+// since otherwise every row would say the same. The rules are in the core (storage.overview, storage.free, sync.fetch).
 
 import { inPhoneApp } from "../phone";
 import { Message, run } from "../api";
 import { ask } from "../ask";
-import { named, segmented, tip } from "../controls";
+import { segmented } from "../controls";
 import { badge, button, clear, h } from "../dom";
 import { formatTime } from "../helpers";
+import { icon } from "../icons";
 import { fetchBook, refreshSync, showProblem } from "../syncstate";
 import { sizeText } from "../syncwords";
 
@@ -15,10 +16,13 @@ interface Place { id: string; kind: "folder" | "bibles" | "sync" | "device"; nam
 interface Book { id: string; kind: "book" | "bible"; title: string; bytes: number; places: string[]; here: boolean; can_keep: boolean; can_free: boolean }
 interface Overview { places: Place[]; books: Book[] }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 export function storageSection(): { el: HTMLElement; show: () => void } {
   const msg = new Message();
-  const placeMsg = new Message();
-  const places = h("div", { class: "settings-card" });
+  const status = h("div", {});
+  const places = h("div", { class: "copies-grid" });
+  const missing = h("div", {});
   const books = h("div", { class: "settings-card" });
   const search = h("input", { type: "search", placeholder: "Find a book", "aria-label": "Find a book" }) as HTMLInputElement;
   let onlyOne = false;
@@ -29,29 +33,50 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
   let busy = false;
 
   const filter = segmented({ label: "Which books to list", options: [["all", "All"], ["one", "Only one copy"]], value: "all", onChange: (v) => { onlyOne = v === "one"; paintBooks(); } });
-  const filterHelp = h("p", { class: "hint" }, "A book marked Only one copy is kept in one place. If that place is lost, so is the book.");
+  const list = h("div", {}, h("h3", {}, "Your books"), h("div", { class: "row wrap" }, search, filter), books);
+  list.hidden = true; // until the places are known
   search.addEventListener("input", () => paintBooks());
 
-  function placeRow(p: Place): HTMLElement {
-    const detail = [inPhoneApp() ? "" : p.path, p.kind === "device" && p.at ? `as of ${formatTime(p.at)}` : ""].filter(Boolean).join(" · ");
+  function statusCard(kind: "ok" | "warn", mark: string, title: string, text: string, action?: HTMLElement): HTMLElement {
+    return h("div", { class: "copies-status" },
+      h("span", { class: `copies-mark ${kind}` }, icon(mark)),
+      h("div", { class: "grow" }, h("strong", {}, title), h("small", { class: "hint" }, text)),
+      action ?? null);
+  }
+
+  const openSync = (label: string) => button(label, () => { location.hash = "#settings/sync"; }, { class: "primary" });
+
+  function paintStatus() {
+    const sync = data.places.find((p) => p.kind === "sync");
+    const lone = data.books.filter((b) => b.places.length === 1).length;
+    if (!data.books.length) return clear(status);
+    if (sync && !sync.online) return clear(status, statusCard("warn", "sync", "Your synced copy can't be checked", sync.note ? sync.note[0].toUpperCase() + sync.note.slice(1) : "", openSync("Open Sync")));
+    if (!compare) return clear(status, statusCard("warn", "sync", "Sync is off", "OpenGlossa isn't keeping a second copy of your books.", openSync("Set up sync")));
+    clear(status, lone
+      ? statusCard("warn", "copy", `${plural(lone, "book")} ${lone === 1 ? "has" : "have"} only one copy`, "If that place is lost, so is the book.")
+      : statusCard("ok", "check", "Everything has a second copy", "Nothing depends on a single place."));
+  }
+
+  function placeCard(p: Place): HTMLElement {
+    const mark = { folder: "folder", bibles: "reader", sync: "sync", device: "panel" }[p.kind];
+    const detail = p.kind === "device" ? (p.at ? `As of ${formatTime(p.at)}` : "") : inPhoneApp() || p.kind === "bibles" ? "" : p.path ?? "";
+    const known = !(p.kind === "sync" && !p.online);
+    return h("div", { class: "copies-place" },
+      h("div", { class: "row" }, icon(mark), h("strong", {}, p.name)),
+      h("div", { class: "copies-count" }, known ? plural(p.count, p.kind === "folder" ? "book" : p.kind === "bibles" ? "Bible" : "item") : "Not checked"),
+      h("small", { class: "hint" }, known ? sizeText(p.bytes) : ""),
+      detail ? h("small", { class: "hint copies-path", title: detail }, detail) : null);
+  }
+
+  function missingRow(p: Place): HTMLElement {
     return h("div", { class: "storage-row" },
-      h("div", {},
-        h("strong", {}, p.name), " ",
-        p.kind === "device" ? badge("Other device") : p.online ? badge("Available", "ok") : badge(p.note ?? "Not available", "warn"),
-        detail ? h("small", { class: "hint" }, detail) : null),
-      h("div", { class: "row" },
-        h("span", {}, p.kind === "sync" && !p.online ? "" : `${p.count} ${p.kind === "folder" ? "book" : p.kind === "bibles" ? "Bible" : "item"}${p.count === 1 ? "" : "s"} · ${sizeText(p.bytes)}`),
-        // A folder that is gone would otherwise stay listed for good.
-        p.kind === "folder" && !p.online ? button("Remove", () => void removeFolder(p), { class: "danger", "aria-label": `Remove ${p.name}` }) : null));
+      h("div", { class: "grow" },
+        h("strong", {}, p.name),
+        h("small", { class: "hint" }, [plural(p.count, "book"), inPhoneApp() ? "" : p.path].filter(Boolean).join(" · "))),
+      button("Remove", () => void removeFolder(p), { class: "danger", "aria-label": `Remove ${p.name}` }));
   }
 
-  async function removeFolder(p: Place) {
-    if (!(await ask(`Remove ${p.name}?`, "It and its books leave the library. No files are deleted.", "Remove"))) return;
-    placeMsg.clear();
-    if (await placeMsg.attempt(() => run("library.remove_folder", { id: p.id }))) placeMsg.ok(`Removed ${p.name}.`);
-    await load();
-  }
-
+  // act runs one change, shows what went wrong and reads everything again.
   async function act(work: () => Promise<unknown>) {
     if (busy) return;
     busy = true;
@@ -64,6 +89,20 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
       busy = false;
     }
     await load();
+  }
+
+  async function removeFolder(p: Place) {
+    if (!(await ask(`Remove ${p.name}?`, "It and its books leave the library. No files are deleted.", "Remove"))) return;
+    await act(async () => {
+      await run("library.remove_folder", { id: p.id });
+      msg.ok(`Removed ${p.name}.`);
+    });
+  }
+
+  async function freeSpace(b: Book) {
+    // The synced copy is checked here, but a cloud app may not have sent it on yet.
+    if (!(await ask("Free up space?", `${b.title} is removed from here and stays in your synced copy. If a cloud app carries your sync folder, let it finish uploading first.`, "Free up space", false))) return;
+    await act(() => run("storage.free", { item_id: b.id }));
   }
 
   function bookRow(b: Book): HTMLElement {
@@ -80,13 +119,13 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
           await refreshSync(); // the status may date from before sync was set up or unlocked
           await fetchBook(b.id, msg);
         })) : null,
-        b.can_free ? button("Free up space", () => void act(() => run("storage.free", { item_id: b.id }))) : null));
+        b.can_free ? button("Free up space", () => void freeSpace(b)) : null));
   }
 
   function paintBooks() {
     const q = search.value.trim().toLowerCase();
-    const list = data.books.filter((b) => (!(compare && onlyOne) || b.places.length === 1) && b.title.toLowerCase().includes(q));
-    clear(books, list.length ? list.map(bookRow) : h("p", { class: "hint" }, data.books.length ? "Nothing matches." : "No books yet."));
+    const found = data.books.filter((b) => (!(compare && onlyOne) || b.places.length === 1) && b.title.toLowerCase().includes(q));
+    clear(books, found.length ? found.map(bookRow) : h("p", { class: "hint" }, data.books.length ? "Nothing matches." : "No books yet."));
   }
 
   async function load() {
@@ -101,21 +140,16 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
     }
     const elsewhere = data.places.some((p) => p.kind === "sync" || p.kind === "device");
     compare = elsewhere && !data.places.some((p) => p.kind === "sync" && !p.online);
-    freeHelp.hidden = !elsewhere;
-    if (freeMark) freeMark.hidden = !elsewhere;
-    filter.hidden = filterHelp.hidden = !compare;
-    clear(places, data.places.length ? data.places.map(placeRow) : h("p", { class: "hint" }, "Nothing is stored yet."));
+    filter.hidden = !compare;
+    list.hidden = !elsewhere;
+    paintStatus();
+    const gone = data.places.filter((p) => p.kind === "folder" && !p.online);
+    const here = data.places.filter((p) => !gone.includes(p));
+    clear(places, here.length ? here.map(placeCard) : h("p", { class: "hint" }, "Nothing is stored yet."));
+    clear(missing, gone.length ? [h("h3", {}, "Can't be found"), h("div", { class: "settings-card copies-missing" }, gone.map(missingRow))] : null);
     paintBooks();
   }
 
-  const [freeMark, freeLine] = inPhoneApp() ? [] : tip("Free up space removes only copies that came from your other devices, after checking the synced copy. If a cloud app carries your sync folder, make sure it has finished uploading first. Other devices are shown as they were at their last sync.", "freeing up space");
-  // Freeing space, like a second copy, needs a synced copy or another device.
-  const freeHelp = h("div", { hidden: true }, freeLine ?? null);
-  const el = h("div", {},
-    h("h3", {}, "Places"), places, placeMsg.el,
-    named(h("h3", {}, "All books and Bibles"), freeMark), freeHelp,
-    h("div", { class: "row wrap" }, search, filter), filterHelp,
-    msg.el, books);
-  filter.hidden = filterHelp.hidden = true; // until the places are known
+  const el = h("div", {}, status, places, msg.el, missing, list);
   return { el, show: () => void load() };
 }

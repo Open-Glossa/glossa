@@ -27,7 +27,7 @@ export default [
         const { page } = app;
         await page.evaluate(() => { location.hash = "#settings/storage"; });
         const gone = page.locator(".storage-row", { has: page.locator("strong", { hasText: "Old books" }) });
-        await gone.getByText("Not connected").waitFor({ timeout: 30000 });
+        await page.locator(".copies-missing", { has: gone }).waitFor({ timeout: 30000 });
         t.assert.equal(await page.getByRole("radiogroup", { name: "Which books to list" }).isVisible(), false);
         t.assert.equal(await page.getByText("Only one copy").filter({ visible: true }).count(), 0);
         await app.shot("storage-gone.png");
@@ -93,6 +93,7 @@ export default [
         t.assert.equal(downloaded().length, 1);
 
         await free("Shared book").click();
+        await page.locator("dialog.confirm").getByRole("button", { name: "Free up space" }).click();
         const keep = row("Shared book").getByRole("button", { name: "Keep on this device" });
         await keep.waitFor({ timeout: 30000 });
         t.assert.equal(downloaded().length, 0, "the file is still there");

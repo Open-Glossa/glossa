@@ -582,7 +582,7 @@ function libraryPage(host: ManagerHost): PageView {
   const copies = h("div", { class: "settings-part", "data-section": "storage" },
     h("h3", {}, "Copies of your books"),
     h("div", { class: "settings-card" },
-      goRow("Books and Bibles", "See where each one is kept, and free up space.", () => host.open("storage"), count)));
+      goRow("Books and Bibles", "Where they are, and whether there is a second copy.", () => host.open("storage"), count)));
   const moves = h("div", { class: "settings-part" },
     h("h3", {}, "Bring in or take out"),
     h("div", { class: "settings-card" },
@@ -606,7 +606,7 @@ function libraryPage(host: ManagerHost): PageView {
 }
 
 function storagePage(host: ManagerHost): PageView {
-  return sectionPage(host, "library", "Copies of your books", "Where each book and Bible is kept.", storageSection());
+  return sectionPage(host, "library", "Copies of your books", null, storageSection());
 }
 
 function syncPage(): PageView {
