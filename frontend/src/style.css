@@ -713,6 +713,16 @@ dl.info dd { margin: 0; }
 .reader[data-mode="read"][data-theme="dark"] .grid-body, .reader[data-mode="read"][data-theme="dark"] .book-body { --book-bg: #0c1427; --book-fg: #e2e6f0; --book-link: #f1d023; background: #0c1427; color: #e2e6f0; }
 :root[data-dark="ink"] .reader[data-mode="read"][data-theme="dark"] :is(.grid-body, .book-body) { --book-bg: #0e1014; --book-fg: #e1e3e9; background: #0e1014; color: #e1e3e9; }
 .reader[data-mode="read"] .book-body { border: 0; }
+/* A page colour of its own brings its own colours for everything on the page (verse numbers, links, lists, fields),
+   or they keep the app's and are hard to read on it. */
+.reader[data-mode="read"]:is([data-theme="light"], [data-theme="sepia"]) :is(.grid-body, .book-body) {
+  --bg: var(--book-bg); --fg: var(--book-fg); --text: var(--book-fg); --muted: #625d55; --faint: #6c665d; --line: #ddd7cb;
+  --panel: #f3f0ea; --accent: #7a4b1e; --accent-fg: #fff; --verse: #8a5418; }
+.reader[data-mode="read"][data-theme="sepia"] :is(.grid-body, .book-body) { --muted: #5c4d3a; --faint: #66573f; --line: #dccfb0; --panel: #ebe0c6; }
+.reader[data-mode="read"][data-theme="dark"] :is(.grid-body, .book-body) {
+  --bg: var(--book-bg); --fg: var(--book-fg); --text: var(--book-fg); --muted: #a5b0c8; --faint: #909bb5; --line: #263659;
+  --panel: #14213d; --accent: #f1d023; --accent-fg: #14213d; --verse: #f7dd5c; }
+:root[data-dark="ink"] .reader[data-mode="read"][data-theme="dark"] :is(.grid-body, .book-body) { --muted: #a6abb8; --faint: #9196a3; --line: #272d3b; --panel: #171b24; }
 /* The right-click menu (document/contextmenu.ts). */
 .ctx-anchor { position: fixed; width: 1px; height: 1px; pointer-events: none; }
 .ctx-menu .ctx-label { font-size: var(--text-xs); color: var(--muted); padding: var(--space-1) var(--space-3) 0; }
