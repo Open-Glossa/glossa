@@ -218,11 +218,12 @@ button.pop-row:hover:not(:disabled), button.pop-row:focus-visible { background: 
 .popover .pop-body.help { width: 320px; max-width: 100%; box-sizing: border-box; }
 .rail-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); max-width: 24rem; }
 .rail-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-1);
-  border-radius: var(--radius-m); background: var(--chip-bg); color: var(--muted); font-size: var(--text-xs); cursor: pointer; user-select: none;
+  border: 1px solid var(--line); border-radius: var(--radius-m); background: transparent; color: var(--muted); font-size: var(--text-xs); cursor: pointer; user-select: none;
   transition: background-color .15s, color .15s; }
 .rail-tile input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
 .rail-tile .icon { width: 20px; height: 20px; }
-.rail-tile:has(input:checked) { background: var(--fill-soft); color: var(--fill-soft-fg); font-weight: 600; }
+.rail-tile:has(input:checked) { border-color: var(--fill); background: var(--fill-soft); color: var(--fill-soft-fg); font-weight: 600; }
+.rail-tile:hover { border-color: var(--fill); }
 .rail-tile:has(input:checked)::after { content: ""; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; background: currentColor;
   clip-path: polygon(12% 50%, 0 64%, 40% 100%, 100% 22%, 87% 9%, 39% 72%); }
 .rail-tile:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -450,8 +451,12 @@ input.switch:hover:not(:disabled) { filter: brightness(1.06); }
 /* A name with something to explain (controls.ts, named): it reads as the name it is. */
 button.tip { display: inline; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: inherit; font: inherit; text-align: left; white-space: normal; cursor: help; }
 .tip-text[hidden] { display: none; }
-.setting:has(label.setting-label):has(:focus-visible) .tip-text[hidden] { display: block; }
-@media (hover: none) { .setting:has(label.setting-label) .tip-text[hidden] { display: block; } }
+/* On keyboard focus the line floats over what is below, so that nothing moves away from the pointer. */
+.popover .setting:has(label.setting-label) .setting-text { position: relative; }
+.popover .setting:has(label.setting-label):has(:focus-visible) .tip-text[hidden] { display: block !important; position: absolute; top: 100%; left: 0; z-index: 2;
+  width: max-content; max-width: 16rem; padding: var(--space-1) var(--space-2); border: 1px solid var(--pop-line); border-radius: var(--radius-s);
+  background: var(--pop-bg); box-shadow: var(--pop-shadow); pointer-events: none; }
+@media (hover: none) { .setting:has(label.setting-label) .tip-text[hidden] { display: block !important; } }
 button.plugin-back { display: block; margin-bottom: var(--space-2); text-decoration: none; }
 label.setting-label { cursor: pointer; }
 .setting-text .hint { margin: 0; max-width: 34rem; }
