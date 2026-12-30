@@ -1,11 +1,10 @@
-// T77: Ctrl+T opens a "New tab" page listing what the pane's + menu offers. Choosing an item turns that tab into it, so no
+// T77: Ctrl+T and the pane's + button open a "New tab" page. Choosing an item turns that tab into it, so no
 // extra tab opens. Tab and the arrows move between the links, Enter runs one, Esc or Ctrl+W closes the tab, Ctrl+Shift+T brings it
 // back and a restart keeps it. Runs in the real app on the scratch library.
 
 import { showMode } from "./helpers.mjs";
 
 const tabNames = (page) => page.locator(".grid-pane:visible .grid-tab-btn").allTextContents();
-const pageLinks = (page) => page.locator(".doc-newtab:visible .newtab-label").allTextContents();
 const link = (page, id) => newPage(page).locator(`.newtab-link[data-item=${id}]`);
 const newPage = (page) => page.locator(".grid-pane:visible .doc-newtab");
 
@@ -40,7 +39,7 @@ const both = async (t, name, fn) => {
 
 export default [
   {
-    row: "T77: Ctrl+T opens a New tab page in the focused pane, listing every + menu item in the menu's order",
+    row: "T77: Ctrl+T opens a New tab page in the focused pane, and the + button opens the same page",
     shot: "t77-page.png",
     async run(t) {
       const { page } = t;
@@ -52,19 +51,11 @@ export default [
       t.assert.equal(after[after.length - 1], "New tab");
       t.assert.equal(await page.locator(".grid-pane:visible").count(), 1);
       t.assert.equal(await page.locator(".grid-pane:visible .grid-tab.on .grid-tab-btn").textContent(), "New tab");
-      // the + menu itself, then the page: the same items in the same order
-      await page.locator(".grid-pane:visible .grid-plus").click();
-      const menu = page.locator(".popover[aria-label='New tab']");
-      await menu.waitFor({ timeout: 5000 });
-      const fromMenu = await menu.locator("button").allTextContents();
-      t.assert.equal(fromMenu.length, 5);
-      const iconsInMenu = await menu.locator("button svg").count();
-      t.assert.equal(iconsInMenu, 5, "each menu item has an icon");
-      await page.keyboard.press("Escape");
-      await menu.waitFor({ state: "detached", timeout: 5000 });
-      // the page's Bible button says which Bible and passage it opens at, after the menu's word for it
-      t.assert.deepEqual((await pageLinks(page)).map((s) => s.split(" · ")[0]), fromMenu, "the page lists the + menu's items in order");
       t.assert.equal(await newPage(page).locator(".newtab-link svg").count(), 5, "each link has an icon");
+      // the + button opens the same page
+      await page.locator(".grid-pane:visible .grid-plus").click();
+      t.assert.equal((await tabNames(page)).length, after.length + 1);
+      await newPage(page).waitFor({ timeout: 5000 });
       await both(t, "newtab", async () => {});
       await t.shot("t77-page.png");
     },

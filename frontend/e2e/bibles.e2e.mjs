@@ -200,7 +200,7 @@ export default [
       await page.evaluate(() => { delete document.querySelector(".reader").dataset.width; });
       // Notes: a note in a pane is a page in the middle too.
       await page.locator(".grid-pane:visible .grid-plus").first().click();
-      await page.locator(".popover .newtab-menu-item", { hasText: /^New note$/ }).first().click();
+      await page.locator(".grid-pane:visible .newtab-link[data-item=note]").first().click();
       await page.locator(".doc-note .doc-page").first().waitFor({ timeout: 10000 });
       await t.settled();
       const note = await page.evaluate(() => {
