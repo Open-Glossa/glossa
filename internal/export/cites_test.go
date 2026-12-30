@@ -193,3 +193,29 @@ func TestDocumentStyleBibliographyOptionAndOtherText(t *testing.T) {
 var xmlTag = regexp.MustCompile(`<[^>]*>`)
 
 func xmlText(s string) string { return xmlTag.ReplaceAllString(s, "") }
+
+// A footnote the writer made is numbered with the citations' footnotes in a note style, keeps a source
+// cited inside it (without the style's full stop when words follow), and stays a footnote in any style.
+func TestFootnotesOfTheWriters(t *testing.T) {
+	e := setup(t)
+	citedDoc(t, e)
+	var note struct{ ID string }
+	body := "Grace ^[My own *words*, a ] too.] is plain [@lib:" + e.book + ", p. 1].^[See [@zotero:ABCD2345, p. 50] on this.]"
+	e.must("note.create", map[string]any{"title": "Feet", "body": strings.Replace(body, "a ]", `a \]`, 1)}, &note)
+	src := []map[string]any{{"kind": "note", "id": note.ID}}
+
+	_, md := e.make("md", src, map[string]any{"cite_style": sbl})
+	for _, w := range []string{"Grace[^1] is plain[^2].[^3]", "[^1]: My own *words*, a ] too.", "[^2]: Anna Example, *The Long Book*",
+		"[^3]: See N. T. Wright, “Justification and Works,” *Journal of Pauline Studies* 12 (2009): 50 on this."} {
+		if !strings.Contains(string(md), w) {
+			t.Errorf("Markdown lacks %q:\n%s", w, md)
+		}
+	}
+
+	_, md = e.make("md", src, map[string]any{"cite_style": "apa"})
+	for _, w := range []string{"Grace[^1] is plain (Example, 2001, p. 1).[^2]", "[^2]: See (Wright, 2009, p. 50) on this."} {
+		if !strings.Contains(string(md), w) {
+			t.Errorf("APA Markdown lacks %q:\n%s", w, md)
+		}
+	}
+}

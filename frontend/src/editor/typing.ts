@@ -107,6 +107,7 @@ export function editorKeys(editor: LexicalEditor, opts: EditorOptions, bar: KeyA
       return run(() => editor.update(() => (e.key === "End" ? $getRoot().selectEnd() : $getRoot().selectStart())));
     }
     if (!e.shiftKey && !e.altKey && k === "k") return run(() => bar.askLink());
+    if (e.altKey && !e.shiftKey && e.code === "KeyF" && !opts.inline) return run(() => insert("footnote", bar.insertButton()));
     if (e.shiftKey && !e.altKey && k === "k" && opts.onVerseRef) return run(() => insert("verseref", bar.insertButton()));
     if (!e.shiftKey && !e.altKey && k === "u") return run(() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "underline"));
     if (!e.shiftKey && !e.altKey && k === "e") return run(() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "code"));

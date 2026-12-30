@@ -11,6 +11,7 @@
 // This file has no dependency on the editor, so it is tested on its own.
 
 import { BIBLIOGRAPHY_MARKER, citeMarkdown, parseCite, type CiteData } from "./citeformat";
+import { footnoteMarkdown, inlineFootnotes, parseFootnote } from "./footnoteformat";
 import { InkDoc, parseInk, serializeInk } from "./ink";
 import { parsePictureLine, writePictureLine } from "./pictures";
 
@@ -23,6 +24,7 @@ export interface Span {
   link?: string;
   br?: boolean; // a line break inside a block; text is ""
   cite?: CiteData; // a citation (a chip in the editor); text is ""
+  note?: string; // a footnote's words, as Markdown (a number in the editor); text is ""
 }
 
 export type Block =
@@ -223,6 +225,7 @@ export function parseInline(s: string, marks: Marks = {}): Span[] {
     else if (rest.startsWith("**")) m = emphasisAt(rest, "**", { ...marks, bold: true });
     else if (rest[0] === "*") m = emphasisAt(rest, "*", { ...marks, italic: true });
     else if (rest[0] === "[" && !marks.link) m = citeAt(rest, marks) ?? linkAt(rest, marks);
+    else if (rest.startsWith("^[") && !marks.link) m = footnoteAt(rest, marks);
     else if (rest.startsWith("<u>") && !marks.underline) m = underlineAt(rest, marks);
     if (m) {
       flush();
@@ -262,6 +265,11 @@ function emphasisAt(rest: string, mark: string, marks: Marks): { len: number; sp
 function citeAt(rest: string, marks: Marks): { len: number; spans: Span[] } | null {
   const c = parseCite(rest);
   return c ? { len: c.len, spans: [{ text: "", ...marks, cite: c.cite }] } : null;
+}
+
+function footnoteAt(rest: string, marks: Marks): { len: number; spans: Span[] } | null {
+  const f = parseFootnote(rest);
+  return f ? { len: f.len, spans: [{ text: "", ...marks, note: f.note }] } : null;
 }
 
 function linkAt(rest: string, marks: Marks): { len: number; spans: Span[] } | null {
@@ -340,6 +348,11 @@ function write(spans: Span[], used: Set<Mark>): string {
       i++;
       continue;
     }
+    if (s.note !== undefined) {
+      out += footnoteMarkdown(s.note);
+      i++;
+      continue;
+    }
     const m = ORDER.find((x) => !used.has(x) && has(s, x));
     if (!m) {
       out += s.text;
@@ -393,7 +406,7 @@ export function parsePasted(text: string): Block[] {
     if (check !== null) list!.checked!.push(check);
   };
   const rule = /^\s*([-*_])(\s*\1){2,}\s*$/;
-  for (const raw of text.replace(/\r\n?/g, "\n").split("\n")) {
+  for (const raw of inlineFootnotes(text.replace(/\r\n?/g, "\n")).split("\n")) {
     const line = raw.replace(/\s+$/, "");
     let m: RegExpExecArray | null;
     if (!line.trim()) end();

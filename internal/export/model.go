@@ -21,6 +21,7 @@ type Span struct {
 	Super  bool       `json:"super,omitempty"`
 	Foot   int        `json:"foot,omitempty"` // a footnote mark: the note number; Text is the number
 	Cite   *cite.Cite `json:"cite,omitempty"` // a citation, until the document's citations are rendered
+	Note   []Span     `json:"note,omitempty"` // a footnote's own words, until the document's footnotes are numbered
 }
 
 type Kind int
@@ -129,7 +130,7 @@ func (d Doc) showTitle(p Piece) bool {
 	return p.Title != "" && (len(d.Pieces) > 1 || !strings.HasPrefix(d.Title, p.Title))
 }
 
-// Note is one footnote: a citation in a note style.
+// Note is one footnote: one the writer made, or a citation in a note style.
 type Note struct {
 	Num   int
 	Spans []Span

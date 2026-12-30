@@ -46,6 +46,7 @@ function block(b: Block): Node {
 function inline(spans: Span[]): Node[] {
   return spans.map((s) => {
     if (s.br) return h("br");
+    if (s.note !== undefined) return h("sup", { class: "fn-mark", title: s.note });
     if (s.cite) return h("span", { class: "md-cite", title: "A citation" }, knownCiteLabel(s.cite) ?? citeStandIn(s.cite));
     let n: Node = document.createTextNode(s.text);
     if (s.code) n = h("code", {}, n);

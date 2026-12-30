@@ -11,7 +11,7 @@
 // `onVerseQuote` and `onVerseRef`. For sermons it also reads the headings as an outline, moves a
 // heading's section and changes a heading's level.
 
-import { $createParagraphNode, $createRangeSelection, $getNodeByKey, $getRoot, $isElementNode, $isParagraphNode, COMMAND_PRIORITY_HIGH, COMMAND_PRIORITY_LOW, createEditor as createLexical, DRAGOVER_COMMAND, DROP_COMMAND, KEY_BACKSPACE_COMMAND, KEY_DOWN_COMMAND, KEY_TAB_COMMAND, PASTE_COMMAND, SELECTION_CHANGE_COMMAND, $setSelection } from "lexical";
+import { $createParagraphNode, $createRangeSelection, $getNodeByKey, $getRoot, $isElementNode, $isParagraphNode, COMMAND_PRIORITY_HIGH, COMMAND_PRIORITY_LOW, createEditor as createLexical, DRAGOVER_COMMAND, DROP_COMMAND, KEY_BACKSPACE_COMMAND, KEY_DOWN_COMMAND, KEY_ENTER_COMMAND, KEY_TAB_COMMAND, PASTE_COMMAND, SELECTION_CHANGE_COMMAND, $setSelection } from "lexical";
 import { proseField } from "../spellcheck";
 import { createEmptyHistoryState, registerHistory } from "@lexical/history";
 import { externalURL, followsLink } from "./linkclick";
@@ -20,10 +20,12 @@ import { ListItemNode, ListNode, registerCheckList, registerList } from "@lexica
 import { BOLD_ITALIC_STAR, BOLD_STAR, CHECK_LIST, HEADING, INLINE_CODE, ITALIC_STAR, ITALIC_UNDERSCORE, LINK, ORDERED_LIST, QUOTE, registerMarkdownShortcuts, UNORDERED_LIST } from "@lexical/markdown";
 import { $isHeadingNode, HeadingNode, QuoteNode, registerRichText } from "@lexical/rich-text";
 import { $isTableNode, TableCellNode, TableNode, TableRowNode } from "@lexical/table";
-import { parseMarkdown, toMarkdown } from "./markdown";
+import { parseInline, parseMarkdown, toMarkdown, writeInline, type Block, type Span } from "./markdown";
 import { DividerNode, RefChipNode, VerseQuoteNode } from "./nodes";
 import { $isCiteNode, BibliographyNode, CiteNode } from "./citenodes";
 import { registerCites } from "./citechips";
+import { FootnoteNode } from "./footnotenode";
+import { footnotePanel } from "./footnotepanel";
 import { InkNode } from "./inknode";
 import { PictureNode, pictureFiles, setPictureHost } from "./picturenode";
 import { registerTables } from "./table";
@@ -31,7 +33,7 @@ import { registerHeadingBold } from "./headingbold";
 import { registerListHeadings, registerListHeadingShortcut } from "./listheading";
 import { structure } from "./structure";
 import { topBlock } from "./common";
-import { type EditorOptions, type RichEditor } from "./types";
+import { type EditorOptions, type InsertId, type RichEditor } from "./types";
 import { fromBlocks, toBlocks } from "./convert";
 import { toolbar } from "./toolbar";
 import { slashMenu } from "./slash";
@@ -45,7 +47,7 @@ export { fromBlocks, toBlocks } from "./convert";
 export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichEditor {
   const editor = createLexical({
     namespace: "glossa-notes",
-    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, DividerNode, InkNode, PictureNode, VerseQuoteNode, RefChipNode, CiteNode, BibliographyNode, TableNode, TableRowNode, TableCellNode,
+    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, DividerNode, InkNode, PictureNode, VerseQuoteNode, RefChipNode, CiteNode, BibliographyNode, FootnoteNode, TableNode, TableRowNode, TableCellNode,
       ...(opts.nodes ?? [])],
     theme: {
       text: { underline: "rt-u", bold: "rt-b", italic: "rt-i", code: "rt-code" }, link: "rt-link",
@@ -67,14 +69,17 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
   content.setAttribute("aria-multiline", "true");
   content.setAttribute("aria-label", opts.label ?? "Text");
   if (opts.placeholder) content.dataset.placeholder = opts.placeholder;
-  const bar = toolbar(doc, editor, opts, (id, anchor) => runInsert(editor, opts, id, anchor));
+  const notes = footnotePanel(editor, opts, createEditor);
+  const insert = (id: InsertId, anchor: HTMLElement) => runInsert(editor, opts, id, anchor, () => notes.insert());
+  const bar = toolbar(doc, editor, opts, insert);
   host.classList.add("rich-editor", `rich-${variant}`);
-  host.replaceChildren(bar.el, content);
+  if (opts.inline) host.replaceChildren(content);
+  else host.replaceChildren(bar.el, content);
   editor.setRootElement(content);
   // The toolbar sticks to the top: what is jumped to, and the outline strip, keep below it (style.css).
   const barSize = new ResizeObserver(() => host.style.setProperty("--rt-bar", `${bar.el.offsetHeight}px`));
   barSize.observe(bar.el);
-  const slash = slashMenu(doc, editor, content, opts, (id, anchor) => runInsert(editor, opts, id, anchor), bar);
+  const slash = slashMenu(doc, editor, content, opts, insert, bar);
   const struct = structure({
     editor, host, content, strip: variant === "page",
     headings: () => headingsOf(editor),
@@ -95,7 +100,7 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
   load(source);
   const cites = opts.cites ? registerCites(editor, opts.cites) : null;
 
-  const keys = editorKeys(editor, opts, bar, (id, anchor) => runInsert(editor, opts, id, anchor));
+  const keys = editorKeys(editor, opts, bar, insert);
   const off = [
     registerRichText(editor),
     registerList(editor),
@@ -108,8 +113,14 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
     registerListHeadings(editor),
     registerListHeadingShortcut(editor),
     registerHistory(editor, createEmptyHistoryState(), 300),
-    registerMarkdownShortcuts(editor, [DIVIDER, HEADING, QUOTE, CHECK_LIST, UNORDERED_LIST, ORDERED_LIST,
+    registerMarkdownShortcuts(editor, [...(opts.inline ? [] : [DIVIDER, HEADING, QUOTE, CHECK_LIST, UNORDERED_LIST, ORDERED_LIST]),
       BOLD_ITALIC_STAR, BOLD_STAR, UNDERLINE, ITALIC_STAR, ITALIC_UNDERSCORE, INLINE_CODE, LINK]),
+    editor.registerCommand(KEY_ENTER_COMMAND, (e) => {
+      if (!opts.inline) return false;
+      e?.preventDefault();
+      opts.inline.done();
+      return true;
+    }, COMMAND_PRIORITY_LOW),
     editor.registerCommand(KEY_BACKSPACE_COMMAND, (e) => {
       if (!$plainAtStart()) return false;
       e?.preventDefault();
@@ -127,7 +138,7 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
     editor.registerUpdateListener(({ dirtyElements, dirtyLeaves, tags }) => {
       syncEmpty();
       struct.apply();
-      slash.check();
+      if (!opts.inline) slash.check();
       const sig = JSON.stringify(headingsOf(editor).map((x) => [x.key, x.level, x.text]));
       if (sig !== headingSig) {
         headingSig = sig;
@@ -177,6 +188,12 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
   // A chip or link opens what it names when clicked; with text selected, or Shift/Alt held, a click places the caret.
   const open = (href: string, label?: string) => (opts.onOpenLink ? opts.onOpenLink(href, label) : (location.hash = href));
   const onClick = (e: MouseEvent) => {
+    const fn = (e.target as Element).closest?.<HTMLElement>(".fn-mark");
+    if (fn) {
+      e.preventDefault();
+      notes.open(fn.dataset.nodeKey ?? "");
+      return;
+    }
     const cc = (e.target as Element).closest?.<HTMLElement>(".cite-chip");
     if (cc && opts.cites) {
       e.preventDefault();
@@ -245,7 +262,8 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
     editor.update(() => {
       const root = $getRoot();
       root.clear();
-      fromBlocks(parseMarkdown(md)).forEach((n) => root.append(n));
+      const blocks: Block[] = opts.inline ? [{ type: "paragraph", spans: parseInline(md) }] : parseMarkdown(md);
+      fromBlocks(blocks).forEach((n) => root.append(n));
       // Text that ends with a block the caret cannot write in (a verse quote, a divider, a table)
       // gets a line under it to go on writing, as after inserting one. An empty line is not saved.
       const end = root.getLastChild();
@@ -257,7 +275,10 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
   function getMarkdown(): string {
     // Text that was never edited comes back exactly as it was given.
     if (!dirty) return source;
-    return editor.getEditorState().read(() => toMarkdown(toBlocks($getRoot().getChildren())));
+    return editor.getEditorState().read(() => {
+      const blocks = toBlocks($getRoot().getChildren());
+      return opts.inline ? oneParagraph(blocks) : toMarkdown(blocks);
+    });
   }
 
   return {
@@ -285,6 +306,7 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
     caretHeading: () => caretHeading(editor),
     destroy() {
       off.forEach((f) => f());
+      notes.destroy();
       cites?.destroy();
       barSize.disconnect();
       bar.destroy();
@@ -297,4 +319,10 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
       host.classList.remove("rich-editor", `rich-${variant}`);
     },
   };
+}
+
+// oneParagraph writes a footnote's text as one line of words, whatever was pasted into it.
+function oneParagraph(blocks: Block[]): string {
+  const lines: Span[][] = blocks.flatMap((b) => ("spans" in b ? [b.spans] : b.type === "list" ? b.items : []));
+  return lines.map((l) => writeInline(l.map((s) => (s.br ? { text: " " } : s)))).filter((t) => t.trim()).join(" ").trim();
 }

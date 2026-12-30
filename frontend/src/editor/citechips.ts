@@ -4,6 +4,8 @@
 
 import { $getRoot, $nodesOfType, type LexicalEditor } from "lexical";
 import { citeMarkdown, type CiteData } from "./citeformat";
+import { FootnoteNode } from "./footnotenode";
+import { parseInline } from "./markdown";
 import {
   BibliographyNode, CiteNode, fillBibliography, forgetCiteLabels, knownCiteLabel, rememberCiteLabels, type CiteHost,
 } from "./citenodes";
@@ -26,7 +28,9 @@ export function registerCites(editor: LexicalEditor, host: CiteHost): CiteChips 
     void $getRoot();
     const chips = $nodesOfType(CiteNode).map((n) => ({ key: n.getKey(), cite: n.getCite() }));
     const bibs = $nodesOfType(BibliographyNode).map((n) => n.getKey());
-    return { chips, bibs };
+    // Sources cited inside footnotes belong to the bibliography too.
+    const inNotes = $nodesOfType(FootnoteNode).flatMap((n) => parseInline(n.getNote()).flatMap((s) => (s.cite ? [s.cite] : [])));
+    return { chips, bibs, inNotes };
   });
 
   async function run(force: boolean) {
@@ -35,7 +39,7 @@ export function registerCites(editor: LexicalEditor, host: CiteHost): CiteChips 
       forgetCiteLabels();
       bibSig = "";
     }
-    const { chips, bibs } = read();
+    const { chips, bibs, inNotes } = read();
     const unknown = new Map<string, CiteData>();
     for (const c of chips) if (knownCiteLabel(c.cite) === undefined) unknown.set(citeMarkdown(c.cite), c.cite);
     if (unknown.size > 0) {
@@ -50,7 +54,7 @@ export function registerCites(editor: LexicalEditor, host: CiteHost): CiteChips 
       if (text && label !== undefined && text.textContent !== label) text.textContent = label;
     }
     if (bibs.length === 0) return;
-    const cites = chips.map((c) => c.cite);
+    const cites = [...chips.map((c) => c.cite), ...inNotes];
     const sig = cites.map(citeMarkdown).join("\n") + "|" + bibs.join(",");
     if (sig === bibSig) return;
     const bib = await host.bibliography(cites).catch(() => null);

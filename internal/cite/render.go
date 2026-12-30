@@ -97,7 +97,7 @@ func (r *Resolver) Render(ctx context.Context, env *command.Env, styleID string,
 		it := srcs[c.Key]
 		out := Rendered{Key: c.Key}
 		if note {
-			out.NoteNumber = i + 1
+			out.NoteNumber = noteOf(c, i)
 		}
 		switch {
 		case it.Gone != "":
@@ -109,7 +109,7 @@ func (r *Resolver) Render(ctx context.Context, env *command.Env, styleID string,
 		default:
 			cl := csl.Cluster{ID: fmt.Sprintf("c%d", i), Items: []csl.CiteItem{citeItem(c)}}
 			if note {
-				cl.NoteIndex = i + 1
+				cl.NoteIndex = noteOf(c, i)
 			}
 			if err := proc.AddCluster(cl); err != nil {
 				return Result{}, command.Errorf("failed", "%v", err)
@@ -133,6 +133,23 @@ func (r *Resolver) Render(ctx context.Context, env *command.Env, styleID string,
 		res.Bibliography = append(res.Bibliography, BibEntry{Key: e.ID, Out: outOf(e.Output)})
 	}
 	return res, nil
+}
+
+// noteOf is the footnote number of the i-th citation: the one the document gave it, else one footnote each.
+func noteOf(c Cite, i int) int {
+	if c.Note > 0 {
+		return c.Note
+	}
+	return i + 1
+}
+
+// Class says how a style cites: "note" (footnotes) or "in-text". An empty id is the default style.
+func (r *Resolver) Class(styleID string) (string, error) {
+	st, err := r.loadStyle(styleID)
+	if err != nil {
+		return "", err
+	}
+	return st.Class, nil
 }
 
 // Short gives each citation as a short label for a chip in the editor: a note style's short form (as

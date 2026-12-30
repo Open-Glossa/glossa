@@ -2085,6 +2085,23 @@ table.list th[aria-sort="ascending"] .th-sort, table.list th[aria-sort="descendi
 .cite-chip-mark { font-size: .9em; color: var(--muted); }
 .cite-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34em; }
 .md .md-cite { cursor: default; }
+
+/* Footnotes: the numbers count themselves in reading order; the box they are written in floats by them. */
+.rich-text, .md { counter-reset: xg-fn; }
+.fn-mark { counter-increment: xg-fn; color: var(--accent); font-weight: 600; padding: 0 2px; cursor: pointer; line-height: 0; }
+.fn-mark::after { content: counter(xg-fn); }
+.md .fn-mark { cursor: help; }
+.fn-panel { position: fixed; z-index: 55; box-sizing: border-box; width: min(400px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto;
+  display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); background: var(--pop-bg); border: 1px solid var(--pop-line);
+  border-radius: var(--radius-m); box-shadow: var(--pop-shadow); }
+.fn-panel .pop-title, .fn-hint { margin: 0; }
+.fn-hint { color: var(--muted); font-size: var(--text-s); }
+.fn-text .rich-text { min-height: 3.5em; max-height: 30vh; overflow: auto; padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.fn-actions { display: flex; align-items: center; gap: var(--space-2); }
+.fn-actions .primary { margin-left: auto; }
+@media (max-width: 600px) {
+  .fn-panel { top: auto !important; bottom: 0; left: 0 !important; width: 100vw; border-radius: var(--radius-m) var(--radius-m) 0 0; }
+}
 .md .md-bib { color: var(--muted); font-size: .85em; border-top: 1px solid var(--line); padding-top: var(--space-1); }
 .cite-bib { position: relative; margin: var(--space-3) 0; padding: var(--space-2) var(--space-3) var(--space-1); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .cite-bib-title { margin: var(--space-1) 0 var(--space-1); font-size: var(--text-s); font-weight: 600; color: var(--muted); }
