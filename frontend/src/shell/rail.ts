@@ -4,10 +4,10 @@
 // back over the page when the pointer reaches the left edge, from the "show rail" button, or from
 // Alt+0 or F6. Focus (a note or sermon in Read mode) hides the rail the same way, whatever the setting, and Esc puts it away. At phone width shell/phonebar.ts takes its place.
 
-import { chip, named, segmented, settingRow, tip, toggleSwitch } from "../controls";
-import { button, h } from "../dom";
+import { chip, named, segmented, settingRow, toggleSwitch } from "../controls";
+import { h } from "../dom";
 import { icon } from "../icons";
-import { closePopover, popoverOpen, togglePopover } from "../popover";
+import { closePopover, popRow, popoverOpen, togglePopover } from "../popover";
 import {
   HIDEABLE, PLACES, PlaceId, RAIL_PLACES, ReaderMode, addRecent, railPlaces, toggleHidden,
 } from "../shellwords";
@@ -119,7 +119,8 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   settingsBtn.addEventListener("click", () => togglePopover(settingsBtn, () => h("div", { class: "pop-body" },
     h("h2", { class: "pop-title" }, "Rail settings"),
     railControls(),
-    button("All settings…", () => { closePopover(); hooks.settings(); }, { class: "link", "aria-keyshortcuts": "Control+," })),
+    h("div", { class: "pop-links" },
+      popRow("All settings…", () => { closePopover(); hooks.settings(); }, { "aria-keyshortcuts": "Control+," }))),
   { label: "Rail settings", side: "right", onClose: afterPopover }));
   const helpBtn = item("button", "help", "Help", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" });
   helpBtn.addEventListener("click", () => togglePopover(helpBtn, () => helpContent(hooks), { label: "Help", side: "right", onClose: afterPopover }));
@@ -246,10 +247,10 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
         },
         done: closePopover,
       });
-      drop.el.append(button("More ways to search…", () => {
+      drop.el.append(h("div", { class: "pop-links" }, popRow("More ways to search…", () => {
         closePopover();
         hooks.go("search");
-      }, { class: "link" }));
+      })));
       return drop.el;
     }, { label: "Search", side: "right", className: "flyout search-drop-pop", onClose: afterPopover });
   }
@@ -294,7 +295,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
 export function railControls(): HTMLElement {
   const r = prefs.rail;
   const set = (patch: Partial<typeof r>) => setPrefs({ rail: { ...prefs.rail, ...patch } });
-  const [showMark, showLine] = tip("The Reader and Study are always there.", "Show on the rail");
+  const [showName, showLine] = named(h("span", { class: "setting-label", id: "rail-show" }, "Show on the rail"), "The Reader and Study are always there.");
   return h("div", { class: "rail-controls" },
     settingRow("Width", "Icons only, or icons with their names.", segmented({
       label: "Rail width", value: r.width, small: true,
@@ -302,7 +303,7 @@ export function railControls(): HTMLElement {
       onChange: (width) => set({ width }),
     })),
     h("div", { class: "setting stacked" },
-      h("div", { class: "setting-text" }, named(h("span", { class: "setting-label", id: "rail-show" }, "Show on the rail"), showMark), showLine),
+      h("div", { class: "setting-text" }, showName, showLine),
       h("div", { class: "chips-row", role: "group", "aria-labelledby": "rail-show" },
         HIDEABLE.map((p) => chip({ label: placeLabel(p), checked: !r.hidden.includes(p), onChange: (on) => setPrefs({ rail: toggleHidden(prefs.rail, p, !on) }) })))),
     toggleSwitch({ label: "Hide automatically", checked: r.autoHide, onChange: (autoHide) => set({ autoHide }),
@@ -333,7 +334,7 @@ export function helpContent(hooks: Pick<RailHooks, "settings">): HTMLElement {
     h("h2", { class: "pop-title" }, "Keyboard shortcuts"),
     h("dl", { class: "keys" }, keys.map(([k, what]) => [h("dt", {}, h("kbd", {}, k)), h("dd", {}, what)])),
     h("div", { class: "pop-links" },
-      button("Every command OpenGlossa has…", () => { closePopover(); hooks.settings("commands"); }, { class: "link help-commands" }),
-      button("Report a problem…", () => void reportProblem(), { class: "link" }),
-      button("About OpenGlossa", () => { closePopover(); hooks.settings("about"); }, { class: "link" })));
+      popRow("Every command OpenGlossa has…", () => { closePopover(); hooks.settings("commands"); }, { class: "help-commands" }),
+      popRow("Report a problem…", () => void reportProblem()),
+      popRow("About OpenGlossa", () => { closePopover(); hooks.settings("about"); })));
 }

@@ -6,7 +6,7 @@
 
 import { Message, onEvent, run } from "./api";
 import { button, h } from "./dom";
-import { refitPopover } from "./popover";
+import { refitPopover, popRow } from "./popover";
 import { plain } from "./syncstate";
 import { CHECKS_OFF_LINE, NO_KEY_LINE, UpdateInfo, checkFailure, checkResultText, helpVersionLine, installFailure, noticeHelp, noticeTitle, releasePage, shortNotes, updateAction } from "./updatewords";
 
@@ -161,7 +161,7 @@ export function updateSection(openSettings: () => void): HTMLElement {
         h("p", {}, h("strong", {}, noticeTitle(latest, noKey))),
         h("div", { class: "row wrap" },
           button(updateAction(info.manual, noKey), () => void restartToUpdate(msg), { class: "primary" }),
-          button("What’s new", () => openDownload(releasePage(latest)), { class: "link" })),
+          button("What’s new", () => openDownload(releasePage(latest)))),
         msg.el);
       return;
     }
@@ -169,13 +169,13 @@ export function updateSection(openSettings: () => void): HTMLElement {
       box.replaceChildren(
         h("p", {}, helpVersionLine(info.current)),
         h("p", { class: "hint" }, CHECKS_OFF_LINE),
-        button("Open Settings, About", openSettings, { class: "link" }));
+        popRow("Open Settings, About", openSettings));
       return;
     }
     const check = button("Check for updates", () => {
       check.disabled = true;
       void checkForUpdates().then((text) => paint(text)).then(refitPopover);
-    }, { class: "link" });
+    });
     box.replaceChildren(
       h("p", {}, helpVersionLine(info.current)),
       h("div", { class: "row wrap" }, check),

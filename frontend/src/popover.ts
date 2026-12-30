@@ -2,7 +2,8 @@
 // at a time. Escape or a click outside closes it, and focus goes back to the button that opened it.
 
 import { onPhone } from "./phone";
-import { h } from "./dom";
+import { button, h } from "./dom";
+import { icon } from "./icons";
 
 export interface PopoverOptions {
   label: string;
@@ -22,6 +23,14 @@ interface Open {
 }
 
 let current: Open | null = null;
+
+// popRow is a row that leads on from a popover ("All settings…"): the whole width, with an arrow, not an
+// underlined link (docs/design.md, "Popovers").
+export function popRow(label: string, onclick: () => void, attrs: Record<string, string> = {}): HTMLButtonElement {
+  const b = button(label, onclick, { ...attrs, class: `pop-row ${attrs.class ?? ""}`.trim() });
+  b.append(icon("chevron"));
+  return b;
+}
 
 export function popoverOpen(): boolean {
   return current !== null;

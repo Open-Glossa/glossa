@@ -68,6 +68,17 @@ Don't write dark colours out in a screen; use the tokens at the top of `style.cs
 | `--radius-xl` | 24 | phone bottom sheets |
 | `--radius-full` | round | buttons, tabs, search box |
 
+## Popovers
+
+- A popover or sheet that leads somewhere else ("All settings…") does it with a full-width row and an arrow, under a
+  line (`popRow`). Never an underlined link.
+- Underlined links are only for words inside a sentence.
+
+## Explanations
+
+- No ? marks. The name itself carries the explanation (`named`): hovering the words shows it, and pressing them
+  writes it under the name, so it works by touch and keyboard too.
+
 ## Control sizes
 
 | Token | px | Use |
@@ -123,8 +134,8 @@ Tick boxes and radios may be 18px, because tapping the label works too.
 - Try each screen with very long names, long web addresses, large text and a 320px screen. Nothing runs off the side or is cut short without a way to see it.
 - Say what went wrong in plain words, next to where it happened, with what to do. No program codes.
 - An action keeps the same name everywhere.
-- A choice is named, not described. No line of text under each theme or option; put anything that must be said behind a ?.
-- A page title has no line of explanation under it. A count may sit there; anything else goes behind a ?.
+- A choice is named, not described. No line of text under each theme or option; put anything that must be said behind the name.
+- A page title has no line of explanation under it. A count may sit there; anything else goes behind the title.
 - Reduce motion turns off animation and sliding.
 - Increase contrast darkens faint text and lines.
 

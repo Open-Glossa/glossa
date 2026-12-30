@@ -8,7 +8,7 @@
 
 import { Message, pick, run } from "../api";
 import { badge, button, clear, h, select } from "../dom";
-import { chip, named, segmented, segmentedValue, tip } from "../controls";
+import { chip, named, segmented, segmentedValue } from "../controls";
 import { formatTime } from "../helpers";
 import {
   FreeCopy, LogosBook, LogosLibrary, LogosRefresh, SORTS, STATE_FILTERS, SortKey, StateFilter, ariaSort, bulkLine, bulkPlan, countLine, freeText, nextSort, otherCopies, publicDomainText,
@@ -61,11 +61,11 @@ export function fromLogosView() {
   const refreshButton = button("Refresh from Logos", () => void refresh(), { id: "fromlogos-refresh" });
   const toolbar = h("div", { class: "row wrap" }, h("div", { class: "grow" }, search), type, pdChip, stateSeg, refreshButton);
 
-  const [aboutMark, aboutLine] = tip("The books in your Logos library. OpenGlossa reads a copy of Logos's catalogue: titles, authors, types and IDs. It never opens a book, and nothing in Logos changes. " +
-    "Matching to free copies happens on this computer: nothing about your library is sent.", "From Logos");
+  const [aboutName, aboutLine] = named(h("h1", { class: "work-h1" }, "From Logos"), "The books in your Logos library. OpenGlossa reads a copy of Logos's catalogue: titles, authors, types and IDs. It never opens a book, and nothing in Logos changes. " +
+    "Matching to free copies happens on this computer: nothing about your library is sent.");
   const el = h("div", { class: "view fromlogos-view" },
     h("div", { class: "work-head" },
-      h("div", { class: "work-heading" }, named(h("h1", { class: "work-h1" }, "From Logos"), aboutMark), aboutLine)),
+      h("div", { class: "work-heading" }, aboutName, aboutLine)),
     empty, toolbar, sources,
     h("details", { class: "more-options" }, h("summary", {}, "Use another folder"),
       h("div", { class: "row wrap" }, folder, button("Choose…", () => void choose()))),
