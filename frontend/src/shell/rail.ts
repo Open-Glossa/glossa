@@ -1,5 +1,5 @@
 // The left rail: the places (Search, Library, Reader, Study, Documents), the Reader's tools under them
-// (Find, Bibles, Reading settings, Grid presets, More: views/reader.ts sets them), and Rail settings and Help at the bottom. Condensed shows icons with a tooltip on hover and
+// (Bibles, Reading settings, Grid presets, More: views/reader.ts sets them), and Settings and Help at the bottom. Condensed shows icons with a tooltip on hover and
 // on keyboard focus; Expanded adds labels. With "Hide automatically" the rail slides away and comes
 // back over the page when the pointer reaches the left edge, from the "show rail" button, or from
 // Alt+0 or F6. Focus (a note or sermon in Read mode) hides the rail the same way, whatever the setting, and Esc puts it away. At phone width shell/phonebar.ts takes its place.
@@ -28,7 +28,7 @@ export interface RailHooks {
 }
 
 // A tool the Reader puts on the rail while it is shown: an icon (or the text glyph "Aa") that opens a popover or runs an action
-// beside the icon. Find and Bibles are in the first group, the rest in the second.
+// beside the icon. Bibles and Listen are in the first group, the rest in the second.
 export interface RailTool {
   id: string;
   label: string;
@@ -55,7 +55,7 @@ function placeLabel(p: PlaceId): string {
 
 // SHORT are the words under a condensed rail's icons, where the whole label is too long. desktop.css draws them from the
 // attribute, so an item's text is its label alone.
-const SHORT: Record<string, string> = { "Find in this pane": "Find", "Reading settings": "Reading", "Grid presets": "Layout", "Rail settings": "Settings", Documents: "Docs" };
+const SHORT: Record<string, string> = { "Reading settings": "Reading", "Grid presets": "Layout", Documents: "Docs" };
 const short = (label: string) => h("span", { class: "rail-short", "aria-hidden": "true", "data-short": SHORT[label] ?? label });
 
 // item is one rail entry: an icon and a label. Condensed shows a short word under the icon, and the label as a tooltip.
@@ -115,13 +115,16 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
     }
     toolsBox.replaceChildren(...kids);
   }
-  const settingsBtn = item("button", "sliders", "Rail settings", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" });
-  settingsBtn.addEventListener("click", () => togglePopover(settingsBtn, () => h("div", { class: "pop-body" },
+  // Settings opens Settings. The rail's own options are there too (Appearance), and a right-click on the rail
+  // (or the menu key on it) offers them on the spot.
+  const settingsBtn = item("button", "sliders", "Settings", { type: "button", "aria-keyshortcuts": "Control+," });
+  settingsBtn.addEventListener("click", () => { closePopover(); hooks.settings(); });
+  const railOptions = () => togglePopover(settingsBtn, () => h("div", { class: "pop-body" },
     h("h2", { class: "pop-title" }, "Rail settings"),
     railControls(),
     h("div", { class: "pop-links" },
-      popRow("All settings", "sliders", () => { closePopover(); hooks.settings(); }, { "aria-keyshortcuts": "Control+," }))),
-  { label: "Rail settings", side: "right", onClose: afterPopover }));
+      popRow("All settings", "sliders", () => { closePopover(); hooks.settings(); }))),
+  { label: "Rail settings", side: "right", onClose: afterPopover });
   const helpBtn = item("button", "help", "Help", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" });
   helpBtn.addEventListener("click", () => togglePopover(helpBtn, () => helpContent(hooks), { label: "Help", side: "right", onClose: afterPopover }));
 
@@ -184,6 +187,11 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
     h("div", { class: "rail-bottom" }, updateBtn, syncBtn, settingsBtn, helpBtn));
   const edge = h("div", { class: "rail-edge", "aria-hidden": "true" });
   const reveal = h("button", { type: "button", class: "rail-reveal", "aria-label": "Show the rail", title: "Show the rail (Alt+0)" }, icon("rail"));
+
+  nav.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    railOptions();
+  });
 
   // Arrow keys move between rail entries, as in a toolbar.
   nav.addEventListener("keydown", (e) => {
@@ -290,7 +298,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   return { el: nav, edge, reveal, setContext, focus, openHelp: () => { peek(true); helpBtn.click(); }, openSearch: () => openSearch(links.get("search")!) };
 }
 
-// railControls are the rail's settings, shown in the Rail settings popover and in Settings →
+// railControls are the rail's settings, shown when the rail is right-clicked and in Settings →
 // Appearance. Each change is saved at once.
 export function railControls(): HTMLElement {
   const r = prefs.rail;

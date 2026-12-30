@@ -60,13 +60,6 @@ export function readerView() {
   });
 
   // The rail's tools --------------------------------------------------------------------------------
-  const NOTHING_TO_SEARCH = "The selected pane has nothing to search. Select a pane with a Bible or a book.";
-  // Search in what is open: the selected pane's Bibles or book, in a popover beside the rail icon.
-  function findIn(anchor: HTMLElement) {
-    const v = grid.selectedView();
-    if (v?.menu?.search) v.menu.search(anchor);
-    else msg.info(NOTHING_TO_SEARCH);
-  }
   function readingSettings(anchor: HTMLElement, onClose: () => void) {
     togglePopover(anchor, () => readingControls(), { label: "Reading settings", side: "right", onClose });
   }
@@ -91,7 +84,6 @@ export function readerView() {
     if (isFocus() || el.hidden) return [];
     const study = prefs.reading.mode === "study";
     const list: RailTool[] = [
-      { id: "find", group: "find", icon: "findpage", label: "Find in this pane", popup: "dialog", keys: "Control+F", run: (a) => findIn(a) },
     ];
     if (study && grid.selectedView()?.menu?.bibles) {
       list.push({ id: "bibles", group: "find", icon: "book-plus", label: "Bibles", popup: "dialog", run: (a) => grid.selectedView()?.menu?.bibles?.(a) });
