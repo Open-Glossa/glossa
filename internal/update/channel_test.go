@@ -35,6 +35,7 @@ type fakeRelease struct {
 	tag      string
 	draft    bool
 	manifest bool   // carries a latest.json
+	noMac    bool   // its disk image is not there yet
 	badURL   string // the latest.json asset's address, when it should not be this server's
 	version  string // what the manifest says, when it is not the tag's
 }
@@ -96,6 +97,9 @@ func newFakeGitHub(t *testing.T, priv string) *fakeGitHub {
 						addr = rel.badURL
 					}
 					assets = append(assets, map[string]string{"name": "latest.json", "browser_download_url": addr})
+				}
+				if !rel.noMac {
+					assets = append(assets, map[string]string{"name": "OpenGlossa" + macAsset, "browser_download_url": f.srv.URL + "/dl/" + rel.tag + "/OpenGlossa" + macAsset})
 				}
 				list = append(list, map[string]any{"tag_name": rel.tag, "draft": rel.draft, "prerelease": strings.Contains(rel.tag, "-"), "assets": assets})
 			}
@@ -226,6 +230,29 @@ func TestPreviewPicksTheNewestUsableRelease(t *testing.T) {
 	*r.now = r.now.Add(21 * time.Hour)
 	if res, _ := r.call(t, "update.auto", ""); res.(CheckResult).Latest != "0.5.0" {
 		t.Fatalf("auto = %+v", res)
+	}
+}
+
+// An alpha is published before its Mac build: a Mac keeps to the release before until the disk image is there.
+func TestMacWaitsForTheDiskImage(t *testing.T) {
+	list := []ghRelease{}
+	add := func(tag string, names ...string) {
+		r := ghRelease{Tag: tag}
+		for _, n := range names {
+			r.Assets = append(r.Assets, struct {
+				Name string `json:"name"`
+				URL  string `json:"browser_download_url"`
+			}{n, tag})
+		}
+		list = append(list, r)
+	}
+	add("v0.2.0-alpha", "latest.json")
+	add("v0.1.0-alpha", "latest.json", "OpenGlossa-0.1.0-alpha"+macAsset)
+	if tag, _ := pickRelease(list, macAsset); tag != "v0.1.0-alpha" {
+		t.Errorf("on a Mac: %q", tag)
+	}
+	if tag, _ := pickRelease(list, ""); tag != "v0.2.0-alpha" {
+		t.Errorf("elsewhere: %q", tag)
 	}
 }
 
@@ -503,10 +530,10 @@ func TestPickRelease(t *testing.T) {
 		rel("v1.2.0-beta.3", false, "setup.exe", "no manifest"),
 		rel("v1.2.0-beta.2", false, "latest.json", "b2"),
 	}
-	if tag, addr := pickRelease(list); tag != "v1.2.0-beta.2" || addr != "b2" {
+	if tag, addr := pickRelease(list, ""); tag != "v1.2.0-beta.2" || addr != "b2" {
 		t.Fatalf("picked %s %s", tag, addr)
 	}
-	if tag, _ := pickRelease(nil); tag != "" {
+	if tag, _ := pickRelease(nil, ""); tag != "" {
 		t.Fatalf("picked %s from nothing", tag)
 	}
 }
