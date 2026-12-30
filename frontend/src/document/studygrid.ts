@@ -16,14 +16,13 @@ import { loadPref, navigate, onPassage, savePref, setPassage, state } from "../s
 import {
   Grid, MAX_PANES, MoveTarget, GridNode, PRESET_COLUMNS, PRESET_ROWS, MAX_SIBLINGS, Split, isSplit, Pane, Tab, TabSpec, Zone, activeTab, applyPreset, closePane, closeTab, dropTab,
   equalise, findPane, keepPlaces, findSplit, findTab, insertTab, moveTab, openBookTab, openTab, paneRef, panes, resizeSplit, restore,
-  readingTab, selectPane, selectTab, setLinked, setRef, shape, updateTab,
+  readingTab, shiftTab, selectPane, selectTab, setLinked, setRef, shape, updateTab,
 } from "./grid";
-import { DRAG_TYPE, dragging, setDragging } from "./drag";
+import { DRAG_TYPE, dragging, insertIndex, markInsert, scrollNearEdge, setDragging } from "./drag";
 import { duplicateBlock, duplicateTab } from "./duplicatetab";
 import { ClosedTab, closedBetween, remember, reopen } from "./closedtabs";
 import { setSelectedTab, setSelectedView, setTabList } from "../gridhook";
 import { mountDoc } from "./mount";
-import { NEW_TAB_ITEMS } from "./newtabwords";
 import { popMenuAt } from "./contextmenu";
 import { CtxItem, editable, otherSide, paneMenuItems, tabMenuItems } from "./tabmenuwords";
 import { DocHost, DocView, followsPassage, tabLabel } from "./view";
@@ -408,6 +407,12 @@ export function studyGrid(o: StudyGridOptions) {
       e.dataTransfer?.setData(DRAG_TYPE, t.id);
       e.dataTransfer?.setData("text/plain", label);
       if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+      // The whole tab follows the pointer, not just the button under it, and its place is faded while it is away.
+      const whole = (e.currentTarget as HTMLElement).closest<HTMLElement>(".grid-tab");
+      if (!whole) return;
+      const r = whole.getBoundingClientRect();
+      e.dataTransfer?.setDragImage(whole, e.clientX - r.left, e.clientY - r.top);
+      setTimeout(() => { if (dragging) whole.classList.add("dragging"); });
     };
     const keys = (e: KeyboardEvent) => {
       const i = p.tabs.findIndex((x) => x.id === t.id);
@@ -429,7 +434,6 @@ export function studyGrid(o: StudyGridOptions) {
       }
     };
     b.addEventListener("click", () => setGrid(selectTab(g, t.id)));
-    b.addEventListener("auxclick", (e) => { if (e.button === 1) setGrid(closeTab(g, t.id)); });
     b.addEventListener("keydown", keys);
     b.addEventListener("dragstart", dragStart);
     b.addEventListener("dragend", endDrag);
@@ -443,7 +447,6 @@ export function studyGrid(o: StudyGridOptions) {
     const pass = parts ? passageButton(p, t, parts.rest, on) : null;
     for (const c of [ver, pass]) {
       if (!c) continue;
-      c.addEventListener("auxclick", (e) => { if (e.button === 1) setGrid(closeTab(g, t.id)); });
       c.addEventListener("keydown", keys);
       c.addEventListener("dragstart", dragStart);
       c.addEventListener("dragend", endDrag);
@@ -455,6 +458,9 @@ export function studyGrid(o: StudyGridOptions) {
     const il = parts && on ? interlinearButton(p, t, "tab") : null;
     il?.addEventListener("keydown", keys);
     const wrap = h("span", { class: `grid-tab${on ? " on" : ""}${parts ? " has-ver" : ""}`, role: "presentation" }, ver, b, pass, il, x);
+    // A middle click anywhere on a tab closes it, as in a web browser (and does not start the page's middle-button scrolling).
+    wrap.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
+    wrap.addEventListener("auxclick", (e) => { if (e.button === 1) { e.preventDefault(); setGrid(closeTab(g, t.id)); } });
     // Right-click, the menu key or Shift+F10 on a tab.
     wrap.addEventListener("contextmenu", (e) => {
       e.preventDefault();
@@ -465,8 +471,8 @@ export function studyGrid(o: StudyGridOptions) {
 
   function paneUI(paneId: string): PaneUI {
     const tabs = h("div", { class: "grid-tabs", role: "tablist", "aria-label": "Tabs" });
-    const plus = h("button", { type: "button", class: "icon-btn grid-plus", "aria-label": "New tab", title: "New tab (Ctrl+T)", "aria-haspopup": "menu", "aria-expanded": "false", "aria-keyshortcuts": "Control+T" }, icon("plus"));
-    plus.addEventListener("click", () => togglePopover(plus, () => newTabMenu(paneId), { label: "New tab", side: "below", menu: true }));
+    const plus = h("button", { type: "button", class: "icon-btn grid-plus", "aria-label": "New tab", title: "New tab (Ctrl+T)", "aria-keyshortcuts": "Control+T" }, icon("plus"));
+    plus.addEventListener("click", () => { setGrid(openTab(g, { kind: "new" }, paneId)); focusSelected(); }); // the same page as Ctrl+T
     const place = h("div", { class: "grid-place" });
     const tools = h("div", { class: "grid-tools" });
     const link = h("button", { type: "button", class: "icon-btn grid-link", "aria-pressed": "true" });
@@ -484,6 +490,13 @@ export function studyGrid(o: StudyGridOptions) {
     // Read mode draws the place box, version button, contents and ⋯ in the top bar for the selected pane (syncControls).
     const end = h("div", { class: "grid-bar-end" });
     const bar = h("div", { class: "grid-bar" }, h("div", { class: "grid-tabstrip" }, tabs), plus, link, end);
+    // The mouse wheel moves along a row with more tabs than fit.
+    const strip = tabs.parentElement!;
+    strip.addEventListener("wheel", (e) => {
+      if (e.ctrlKey || strip.scrollWidth <= strip.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      e.preventDefault();
+      strip.scrollLeft += e.deltaY;
+    }, { passive: false });
     const body = h("div", { class: "grid-body" });
     const preview = h("div", { class: "grid-preview", hidden: true, "aria-hidden": "true" });
     const pel = h("section", { class: "grid-pane", "data-pane": paneId }, bar, body, preview);
@@ -508,33 +521,58 @@ export function studyGrid(o: StudyGridOptions) {
       const menu = viewOf(paneId)?.menu;
       if (k === "f" && menu?.search) { e.preventDefault(); menu.search(more); }
       else if (k === "p" && menu?.print) { e.preventDefault(); menu.print(); }
-      else if (k === "w") { e.preventDefault(); setGrid(closePane(g, paneId)); focusSelected(); }
+    });
+    // Ctrl+Shift+PageUp and PageDown move the tab left or right along its row, as in a web browser.
+    pel.addEventListener("keydown", (e) => {
+      const by = e.key === "PageUp" ? -1 : e.key === "PageDown" ? 1 : 0;
+      if (!by || !e.ctrlKey || !e.shiftKey || e.altKey || editable(e.target instanceof Element ? e.target : null)) return;
+      const on = document.activeElement?.closest(".grid-tab")?.querySelector<HTMLElement>("[data-tab]")?.dataset.tab;
+      const p = findPane(g, paneId)?.pane;
+      const id = on ?? (p && activeTab(p)?.id);
+      if (!id) return;
+      e.preventDefault();
+      moveAlong(id, by);
     });
 
     pel.addEventListener("dragover", (e) => {
       if (!dragging) return;
       const r = pel.getBoundingClientRect();
-      const zone = zoneAt(e.clientX - r.left, e.clientY - r.top, r.width, r.height, bar.contains(e.target as Node));
-      const ok = dragging.tabId ? dropTab(g, dragging.tabId, paneId, zone) !== null : insertTab(g, dragging.spec!, paneId, zone) !== null;
+      const overBar = bar.contains(e.target as Node);
+      const zone = zoneAt(e.clientX - r.left, e.clientY - r.top, r.width, r.height, overBar);
+      // Over the tab row a line between the tabs shows the place; its own row always takes a tab, even back where it was.
+      const row = [...tabs.children];
+      const index = overBar ? insertIndex(row.map((t) => t.getBoundingClientRect()), e.clientX) : null;
+      const own = !!dragging.tabId && overBar && findTab(g, dragging.tabId)?.pane.id === paneId;
+      const ok = own || (dragging.tabId ? dropTab(g, dragging.tabId, paneId, zone) !== null : insertTab(g, dragging.spec!, paneId, zone) !== null);
+      clearMarks();
       if (!ok) {
         preview.hidden = true;
         return;
       }
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = dragging.tabId ? "move" : "copy";
-      preview.hidden = false;
+      preview.hidden = overBar;
       preview.dataset.zone = zone;
+      if (index === null) delete preview.dataset.index;
+      else {
+        preview.dataset.index = String(index);
+        markInsert(row, index);
+        scrollNearEdge(tabs.parentElement!, e.clientX);
+      }
     });
     pel.addEventListener("dragleave", (e) => {
-      if (!pel.contains(e.relatedTarget as Node)) preview.hidden = true;
+      if (pel.contains(e.relatedTarget as Node)) return;
+      preview.hidden = true;
+      markInsert([...tabs.children], null);
     });
     pel.addEventListener("drop", (e) => {
       if (!dragging) return;
       e.preventDefault();
       const zone = (preview.dataset.zone as Zone) || "center";
       const d = dragging;
+      const index = preview.dataset.index === undefined ? undefined : Number(preview.dataset.index);
       endDrag();
-      setGrid(d.tabId ? dropTab(g, d.tabId, paneId, zone) : insertTab(g, d.spec!, paneId, zone));
+      setGrid(d.tabId ? dropTab(g, d.tabId, paneId, zone, index) : insertTab(g, d.spec!, paneId, zone, index));
     });
     return { el: pel, tabs, place, tools, link, contents, more, speak, end, body, preview };
   }
@@ -542,7 +580,7 @@ export function studyGrid(o: StudyGridOptions) {
   // tabContextMenu is the menu on a tab in the strip (tabmenuwords.ts).
   function tabContextMenu(e: MouseEvent, p: Pane, t: Tab) {
     const to = otherSide(panes(g).map((q) => q.id), p.id);
-    const items = tabMenuItems({ tabs: p.tabs.length, canReopen: closed.length > 0, canMove: to !== null && moveTab(g, t.id, to, "into") !== null, duplicate: duplicateBlock(t) });
+    const items = tabMenuItems({ tabs: p.tabs.length, canLeft: shiftTab(g, t.id, -1) !== null, canRight: shiftTab(g, t.id, 1) !== null, canReopen: closed.length > 0, canMove: to !== null && moveTab(g, t.id, to, "into") !== null, duplicate: duplicateBlock(t) });
     const run: Record<string, () => void> = {
       duplicate: () => { duplicate(t.id); },
       close: () => { setGrid(closeTab(g, t.id)); focusSelected(); },
@@ -558,6 +596,8 @@ export function studyGrid(o: StudyGridOptions) {
         setGrid(back.grid);
         focusSelected();
       },
+      "move-left": () => moveAlong(t.id, -1),
+      "move-right": () => moveAlong(t.id, 1),
       "move-side": () => { if (to) setGrid(moveTab(g, t.id, to, "into")); },
     };
     popMenuAt(e, ctxList(items, run), "Tab menu");
@@ -586,15 +626,24 @@ export function studyGrid(o: StudyGridOptions) {
   function endDrag() {
     setDragging(null);
     for (const ui of uis.values()) ui.preview.hidden = true;
+    clearMarks();
+    for (const t of el.querySelectorAll(".grid-tab.dragging")) t.classList.remove("dragging");
+  }
+
+  function clearMarks() {
+    for (const ui of uis.values()) markInsert([...ui.tabs.children], null);
+  }
+
+  // moveAlong moves a tab one place in its row and keeps the keyboard on it.
+  function moveAlong(tabId: string, by: -1 | 1) {
+    const n = shiftTab(g, tabId, by);
+    if (!n) return;
+    setGrid(n);
+    const paneId = findTab(g, tabId)?.pane.id;
+    if (paneId) uis.get(paneId)?.tabs.querySelector<HTMLElement>(`[data-tab="${tabId}"]`)?.focus();
   }
 
   // Menus ----------------------------------------------------------------------------------------------
-
-  function newTabMenu(paneId: string): HTMLElement {
-    // The same list the New tab page shows (newtabwords.ts).
-    return h("div", { class: "menu-list" }, NEW_TAB_ITEMS.map((it) =>
-      h("button", { type: "button", class: "newtab-menu-item", onclick: () => setGrid(openTab(g, it.spec, paneId)) }, icon(it.icon), h("span", {}, it.label))));
-  }
 
   function viewOf(paneId: string): DocView | undefined {
     const p = findPane(g, paneId)?.pane;
@@ -862,6 +911,30 @@ export function studyGrid(o: StudyGridOptions) {
     if (!ask) return;
     e.preventDefault();
     if (!e.repeat) ask(e.shiftKey ? "pane" : "inline"); // Alt+I: lines under each word; Alt+Shift+I: the pane
+  });
+
+  // In Study, as in a web browser: Ctrl+W closes the current tab, Ctrl+Tab and Ctrl+PageDown go to the next one (with Shift,
+  // or PageUp, the one before). They act on the selected pane, with the keyboard in the grid or nowhere in particular.
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || o.mode() !== "study" || el.offsetParent === null) return;
+    const at = e.target as Node;
+    if (at !== document.body && !el.contains(at)) return;
+    const paged = e.key === "PageUp" || e.key === "PageDown";
+    const by = paged && !e.shiftKey ? (e.key === "PageUp" ? -1 : 1) : e.key === "Tab" ? (e.shiftKey ? -1 : 1) : 0;
+    const close = e.key.toLowerCase() === "w" && !e.shiftKey;
+    if (!by && !close) return;
+    const p = findPane(g, g.selected)?.pane;
+    const tab = p && activeTab(p);
+    if (!p || !tab) return;
+    e.preventDefault();
+    if (close) {
+      if (e.repeat) return;
+      setGrid(closeTab(g, tab.id));
+    } else {
+      const i = p.tabs.findIndex((t) => t.id === tab.id);
+      setGrid(selectTab(g, p.tabs[(i + by + p.tabs.length) % p.tabs.length].id));
+    }
+    focusSelected();
   });
 
   // Ctrl+T opens a New tab page in the selected pane, Ctrl+Shift+T brings back the last closed tab. The tabs are in Study; the

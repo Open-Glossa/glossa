@@ -33,6 +33,16 @@ export default [
       const tab = (name) => page.locator(".grid-pane:visible .grid-tab-btn", { hasText: name }).first();
       const paneOf = (name) => page.locator(".grid-pane:visible", { has: page.locator(".grid-tab-btn", { hasText: name }) }).first();
       const box = (name) => paneOf(name).evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+      // along the tab row first: gamma dragged to the front, and Ctrl+Shift+PageDown moves it back one place
+      const row = () => page.locator(".grid-pane:visible .grid-tab-btn").allTextContents();
+      const was = await row();
+      await tab("Split gamma").dragTo(tab("Split alpha"), { targetPosition: { x: 4, y: 8 } });
+      await page.waitForTimeout(300);
+      t.assert.deepEqual((await row()).filter((n) => names.includes(n)), ["Split gamma", "Split alpha", "Split beta"]);
+      await tab("Split gamma").focus();
+      await page.keyboard.press("Control+Shift+PageDown");
+      t.assert.deepEqual((await row()).filter((n) => names.includes(n)), ["Split alpha", "Split gamma", "Split beta"]);
+      t.assert.equal((await row()).length, was.length);
       // gamma onto the bottom edge of alpha's pane: a pane below
       let b = await box("Split alpha");
       await tab("Split gamma").dragTo(paneOf("Split alpha"), { targetPosition: { x: b.w / 2, y: b.h - 12 } });

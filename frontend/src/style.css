@@ -484,7 +484,7 @@ td.actions button { margin: 0 2px 2px 0; }
    arrows go (Alt+← and Alt+→ still work). */
 .grid-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; padding: var(--space-1) var(--space-1); background: var(--panel);
   border-bottom: 1px solid var(--line); height: 38px; min-width: 0; }
-.grid-tabstrip { display: flex; align-items: center; flex: 1 1 8rem; min-width: 2.75rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.grid-tabstrip { display: flex; align-items: center; flex: 0 1 auto; min-width: 2.75rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .grid-tabstrip::-webkit-scrollbar { display: none; }
 .grid-tabs { display: flex; min-width: 0; }
 .grid-tab { display: inline-flex; align-items: center; border-radius: var(--radius-s); max-width: 12rem; flex: 0 0 auto; min-width: 0; }
@@ -519,7 +519,8 @@ td.actions button { margin: 0 2px 2px 0; }
 .grid-tab-close { border: 0; background: none; padding: 2px var(--space-1); color: var(--muted); opacity: .55; cursor: pointer; display: inline-flex; }
 .grid-tab-close .icon { width: 13px; height: 13px; }
 .grid-tab:hover .grid-tab-close, .grid-tab.on .grid-tab-close { opacity: 1; }
-.grid-plus { flex: none; }
+/* New tab sits right after the last tab, as in a web browser; what is left of the row is pushed to its end. */
+.grid-plus { flex: none; margin-right: auto; }
 /* New tab belongs to Study; Read mode shows one page. */
 [data-mode="read"] .grid-plus { display: none; }
 .grid-plus .icon, .grid-link .icon { width: 17px; height: 17px; }
@@ -575,6 +576,11 @@ td.actions button { margin: 0 2px 2px 0; }
 .grid-preview[data-zone="right"] { left: 50%; }
 .grid-preview[data-zone="top"] { bottom: 50%; }
 .grid-preview[data-zone="bottom"] { top: 50%; }
+.grid-tab.dragging, .tool-tabs [role="tab"].dragging { opacity: .35; }
+.grid-tab.drop-before, .grid-tab.drop-after, .tool-tabs [role="tab"].drop-before, .tool-tabs [role="tab"].drop-after { position: relative; }
+.drop-before::before, .drop-after::after { content: ""; position: absolute; top: 3px; bottom: 3px; width: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.drop-before::before { left: 0; }
+.drop-after::after { right: 0; }
 .grid-empty { margin: auto; text-align: center; color: var(--muted); }
 .preset-grid { display: grid; grid-template-columns: repeat(3, 34px); gap: var(--space-1); margin: var(--space-1) 0; }
 .preset-cell { width: 34px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--panel); }
@@ -2373,9 +2379,8 @@ button.link.danger-link { color: var(--bad); }
 .il-modes .il-mode[aria-checked="true"]::before { content: "\2713\00a0"; }
 .il-modes .il-mode[aria-checked="false"]::before { content: "\00a0\00a0\00a0"; }
 
-/* The New tab page (document/newtab.ts) and the + menu's items, which share one list (newtabwords.ts). */
-.menu-list button.newtab-menu-item { display: flex; align-items: center; gap: var(--space-2); width: 100%; text-align: left; }
-.newtab-menu-item .icon, .newtab-link .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* The New tab page (document/newtab.ts), which + and Ctrl+T open. */
+.newtab-link .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .doc-newtab { display: flex; overflow: auto; }
 .newtab-page { display: flex; flex-direction: column; gap: var(--space-3); width: min(460px, 100%); margin: auto; padding: var(--space-6) var(--space-4); box-sizing: border-box; }
 .doc-newtab .newtab-link { display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: 60px; padding: 0 18px; white-space: normal; border: 1px solid var(--line); border-radius: 18px; background: none; color: var(--fg); font: inherit; font-size: var(--text-m); font-weight: 600; text-align: left; cursor: pointer; }

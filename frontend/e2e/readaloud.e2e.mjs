@@ -289,7 +289,7 @@ export default [
       // a new tab in the pane
       await startReading();
       await page.locator(".grid-pane:visible .grid-plus").first().click();
-      await page.locator(".popover button", { hasText: /^Bible$/ }).click();
+      await page.locator(".grid-pane:visible .newtab-link[data-item=bible]").click();
       await waitStateOrGone(page, "idle");
       t.assert.ok((await page.evaluate(() => window.__speech.cancels)) >= 1, "the voice was silenced");
       t.assert.equal((await nowReading(page)).length, 0, "no highlight is left behind");
