@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Grid, GridNode, MAX_PANES, MAX_SIBLINGS, MIN_SIZE, Pane, TabSpec, activeTab, applyPreset, canDrop, closeTab, dropTab, emptyGrid, findPane, findTab, insertTab, openBookTab, openTab, paneRef, panes, readingTab, resizeBetween, restore, selectTab, serialise, isSplit, keepPlaces, setLinked, setRef, updateTab } from "./grid";
+import { Grid, GridNode, MAX_PANES, MAX_SIBLINGS, MIN_SIZE, Pane, TabSpec, activeTab, applyPreset, canDrop, closeTab, dropTab, emptyGrid, findPane, findTab, insertTab, openBookTab, openTab, paneRef, panes, readingTab, resizeBetween, restore, selectTab, serialise, isSplit, keepPlaces, setLinked, setRef, updateTab, shiftTab } from "./grid";
 
 const bible: TabSpec = { kind: "bible", modules: ["KJV"] };
 const book = (n: number): TabSpec => ({ kind: "book", itemId: `b${n}`, title: `Book ${n}` });
@@ -232,5 +232,31 @@ describe("the phone's Reader button", () => {
     expect(readingTab(g, "gone")).toBe(john);
     expect(readingTab(selectTab(g, other), "")).toBe(other);
     expect(readingTab(openTab(emptyGrid("John 3"), { kind: "work" }), "")).toBeNull();
+  });
+});
+
+describe("rearranging tabs", () => {
+  const two = () => openTab(openTab(openTab(emptyGrid("John 1"), { kind: "bible" }), { kind: "library" }), { kind: "search" });
+  const kinds = (g: Grid | null) => panes(g!).map((p) => p.tabs.map((t) => t.kind).join(" "));
+
+  it("reorders a tab along its own row, and changes nothing where it already is", () => {
+    const g = two();
+    const [a, , c] = panes(g)[0].tabs;
+    const p = panes(g)[0].id;
+    expect(kinds(dropTab(g, c.id, p, "center", 0))).toEqual(["search bible library"]);
+    expect(kinds(dropTab(g, a.id, p, "center", 3))).toEqual(["library search bible"]);
+    expect(dropTab(g, a.id, p, "center", 0)).toBeNull();
+    expect(dropTab(g, a.id, p, "center", 1)).toBeNull();
+    expect(dropTab(g, a.id, p, "center")).toBeNull();
+    expect(shiftTab(g, a.id, -1)).toBeNull();
+    expect(kinds(shiftTab(g, a.id, 1))).toEqual(["library bible search"]);
+  });
+
+  it("puts a tab at the chosen place in another pane's row", () => {
+    const g = two();
+    const split = dropTab(g, panes(g)[0].tabs[2].id, panes(g)[0].id, "right")!;
+    const [left, right] = panes(split);
+    expect(kinds(dropTab(split, right.tabs[0].id, left.id, "center", 1))).toEqual(["bible search library"]);
+    expect(kinds(insertTab(split, { kind: "list" }, right.id, "center", 0))).toEqual(["bible library", "list search"]);
   });
 });

@@ -206,6 +206,17 @@ export function moveTool(tools: ToolSetting[], id: ToolId, by: -1 | 1): ToolSett
   return out;
 }
 
+// placeTool moves a tool to just before or after another, for a tab dragged along the Study tools row.
+export function placeTool(tools: ToolSetting[], id: ToolId, target: ToolId, after: boolean): ToolSetting[] {
+  const moving = tools.find((t) => t.id === id);
+  if (!moving || id === target) return tools;
+  const out = tools.filter((t) => t.id !== id);
+  const at = out.findIndex((t) => t.id === target);
+  if (at < 0) return tools;
+  out.splice(after ? at + 1 : at, 0, moving);
+  return out.every((t, i) => t === tools[i]) ? tools : out;
+}
+
 export function showTool(tools: ToolSetting[], id: ToolId, shown: boolean): ToolSetting[] {
   return tools.map((t) => (t.id === id ? { ...t, shown } : t));
 }

@@ -26,3 +26,24 @@ export function draggableSpec(el: HTMLElement, spec: () => TabSpec | null): void
   });
   el.addEventListener("dragend", () => { dragging = null; });
 }
+
+// insertIndex is where in a row of tabs a drop at x goes: before the first tab whose middle is right of x.
+export function insertIndex(tabs: { left: number; right: number }[], x: number): number {
+  const i = tabs.findIndex((r) => x < (r.left + r.right) / 2);
+  return i < 0 ? tabs.length : i;
+}
+
+// markInsert draws the line that shows where a dragged tab will go (style.css); index null takes it away.
+export function markInsert(tabs: Element[], index: number | null): void {
+  tabs.forEach((t, i) => {
+    t.classList.toggle("drop-before", i === index);
+    t.classList.toggle("drop-after", index === tabs.length && i === tabs.length - 1);
+  });
+}
+
+// scrollNearEdge moves a row of tabs that is wider than its place while a drag is held near one of its ends.
+export function scrollNearEdge(strip: HTMLElement, x: number): void {
+  const r = strip.getBoundingClientRect();
+  if (x < r.left + 28) strip.scrollLeft -= 12;
+  else if (x > r.right - 28) strip.scrollLeft += 12;
+}
