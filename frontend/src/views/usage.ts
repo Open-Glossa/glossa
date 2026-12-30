@@ -25,9 +25,11 @@ export function fetchRepeats(ref: string): Promise<Repeats> {
 // needsText offers the Greek or Hebrew text the counting reads, when that is what is missing.
 export function needsText(error: unknown, hebrew: boolean): HTMLElement {
   const message = error instanceof Error ? error.message : String(error);
-  return h("div", {}, h("p", { class: "hint" }, message),
-    /Hebrew or Greek text/.test(message)
-      ? button(`Get a ${hebrew ? "Hebrew" : "Greek"} text`, () => getMore("bible", hebrew ? "TAHOT" : "TAGNT", true), { class: "primary" }) : null);
+  const language = hebrew ? "Hebrew" : "Greek";
+  // Not having the text yet is where everyone starts, so it is said plainly, not as an error.
+  if (!/Hebrew or Greek text/.test(message)) return h("div", {}, h("p", { class: "hint" }, message));
+  return h("div", {}, h("p", { class: "hint" }, `Counting words needs a ${language} text.`),
+    button(`Get a ${language} text`, () => getMore("bible", hebrew ? "TAHOT" : "TAGNT", true), { class: "primary" }));
 }
 
 export function repeatsView(r: Repeats, go: (ref: string) => void, study: (w: RepeatedWord) => void): HTMLElement {

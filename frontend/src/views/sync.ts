@@ -154,7 +154,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
       pluginField.hidden = !place;
       if (!place) return;
       clear(pluginField,
-        h("p", { class: "hint" }, `First turn on ${p.label} sync and sign in on its page. Use the same account on every device${place === "googledrive" ? ", and the same Google client ID" : ""}.`),
+        h("p", { class: "hint" }, `First turn on ${p.label} sync and sign in on its page. Use the same account on every device.`),
         h("div", { class: "row wrap" }, button(`Open ${p.label} sync`, () => { location.hash = `#settings/plugin-${p.id}`; })));
       if (place === "googledrive") void signInHere(place);
     };
