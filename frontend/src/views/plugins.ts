@@ -5,7 +5,7 @@
 // Install from file is last.
 
 import { Message, pick, run } from "../api";
-import { named, switchInput, tip, toggleSwitch } from "../controls";
+import { named, switchInput, toggleSwitch } from "../controls";
 import { badge, button, clear, h } from "../dom";
 import { icon } from "../icons";
 import { inPhoneApp } from "../phone";
@@ -34,7 +34,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
   const included = h("div", { class: "plugin-list", "data-plugin-group": "included" });
   const search = h("input", { type: "search", class: "plugin-search", placeholder: "Search installed plugins and themes", "aria-label": "Search installed plugins and themes", autocomplete: "off", "data-plugin-search": "1" }) as HTMLInputElement;
 
-  const [fileMark, fileLine] = tip("Pick a folder or .zip file. You see what it asks for before it is installed.", "Install from file");
+  const [fileName, fileLine] = named(h("h3", {}, "Install from file"), "Pick a folder or .zip file. You see what it asks for before it is installed.");
   const installedView = h("div", { class: "plugin-installed", "data-plugin-view": "installed" },
     master, attention,
     h("div", { class: "settings-card row-list" },
@@ -42,7 +42,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
       more("Other apps", "apps", { "data-plugin": "apps" })),
     search, own, included,
     h("div", { class: "plugin-files" },
-      named(h("h3", {}, "Install from file"), fileMark), fileLine,
+      fileName, fileLine,
       h("div", { class: "row wrap" },
         button("Choose a folder…", () => void fromFile("folder"), { "data-plugin": "install-folder" }),
         button("Choose a .zip file…", () => void fromFile("file"), { "data-plugin": "install-zip" }))));

@@ -104,7 +104,6 @@ export function helpVersionLine(current: string): string {
   return `You have OpenGlossa ${current}.`;
 }
 
-export const CHECKS_OFF_LINE = "Update checks are off.";
 
 // checkResultText says in one plain line what a check found.
 export function checkResultText(r: { newer?: boolean; latest?: string; message?: string }): string {

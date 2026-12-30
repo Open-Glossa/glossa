@@ -306,11 +306,11 @@ export function setRef(g: Grid, paneId: string, ref: string): Grid {
 
 // place puts a tab into the grid at a pane's middle or edge: the pane is split side by side (left,
 // right) or one above the other (top, bottom). It returns false when the grid is full that way.
-function place(g: Grid, tab: Tab, targetId: string, zone: Zone): boolean {
+function place(g: Grid, tab: Tab, targetId: string, zone: Zone, index?: number): boolean {
   const f = findPane(g, targetId);
   if (!f) return false;
   if (zone === "center") {
-    f.pane.tabs.push(tab);
+    f.pane.tabs.splice(index ?? f.pane.tabs.length, 0, tab);
     f.pane.active = tab.id;
     g.selected = f.pane.id;
     return true;
@@ -338,24 +338,49 @@ function place(g: Grid, tab: Tab, targetId: string, zone: Zone): boolean {
 }
 
 // dropTab moves a tab onto another pane's middle (it joins that pane) or edge (a new pane or column
-// is made). It returns null when the drop is not allowed or would change nothing.
-export function dropTab(g: Grid, tabId: string, targetId: string, zone: Zone): Grid | null {
+// is made). index is where in the target's tab row it goes, counted as the row is now; without one it goes to
+// the end. It returns null when the drop is not allowed or would change nothing.
+export function dropTab(g: Grid, tabId: string, targetId: string, zone: Zone, index?: number): Grid | null {
   const src = findTab(g, tabId);
   const dst = findPane(g, targetId);
   if (!src || !dst) return null;
-  if (src.pane.id === targetId && (zone === "center" || src.pane.tabs.length === 1)) return null;
+  if (src.pane.id === targetId && zone === "center") return index === undefined ? null : reorderTab(g, tabId, index);
+  if (src.pane.id === targetId && src.pane.tabs.length === 1) return null;
   const n = clone(g);
   const tab = removeTab(n, tabId)!;
   if (!findPane(n, targetId)) return null;
-  return place(n, tab, targetId, zone) ? n : null;
+  return place(n, tab, targetId, zone, index) ? n : null;
+}
+
+// reorderTab moves a tab along its own pane's row, to before the tab now at index (the row's length is the end).
+// It returns null when the tab would stay where it is.
+export function reorderTab(g: Grid, tabId: string, index: number): Grid | null {
+  const f = findTab(g, tabId);
+  if (!f) return null;
+  const to = Math.max(0, Math.min(f.pane.tabs.length, index));
+  const at = to > f.index ? to - 1 : to;
+  if (at === f.index) return null;
+  const n = clone(g);
+  const p = findPane(n, f.pane.id)!.pane;
+  const [tab] = p.tabs.splice(f.index, 1);
+  p.tabs.splice(at, 0, tab);
+  p.active = tabId;
+  n.selected = p.id;
+  return n;
+}
+
+// shiftTab moves a tab one place left or right in its row, for the keyboard. Null at the end of the row.
+export function shiftTab(g: Grid, tabId: string, by: -1 | 1): Grid | null {
+  const f = findTab(g, tabId);
+  return f ? reorderTab(g, tabId, by < 0 ? f.index - 1 : f.index + 2) : null;
 }
 
 // insertTab drops a new tab (from the Library browser or a Related card) onto a pane.
-export function insertTab(g: Grid, spec: TabSpec, targetId: string, zone: Zone): Grid | null {
+export function insertTab(g: Grid, spec: TabSpec, targetId: string, zone: Zone, index?: number): Grid | null {
   if (!findPane(g, targetId)) return null;
   const n = clone(g);
   const tab = { ...spec, id: nextId(n, "t") } as Tab;
-  return place(n, tab, targetId, zone) ? n : null;
+  return place(n, tab, targetId, zone, index) ? n : null;
 }
 
 export function canDrop(g: Grid, tabId: string | null, targetId: string, zone: Zone): boolean {

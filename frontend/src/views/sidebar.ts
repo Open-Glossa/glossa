@@ -40,7 +40,8 @@ function bookOf(display: string): string {
   return display.replace(/\s+\d+([:.]\d+)?([-–].*)?$/, "").trim() || display;
 }
 import { noteName, notesPanel } from "../notes";
-import { TOOLS, ToolId, activeTool, visibleTools } from "../shellwords";
+import { TOOLS, ToolId, activeTool, placeTool, visibleTools } from "../shellwords";
+import { insertIndex, markInsert } from "../document/drag";
 import { loadPref, navigate, onPassage, onPrefs, prefs, savePref, setPassage, setPrefs, state } from "../state";
 import { passagePanel } from "./passage";
 import { wordPanel } from "./study";
@@ -108,7 +109,23 @@ function makeSidebar() {
     const tool = tools[t.id];
     const b = h("button", { type: "button", role: "tab", id: `tool-tab-${t.id}`, "aria-controls": `tool-panel-${t.id}` }, t.label);
     b.addEventListener("click", () => select(t.id, true));
+    // Drag a tool's tab along the row to reorder it, or press Ctrl+Shift+PageUp or PageDown on it.
+    b.draggable = true;
+    b.addEventListener("dragstart", (e) => {
+      draggedTool = t.id;
+      e.dataTransfer?.setData("text/plain", t.label);
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+      setTimeout(() => { if (draggedTool) b.classList.add("dragging"); });
+    });
+    b.addEventListener("dragend", endToolDrag);
     b.addEventListener("keydown", (e) => {
+      const by = e.key === "PageUp" ? -1 : e.key === "PageDown" ? 1 : 0;
+      if (by && e.ctrlKey && e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        const next = stripIds()[stripIds().indexOf(t.id) + by];
+        if (next) { reorder(t.id, next, by > 0); tabs.get(t.id)?.focus(); }
+        return;
+      }
       const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
       if (!d) return;
       e.preventDefault();
@@ -124,6 +141,36 @@ function makeSidebar() {
     panelEls.set(t.id, panel);
     panels.append(panel);
   }
+
+  let draggedTool: ToolId | null = null;
+  function reorder(id: ToolId, target: ToolId, after: boolean) {
+    const tools = placeTool(prefs.sidebar.tools, id, target, after);
+    if (tools !== prefs.sidebar.tools) setPrefs({ sidebar: { ...prefs.sidebar, tools } });
+  }
+  const stripTabs = () => [...tablist.querySelectorAll<HTMLElement>('[role="tab"]')];
+  const toolIndex = (x: number) => insertIndex(stripTabs().map((b) => b.getBoundingClientRect()), x);
+  function endToolDrag() {
+    draggedTool = null;
+    markInsert(stripTabs(), null);
+    for (const b of tabs.values()) b.classList.remove("dragging");
+  }
+  tablist.addEventListener("dragover", (e) => {
+    if (!draggedTool) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+    markInsert(stripTabs(), toolIndex(e.clientX));
+  });
+  tablist.addEventListener("dragleave", (e) => { if (!tablist.contains(e.relatedTarget as Node)) markInsert(stripTabs(), null); });
+  tablist.addEventListener("drop", (e) => {
+    const id = draggedTool;
+    if (!id) return;
+    e.preventDefault();
+    const strip = stripIds();
+    const index = toolIndex(e.clientX);
+    endToolDrag();
+    const target = strip[Math.min(index, strip.length - 1)];
+    if (target) reorder(id, target, index >= strip.length);
+  });
 
   let overflowIds: ToolId[] = [];
   const stripIds = () => [...tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]')].map((b) => b.id.replace("tool-tab-", "") as ToolId);

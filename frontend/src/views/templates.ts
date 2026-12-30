@@ -6,7 +6,7 @@ import { documentsBack } from "../documentkinds";
 import { Message, pick, run, saveFile, shownPath } from "../api";
 import { offerUndo } from "../deletenotice";
 import { saveIndicator, titleBox, verseRefPopover } from "../docpage";
-import { named, tip } from "../controls";
+import { named } from "../controls";
 import { button, clear, h } from "../dom";
 import type { RichEditor } from "../editor/types";
 import { icon } from "../icons";
@@ -17,9 +17,9 @@ const SAVE_AFTER = 900;
 export function templatesView() {
   const msg = new Message();
   const lists = h("div", { class: "template-lists" });
-  const [mark, line] = tip("Start a sermon or note from one with New, From a template.", "templates");
+  const [title, line] = named(h("h1", { class: "work-h1" }, "Templates"), "Start a sermon or note from one with New, From a template.");
   const index = h("div", {},
-    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, named(h("h1", { class: "work-h1" }, "Templates"), mark), line),
+    h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, title, line),
       h("span", { class: "spacer" }), button("Import a template…", () => void importFile())),
     msg.el, lists);
   const pageHost = h("section", { class: "doc-detail work-page", "aria-label": "Template", hidden: true });

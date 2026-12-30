@@ -6,28 +6,34 @@
 
 import { h, id } from "./dom";
 import { icon } from "./icons";
+import { refitPopover } from "./popover";
 
 type Child = Node | string | null;
 
-// tip keeps an explanation out of the way: a small ? that shows it as a tooltip on hover, and on the
-// page when pressed (for touch and the keyboard). hid lets a control point at the text as its description.
-export function tip(text: string, about: string, hid = id("tip")): [HTMLButtonElement, HTMLElement] {
+// named gives a name (or heading) its explanation, when there is something to explain: a tooltip when the
+// pointer is on the words, and a line on the page. It returns the name and that line. hid lets a control
+// point at the line as its description. A control's own label keeps working the control when pressed; its
+// line shows on keyboard focus and on a touch screen (style.css). Any other name shows its line when pressed.
+export function named(name: HTMLElement, text?: string, hid = id("tip")): [HTMLElement, HTMLElement | null] {
+  if (!text) return [name, null];
   const line = h("small", { class: "hint tip-text", id: hid, hidden: true }, text);
-  const mark = h("button", { type: "button", class: "tip", title: text, "aria-label": `About ${about}`, "aria-expanded": "false", "aria-controls": hid }, icon("help")) as HTMLButtonElement;
+  if (name instanceof HTMLLabelElement) {
+    name.title = text;
+    return [name, line];
+  }
+  const mark = h("button", { type: "button", class: "tip", title: text, "aria-expanded": "false", "aria-controls": hid }, ...name.childNodes);
   mark.addEventListener("click", () => {
+    if (mark.closest(".settings-section")) return; // the line is already written out there
     line.hidden = !line.hidden;
     mark.setAttribute("aria-expanded", String(!line.hidden));
+    refitPopover(); // a popover that grew stays on screen
   });
-  return [mark, line];
-}
-
-// named is a name (or heading) with its ? beside it, when there is something to explain.
-export function named(name: HTMLElement, mark?: HTMLElement): HTMLElement {
-  return mark ? h("div", { class: "setting-name" }, name, mark) : name;
+  name.append(mark);
+  return [name, line];
 }
 
 // settingRow lays out one setting: its name on the left, the control on the right. The explanation is
-// behind a ? beside the name, or under it with shown, where the words are the point (Privacy, Commands).
+// behind the name (named), or under it with shown, where the words are the point (Privacy, Commands).
 // labelFor ties the name to an input so clicking it works the control.
 export function settingRow(label: string, hint: string | undefined, control: HTMLElement, labelFor?: string, shown = false): HTMLElement {
   const lid = id("setting");
@@ -38,9 +44,9 @@ export function settingRow(label: string, hint: string | undefined, control: HTM
   const target = control.matches("input, [role=radiogroup]") ? control : control.querySelector("input, [role=radiogroup]");
   if (target && !labelFor) target.setAttribute("aria-labelledby", lid);
   if (target && hid) target.setAttribute("aria-describedby", hid);
-  const [mark, line] = hint && !shown ? tip(hint, label, hid) : [undefined, hint ? h("small", { class: "hint", id: hid }, hint) : null];
+  const [, line] = hint && !shown ? named(name, hint, hid) : [name, hint ? h("small", { class: "hint", id: hid }, hint) : null];
   return h("div", { class: "setting" },
-    h("div", { class: "setting-text" }, named(name, mark), line),
+    h("div", { class: "setting-text" }, name, line),
     h("div", { class: "setting-control" }, control));
 }
 
