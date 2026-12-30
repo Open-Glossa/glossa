@@ -105,6 +105,24 @@ cannot be placed is reported as import warnings, never as an error.
 USFM headings are placed before the next verse. Introduction and title material (`\imt`, `\ip`, `\mt`,
 `\toc`, …), alternate numbering (`\va`, `\vp`, `\ca`) and figures are skipped.
 
+## Interleaf (.leaf) files
+
+`bible.install` also reads [Interleaf](https://github.com/dpshde/interleaf/blob/main/SPEC.md) files (`internal/bible/leaf.go`,
+written from Part I of that specification): one `.leaf` file, or a folder or `.zip` holding them. Notes are installed as a
+`commentary` and `xref` statements as a `crossref` set, both in the `english` numbering.
+
+- Files with the same author and title, apart from a book name ending the title, are one work, so a commentary published one
+  book to a file installs as one module. A work with both notes and cross-references gives two modules, the second with `-xrefs`
+  on its ID.
+- Notes that start on the same verse share a row; when they cover different passages, each says which. `[[REF]]` links become
+  `<r>` references. A note by someone other than the file's author names them. A note by AI or a tool that no person has
+  verified says so; unverified cross-references of that kind are left out, because a cross-reference cannot carry the warning.
+- A cross-reference on a passage within one chapter is given to each of its verses; on a longer one, to its first verse. `<->`
+  also adds the reverse.
+- The licence comes from the files' `# License:` comments (public domain, CC0 or Creative Commons 4.0), and is Personal copy
+  otherwise.
+- Highlights, reading logs, chains, rules and drafts are not imported; the result's warnings count them.
+
 ## Commands
 
 `bible.modules`, `bible.install` (also from a `.zip` archive), `bible.remove`, `bible.read`, `bible.parallel`, `bible.search`, and for the catalogues `bible.sources`, `bible.available`, `bible.get`, `bible.progress` and `bible.updates`. None

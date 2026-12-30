@@ -378,13 +378,14 @@ function installForm(installed: () => void) {
   const replace = switchInput(false, () => {});
 
   const browse = async (kind: "file" | "folder") => {
-    const p = await msg.attempt(() => pick(kind, kind === "file" ? "Choose a Bible file or .zip archive (OSIS, USFM, USX or SWORD)" : "Choose a folder of Bible files or a SWORD module folder"));
+    const p = await msg.attempt(() => pick(kind, kind === "file" ? "Choose a Bible file, a .leaf file or a .zip archive" : "Choose a folder of Bible or .leaf files, or a SWORD module folder"));
     if (p) path.value = p;
   };
 
   const form = h("form", { class: "card", "aria-labelledby": "install-h" },
     h("h2", { id: "install-h" }, "Install a Bible from a file"),
     h("p", { class: "hint" }, inPhoneApp() ? "OSIS, USFM, USX or SWORD, as one file or a .zip." : "OSIS, USFM, USX or SWORD: a file, a .zip or a folder."),
+    h("p", { class: "hint" }, "Commentaries and cross-references in .leaf files can be installed here too."),
     h("div", { class: "field" },
       h("label", { for: "install-path" }, inPhoneApp() ? "File" : "File or folder"),
       h("div", { class: "row" }, Object.assign(path, { id: "install-path" }),
