@@ -82,6 +82,7 @@ export function tidyPrefs(p: Partial<ReadingPrefs> | null | undefined): ReadingP
 export interface CopyResult {
   allowed: boolean;
   text?: string;
+  attribution?: string;
   reason?: string;
   chars: number;
   copied_today: number;

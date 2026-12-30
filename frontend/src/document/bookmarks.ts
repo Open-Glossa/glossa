@@ -174,6 +174,20 @@ export async function copyText(c: BookCtx, selected: string, share = false) {
   c.copyMsg.el.setAttribute("role", "alert");
 }
 
+// quoteText copies the words in quotation marks with the book's full citation in the chosen style, within the licence.
+export async function quoteText(c: BookCtx, selected: string) {
+  if (!c.book || !selected.trim()) return;
+  const id = c.book.item_id, file = c.book.file_id;
+  const res = await c.copyMsg.attempt(() => run<CopyResult>("book.copy", { item_id: id, file_id: file, text: selected }));
+  if (!res) return;
+  if (!res.allowed || !res.text) return copyText(c, selected); // says why it was refused
+  const cited = await c.copyMsg.attempt(() => run<{ citations: { text: string }[] }>("cite.render", { cites: [{ key: `lib:${id}` }] }));
+  if (!cited) return;
+  // res.text ends with the licence's credit line when there is one; it stays outside the quotation marks.
+  await writeClipboard(c, [`“${selected.trim()}”`, cited.citations[0].text, res.attribution].filter(Boolean).join("\n\n"));
+  c.copyMsg.ok("Copied with its citation. Add the page number where you paste it.");
+}
+
 export async function writeClipboard(c: BookCtx, s: string) {
   try {
     await navigator.clipboard.writeText(s);
@@ -233,6 +247,7 @@ export function wireMarks(c: BookCtx) {
     note: () => addNote(c),
     lookUp: (t, word, at) => void lookUpCard(t, word, at, { showWord: (w) => sidebar().showWord(w), go: (ref) => c.host.go(ref) }),
     copy: (t) => copyText(c, t),
+    quote: (t) => quoteText(c, t),
     share: canShare() ? (t) => copyText(c, t, true) : undefined,
     list: () => addExcerpt(c),
     at: (target) => {

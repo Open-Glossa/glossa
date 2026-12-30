@@ -269,11 +269,28 @@ does it, whether the release is made with the button or with a tag.
 3. **Look at the screens as a student opening the app for the first time.** For a bug-fix release, the ones listed as
    new or changed. For a release with a new feature, or when there is nothing to compare with, all of them. Ask of
    each what [design.md](design.md#before-a-screen-change-merges) asks.
-4. **Try in the app what has no screenshot**, and open a library made by the last release: install that one, use it,
-   install the new one over it, and check that everything is where it was.
-5. Write `docs/releases/<version>.walkthrough.md`: the journey run, what you looked at, what you fixed, and what you
-   left and why. Short is fine.
-6. After releasing, run the journey once more on the new tag (`--ref v1.2.3`), so that the next release has
+4. **Look at long trips.** `results.md` in the run's screenshots counts clicks and pointer travel for each step and
+   names the longest trip. A step that grew since the last release, or a long way between two things used together,
+   is a reason to move a button.
+5. **Do by hand what the journey does not**, every release:
+   - **Upgrade:** install the last release, use it, install the new one over it, and check everything is where it was.
+   - **Library:** add a book, change its details, put it in a collection, remove it and bring it back.
+   - **Plugins:** turn one on, use what it adds, turn it off.
+   - **Sync:** keep two libraries the same through a folder, and change a note on each side.
+6. Write `docs/releases/<version>.walkthrough.md` with one line for each of these, starting exactly so. The `Release`
+   workflow stops when the file or a line is missing. "Not changed since 1.2.2" is not enough for **Upgrade**.
+
+   ```text
+   Journey: (the run, and what it found)
+   Screens: (which you looked at, what you fixed, what you left and why)
+   Long trips: (what you found)
+   Upgrade: (from which version, what happened)
+   Library: (what happened)
+   Plugins: (which, what happened)
+   Sync: (what happened)
+   ```
+
+7. After releasing, run the journey once more on the new tag (`--ref v1.2.3`), so that the next release has
    something to compare with.
 
 ## Build on your own PC
