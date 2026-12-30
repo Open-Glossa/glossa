@@ -198,27 +198,27 @@ export function notesSectionView() {
     workChanged();
   }
 
-  // card is one item's card: focusable, selected by a click, opened by a double-click or Enter.
-  function card(item: WorkItem, kindLabel: string, iconName: string, open: () => void, menu: (b: HTMLElement) => void, ...body: (Node | null)[]): HTMLElement {
+  // card is one item's card: focusable, opened here by a click or Enter; Ctrl or Shift and a click tick a note.
+  // open opens it in Study, which is what a tap does on a phone and what the card's ⋯ menu offers.
+  function card(item: WorkItem, kindLabel: string, iconName: string, open: () => void, here: () => void, menu: (b: HTMLElement) => void, ...body: (Node | null)[]): HTMLElement {
     const li = h("li", {
       class: `work-card${selected === item.id ? " on" : ""}`, tabindex: "0", "data-kind": item.kind,
-      "aria-label": `${kindLabel}: ${item.title}`, "aria-selected": String(selected === item.id), title: "Double-click to open in Study",
+      "aria-label": `${kindLabel}: ${item.title}`, "aria-selected": String(selected === item.id),
     },
     h("div", { class: "card-top" },
       h("span", { class: `kind-badge kind-${item.kind}` }, icon(iconName), kindLabel),
       h("span", { class: "card-tools" }, item.kind === "note" ? tickBox(item) : null, moreButton(`Actions for ${item.title}`, menu))),
     ...body);
     li.addEventListener("click", (e) => {
-      // There is no double-click on a phone: a tap opens it.
       if (onPhone()) return open();
       pick(item.id, li);
-      if (item.kind === "note" && (e.ctrlKey || e.metaKey || e.shiftKey)) tick(item.id, e.shiftKey || !picked.has(item.id), e.shiftKey);
+      if (item.kind === "note" && (e.ctrlKey || e.metaKey || e.shiftKey)) return tick(item.id, e.shiftKey || !picked.has(item.id), e.shiftKey);
+      here();
     });
-    li.addEventListener("dblclick", open);
     li.addEventListener("focus", () => pick(item.id, li));
     li.addEventListener("keydown", (e) => {
       if (e.target !== li) return;
-      if (e.key === "Enter") { e.preventDefault(); open(); }
+      if (e.key === "Enter") { e.preventDefault(); here(); }
       else if (e.key === " " && item.kind === "note") { e.preventDefault(); tick(item.id, !picked.has(item.id)); }
       else if (e.key === "Escape" && picked.size) { e.preventDefault(); picked.clear(); showPicked(); }
       else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) { e.preventDefault(); menu(li.querySelector<HTMLElement>(".more-btn")!); }
@@ -232,7 +232,6 @@ export function notesSectionView() {
     const box = h("input", { type: "checkbox", class: "card-pick", value: item.id, title: "Select (Space)", "aria-label": `Select ${item.title}` });
     box.checked = picked.has(item.id);
     box.addEventListener("click", (e) => { e.stopPropagation(); tick(item.id, box.checked, e.shiftKey); });
-    box.addEventListener("dblclick", (e) => e.stopPropagation());
     return box;
   }
 
@@ -258,7 +257,7 @@ export function notesSectionView() {
     const open = () => openInStudy({ kind: "note", target: n.id, title: noteName(n) });
     const line = firstLine(n.body);
     const place = placeOf(n);
-    const li = card(item, "Note", "notes", open, (b) => actionMenu(b, `Actions for ${noteName(n)}`, [
+    const li = card(item, "Note", "notes", open, () => openPage(n.id), (b) => actionMenu(b, `Actions for ${noteName(n)}`, [
       ["Open here", () => openPage(n.id)],
       ["Open in Study", open],
       ["Move to folder…", () => moveMenu(b, msg, item)],
@@ -284,7 +283,7 @@ export function notesSectionView() {
     const kind = { sermon: "Sermon", lesson: "Lesson", study: "Bible study" }[d.kind] ?? "Sermon";
     const points = d.points.filter((p) => p.level !== 2).map((p) => p.h).filter(Boolean).join(" · ");
     const line = points || firstLine(d.body);
-    const li = card(item, kind, "sermon", open, (b) => actionMenu(b, `Actions for ${name}`, [
+    const li = card(item, kind, "sermon", open, () => navigate(`sermons/${d.id}`), (b) => actionMenu(b, `Actions for ${name}`, [
       ["Open in Study", open],
       ["Edit outline and text", () => navigate(`sermons/${d.id}`)],
       ["Move to folder…", () => moveMenu(b, msg, item)],

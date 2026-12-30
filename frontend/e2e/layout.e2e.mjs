@@ -12,7 +12,8 @@ export async function openNoteInStudy(t, id, title) {
   if (await back.isVisible().catch(() => false)) await back.click();
   const card = page.locator(".work-card:visible", { hasText: title }).first();
   await card.waitFor({ timeout: 10000 });
-  await card.dblclick();
+  await card.locator(".more-btn").click();
+  await page.locator(".popover:visible").getByRole("menuitem", { name: "Open in Study" }).click();
   await page.locator(".grid-tab-btn", { hasText: title.slice(0, 20) }).first().waitFor({ timeout: 10000 });
 }
 

@@ -83,7 +83,8 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
   function renderCrumbs() {
     const sep = () => h("span", { class: "crumb-sep", "aria-hidden": "true" }, "›");
     const where = h("span", { class: "crumb" }, d?.folder_id ? folderName(d.folder_id) || "Folder" : "Sermons");
-    clear(crumbs, o.home ?? h("span", { class: "crumb" }, "Documents"), sep(), where);
+    // The way back already says Sermons, so it is not said twice.
+    clear(crumbs, o.home ?? h("span", { class: "crumb" }, "Documents"), o.home && !d?.folder_id ? null : [sep(), where]);
   }
 
   // Properties ------------------------------------------------------------------------------------

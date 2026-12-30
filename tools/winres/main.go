@@ -26,12 +26,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// Wails takes the window's icon (title bar, taskbar) from resource 3; under any other id Windows shows a blank one.
 	icon, err := winres.LoadICO(bytes.NewReader(data))
 	if err != nil {
 		log.Fatal(err)
 	}
 	rs := &winres.ResourceSet{}
-	if err := rs.SetIcon(winres.Name("APP"), icon); err != nil {
+	if err := rs.SetIcon(winres.ID(3), icon); err != nil {
 		log.Fatal(err)
 	}
 	rs.SetManifest(winres.AppManifest{

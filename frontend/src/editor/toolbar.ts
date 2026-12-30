@@ -117,6 +117,9 @@ export function toolbar(doc: Document, editor: LexicalEditor, opts: EditorOption
     { id: "code", label: "Code", keys: `${MOD}E`, icon: "code", run: () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "code"), active: isFormat("code") },
     "|",
     { id: "heading", label: "Heading size", keys: `${MOD}Alt+1, 2 or 3`, glyph: "H", cls: "t-heading", menu: true, run: (a) => askHeading(a), active: isHeading },
+    // Early in the row, so a narrow editor keeps it in view and does not fold it into ⋯ More.
+    ...(insertsOf(opts).some((i) => i.id === "footnote")
+      ? [{ id: "footnote", label: "Footnote", keys: `${MOD}Alt+F`, glyph: "¹", cls: "t-footnote", run: (a: HTMLElement) => insert("footnote", a) } as Tool] : []),
     "|",
     { id: "bullets", label: "Bulleted list", keys: `${MOD}Shift+8`, icon: "bullets", run: () => toggleList("bullet"), active: isList("bullet") },
     { id: "numbers", label: "Numbered list", keys: `${MOD}Shift+7`, icon: "numbers", run: () => toggleList("number"), active: isList("number") },
@@ -154,7 +157,7 @@ export function toolbar(doc: Document, editor: LexicalEditor, opts: EditorOption
     b.addEventListener("mousedown", (e) => e.preventDefault());
     b.addEventListener("click", () => {
       t.run(b);
-      if (!t.menu) editor.focus();
+      if (!t.menu && t.id !== "footnote") editor.focus(); // the footnote's own box takes the keyboard
     });
     el.append(b);
     buttons.push({ b, active: t.active });
@@ -212,7 +215,7 @@ export function toolbar(doc: Document, editor: LexicalEditor, opts: EditorOption
         if (t.menu) setTimeout(() => t.run(more), 0);
         else {
           t.run(more);
-          editor.focus();
+          if (t.id !== "footnote") editor.focus();
         }
       });
       return item;

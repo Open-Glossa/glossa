@@ -125,6 +125,18 @@ Tick boxes and radios may be 18px, because tapping the label works too.
 - The Library page shows search, Filter, Add books and the books. Everything else is in the Filter panel (a sheet on a phone).
 - An empty screen has an icon, a title, one line and at most one main button (`emptyState`).
 
+## Before a screen change merges
+
+Do the task it serves as someone using the app for the first time, from where they would start, and look at the screen
+at each step. A screen is not done if:
+
+- the way in is not visible from where the task starts, or a label does not match what opens;
+- it needs a sentence to explain a control: change the control;
+- it takes a step, a choice or a long pointer trip the app could have saved;
+- it shows an id, a code or an error where a person expects words.
+
+Fix what you find before merging. Ask only when the fix is a real choice about what the app does.
+
 ## Accessibility
 
 - Text contrast: 4.5:1. Large text (24px, or 19px bold): 3:1. Light and dark.
