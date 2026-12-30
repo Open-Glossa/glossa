@@ -45,6 +45,8 @@ const PATHS: Record<string, string> = {
   numbers: '<path d="M10 6.5h10M10 12h10M10 17.5h10"/><path d="M4 4.8l1.4-.8v5M3.6 10.4c.3-.6 1-1 1.7-.8.9.3 1 1.2.4 1.9L3.6 14h2.6M3.7 16.2c.4-.4 1-.6 1.6-.4.8.3.8 1.3 0 1.6.9.2 1 1.4.1 1.7-.6.2-1.3 0-1.7-.4" stroke-width="1.3"/>',
   quote: '<path d="M5 17.5c0-4 1-7.5 4.5-9.5M5 17.5h4v-4H5zM14 17.5c0-4 1-7.5 4.5-9.5M14 17.5h4v-4h-4z"/>',
   chevron: '<path d="M7 10l5 5 5-5"/>',
+  keyboard: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/>',
   share: '<circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="M8.3 10.8l6.4-3.6M8.3 13.2l6.4 3.6"/>',
   copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',

@@ -14,6 +14,8 @@ export interface TabMenuState {
   tabs: number; // tabs in the pane
   canReopen: boolean; // a closed tab can be brought back (closedtabs.ts)
   canMove: boolean; // there is another pane to move to
+  canLeft: boolean; // there is a tab before it in its row
+  canRight: boolean; // there is a tab after it
   duplicate?: string; // why the tab cannot be duplicated (duplicatetab.ts), "" when it can
 }
 
@@ -24,6 +26,8 @@ export function tabMenuItems(s: TabMenuState): CtxItem[] {
     { id: "close", label: "Close", keys: "Delete" },
     { id: "close-others", label: "Close others", disabled: s.tabs < 2 },
     { id: "reopen", label: "Reopen closed tab", keys: "Ctrl+Shift+T", disabled: !s.canReopen },
+    { id: "move-left", label: "Move left", keys: "Ctrl+Shift+PgUp", disabled: !s.canLeft },
+    { id: "move-right", label: "Move right", keys: "Ctrl+Shift+PgDn", disabled: !s.canRight },
     { id: "move-side", label: "Move to the other side", disabled: !s.canMove },
   ];
 }

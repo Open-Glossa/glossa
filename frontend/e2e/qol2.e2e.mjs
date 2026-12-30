@@ -27,7 +27,7 @@ async function openNothingToPrint(t) {
   await t.showMode("Study");
   await page.locator(".grid-pane:visible").first().waitFor();
   await page.locator(".grid-plus:visible").first().click();
-  await page.locator(".popover .menu-list button", { hasText: "Library" }).click();
+  await page.locator(".grid-pane:visible .newtab-link[data-item=library]").click();
   await page.locator(".grid-pane:visible .doc").first().waitFor();
   await t.settled();
 }

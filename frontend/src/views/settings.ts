@@ -432,7 +432,7 @@ function aiAppsSection(): { el: HTMLElement | null; show: () => Promise<void> } 
 function privacyPage(host: ManagerHost): PageView {
   const card = h("div", { class: "settings-card privacy-list" });
   const el = pageEl("Privacy",
-    "OpenGlossa sends nothing about you: no tracking and no usage statistics. Only these features use the internet, and each stays off until you turn it on.",
+    "OpenGlossa sends nothing about you: no tracking and no usage statistics. Only these features use the internet, and each can be turned off.",
     card);
   const aiApps = aiAppsSection();
   if (aiApps.el) el.append(aiApps.el);

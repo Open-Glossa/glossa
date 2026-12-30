@@ -3,7 +3,10 @@
 // passage also offer to go there. Enter, or "See all", opens the full results in the Search view.
 
 import { Note, Ref, run } from "./api";
+import { installedBibles } from "./bibles";
 import { button, clear, h } from "./dom";
+import { popRow } from "./popover";
+import { icon } from "./icons";
 import { markSegments } from "./helpers";
 import { Locator, openBook } from "./document/open";
 import { noteName, placeOf } from "./notes";
@@ -32,7 +35,7 @@ export function searchDrop(o: SearchDropOptions) {
   const input = h("input", { type: "search", "aria-label": "Search", placeholder: "Words, a passage, a note…", autocomplete: "off",
     "aria-controls": "search-drop-results" });
   const results = h("div", { id: "search-drop-results", class: "search-drop-results", "aria-live": "polite" });
-  const form = h("form", { role: "search" }, input);
+  const form = h("form", { role: "search" }, icon("search"), input);
   let seq = 0;
   let timer = 0;
   // Whether search by meaning has a model; asked once per opening, as it changes only in Settings.
@@ -63,7 +66,7 @@ export function searchDrop(o: SearchDropOptions) {
     return h("section", { class: "search-drop-group" },
       h("h2", { class: "pop-title" }, label),
       h("ul", { class: "plain" }, rows),
-      tab && q ? button(`See all in ${label}`, () => o.all(q, tab), { class: "link see-all" }) : null);
+      tab && q ? popRow(`See all in ${label}`, "search", () => o.all(q, tab), { class: "see-all" }) : null);
   }
 
   function row(title: string, badge: string, text: (string | HTMLElement)[], open: () => void) {
@@ -75,43 +78,46 @@ export function searchDrop(o: SearchDropOptions) {
 
   function showRecent() {
     clear(results, o.recent.length
-      ? group("Recent searches", o.recent.map((q) => h("li", {}, button(q, () => { input.value = q; void search(q); input.focus(); }, { class: "link" }))))
-      : h("p", { class: "hint" }, "Search your Bibles, books and notes. Misspellings and other forms of a word still match."));
+      ? group("Recent searches", o.recent.map((q) => h("li", {}, button(q, () => { input.value = q; void search(q); input.focus(); }, { class: "search-drop-hit" }))))
+      : null);
   }
 
   async function search(q: string) {
     const mine = ++seq;
     if (q.length < 2) return showRecent();
     const none = <T>(p: Promise<T>, empty: T) => p.catch(() => empty);
-    const [passage, verses, books, notes, related, off] = await Promise.all([
+    const [passage, verses, books, notes, related, off, bibles] = await Promise.all([
       /\d/.test(q) || q.split(/\s+/).length === 1 ? none(run<Ref>("verse.parse", { ref: q }), null) : Promise.resolve(null),
       none(run<VerseHit[]>("bible.search", { query: q, limit: EACH }), []),
       none(run<{ hits: BookHit[] }>("search.query", { query: q, limit: EACH }).then((r) => r.hits), []),
       none(run<Note[]>("note.search", { query: q, limit: EACH }), []),
       none(run<MeaningHit[]>("search.meaning", { q, limit: EACH * 3 }), []),
       meaningOff,
+      none(installedBibles(), []),
     ]);
+    // A Bible is named by its short name, as on the Search page, never by its id.
+    const short = (id = "") => bibles.find((m) => m.id === id)?.abbreviation || id;
     if (mine !== seq) return; // a later search is on its way
     const groups = [
       passage ? group("Passage", [row(`Go to ${passage.display}`, "", [], () => void openVerse(passage.display))]) : null,
-      group("Bibles", verses.map((v) => row(v.ref, v.module, marked(v.snippet || v.text), () => void openVerse(v.ref, v.module))), "bibles", q),
+      group("Bibles", verses.map((v) => row(v.ref, short(v.module), marked(v.snippet || v.text), () => void openVerse(v.ref, v.module))), "bibles", q),
       group("Books", books.map((b) => row([b.title, b.heading].filter(Boolean).join(" · "), "", marked(b.snippet), () => {
         navigate("reader");
         openBook({ itemId: b.item_id, fileId: b.file_id, locator: b.locator });
       })), "library", q),
       group("Notes", notes.map((n) => row(noteName(n), placeOf(n), [firstLine(n.body, 120)], () => { location.hash = `#notes/note/${n.id}`; })), "notes", q),
-      group("Related in meaning", relatedRows(related, verses, notes)),
+      group("Related in meaning", relatedRows(related, verses, notes, short)),
     ].filter((g) => g !== null);
     clear(results, groups.length ? groups : h("p", { class: "hint" }, "No matches. Press Enter to search with more options."),
-      off ? button("Find verses and notes that say the same in other words: turn on search by meaning", () => { o.done(); location.hash = "#settings/search"; }, { class: "link search-drop-offer" }) : null);
+      off ? popRow("Turn on search by meaning", "search", () => { o.done(); location.hash = "#settings/search"; }, { class: "search-drop-offer", title: "Find verses and notes that say the same in other words" }) : null);
   }
 
   // relatedRows leaves out what the other groups already show.
-  function relatedRows(related: MeaningHit[], verses: VerseHit[], notes: Note[]) {
+  function relatedRows(related: MeaningHit[], verses: VerseHit[], notes: Note[], short: (id?: string) => string) {
     const shown = new Set([...verses.map((v) => v.ref), ...notes.map((n) => n.id)]);
     return related.filter((r) => !shown.has(r.ref ?? r.note_id ?? "")).slice(0, EACH).map((r) => {
       const why = h("span", { class: "why" }, ` · ${r.why}`);
-      if (r.kind === "verse") return row(r.ref!, r.module ?? "", [r.text, why], () => void openVerse(r.ref!, r.module));
+      if (r.kind === "verse") return row(r.ref!, short(r.module), [r.text, why], () => void openVerse(r.ref!, r.module));
       if (r.kind === "note") return row(r.text, "", [why], () => { location.hash = `#notes/note/${r.note_id}`; });
       return row([r.title, r.text].filter(Boolean).join(" · "), "", [why], () => {
         navigate("reader");

@@ -95,7 +95,7 @@ export function paneMenu(s: PaneMenuState): MenuGroup[] {
       { id: "split-right", label: "Split right", disabled: !s.splitRight },
       { id: "split-down", label: "Split down", disabled: !s.splitDown },
       { id: "move", label: "Move to…" },
-      { id: "close", label: "Close pane", keys: "Ctrl+W", danger: true },
+      { id: "close", label: "Close pane", danger: true },
     ] },
   ];
 }

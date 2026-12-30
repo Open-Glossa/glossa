@@ -8,7 +8,7 @@ import { Message, onEvent, run } from "./api";
 import { button, h } from "./dom";
 import { refitPopover } from "./popover";
 import { plain } from "./syncstate";
-import { CHECKS_OFF_LINE, NO_KEY_LINE, UpdateInfo, checkFailure, checkResultText, helpVersionLine, installFailure, noticeHelp, noticeTitle, releasePage, shortNotes, updateAction } from "./updatewords";
+import { NO_KEY_LINE, UpdateInfo, checkFailure, checkResultText, helpVersionLine, installFailure, noticeHelp, noticeTitle, releasePage, shortNotes, updateAction } from "./updatewords";
 
 export interface Available {
   version: string;
@@ -138,8 +138,8 @@ export async function checkForUpdates(): Promise<string> {
 
 // updateSection is the top of the Help popover: the newer version with its two buttons, or the version
 // with a check the person presses. It reads the settings only; nothing is asked of GitHub until the
-// check is pressed. openSettings opens Settings → About.
-export function updateSection(openSettings: () => void): HTMLElement {
+// check is pressed.
+export function updateSection(): HTMLElement {
   const box = h("div", { class: "help-update" });
   const paint = async (note = "") => {
     let info: UpdateInfo | undefined;
@@ -161,25 +161,21 @@ export function updateSection(openSettings: () => void): HTMLElement {
         h("p", {}, h("strong", {}, noticeTitle(latest, noKey))),
         h("div", { class: "row wrap" },
           button(updateAction(info.manual, noKey), () => void restartToUpdate(msg), { class: "primary" }),
-          button("What’s new", () => openDownload(releasePage(latest)), { class: "link" })),
+          button("What’s new", () => openDownload(releasePage(latest)))),
         msg.el);
       return;
     }
     if (!info.enabled) {
-      box.replaceChildren(
-        h("p", {}, helpVersionLine(info.current)),
-        h("p", { class: "hint" }, CHECKS_OFF_LINE),
-        button("Open Settings, About", openSettings, { class: "link" }));
+      box.replaceChildren(h("p", { class: "hint" }, helpVersionLine(info.current)));
       return;
     }
     const check = button("Check for updates", () => {
       check.disabled = true;
       void checkForUpdates().then((text) => paint(text)).then(refitPopover);
-    }, { class: "link" });
+    });
     box.replaceChildren(
-      h("p", {}, helpVersionLine(info.current)),
-      h("div", { class: "row wrap" }, check),
-      h("p", { class: "hint" }, note));
+      h("div", { class: "row between wrap" }, h("p", { class: "hint" }, helpVersionLine(info.current)), check),
+      ...(note ? [h("p", { class: "hint" }, note)] : []));
   };
   void paint().then(refitPopover); // the section fills in after Help has opened, so place Help again
   return box;
