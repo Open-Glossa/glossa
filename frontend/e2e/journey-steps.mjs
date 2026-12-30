@@ -401,7 +401,13 @@ export default [
       }
       await drag(page, ".doc-book .book-text p", QUOTE);
       const names = await page.locator(".mark-bar button").evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));
-      j.see("quote-with-citation", names.some((n) => /cite|quote/i.test(n)), "words selected in a book can be quoted with their citation in one go");
+      if (j.see("quote-with-citation", names.some((n) => /cite|quote/i.test(n)), "words selected in a book can be quoted with their citation in one go")) {
+        await mark(page, /^Quote with citation/);
+        await page.waitForTimeout(500);
+        const cited = await j.clipboard();
+        j.see("citation-is-full", [QUOTE, "Whitfield", "Harbour Press", "1911"].every((w) => cited.includes(w)), `"Cite" copies the words with author, publisher and year (it copied: ${cited})`);
+        await drag(page, ".doc-book .book-text p", QUOTE);
+      }
       await mark(page, /^Copy/);
       await page.waitForTimeout(300);
       const copied = await j.clipboard();

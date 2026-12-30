@@ -27,8 +27,8 @@ internet, and downloads openly licensed texts from their real sources. `e2e/jour
 10. the sermon kept as a template;
 11. small frictions (`journey-frictions.mjs`): one click to open, buttons that do what they say, tabs dragged along a row and between panes
     with Windows' own mouse on GitHub's machines, every Settings
-    page and Library upkeep. It does not yet start from an older release's library (docs/releasing.md covers that
-    by hand).
+    page and Library upkeep. Upgrades, library management, plugins and sync are required walkthrough steps
+    (docs/releasing.md). `results.md` counts clicks and pointer travel for each step.
 
 It also runs on GitHub's Windows machines, so it needs no PC left on: Actions, "Student journey", Run workflow
 (`.github/workflows/journey.yml`); the screenshots are attached to the run.

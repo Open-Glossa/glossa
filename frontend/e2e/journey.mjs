@@ -21,8 +21,6 @@ import { realDrag } from "./journey-drag.mjs";
 // Bugs the journey has found that are not fixed yet: the id of the check that sees it, and what a student sees.
 export const KNOWN = {
   "plain-bible-word": "a word in a Bible without Strong's numbers has no entry and no way to the original",
-  "quote-with-citation": "a book has no way to quote a passage together with its citation",
-  "settings-button": "the condensed sidebar's Settings button opens only the sidebar's own options",
 };
 
 const SLOW_MS = 2000;
@@ -87,7 +85,21 @@ export function student(app) {
       d.setData("text/plain", t);
       document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }));
     }, text),
+    // trips gives the clicks and pointer travel since it was last asked, and the longest way between two clicks.
+    trips: () => app.page.evaluate(() => { const t = window.__trips; window.__trips = { clicks: 0, travel: 0, longest: 0, way: "", last: t?.last }; return t; }),
     tidy: () => app.page.evaluate(() => {
+      const name = (el) => (el.closest("button, a, [role=tab], [role=menuitem], input") ?? el).getAttribute("aria-label") || (el.closest("button, a") ?? el).textContent.trim().slice(0, 30) || el.className;
+      window.__trips = { clicks: 0, travel: 0, longest: 0, way: "" };
+      addEventListener("mousedown", (e) => {
+        const t = window.__trips, at = { x: e.clientX, y: e.clientY, name: name(e.target) };
+        if (t.last) {
+          const d = Math.round(Math.hypot(at.x - t.last.x, at.y - t.last.y));
+          t.travel += d;
+          if (d > t.longest) Object.assign(t, { longest: d, way: `${t.last.name} → ${at.name}` });
+        }
+        t.clicks++;
+        t.last = at;
+      }, true);
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { window.__copied = t; }, write: async (items) => { window.__copied = await (await items[0].getType("text/plain")).text(); } } });
     }),
     // reopen closes Glossa and starts it again on the same library, as the student does the next morning.
@@ -119,7 +131,7 @@ async function main() {
   const stop = () => (stopping ??= app.stop());
   for (const sig of ["SIGINT", "SIGTERM", "SIGBREAK"]) process.on(sig, () => void stop().finally(() => process.exit(130)));
   const j = student(app);
-  const results = [];
+  const results = [], trips = [];
   try {
     await j.tidy();
     for (const s of steps.slice(0, until)) {
@@ -135,6 +147,8 @@ async function main() {
         console.log(`FAIL  ${s.name}\n      ${String(e?.stack ?? e).split("\n").slice(0, 6).join("\n      ")}\n      ${await app.dump()}`);
         break; // the next step carries on from this one
       }
+      const t2 = await j.trips().catch(() => null);
+      if (t2) trips.push(`| ${s.name.split(".")[0]} | ${t2.clicks} | ${t2.travel} | ${t2.longest} | ${t2.way.replaceAll("|", "/").replaceAll("\n", " ")} |`);
     }
   } finally {
     await stop();
@@ -149,7 +163,10 @@ async function main() {
     ...known.map((id) => `- known [${id}]: ${KNOWN[id]}`),
     ...fixed.map((id) => `- fixed? [${id}] is all right now: take it out of KNOWN in journey.mjs`),
   ];
-  writeFileSync(join(folder, "results.md"), `# Student journey\n\n${lines.join("\n")}\n`);
+  const travel = ["", "## Clicks and pointer travel", "", "Compare with the last release's before releasing.", "",
+    "| Step | Clicks | Travel (px) | Longest trip (px) | Between |", "| --- | --- | --- | --- | --- |", ...trips];
+  writeFileSync(join(folder, "results.md"), `# Student journey\n\n${[...lines, ...travel].join("\n")}\n`);
+  console.log(travel.join("\n"));
   console.log(`\n${results.length - failed.length} of ${steps.length} steps done; ${j.seen.length} things looked at, ${wrong.length} new problems, ${known.length} known.\n${lines.slice(results.length + 1).join("\n")}\nScreenshots in e2e/shots/journey.`);
   process.exit(failed.length || wrong.length ? 1 : 0);
 }

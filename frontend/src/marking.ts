@@ -17,6 +17,7 @@ export interface MarkTarget {
 }
 
 export interface MarkActions {
+  quote?(text: string): void | Promise<void>; // the words with their full citation (a book)
   highlight?(s: Style, r: Range): void | Promise<void>; // the selection
   restyle?(id: string, style: string): void | Promise<void>;
   remove?(id: string): void | Promise<void>;
@@ -145,6 +146,7 @@ export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
       a.lookUp?.(t, word, at);
     }));
     if (a.copy && text) actions.push(tool("Copy, with the credit line", named(icon("copy"), "Copy"), () => { close(); void a.copy?.(text); }));
+    if (a.quote && text) actions.push(tool("Quote with citation", named(icon("quote"), "Cite"), () => { close(); void a.quote?.(text); }));
     if (a.share && text) actions.push(tool("Share to another app", h("span", { class: "mark-label" }, only("share"), h("span", { class: "mark-cap" }, "Share")), () => { close(); void a.share?.(text); }));
     const listFn = mode?.kind === "custom" ? mode.run.list : a.list;
     if (listFn && mode?.kind !== "mark") actions.push(tool("Add to a list", named(icon("list"), "List"), () => {

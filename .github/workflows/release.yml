@@ -96,7 +96,11 @@ jobs:
             $kind = 'draft'
           }
           ./scripts/version-map.ps1 validate $v | Out-Null   # fails unless MAJOR.MINOR.PATCH[-suffix]
-          if (-not (Test-Path "docs/releases/$v.walkthrough.md")) { throw "docs/releases/$v.walkthrough.md is missing: walk through the app first (docs/releasing.md)." }
+          $walk = "docs/releases/$v.walkthrough.md"
+          if (-not (Test-Path $walk)) { throw "$walk is missing: walk through the app first (docs/releasing.md)." }
+          foreach ($part in 'Journey', 'Screens', 'Long trips', 'Upgrade', 'Library', 'Plugins', 'Sync') {
+            if (-not (Select-String -Path $walk -Pattern "^$part\s*:\s*\S" -Quiet)) { throw "$walk has no '${part}:' line (docs/releasing.md, Walk through the app)." }
+          }
           $pre = $v.Contains('-')
           if ($kind -eq 'auto') { $kind = if ($pre) { 'prerelease' } else { 'draft' } }
           if ($kind -eq 'release' -and $pre) { throw "$v has a - suffix, so it can only be a draft or a pre-release. Run it again with kind prerelease (or a version without the suffix)." }

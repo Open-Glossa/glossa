@@ -24,7 +24,7 @@ export default {
     const gear = page.locator(".rail .rail-item:visible", { hasText: /Rail settings|^Settings$/ }).first();
     if (await gear.count()) {
       await gear.click();
-      const settings = await page.locator('a[href="#settings/appearance"]:visible').first().waitFor({ timeout: 2000 }).then(() => true, () => false);
+      const settings = await page.locator(".view.settings:visible").first().waitFor({ timeout: 2000 }).then(() => true, () => false);
       j.see("settings-button", settings, "the sidebar's Settings button opens Settings");
       if (!settings) await page.keyboard.press("Escape");
     }
