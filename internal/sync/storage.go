@@ -355,7 +355,7 @@ func (m *manager) overview(ctx context.Context, env *command.Env, _ struct{}) (S
 		byID[f.ID] = f
 		p := StoragePlace{ID: f.ID, Kind: placeFolder, Name: f.Label, Path: f.Path, Online: f.Online}
 		if !f.Online {
-			p.Note = "not connected"
+			p.Note = "Not connected"
 		}
 		if m.loc.BooksDir != "" && filepath.Clean(f.Path) == filepath.Clean(m.loc.BooksDir) {
 			p.Name = "Downloaded from your other devices"

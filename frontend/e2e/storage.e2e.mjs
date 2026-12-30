@@ -1,6 +1,7 @@
 // Settings → Storage, between two real apps on their own empty libraries, with a temporary folder standing in for the synced one.
 // A book one app downloaded can have its space freed and be kept again; a book with only one copy, and a file the person added,
-// offer no removal and are refused. Screenshots: storage-before.png, storage-freed.png.
+// offer no removal and are refused. Without sync there is no "Only one copy" filter, and a folder that is gone can be removed.
+// Screenshots: storage-gone.png, storage-removed.png, storage-before.png, storage-freed.png.
 
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,6 +11,39 @@ import { startApp } from "./app.mjs";
 const PASSWORD = "correct horse battery staple";
 
 export default [
+  {
+    row: "Storage: without sync nothing is marked as an only copy, and a folder that is gone can be removed",
+    shot: "storage-removed.png",
+    async run(t) {
+      const work = mkdtempSync(join(tmpdir(), "glossa-e2e-places-"));
+      const old = join(work, "Old books");
+      mkdirSync(old);
+      writeFileSync(join(old, "Left behind.md"), "# Left behind\n\nSome text.\n");
+      let app = null;
+      try {
+        app = await startApp({ build: false, sweep: false, keyring: "glossa-e2e-places", name: "places", fresh: true });
+        await app.run("library.add", { paths: [old] });
+        rmSync(old, { recursive: true, force: true });
+        const { page } = app;
+        await page.evaluate(() => { location.hash = "#settings/storage"; });
+        const gone = page.locator(".storage-row", { has: page.locator("strong", { hasText: "Old books" }) });
+        await gone.getByText("Not connected").waitFor({ timeout: 30000 });
+        t.assert.equal(await page.getByRole("radiogroup", { name: "Which books to list" }).isVisible(), false);
+        t.assert.equal(await page.getByText("Only one copy").filter({ visible: true }).count(), 0);
+        await app.shot("storage-gone.png");
+        await gone.getByRole("button", { name: "Remove Old books" }).click();
+        await page.locator("dialog.confirm").getByRole("button", { name: "Remove" }).click();
+        await page.getByText("Removed Old books.").waitFor({ timeout: 30000 });
+        await gone.waitFor({ state: "detached", timeout: 30000 });
+        t.assert.equal((await app.run("library.folders")).length, 0);
+        await app.shot("storage-removed.png");
+        t.shotTaken = true;
+      } finally {
+        await app?.stop().catch(() => {});
+        rmSync(work, { recursive: true, force: true });
+      }
+    },
+  },
   {
     row: "Storage: free up a downloaded book and get it back; an only copy cannot be removed",
     shot: "storage-freed.png",
