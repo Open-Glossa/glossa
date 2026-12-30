@@ -156,12 +156,25 @@ type ghRelease struct {
 	} `json:"assets"`
 }
 
+// macAsset ends the name of a release's disk image.
+const macAsset = "-macos-universal.dmg"
+
+// has says whether the release holds a file whose name ends in suffix.
+func (r ghRelease) has(suffix string) bool {
+	for _, a := range r.Assets {
+		if strings.HasSuffix(a.Name, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
 // pickRelease chooses the newest release that is not a draft and carries a latest.json: the highest
 // version among them, whatever order GitHub listed them in. It returns that release's tag and the
-// address of its manifest.
-func pickRelease(list []ghRelease) (tag, manifestURL string) {
+// address of its manifest. need, when not empty, ends the name of a file the release must also hold.
+func pickRelease(list []ghRelease, need string) (tag, manifestURL string) {
 	for _, r := range list {
-		if r.Draft || !parseVersion(r.Tag).ok {
+		if r.Draft || !parseVersion(r.Tag).ok || (need != "" && !r.has(need)) {
 			continue
 		}
 		for _, a := range r.Assets {
@@ -193,7 +206,12 @@ func (c Config) checkPreview(ctx context.Context) (Manifest, error) {
 	if err := json.Unmarshal(data, &list); err != nil {
 		return Manifest{}, fmt.Errorf("the release list is not valid: %w", err)
 	}
-	tag, addr := pickRelease(list)
+	// An alpha is published before its Mac build (docs/releasing.md): a Mac is offered it once the disk image is there.
+	need := ""
+	if c.os() == "darwin" {
+		need = macAsset
+	}
+	tag, addr := pickRelease(list, need)
 	if tag == "" {
 		return Manifest{}, errNoRelease
 	}

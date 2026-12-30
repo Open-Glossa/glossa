@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # While the app is in alpha (.github/release-stage), macOS is tested once a day instead of before each merge.
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
 
 # A new push to a pull request cancels its older run, which would only hold a runner (macOS ones are scarce). Every other
 # run has a group of its own, so runs on main are never cancelled or queued.
@@ -12,13 +16,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Whether this run tests on macOS. .github/release-stage holds alpha, beta or stable. In alpha only the
+  # daily run and a run started by hand do; in beta and stable every pull request and push does, so the
+  # required check "test (macos-latest)" holds back a merge again with no change to the branch rules.
+  stage:
+    runs-on: ubuntu-24.04
+    outputs:
+      mac: ${{ steps.stage.outputs.mac }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: stage
+        run: |
+          stage="$(tr -d '[:space:]' < .github/release-stage)"
+          case "$stage" in
+            alpha|beta|stable) ;;
+            *) echo "::error::.github/release-stage must be alpha, beta or stable, not '$stage'"; exit 1 ;;
+          esac
+          mac=false
+          if [ "$stage" != alpha ] || [ "$GITHUB_EVENT_NAME" = schedule ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then mac=true; fi
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+
   test:
+    if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &test-steps
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
@@ -65,7 +90,17 @@ jobs:
           dmg="$(ls build/bin/OpenGlossa-*-macos-universal.dmg)"
           bash ./scripts/check-macos.sh "$dmg" 0.0.0
 
+  # The same steps on a Mac, under the check name the branch rules require. A skipped job counts as passed
+  # there. If the stage could not be read, it runs.
+  test-macos:
+    name: test (macos-latest)
+    needs: stage
+    if: ${{ !cancelled() && (needs.stage.result != 'success' || needs.stage.outputs.mac == 'true') }}
+    runs-on: macos-latest
+    steps: *test-steps
+
   frontend:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -82,6 +117,7 @@ jobs:
         working-directory: frontend
 
   web:
+    if: github.event_name != 'schedule'
     # The web version (docs/web.md): builds it and checks in Chrome that the Go core runs in the page, and that a
     # book and a note are still there after a reload.
     runs-on: ubuntu-24.04
@@ -99,6 +135,7 @@ jobs:
         working-directory: frontend
 
   windows-release:
+    if: github.event_name != 'schedule'
     # What the release workflow needs, checked on every change: the Microsoft Store build (no updater),
     # the build tools, the signing tool and the MSIX manifest. The real-app tests stay local: they
     # need a desktop session.
@@ -137,6 +174,7 @@ jobs:
           path: build/bin/Glossa.exe
 
   linux-package:
+    if: github.event_name != 'schedule'
     # The Linux packages the release ships, built and checked on every change: the .deb (its fields and
     # files, that it installs with its dependencies, that the launcher file is valid, that the app opens
     # on a virtual screen and reports its version, and that it removes cleanly) and the .tar.gz. Same
@@ -172,6 +210,7 @@ jobs:
           done
 
   android:
+    if: github.event_name != 'schedule'
     # The Android trial (ADR 0008): builds the APK people can try, then an x86_64 build of the same code for
     # an emulator, and checks that the page reaches the Go core (scripts/check-android.sh says what this
     # cannot check).

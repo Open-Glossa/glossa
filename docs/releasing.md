@@ -1,6 +1,6 @@
 # Releasing OpenGlossa
 
-How a version gets to people: Windows, macOS and Linux, released together. The app was called Xegesis before version 0.4; releases from then on are OpenGlossa. There are three ways to get it (the update channels, Stable and Preview, are further down):
+How a version gets to people: Windows, macOS and Linux (the Mac download can follow a little later: see Alpha, beta and stable). The app was called Xegesis before version 0.4; releases from then on are OpenGlossa. There are three ways to get it (the update channels, Stable and Preview, are further down):
 
 | Channel | File | Who signs it | How people update |
 | --- | --- | --- | --- |
@@ -11,6 +11,26 @@ How a version gets to people: Windows, macOS and Linux, released together. The a
 
 The version comes from the git tag. There is no version file to edit: a tag `v1.2.3` builds version
 `1.2.3`, and a build with no tag says `0.0.0-dev+<commit>`. `glossa version` and Settings → About show it.
+
+## Alpha, beta and stable
+
+GitHub's Macs can queue for hours, so what waits for them depends on the stage of the app, written in
+`.github/release-stage` (`alpha`, `beta` or `stable`).
+
+| | alpha | beta and stable |
+| --- | --- | --- |
+| macOS tests (`test (macos-latest)`) | Once a day, and by hand (Actions, CI, Run workflow) | Before every merge |
+| A release | Public with Windows and Linux; the Mac download is added when built | Public once all three are in |
+
+A Mac-only fault can sit in `main` for up to a day during alpha; GitHub emails about a failed daily run.
+
+**Moving to beta:** change `.github/release-stage` to `beta` in a pull request. Nothing in the branch rules changes:
+`test (macos-latest)` stays a required check, and it is only skipped (which GitHub counts as passed) in alpha.
+The `Release` workflow refuses a version without `-alpha` while the file says `alpha`, so this cannot be forgotten.
+
+While a Mac download is missing, Macs on the Preview channel are not offered that version. A copy from before this
+rule is offered it and opens the release page, which says the Mac download is coming. If the macOS build fails,
+use **Re-run failed jobs** on the run (within 7 days, while the other builds' files are kept).
 
 ## Release from GitHub (the button)
 
@@ -26,10 +46,10 @@ No terminal needed. In the repository on github.com:
      release with no new features.
    - **kind**: `auto` (default: a pre-release when the version has a `-` suffix, otherwise a draft),
      `draft`, `prerelease` or `release` (published at once; refused for a version with a `-` suffix).
-3. **Run workflow.** It builds, tests and packages exactly as the tag-triggered run does (Windows, macOS and Linux in parallel; if any fails there is no tag and no release), then creates the
+3. **Run workflow.** It builds, tests and packages exactly as the tag-triggered run does (Windows, macOS and Linux in parallel; if Windows or Linux fails there is no tag and no release), then creates the
    tag `v<version>` on that commit and the GitHub release of the chosen kind, with the setup, the MSIX, the DMG, the `.deb`, the `.tar.gz`,
    `SHA256SUMS` and (when signed) `latest.json`. If the release cannot be created, the tag it just made
-   is removed again. The workflow's own tag push does not start a second run.
+   is removed again. The DMG joins the release when the macOS build finishes (above). The workflow's own tag push does not start a second run.
 
 A pre-release is offered only on the **Preview** channel (see Update channels below); GitHub's "latest"
 skips pre-releases, so people on Stable never see it. A draft is visible only to people who can write to the

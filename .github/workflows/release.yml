@@ -10,7 +10,11 @@ name: Release
 # GitHub Release. Nothing is public until a release is published.
 #
 # Jobs: prepare (version, kind, commit) -> windows, macos and linux in parallel -> release
-# (checksums, latest.json, tag, GitHub Release). If any build fails, no tag and no release are made.
+# (checksums, latest.json, tag, GitHub Release with the Windows and Linux files) -> add-mac (the disk
+# image, and SHA256SUMS and latest.json again). release does not wait for macos, whose runners can
+# queue for hours. An alpha (-alpha in the version) is public as soon as release is done. Any other
+# version stays a draft until add-mac has added the disk image. If the Windows or Linux build fails,
+# no tag and no release are made; if the macOS one fails, "Re-run failed jobs" adds it later.
 #
 # latest.json is made for every kind of release, pre-releases and drafts included (once the key is
 # real). The Stable channel reads the one on the newest full release (releases/latest); the Preview
@@ -44,6 +48,9 @@ permissions:
   contents: write
   checks: read   # to see whether CI already passed on the commit
 
+env:
+  MAC_PENDING: The Mac download is still being built and will be added to this page.
+
 concurrency:
   group: release-${{ github.event_name == 'push' && github.ref_name || inputs.version }}
   cancel-in-progress: false
@@ -61,6 +68,8 @@ jobs:
       prerelease: ${{ steps.ver.outputs.prerelease }}
       sha: ${{ steps.ver.outputs.sha }}
       tested: ${{ steps.checked.outputs.tested }}
+      mac_tested: ${{ steps.checked.outputs.mac_tested }}
+      alpha: ${{ steps.ver.outputs.alpha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,17 +103,24 @@ jobs:
             git fetch --tags --quiet
             if (git tag --list "v$v") { throw "The tag v$v already exists. Choose a new version, or delete the tag first." }
           }
+          # Only an alpha may be public before its Mac build, and only an alpha may be made from code whose
+          # merges skip the macOS tests.
+          $alpha = if ($v -match '-alpha(\.|$)') { 'true' } else { 'false' }
+          $stage = (Get-Content -Raw .github/release-stage).Trim()
+          if ($alpha -eq 'false' -and $stage -notin 'beta', 'stable') { throw "$v is not an alpha, but .github/release-stage says '$stage'. Change it to beta or stable in a pull request (that pull request is tested on macOS), merge it, and release again." }
           $sha = git rev-parse HEAD
           "version=$v" >> $env:GITHUB_OUTPUT
           "tag=v$v" >> $env:GITHUB_OUTPUT
           "kind=$kind" >> $env:GITHUB_OUTPUT
           "prerelease=$pre" >> $env:GITHUB_OUTPUT
+          "alpha=$alpha" >> $env:GITHUB_OUTPUT
           "sha=$sha" >> $env:GITHUB_OUTPUT
           Write-Host "Releasing $v as $kind from $sha"
 
       # The builds below skip their tests only when CI (ci.yml) already passed them on this very
-      # commit. The names are main's required checks. Anything missing, unfinished or failed, or an
-      # error while asking, means the tests run again here.
+      # commit. Anything missing, unfinished or failed, or an error while asking, means the tests run
+      # again here. A skipped run of a check says nothing, so it is not counted: in alpha the macOS
+      # tests have passed only if the daily run, or one started by hand, was on this commit.
       - name: Did CI already pass on this commit?
         id: checked
         shell: bash
@@ -112,16 +128,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ steps.ver.outputs.sha }}
         run: |
-          required='["test (ubuntu-24.04)","test (macos-latest)","test (windows-latest)","frontend","linux-package","windows-release"]'
+          passed() { # names as a JSON list
+            jq --argjson required "$1" '.check_runs as $runs | all($required[]; . as $name
+              | [$runs[] | select(.name == $name and .conclusion != "skipped")] | length > 0 and all(.conclusion == "success"))' <<<"$runs"
+          }
           tested=false
+          mac_tested=false
           # app_id 15368 is GitHub Actions: no other app's check of the same name counts.
           if runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?app_id=15368&filter=latest&per_page=100"); then
-            tested=$(jq --argjson required "$required" '.check_runs as $runs | all($required[]; . as $name
-              | [$runs[] | select(.name == $name)] | length > 0 and all(.conclusion == "success"))' <<<"$runs") || tested=false
+            tested=$(passed '["test (ubuntu-24.04)","test (windows-latest)","frontend","linux-package","windows-release"]') || tested=false
+            mac_tested=$(passed '["test (macos-latest)"]') || mac_tested=false
           fi
           echo "tested=$tested" >> "$GITHUB_OUTPUT"
-          if [ "$tested" = true ]; then echo "CI passed on $SHA: the builds skip the tests."
-          else echo "CI has not passed on $SHA: the builds run the tests."; fi
+          echo "mac_tested=$mac_tested" >> "$GITHUB_OUTPUT"
+          echo "Already passed on $SHA: Windows and Linux $tested, macOS $mac_tested."
 
   windows:
     needs: prepare
@@ -236,7 +256,7 @@ jobs:
         run: npm ci
 
       - name: Frontend tests
-        if: needs.prepare.outputs.tested != 'true'
+        if: needs.prepare.outputs.mac_tested != 'true'
         working-directory: frontend
         run: npm test
 
@@ -247,7 +267,7 @@ jobs:
       # Tests that only make sense on Windows carry build tags or runtime checks, so they are
       # skipped here.
       - name: Go vet and tests
-        if: needs.prepare.outputs.tested != 'true'
+        if: needs.prepare.outputs.mac_tested != 'true'
         run: |
           npm ci --prefix plugins
           go vet ./...
@@ -345,9 +365,9 @@ jobs:
           retention-days: 7
 
   release:
-    # All builds passed: checksums, signature and latest.json cover all the files, then the tag
-    # (button runs) and the GitHub Release are made.
-    needs: [prepare, windows, macos, linux]
+    # The Windows and Linux builds passed: checksums, signature and latest.json cover their files, then
+    # the tag (button runs) and the GitHub Release are made.
+    needs: [prepare, windows, linux]
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -367,10 +387,6 @@ jobs:
           path: dl/windows
       - uses: actions/download-artifact@v4
         with:
-          name: macos-files
-          path: dl/macos
-      - uses: actions/download-artifact@v4
-        with:
           name: linux-files
           path: dl/linux
 
@@ -382,7 +398,6 @@ jobs:
           ./scripts/release-files.ps1 -Version ${{ needs.prepare.outputs.version }}
           -Setup "dl/windows/OpenGlossa-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe"
           -Msix "dl/windows/OpenGlossa-${{ needs.prepare.outputs.version }}-windows-x64.msix"
-          -Mac "dl/macos/OpenGlossa-${{ needs.prepare.outputs.version }}-macos-universal.dmg"
           -LinuxDeb "dl/linux/OpenGlossa-${{ needs.prepare.outputs.version }}-linux-amd64.deb"
           -LinuxTar "dl/linux/OpenGlossa-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz"
 
@@ -423,13 +438,93 @@ jobs:
             'draft' { $flags += '--draft' }
             'prerelease' { $flags += '--prerelease' }
           }
+          # Only an alpha is public without its Mac download: add-mac publishes the others.
+          if ('${{ needs.prepare.outputs.alpha }}' -ne 'true' -and '${{ needs.prepare.outputs.kind }}' -ne 'draft') { $flags += '--draft' }
           # A draft of a suffixed version is also marked as a pre-release, for when it is published.
           if ('${{ needs.prepare.outputs.kind }}' -eq 'draft' -and '${{ needs.prepare.outputs.prerelease }}' -eq 'True') { $flags += '--prerelease' }
           $files = Get-ChildItem build/release | ForEach-Object { $_.FullName }
           gh release create '${{ needs.prepare.outputs.tag }}' @flags @files
           if ($LASTEXITCODE) { throw 'gh release create failed' }
 
+      # bash, so that the notes' own characters come through unchanged.
+      - name: Say on the release page that the Mac download is coming
+        if: needs.prepare.outputs.alpha == 'true'
+        shell: bash
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          body="$(gh release view "$TAG" --json body --jq .body)"
+          printf '%s\n\n%s\n' "$body" "$MAC_PENDING" | gh release edit "$TAG" --notes-file -
+
       - name: Remove the tag again if the release failed
         if: failure() && steps.tag.outputs.created == 'true'
         shell: pwsh
         run: git push origin ":refs/tags/${{ needs.prepare.outputs.tag }}"
+
+  add-mac:
+    # The disk image joins the release, with SHA256SUMS and latest.json made again to cover it (the
+    # same files and key give the same signatures for Windows and Linux).
+    needs: [prepare, macos, release]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GLOSSA_UPDATE_KEY: ${{ secrets.GLOSSA_UPDATE_KEY || secrets.XEGESIS_UPDATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-files
+          path: dl/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-files
+          path: dl/macos
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-files
+          path: dl/linux
+
+      - name: Checksums, signature and latest.json
+        shell: pwsh
+        env:
+          RELEASE_NOTES: ${{ github.event_name == 'workflow_dispatch' && inputs.notes || '' }}
+        run: >
+          ./scripts/release-files.ps1 -Version ${{ needs.prepare.outputs.version }}
+          -Setup "dl/windows/OpenGlossa-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe"
+          -Msix "dl/windows/OpenGlossa-${{ needs.prepare.outputs.version }}-windows-x64.msix"
+          -Mac "dl/macos/OpenGlossa-${{ needs.prepare.outputs.version }}-macos-universal.dmg"
+          -LinuxDeb "dl/linux/OpenGlossa-${{ needs.prepare.outputs.version }}-linux-amd64.deb"
+          -LinuxTar "dl/linux/OpenGlossa-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz"
+
+      - name: Add the Mac download to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = @("build/release/OpenGlossa-${{ needs.prepare.outputs.version }}-macos-universal.dmg", 'build/release/SHA256SUMS')
+          if (Test-Path build/release/latest.json) { $files += 'build/release/latest.json' }
+          gh release upload '${{ needs.prepare.outputs.tag }}' @files --clobber
+          if ($LASTEXITCODE) { throw 'gh release upload failed' }
+
+      - name: Take the note off, or publish the draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          ALPHA: ${{ needs.prepare.outputs.alpha }}
+          KIND: ${{ needs.prepare.outputs.kind }}
+        run: |
+          if [ "$ALPHA" = true ]; then
+            body="$(gh release view "$TAG" --json body --jq .body)"
+            printf '%s\n' "${body//"$MAC_PENDING"/}" | gh release edit "$TAG" --notes-file -
+          elif [ "$KIND" != draft ]; then
+            gh release edit "$TAG" --draft=false
+          fi
