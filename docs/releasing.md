@@ -34,7 +34,9 @@ use **Re-run failed jobs** on the run (within 7 days, while the other builds' fi
 
 ## Release from GitHub (the button)
 
-No terminal needed. In the repository on github.com:
+First [walk through the app](#walk-through-the-app-before-every-release): the run stops without its record.
+
+No terminal needed for the release itself. In the repository on github.com:
 
 1. **Actions** -> **Release** -> **Run workflow**.
 2. Choose the branch (the commit the release is made from; to use another, type a commit or branch in
@@ -207,12 +209,12 @@ release workflow warns.
 
 1. **Check `main` is green** (CI: Go vet and tests on three systems, the frontend tests and build, the
    Store build). The `Release` workflow skips its own Go and frontend tests when those checks passed on the
-   very commit being released, and runs them when they did not. The student journey runs on the pull requests
-   that change screens (docs/e2e-scope.md), not at release time; if its last run failed, look before releasing.
-   The other real-app tests stay local (`cd frontend; npm run e2e`): they need a desktop session.
-2. **Write the release notes** in plain words (what changed, what to know) in `docs/releases/<version>.md`. The
+   very commit being released, and runs them when they did not. The real-app tests stay local (`cd frontend; npm run e2e`): they need a desktop session.
+2. **Walk through the app** ([below](#walk-through-the-app-before-every-release)) and commit
+   `docs/releases/<version>.walkthrough.md`. The `Release` workflow stops without it.
+3. **Write the release notes** in plain words (what changed, what to know) in `docs/releases/<version>.md`. The
    workflow puts that file on the GitHub release; without it, GitHub lists the changes.
-3. **Tag the commit and push the tag.** There is nothing to bump:
+4. **Tag the commit and push the tag.** There is nothing to bump:
 
    ```powershell
    git switch main; git pull
@@ -222,7 +224,7 @@ release workflow warns.
 
    Use `v1.2.3-beta.1` for a test version: it becomes a pre-release, which only people on the Preview channel
    are offered (GitHub's "latest" skips pre-releases).
-4. **CI makes a draft.** The `Release` workflow (`.github/workflows/release.yml`) runs on the tag. It
+5. **CI makes a draft.** The `Release` workflow (`.github/workflows/release.yml`) runs on the tag. It
    builds the frontend and the app (running the Go and frontend tests only if CI has not passed on that commit), builds the setup and the Store package,
    installs and uninstalls the setup silently as a smoke test, computes the SHA-256, signs it with
    `GLOSSA_UPDATE_KEY` (or the old `XEGESIS_UPDATE_KEY` if that is all that is set), checks the signature against the public key in the repo, and creates a
@@ -234,18 +236,45 @@ release workflow warns.
    - `OpenGlossa-1.2.3-linux-amd64.tar.gz`
    - `latest.json` (what the updater reads; missing if no key was available)
    - `SHA256SUMS`
-5. **Check the draft** (Releases → the draft): all seven files are there; download the setup on a clean
+6. **Check the draft** (Releases → the draft): all seven files are there; download the setup on a clean
    Windows PC or VM, install it, open it, check Help → About shows `1.2.3`, then uninstall and confirm the
    library is kept (and removed only with "Also remove my library" ticked).
-6. **Publish the release** (Edit → paste the notes → Publish release). Publishing is what makes the update
+7. **Publish the release** (Edit → paste the notes → Publish release). Publishing is what makes the update
    live: `latest.json` at `releases/latest/download/` now points at it, and people with updates on (the
    default) are offered it within a day.
-7. **Submit the Store package.** Download the `.msix` from the release and upload it in Partner Center
+8. **Submit the Store package.** Download the `.msix` from the release and upload it in Partner Center
    as a new submission (steps in `docs/store/partner-center-checklist.md`). Upload it **unsigned**; the Store
    signs it. The Store takes days to certify and pushes the update itself.
 
 To stop a bad release: unpublish or delete it (the updater then sees the previous release, which is not
 newer, so nothing downgrades), and fix forward with the next patch version.
+
+## Walk through the app before every release
+
+The tests say whether things work. This says whether they are pleasant to use, which no test does. Whoever releases
+does it, whether the release is made with the button or with a tag.
+
+1. Run the student journey on the commit to be released: **Actions** -> **Student journey** -> **Run workflow** (or
+   `gh workflow run journey.yml --ref main`). It must pass. It also measures small frictions (one click to open,
+   buttons that do what they say, tabs, every Settings page); read the `known` lines in `results.md` and fix any that
+   can be fixed now.
+2. A run started this way keeps its screenshots on the `journey-screenshots` branch, in a folder named for the
+   branch or tag it ran on. Compare them with the last release's:
+
+   ```powershell
+   git fetch origin journey-screenshots; git worktree add ../shots origin/journey-screenshots
+   node frontend/e2e/journey-changed.mjs ../shots/v1.2.2 ../shots/main
+   ```
+
+3. **Look at the screens as a student opening the app for the first time.** For a bug-fix release, the ones listed as
+   new or changed. For a release with a new feature, or when there is nothing to compare with, all of them. Ask of
+   each what [design.md](design.md#before-a-screen-change-merges) asks.
+4. **Try in the app what has no screenshot**, and open a library made by the last release: install that one, use it,
+   install the new one over it, and check that everything is where it was.
+5. Write `docs/releases/<version>.walkthrough.md`: the journey run, what you looked at, what you fixed, and what you
+   left and why. Short is fine.
+6. After releasing, run the journey once more on the new tag (`--ref v1.2.3`), so that the next release has
+   something to compare with.
 
 ## Build on your own PC
 

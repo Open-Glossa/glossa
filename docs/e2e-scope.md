@@ -13,7 +13,7 @@ files or checks that contain it. Every file starts after `t.reset()`; a failed c
 `npm run journey` (in `frontend/`) uses the real app as a seminary student would, in one sitting on Romans 8:28-39. Run
 it **when screens change**, never on every push: GitHub runs it on any pull request that changes `frontend/src` or the
 journey's own files (not a required check). It takes about three minutes, needs Windows and the
-internet, and downloads openly licensed texts from their real sources. `e2e/journey-steps.mjs` has the nine steps:
+internet, and downloads openly licensed texts from their real sources. `e2e/journey-steps.mjs` has the steps:
 
 1. an empty OpenGlossa: install two Bibles, a Greek lexicon and a commentary, add an EPUB and a PDF;
 2. read the passage, two translations side by side, in a small and a large window;
@@ -23,7 +23,11 @@ internet, and downloads openly licensed texts from their real sources. `e2e/jour
 6. read the commentary and a book, quote with a citation;
 7. a short paper with headings, a verse, a citation and a bibliography, exported to Word and read back;
 8. a sermon made from the paper, with an outline, exported;
-9. close and reopen: everything is there, in the same place.
+9. close and reopen: everything is there, in the same place;
+10. the sermon kept as a template;
+11. small frictions (`journey-frictions.mjs`): one click to open, buttons that do what they say, tabs, every Settings
+    page and Library upkeep. It does not yet start from an older release's library (docs/releasing.md covers that
+    by hand).
 
 It also runs on GitHub's Windows machines, so it needs no PC left on: Actions, "Student journey", Run workflow
 (`.github/workflows/journey.yml`); the screenshots are attached to the run.

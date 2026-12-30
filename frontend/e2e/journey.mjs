@@ -21,6 +21,10 @@ import { helpers } from "./helpers.mjs";
 export const KNOWN = {
   "plain-bible-word": "a word in a Bible without Strong's numbers has no entry and no way to the original",
   "quote-with-citation": "a book has no way to quote a passage together with its citation",
+  "settings-button": "the condensed sidebar's Settings button opens only the sidebar's own options",
+  "plus-and-ctrl-t": "+ shows a list, while Ctrl+T opens the New tab page",
+  "plus-near-tabs": "the + button is at the far end of the tab row",
+  "tab-reorder": "tabs cannot be dragged into another order",
 };
 
 const SLOW_MS = 2000;

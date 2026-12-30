@@ -48,3 +48,32 @@ jobs:
         with:
           name: journey-screenshots
           path: frontend/e2e/shots/journey
+
+  # A run started by hand also keeps its screenshots on the journey-screenshots branch, one folder for each
+  # ref, so that whoever releases can compare them with the last release's (docs/releasing.md).
+  keep:
+    needs: journey
+    if: always() && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: journey-screenshots
+          path: shots
+      - name: Keep the screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOLDER: ${{ github.ref_name }}
+        run: |
+          git init -q branch && cd branch
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"
+          if git fetch -q --depth=1 origin journey-screenshots; then git checkout -q FETCH_HEAD; fi
+          git checkout -q --orphan keep
+          folder="${FOLDER//\//-}"
+          rm -rf "$folder" && cp -r ../shots "$folder"
+          git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Journey screenshots of $FOLDER"
+          git push -qf origin keep:journey-screenshots
