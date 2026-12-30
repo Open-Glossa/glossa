@@ -9,6 +9,7 @@ import { markSegments } from "./helpers";
 import { Locator, openBook } from "./document/open";
 import { noteName, placeOf } from "./notes";
 import { navigate } from "./state";
+import { findWords, onePerLanguage } from "./views/findwords";
 import { openVerse, type SearchTab } from "./views/search";
 import { firstLine } from "./workwords";
 
@@ -84,7 +85,7 @@ export function searchDrop(o: SearchDropOptions) {
     const mine = ++seq;
     if (q.length < 2) return showRecent();
     const none = <T>(p: Promise<T>, empty: T) => p.catch(() => empty);
-    const [passage, verses, books, notes, related, off, bibles] = await Promise.all([
+    const [passage, verses, books, notes, related, off, bibles, words] = await Promise.all([
       /\d/.test(q) || q.split(/\s+/).length === 1 ? none(run<Ref>("verse.parse", { ref: q }), null) : Promise.resolve(null),
       none(run<VerseHit[]>("bible.search", { query: q, limit: EACH }), []),
       none(run<{ hits: BookHit[] }>("search.query", { query: q, limit: EACH }).then((r) => r.hits), []),
@@ -92,6 +93,8 @@ export function searchDrop(o: SearchDropOptions) {
       none(run<MeaningHit[]>("search.meaning", { q, limit: EACH * 3 }), []),
       meaningOff,
       none(installedBibles(), []),
+      // A Greek or Hebrew word is looked up for a word or two, as on the Search page.
+      q.split(/\s+/).length <= 2 ? none(findWords(q, 4), []) : Promise.resolve([]),
     ]);
     // A Bible is named by its short name, as on the Search page, never by its id.
     const short = (id = "") => bibles.find((m) => m.id === id)?.abbreviation || id;
@@ -99,6 +102,8 @@ export function searchDrop(o: SearchDropOptions) {
     const groups = [
       passage ? group("Passage", [row(`Go to ${passage.display}`, "", [], () => void openVerse(passage.display))]) : null,
       group("Bibles", verses.map((v) => row(v.ref, short(v.module), marked(v.snippet || v.text), () => void openVerse(v.ref, v.module))), "bibles", q),
+      group("Languages", onePerLanguage(words).map((w) => row(w.lemma, w.strong.startsWith("H") ? "Hebrew" : "Greek",
+        [[w.translit, w.gloss].filter(Boolean).join(" · ")], () => o.all(q, "languages"))), "languages", q),
       group("Books", books.map((b) => row([b.title, b.heading].filter(Boolean).join(" · "), "", marked(b.snippet), () => {
         navigate("reader");
         openBook({ itemId: b.item_id, fileId: b.file_id, locator: b.locator });

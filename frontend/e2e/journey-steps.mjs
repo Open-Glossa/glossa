@@ -543,7 +543,7 @@ export default [
       await page.locator("a.work-link:visible", { hasText: /^Sermons/ }).click();
       const sermon = page.getByText(SERMON, { exact: true }).locator("visible=true").first();
       j.see("reopen-sermon", await sermon.waitFor({ timeout: 5000 }).then(() => true, () => false), "the sermon is in My work");
-      await sermon.dblclick({ timeout: 5000 }).catch(() => {});
+      await sermon.click({ timeout: 5000 }).catch(() => {});
       const text = page.locator(".rich-text:visible", { hasText: "Point 3 from the passage." }).first();
       await text.locator(".cite-bib-entry").waitFor({ timeout: 8000 }).catch(() => {});
       const said = await text.innerText({ timeout: 2000 }).catch(() => "");
@@ -582,7 +582,7 @@ export default [
       if (!original) throw new Error(`no sermon called ${SERMON}`);
       const before = await body(original.id);
       await work("Sermons");
-      await page.getByText(SERMON, { exact: true }).locator("visible=true").first().dblclick();
+      await page.getByText(SERMON, { exact: true }).locator("visible=true").first().click();
       await shown().locator(".rich-text", { hasText: "Point 3 from the passage." }).waitFor();
       await shown().getByRole("button", { name: "Sermon actions" }).click();
       await page.locator(".popover:visible").getByRole("menuitem", { name: "Save as a template…" }).click();

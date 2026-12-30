@@ -114,7 +114,7 @@ export function sermonsView() {
     ]);
     const where = [d.kind !== "sermon" ? KIND_NAME[d.kind] : "", d.folder_id ? folderName(d.folder_id) : ""].filter(Boolean);
     const none = () => h("span", { class: "none", "aria-label": "None" }, "—");
-    const tr = h("tr", { tabindex: "0", class: selected === d.id ? "on" : "", "aria-selected": String(selected === d.id), title: "Double-click to open in Study" },
+    const tr = h("tr", { tabindex: "0", class: selected === d.id ? "on" : "", "aria-selected": String(selected === d.id) },
       h("td", { class: "sermon-title" }, h("strong", {}, name), where.length ? h("small", { class: "hint" }, where.join(" · ")) : null),
       h("td", { class: "nowrap" }, passageText(d) || none()),
       h("td", { class: "nowrap" }, d.preached_on ? preachedText(d.preached_on) : none()),
@@ -126,12 +126,16 @@ export function sermonsView() {
       tr.classList.add("on");
       tr.setAttribute("aria-selected", "true");
     };
-    tr.addEventListener("click", (e) => (onPhone() && !(e.target as Element).closest("button") ? open() : pick()));
+    tr.addEventListener("click", (e) => {
+      if ((e.target as Element).closest("button")) return pick();
+      if (onPhone()) return open();
+      pick();
+      void openBuilder(d.id);
+    });
     tr.addEventListener("focus", pick);
-    tr.addEventListener("dblclick", open);
     tr.addEventListener("keydown", (e) => {
       if (e.target !== tr) return;
-      if (e.key === "Enter") { e.preventDefault(); open(); }
+      if (e.key === "Enter") { e.preventDefault(); void openBuilder(d.id); }
       else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) { e.preventDefault(); menu(tr.querySelector<HTMLElement>(".more-btn")!); }
       else if (e.key === "ArrowDown") { e.preventDefault(); (tr.nextElementSibling as HTMLElement | null)?.focus(); }
       else if (e.key === "ArrowUp") { e.preventDefault(); (tr.previousElementSibling as HTMLElement | null)?.focus(); }
