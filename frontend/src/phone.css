@@ -74,7 +74,7 @@
   .module-picker > .hint { flex-basis: 100%; margin: 0; }
   /* Small words and marks keep their size and take a finger's width around them. */
   button.tip, .lib-right .link, .plugin-back, .privacy-change, ol.results > li .link { position: relative; }
-  button.tip::after { content: ""; position: absolute; inset: -14px; }
+  button.tip::after { content: ""; position: absolute; inset: -12px -8px; }
   :is(.lib-right .link, .plugin-back, .privacy-change, ol.results > li .link)::after { content: ""; position: absolute; inset: -12px -8px; }
   .view summary { padding: var(--space-3) 0; }
   .view p.empty, .rightbar p.empty { margin: var(--space-4) 0; }
@@ -327,7 +327,7 @@
   .settings[data-at="page"] .settings-back { display: inline-flex; align-items: center; gap: var(--space-1); margin: calc(-1 * var(--space-1)) 0 var(--space-1) calc(-1 * var(--space-2)); padding: 0 var(--space-3) 0 var(--space-2); border: 0; background: none; color: var(--accent); font-weight: 600; }
   .settings-back .icon { width: 20px; height: 20px; }
   .settings-section { font-size: 1.1rem; }
-  .settings-section > h2, .settings-section > .setting-name > h2, .settings-section h2 { font-size: var(--text-3xl); margin: 0 0 var(--space-2); }
+  .settings-section h2 { font-size: var(--text-3xl); margin: 0 0 var(--space-2); }
   .settings-section h3 { font-size: var(--text-xl); margin: var(--space-5) var(--space-1) var(--space-2); }
   .settings-section :is(.hint, .setting-text .hint, .field > label, .field-label, .connection-status) { font-size: 1rem; }
   .settings-section :is(button, select, input, output, .seg-opt > span) { font-size: 1.1rem; }
@@ -358,10 +358,10 @@
   body .flash, body .sync-toast { bottom: calc(var(--phone-bar) + 16px); border-radius: var(--radius-m); }
 
   /* No keyboard on a phone. */
-  :root[data-phone] .help .pop-title, :root[data-phone] .help .keys, :root[data-phone] .help .help-commands { display: none; }
+  :root[data-phone] .help .pop-title, :root[data-phone] .help .help-keys, :root[data-phone] .help .help-commands { display: none; }
   /* Help's links are rows a finger can hit. */
-  .help .pop-links { display: flex; flex-direction: column; align-items: stretch; }
-  .help .pop-links .link { min-height: 48px; text-align: left; text-decoration: none; color: var(--text); }
+  .help .pop-row { min-height: 48px; }
+  .popover .pop-row { min-height: var(--control-touch); }
   .privacy-more summary { white-space: normal; }
 }
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference), (max-device-width: 900px) and (min-device-aspect-ratio: 79/100) and (max-device-aspect-ratio: 5/4) and (pointer: coarse) and (prefers-reduced-motion: no-preference), (max-device-height: 500px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {

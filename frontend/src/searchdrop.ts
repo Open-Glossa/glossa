@@ -5,6 +5,8 @@
 import { Note, Ref, run } from "./api";
 import { installedBibles } from "./bibles";
 import { button, clear, h } from "./dom";
+import { popRow } from "./popover";
+import { icon } from "./icons";
 import { markSegments } from "./helpers";
 import { Locator, openBook } from "./document/open";
 import { noteName, placeOf } from "./notes";
@@ -33,7 +35,7 @@ export function searchDrop(o: SearchDropOptions) {
   const input = h("input", { type: "search", "aria-label": "Search", placeholder: "Words, a passage, a note…", autocomplete: "off",
     "aria-controls": "search-drop-results" });
   const results = h("div", { id: "search-drop-results", class: "search-drop-results", "aria-live": "polite" });
-  const form = h("form", { role: "search" }, input);
+  const form = h("form", { role: "search" }, icon("search"), input);
   let seq = 0;
   let timer = 0;
   // Whether search by meaning has a model; asked once per opening, as it changes only in Settings.
@@ -64,7 +66,7 @@ export function searchDrop(o: SearchDropOptions) {
     return h("section", { class: "search-drop-group" },
       h("h2", { class: "pop-title" }, label),
       h("ul", { class: "plain" }, rows),
-      tab && q ? button(`See all in ${label}`, () => o.all(q, tab), { class: "link see-all" }) : null);
+      tab && q ? popRow(`See all in ${label}`, "search", () => o.all(q, tab), { class: "see-all" }) : null);
   }
 
   function row(title: string, badge: string, text: (string | HTMLElement)[], open: () => void) {
@@ -76,8 +78,8 @@ export function searchDrop(o: SearchDropOptions) {
 
   function showRecent() {
     clear(results, o.recent.length
-      ? group("Recent searches", o.recent.map((q) => h("li", {}, button(q, () => { input.value = q; void search(q); input.focus(); }, { class: "link" }))))
-      : h("p", { class: "hint" }, "Search your Bibles, books and notes. Misspellings and other forms of a word still match."));
+      ? group("Recent searches", o.recent.map((q) => h("li", {}, button(q, () => { input.value = q; void search(q); input.focus(); }, { class: "search-drop-hit" }))))
+      : null);
   }
 
   async function search(q: string) {
@@ -107,7 +109,7 @@ export function searchDrop(o: SearchDropOptions) {
       group("Related in meaning", relatedRows(related, verses, notes, short)),
     ].filter((g) => g !== null);
     clear(results, groups.length ? groups : h("p", { class: "hint" }, "No matches. Press Enter to search with more options."),
-      off ? button("Find verses and notes that say the same in other words: turn on search by meaning", () => { o.done(); location.hash = "#settings/search"; }, { class: "link search-drop-offer" }) : null);
+      off ? popRow("Turn on search by meaning", "search", () => { o.done(); location.hash = "#settings/search"; }, { class: "search-drop-offer", title: "Find verses and notes that say the same in other words" }) : null);
   }
 
   // relatedRows leaves out what the other groups already show.
