@@ -84,7 +84,7 @@ const barState = (t) => t.page.evaluate(({ BAR, CONTROLS }) => {
 
 export default [
   {
-    row: "T103: Study has no top bar (only pane tabs; Find, Aa, Grid presets and More are on the rail); Read keeps the selected pane's place controls in a slim bar",
+    row: "T103: Study has no top bar (only pane tabs; Aa, Grid presets and More are on the rail, Find with the pane); Read keeps the selected pane's place controls in a slim bar",
     shot: "topbar-01-two-panes.png",
     timeout: 180000,
     async run(t) {
@@ -96,7 +96,7 @@ export default [
         await t.settled();
         t.assert.equal(await page.locator(BAR).isVisible(), false, "no top bar in Study");
         const tools = await page.locator(".rail .rail-tool:visible").evaluateAll((els) => els.map((e) => e.dataset.tool));
-        for (const id of ["find", "aa", "grid", "more"]) t.assert.ok(tools.includes(id), `${id} is on the rail: ${tools}`);
+        for (const id of ["aa", "grid", "more"]) t.assert.ok(tools.includes(id), `${id} is on the rail: ${tools}`);
         t.assert.equal(tools.filter((x) => /contents|passage|chapter/.test(x)).length, 0, "no Contents, Go to passage or Chapter on the rail");
         const header = await page.evaluate(() => [...document.querySelectorAll(".grid-pane .grid-bar")].map((b) => ({
           nav: !!b.querySelector(".book-nav, .passage-box, .bibles-btn, .grid-contents"),
@@ -104,6 +104,7 @@ export default [
         })));
         t.assert.ok(header.length >= 2 && header.every((x) => !x.nav && x.plus && x.tabs >= 1), JSON.stringify(header));
         t.assert.ok(await page.locator(".grid-pane.selected .grid-bar [aria-label='Pane menu']").isVisible(), "pane menu at the end of the pane's tab bar");
+        t.assert.ok(await page.locator(".grid-pane.selected .grid-bar [aria-label='Find in this pane']").isVisible(), "Find beside it");
         await page.locator(".grid-pane.selected .grid-bar [aria-label='Pane menu']").click();
         t.assert.ok(await page.locator(".menu-item:visible", { hasText: "Contents" }).count() >= 1, "Contents is in the pane menu");
         await page.keyboard.press("Escape");

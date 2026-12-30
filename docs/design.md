@@ -74,6 +74,11 @@ Don't write dark colours out in a screen; use the tokens at the top of `style.cs
   line (`popRow`). Never an underlined link.
 - Underlined links are only for words inside a sentence.
 
+## Names and places
+
+- A button does what its name says: one called Settings opens Settings.
+- A control that works on one pane sits with that pane (Find), not on the rail.
+
 ## Explanations
 
 - Usability comes before looks. Nothing that makes a screen look cleaner may make it harder to use.

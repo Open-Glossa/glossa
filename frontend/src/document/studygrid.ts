@@ -51,6 +51,7 @@ interface PaneUI {
   place: HTMLElement;
   tools: HTMLElement;
   link: HTMLButtonElement;
+  find: HTMLButtonElement;
   contents: HTMLButtonElement;
   more: HTMLButtonElement;
   speak: HTMLElement;
@@ -249,21 +250,22 @@ export function studyGrid(o: StudyGridOptions) {
   }
 
   // syncControls puts the reader controls where they go. Read mode: the selected pane's, in the top bar (a pane whose tab has
-  // none, a note or a browser, leaves the slot empty and hidden). Study: no top bar; each pane's Read aloud and pane menu sit at
-  // the end of its own tab bar.
+  // none, a note or a browser, leaves the slot empty and hidden). Study: no top bar; each pane's Find, Read aloud and pane menu sit
+  // at the end of its own tab bar.
   function hasControls(v: DocView | null | undefined): boolean {
-    return !!(v?.placeBox || v?.menu?.contents || v?.tools || v?.speech);
+    return !!(v?.placeBox || v?.menu?.contents || v?.menu?.search || v?.tools || v?.speech);
   }
   function syncControls() {
     const study = o.mode() === "study";
     for (const [id, u] of uis) {
       const v = viewOf(id);
       u.speak.toggleAttribute("hidden", !v?.speech);
-      setChildren(u.end, study && hasControls(v) ? [u.speak, u.more] : []);
+      u.find.hidden = !v?.menu?.search;
+      setChildren(u.end, study && hasControls(v) ? [u.find, u.speak, u.more] : []);
     }
     const ui = uis.get(g.selected);
     const show = !study && !!ui && hasControls(selectedView());
-    setChildren(o.controls, show && ui ? [ui.place, ui.tools, ui.speak, ui.contents, ui.more] : []);
+    setChildren(o.controls, show && ui ? [ui.place, ui.tools, ui.find, ui.speak, ui.contents, ui.more] : []);
     o.controls.hidden = !show;
   }
 
@@ -485,6 +487,10 @@ export function studyGrid(o: StudyGridOptions) {
     contents.addEventListener("click", () => viewOf(paneId)?.menu?.contents?.(contents));
     const more: HTMLButtonElement = h("button", { type: "button", class: "icon-btn", "aria-label": "Pane menu", title: "More", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("more"));
     more.addEventListener("click", () => togglePopover(more, () => paneMenu(paneId, more), { label: "Pane menu", side: "below", menu: true, className: "pane-menu" }));
+    // Find searches what this pane shows, so it sits with the pane's own controls (also Ctrl+F).
+    const find: HTMLButtonElement = h("button", { type: "button", class: "icon-btn grid-find", "aria-label": "Find in this pane", title: "Find in this pane (Ctrl+F)",
+      "aria-haspopup": "dialog", "aria-expanded": "false", "aria-keyshortcuts": "Control+F" }, icon("findpage"));
+    find.addEventListener("click", () => viewOf(paneId)?.menu?.search?.(find));
     // Read aloud: play, previous, stop, next, for the document this pane shows (readaloud.ts).
     const speak = speechControls(() => viewOf(paneId)?.speech ?? null);
     // Read mode draws the place box, version button, contents and ⋯ in the top bar for the selected pane (syncControls).
@@ -574,7 +580,7 @@ export function studyGrid(o: StudyGridOptions) {
       endDrag();
       setGrid(d.tabId ? dropTab(g, d.tabId, paneId, zone, index) : insertTab(g, d.spec!, paneId, zone, index));
     });
-    return { el: pel, tabs, place, tools, link, contents, more, speak, end, body, preview };
+    return { el: pel, tabs, place, tools, link, contents, find, more, speak, end, body, preview };
   }
 
   // tabContextMenu is the menu on a tab in the strip (tabmenuwords.ts).

@@ -361,6 +361,7 @@
   :root[data-phone] .help .pop-title, :root[data-phone] .help .help-keys, :root[data-phone] .help .help-commands { display: none; }
   /* Help's links are rows a finger can hit. */
   .help .pop-row { min-height: 48px; }
+  .grid-find { display: none !important; } /* a phone has it in the pane menu, where there is room */
   .popover .pop-row { min-height: var(--control-touch); }
   .privacy-more summary { white-space: normal; }
 }

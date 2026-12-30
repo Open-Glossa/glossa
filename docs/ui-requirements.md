@@ -67,7 +67,7 @@ copied.
 
 ### Final round 3 feedback (3 November 2026): approved for building
 
-- **Rail bottom:** drop the general Settings icon. Rail settings → "All settings…" leads there.
+- **Rail bottom:** Settings opens Settings. The rail's own options are in Settings → Appearance and on a right-click of the rail.
 - **Grid presets on the rail:** a rail button in Study mode. It's a setting, on by default; off moves
   the presets to the Reader toolbar.
 - **Documents:**

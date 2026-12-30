@@ -16,7 +16,7 @@ export interface Place {
   tabs: boolean;
 }
 
-// The places on the rail, top to bottom; Settings is reached from Rail settings, Help or Ctrl+,.
+// The places on the rail, top to bottom; Settings is its bottom button (also Ctrl+,).
 export const PLACES: Place[] = [
   { id: "search", label: "Search", views: [{ id: "search", label: "Search" }], tabs: false },
   { id: "library", label: "Library", views: [{ id: "library", label: "Your library" }, { id: "bibles", label: "Get Bibles" }, { id: "fromlogos", label: "From Logos" },
