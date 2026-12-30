@@ -179,13 +179,13 @@ On macOS and Linux the app cannot replace itself, so nothing is downloaded by Op
 
 **Off until you turn it on.** Search by meaning finds verses and notes that say much the same thing in other words.
 It runs on this computer; your searches, notes and library never leave it. The only request is for the model itself,
-made once when you choose Quick or Better in Settings → Books and Bibles (`meaning.set_level`). With search by meaning off,
+made once when you choose Standard or Thorough in Settings → Books and Bibles (`meaning.set_level`). With search by meaning off,
 search still follows the links in your library (word meanings, cross-references, notes), which needs no request.
 
 | When | Requests |
 | --- | --- |
-| You choose Quick (`meaning.set_level {"level": "quick"}`) | `https://github.com/Perlsowisdom/glossa/releases/download/models-1/potion-base-8M.glsm` (about 8 MB; GitHub forwards the download to its own file servers) |
-| You choose Better (`meaning.set_level {"level": "better"}`) | The Quick file if it is not there yet, then `https://github.com/Perlsowisdom/glossa/releases/download/models-1/all-MiniLM-L6-v2.glsm` (about 23 MB) |
+| You choose Standard (`meaning.set_level {"level": "quick"}`) | `https://github.com/Perlsowisdom/glossa/releases/download/models-1/potion-base-8M.glsm` (about 8 MB; GitHub forwards the download to its own file servers) |
+| You choose Thorough (`meaning.set_level {"level": "better"}`) | The Standard file if it is not there yet, then `https://github.com/Perlsowisdom/glossa/releases/download/models-1/all-MiniLM-L6-v2.glsm` (about 23 MB) |
 
 Each file is kept only if its size and SHA-256 match the ones built into OpenGlossa. The files, and the fingerprints of
 your Bibles and notes made with them, are stored in the `meaning` folder of OpenGlossa's data folder and are never
