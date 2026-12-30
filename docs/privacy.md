@@ -468,9 +468,14 @@ files in your own Drive, with permission to see only the files it made. A releas
 Google client (`docs/google-signin.md`). Google then knows that you use OpenGlossa with your Drive, and the client's owner
 can see totals in Google's console, such as how many requests were made, but not your account, your files or your password.
 
+With a sync plugin such as Google Drive, the password is optional. Without one the files are still encrypted, but the key is
+kept beside them, so whoever can open that account, the company that runs it included, could read the synced copy. A folder
+always needs a password. The table below says who can read what **with a password**; without one, read "anyone who can open
+the account" in each row.
+
 | What is in the folder | Who can read it |
 | --- | --- |
-| `key.json`: the encryption settings and a random salt (never your password) | Anyone with the folder; it holds nothing about your data |
+| `key.json`: the encryption settings and a random salt (never your password). In a copy made without a password it also holds the key's secret | Anyone with the folder. With a password it holds nothing about your data; without one it is enough to read all of it |
 | Per-device change files and snapshots: your notes, highlights, lists, plans, folders, tags, sermons and settings | Only people who know your sync password. They are encrypted on your computer (XChaCha20-Poly1305, key from your password with Argon2id) before they are written |
 | `blobs/`: your books and installed Bibles, commentaries and dictionaries (so each device has them), and the pictures in your notes, in pieces | Only people who know your sync password. Each piece is compressed and encrypted on your computer before it is written. Each file keeps its licence, and a book whose licence does not allow a stored copy is not sent |
 

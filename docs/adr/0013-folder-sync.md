@@ -94,6 +94,15 @@ is restored), that device writes them again.
 **Privacy.** Glossa makes no network request for sync; the user's own sync service moves the folder.
 `docs/privacy.md` says so.
 
+**Without a password (30 December 2026; requested by the user).** A copy kept through a sync plugin that signs in to the
+person's own account (Google Drive) may be made without a password. OpenGlossa then derives the key from 32 random bytes and
+writes them into `key.json` as `open`, so signing in is enough for another device to join, and whoever can read the account,
+its provider included, can read the copy. The file formats are otherwise unchanged. A folder copy still requires a password.
+A password and an `open` secret are never swapped for each other: a device given a password refuses an open copy, and one
+without a password refuses a protected copy, so replacing `key.json` cannot quietly remove the protection. A copy cannot
+change from one kind to the other. Versions before this one cannot join an open copy. The Settings screen no longer asks
+the person to check a preview before the first merge: it backs up a library that has anything in it, then merges.
+
 ## What it does not do yet
 
 - The Settings screen, background sync at start, every few minutes and on quit, and real-app checks (T20c).

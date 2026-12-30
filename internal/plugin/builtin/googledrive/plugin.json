@@ -9,7 +9,7 @@
   "kind": "sync",
   "main": "main.js",
   "description": "Syncs OpenGlossa through your own Google Drive.",
-  "sends": "Connects to Google once you sign in there. OpenGlossa keeps encrypted sync files in a “Glossa Sync” folder and can't see anything else in your Drive. Google can't read the files, and OpenGlossa never sees your Google password.",
+  "sends": "Connects to Google once you sign in there. OpenGlossa keeps encrypted sync files in a “Glossa Sync” folder and can't see anything else in your Drive. Google can't read the files if you give sync a password, and OpenGlossa never sees your Google password.",
   "permissions": ["auth:oauth", "net:www.googleapis.com", "net:oauth2.googleapis.com", "settings", "secret"],
   "oauth": {
     "provider": "Google",

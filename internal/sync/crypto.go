@@ -199,6 +199,9 @@ type keyDoc struct {
 	Salt    []byte    `json:"salt"`
 	Created int64     `json:"created"`
 	Check   []byte    `json:"check"`
+	// Open is set only for a copy made without a password: the random secret the key is derived from, kept beside the
+	// files. Whoever can read the place the copy is kept can then read the copy (ADR 0013).
+	Open string `json:"open,omitempty"`
 }
 
 const keyCheckText = "glossa sync: password ok"
@@ -227,6 +230,16 @@ func keyFrom(raw []byte, password string) ([]byte, error) {
 	}
 	if err := d.Params.valid(); err != nil {
 		return nil, err
+	}
+	// A password is never swapped for the stored secret, nor the other way round: a device that has a password refuses an
+	// open copy, so replacing key.json cannot quietly take the protection away.
+	switch {
+	case d.Open != "" && password != "":
+		return nil, ErrNoPassword
+	case d.Open != "":
+		password = d.Open
+	case password == "":
+		return nil, ErrPasswordNeeded
 	}
 	key := deriveKey(password, d.Salt, d.Params)
 	text, err := open(key, d.Check, kindKeyCheck, "", 0)

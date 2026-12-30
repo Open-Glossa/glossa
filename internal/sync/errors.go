@@ -19,6 +19,8 @@ var (
 	ErrDiskFull       = transport.ErrDiskFull
 	ErrForgotten      = errors.New("this device was removed from the sync folder; set up sync again to rejoin")
 	ErrWeakPassword   = errors.New("the password is too short")
+	ErrPasswordNeeded = errors.New("this synced copy has a password; type it to join")
+	ErrNoPassword     = errors.New("this synced copy has no password; leave the password empty to join")
 	ErrLocked         = errors.New("sync is locked; enter the password")
 	ErrNotExist       = transport.ErrNotExist
 	ErrExists         = transport.ErrExists
