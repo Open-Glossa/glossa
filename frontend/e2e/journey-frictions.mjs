@@ -29,19 +29,21 @@ export default {
       if (!settings) await page.keyboard.press("Escape");
     }
 
-    // Every Settings page, one screenshot each.
+    // Every Settings page, one screenshot each. Where Settings is narrow, its list of pages is one menu.
     await page.keyboard.press("Control+,");
-    const links = page.locator('a[href^="#settings/"]:visible');
-    await links.first().waitFor({ timeout: 5000 });
+    const menu = page.locator(".settings-select:visible");
+    const link = (name) => page.locator(`.settings-nav a[href="#settings/${name}"]:visible`);
+    await menu.or(page.locator(".settings-nav:visible")).first().waitFor({ timeout: 5000 });
+    const listed = async (name) => (await menu.count() ? menu.locator(`option[value="${name}"]`) : link(name)).count();
+    const openPage = async (name) => (await menu.count() ? menu.selectOption(name) : link(name).click());
     for (const name of ["appearance", "reading", "books", "library", "sync", "model", "privacy", "plugins", "about"]) {
-      const link = page.locator(`a[href="#settings/${name}"]:visible`).first();
-      if (!j.see(`settings-page-${name}`, await link.count() > 0, `Settings lists its ${name} page`)) continue;
-      await link.click();
+      if (!j.see(`settings-page-${name}`, await listed(name) > 0, `Settings lists its ${name} page`)) continue;
+      await openPage(name);
       await page.waitForTimeout(400);
       await j.look(`settings-${name}`);
     }
     // A plugin's own page.
-    await page.locator('a[href="#settings/plugins"]:visible').first().click();
+    await openPage("plugins");
     await page.locator("a.plugin-open:visible").first().click();
     await page.waitForTimeout(400);
     await j.look("settings-a-plugin");
