@@ -463,6 +463,11 @@ sees the same and nothing more. OpenGlossa's own encryption, merge and bin rules
 Syncthing) copies between your devices, that service moves the files, under its own terms. OpenGlossa never
 contacts it.
 
+With Google Drive sync, OpenGlossa itself talks to Google: it signs you in in your web browser and keeps the same encrypted
+files in your own Drive, with permission to see only the files it made. A released build may sign in with OpenGlossa's own
+Google client (`docs/google-signin.md`). Google then knows that you use OpenGlossa with your Drive, and the client's owner
+can see totals in Google's console, such as how many requests were made, but not your account, your files or your password.
+
 | What is in the folder | Who can read it |
 | --- | --- |
 | `key.json`: the encryption settings and a random salt (never your password) | Anyone with the folder; it holds nothing about your data |

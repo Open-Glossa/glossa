@@ -10,6 +10,10 @@ try {
   $tags = 'desktop,production'
   if ($Store) { $tags += ',store' }
   $ld = "-s -w -H windowsgui -X github.com/Perlsowisdom/glossa/internal/command/core.Version=$Version"
+  # OpenGlossa's Google sign-in client, when the build has it (docs/google-signin.md).
+  if ($env:GLOSSA_GOOGLE_CLIENT_ID) {
+    $ld += " -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientID=$($env:GLOSSA_GOOGLE_CLIENT_ID) -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientSecret=$($env:GLOSSA_GOOGLE_CLIENT_SECRET)"
+  }
   New-Item -ItemType Directory -Force (Split-Path $Out) | Out-Null
   # The icon, manifest and version info go in as a .syso file the linker picks up (not committed).
   Push-Location tools

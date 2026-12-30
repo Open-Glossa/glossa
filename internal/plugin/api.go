@@ -27,6 +27,8 @@ type Services struct {
 	Open func(ctx context.Context, target map[string]any) error
 	// OpenBrowser opens an address in the person's web browser (the sign-in page). Without it a plugin cannot sign in.
 	OpenBrowser func(ctx context.Context, url string) error
+	// sharedClient is OpenGlossa's own sign-in client, set for the one plugin that may use it.
+	sharedClient *oauthClient
 	// OAuth tunes the sign-in (tests make the waits short).
 	OAuth OAuthConfig
 

@@ -48,6 +48,10 @@ else
   fi
   echo "Building glossa $version"
   ld="-s -w -X github.com/Perlsowisdom/glossa/internal/command/core.Version=$version"
+  # OpenGlossa's Google sign-in client, when the build has it (docs/google-signin.md).
+  if [ -n "${GLOSSA_GOOGLE_CLIENT_ID:-}" ]; then
+    ld="$ld -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientID=$GLOSSA_GOOGLE_CLIENT_ID -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientSecret=$GLOSSA_GOOGLE_CLIENT_SECRET"
+  fi
   CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -trimpath -tags desktop,production,webkit2_41 -ldflags "$ld" -o "$bin" ./app
 fi
 chmod 755 "$bin"

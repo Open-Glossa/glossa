@@ -21,7 +21,12 @@ GOBIN="$tools" go install "golang.org/x/mobile/cmd/gobind@$version"
 # Phones are arm64. An amd64 build is only for the CI emulator check: the SQLite driver makes system calls
 # there that Android forbids to apps (scripts/check-android.sh).
 # The store tag leaves out the desktop's updater.
-PATH="$tools:$PATH" gomobile bind -target="${ANDROID_TARGETS:-android/arm64}" -androidapi 26 -tags store -trimpath -ldflags="-s -w" \
+# OpenGlossa's Google sign-in client, when the build has it (docs/google-signin.md).
+ld="-s -w"
+if [ -n "${GLOSSA_GOOGLE_CLIENT_ID:-}" ]; then
+  ld="$ld -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientID=$GLOSSA_GOOGLE_CLIENT_ID -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientSecret=$GLOSSA_GOOGLE_CLIENT_SECRET"
+fi
+PATH="$tools:$PATH" gomobile bind -target="${ANDROID_TARGETS:-android/arm64}" -androidapi 26 -tags store -trimpath -ldflags="$ld" \
   -javapkg io.github.perlsowisdom.glossa.core -o android/app/libs/glossa.aar ./mobile
 
 # GLOSSA_ANDROID_KEY is "password:keystore in base64" (docs/android.md). Without it the builder's debug key signs.

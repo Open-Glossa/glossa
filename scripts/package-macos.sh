@@ -37,6 +37,10 @@ export CGO_ENABLED=1
 export CGO_CFLAGS="${CGO_CFLAGS:-} -mmacosx-version-min=11.0"
 export CGO_LDFLAGS="${CGO_LDFLAGS:-} -framework UniformTypeIdentifiers -mmacosx-version-min=11.0"
 ld="-s -w -X github.com/Perlsowisdom/glossa/internal/command/core.Version=$version"
+# OpenGlossa's Google sign-in client, when the build has it (docs/google-signin.md).
+if [ -n "${GLOSSA_GOOGLE_CLIENT_ID:-}" ]; then
+  ld="$ld -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientID=$GLOSSA_GOOGLE_CLIENT_ID -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientSecret=$GLOSSA_GOOGLE_CLIENT_SECRET"
+fi
 for arch in arm64 amd64; do
   echo "Building $arch"
   GOOS=darwin GOARCH=$arch go build -trimpath -tags desktop,production -ldflags "$ld" -o "$work/Glossa-$arch" ./app

@@ -15,10 +15,12 @@ encrypted synced copy goes to Drive.
 
 To keep a computer and a phone in step, set both up the same way:
 
-1. In Settings → Plugins, turn on Google Drive sync, enter your Google client ID and secret (its "Setup guide" shows how to
-   make them) and sign in. Use the same client on every device: with a different one, a device cannot see the others' files.
-2. In Settings → Sync, choose Google Drive under "Where to keep the synced copy", type your sync password and check what will
-   be merged.
+1. In Settings → Sync, choose Google Drive under "Where to keep the synced copy" and press "Sign in with Google".
+2. Type your sync password and check what will be merged.
+
+A build without OpenGlossa's own Google client (`docs/google-signin.md`) has no such button: turn on Google Drive sync in
+Settings → Plugins, enter your own client ID and secret (its "Setup guide" shows how to make them), sign in, and use the same
+client on every device.
 
 A computer that already syncs through a folder moves over by turning sync off there and setting it up again with Google
 Drive. Nothing on the computer is removed.

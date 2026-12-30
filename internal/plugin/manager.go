@@ -285,6 +285,7 @@ func (m *Manager) services(e entry, env *command.Env) *Services {
 	}
 	svc.Open = m.Open
 	svc.OpenBrowser = m.OpenBrowser
+	svc.sharedClient = sharedClient(e)
 	svc.Secret = Secret{Store: m.secrets}
 	if env != nil && env.Store != nil {
 		st := StoreSettings{Store: env.Store}
