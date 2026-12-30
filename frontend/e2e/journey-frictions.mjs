@@ -53,26 +53,46 @@ export default {
     await j.look("library-upkeep");
     await page.keyboard.press("Escape");
 
-    // Tabs: + and Ctrl+T give the same thing, + is beside the last tab, and tabs can be put in another order.
+    // Tabs: + opens a new tab and sits beside the last one, and tabs can be dragged: along their row, into a pane
+    // of their own, and from one pane's row to another's.
     await rail(page, "Study").click();
-    const plus = page.locator(".grid-pane:visible .grid-plus").first();
+    const panes = page.locator(".grid-pane:visible");
+    const pane = (i) => panes.nth(i);
+    const ids = (i) => pane(i).locator(".grid-tab-btn").evaluateAll((all) => all.map((b) => b.dataset.tab));
+    const tab = (id) => page.locator(`.grid-tab-btn[data-tab="${id}"]:visible`);
+    const middle = async (at) => { const b = await at.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const plus = pane(0).locator(".grid-plus");
     await plus.waitFor({ timeout: 5000 });
-    const before = (await tabs(page)).length;
+    const before = (await ids(0)).length;
     await plus.click();
     await page.waitForTimeout(400);
-    j.see("plus-and-ctrl-t", (await tabs(page)).length === before + 1, "the + button opens a new tab, as Ctrl+T does");
-    await page.keyboard.press("Escape");
-    if ((await tabs(page)).length === before) await page.keyboard.press("Control+t");
-    await page.waitForTimeout(400);
-    const last = await page.locator(".grid-pane:visible").first().locator(".grid-tab").last().boundingBox();
+    j.see("plus-and-ctrl-t", (await ids(0)).length === before + 1, "the + button opens a new tab, as Ctrl+T does");
+    const last = await pane(0).locator(".grid-tab").last().boundingBox();
     const at = await plus.boundingBox();
     j.see("plus-near-tabs", !!last && !!at && at.x - (last.x + last.width) <= 120, "the + button is beside the last tab");
-    const order = await tabs(page);
-    if (order.length > 1) {
-      const all = page.locator(".grid-pane:visible").first().locator(".grid-tab");
-      await all.last().dragTo(all.first());
-      await page.waitForTimeout(400);
-      j.see("tab-reorder", (await tabs(page)).join() !== order.join(), "a tab can be dragged to another place in the row");
+    while ((await ids(0)).length < 3) await plus.click();
+
+    // A row with more tabs than fit is scrolled; its start is where these drags happen.
+    const start = () => panes.evaluateAll((all) => all.forEach((p) => { p.querySelector(".grid-tabstrip").scrollLeft = 0; }));
+    await start();
+    let row = await ids(0);
+    const first = await pane(0).locator(".grid-tab").first().boundingBox();
+    await j.drag(await middle(tab(row[2])), { x: first.x + 4, y: first.y + first.height / 2 });
+    j.see("tab-reorder", (await ids(0))[0] === row[2], "a tab dragged to the front of its row goes there");
+
+    await start();
+    if (await panes.count() === 1) {
+      row = await ids(0);
+      const body = await pane(0).boundingBox();
+      await j.drag(await middle(tab(row[1])), { x: body.x + body.width - 12, y: body.y + body.height / 2 });
+      j.see("tab-to-new-pane", await panes.count() === 2, "a tab dragged to the side of its pane gets a pane of its own");
+    }
+    await start();
+    if (await panes.count() > 1) {
+      row = await ids(0);
+      const moved = row[1]; // near the front, so it is not scrolled out of sight
+      await j.drag(await middle(tab(moved)), await middle(pane(1).locator(".grid-tab").first()));
+      j.see("tab-to-other-pane", (await ids(1)).includes(moved), "a tab dragged to another pane's row moves there");
     }
     await j.look("study-tabs");
   },

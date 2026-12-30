@@ -25,7 +25,8 @@ internet, and downloads openly licensed texts from their real sources. `e2e/jour
 8. a sermon made from the paper, with an outline, exported;
 9. close and reopen: everything is there, in the same place;
 10. the sermon kept as a template;
-11. small frictions (`journey-frictions.mjs`): one click to open, buttons that do what they say, tabs, every Settings
+11. small frictions (`journey-frictions.mjs`): one click to open, buttons that do what they say, tabs dragged along a row and between panes
+    with Windows' own mouse on GitHub's machines, every Settings
     page and Library upkeep. It does not yet start from an older release's library (docs/releasing.md covers that
     by hand).
 

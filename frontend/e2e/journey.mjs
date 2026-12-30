@@ -16,15 +16,13 @@ import { pathToFileURL } from "node:url";
 import { shots, startApp, within } from "./app.mjs";
 import { audit } from "./layout-sanity.e2e.mjs";
 import { helpers } from "./helpers.mjs";
+import { realDrag } from "./journey-drag.mjs";
 
 // Bugs the journey has found that are not fixed yet: the id of the check that sees it, and what a student sees.
 export const KNOWN = {
   "plain-bible-word": "a word in a Bible without Strong's numbers has no entry and no way to the original",
   "quote-with-citation": "a book has no way to quote a passage together with its citation",
   "settings-button": "the condensed sidebar's Settings button opens only the sidebar's own options",
-  "plus-and-ctrl-t": "+ shows a list, while Ctrl+T opens the New tab page",
-  "plus-near-tabs": "the + button is at the far end of the tab row",
-  "tab-reorder": "tabs cannot be dragged into another order",
 };
 
 const SLOW_MS = 2000;
@@ -60,6 +58,21 @@ export function student(app) {
       await done();
       const ms = Date.now() - t;
       j.see(`slow-${id}`, ms <= SLOW_MS, `${what} takes under ${SLOW_MS / 1000} s (it took ${(ms / 1000).toFixed(1)} s)`);
+    },
+    // drag takes hold at one point of the page and lets go at another: with Windows' own mouse on GitHub's machines
+    // (journey-drag.mjs), inside the page elsewhere, so that your pointer stays yours.
+    async drag(from, to) {
+      if (process.env.CI) {
+        app.showBehind();
+        realDrag(app.pid(), from, to, await app.page.evaluate(() => devicePixelRatio));
+      } else {
+        await app.page.mouse.move(from.x, from.y);
+        await app.page.mouse.down();
+        await app.page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 5 });
+        await app.page.mouse.move(to.x, to.y, { steps: 10 });
+        await app.page.mouse.up();
+      }
+      await app.page.waitForTimeout(500);
     },
     // pick answers the next "choose files" or "save as" window with these paths.
     pick: (paths) => app.page.evaluate((p) => {

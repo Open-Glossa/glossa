@@ -256,7 +256,7 @@ does it, whether the release is made with the button or with a tag.
 
 1. Run the student journey on the commit to be released: **Actions** -> **Student journey** -> **Run workflow** (or
    `gh workflow run journey.yml --ref main`). It must pass. It also measures small frictions (one click to open,
-   buttons that do what they say, tabs, every Settings page); read the `known` lines in `results.md` and fix any that
+   buttons that do what they say, dragging tabs, every Settings page); read the `known` lines in `results.md` and fix any that
    can be fixed now.
 2. A run started this way keeps its screenshots on the `journey-screenshots` branch, in a folder named for the
    branch or tag it ran on. Compare them with the last release's:
