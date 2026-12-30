@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { pdf, zip } from "./fixtures.mjs";
 import { studyList } from "./helpers.mjs";
+import frictions from "./journey-frictions.mjs";
 
 export const BOOK = "A Short Commentary on Romans 8";
 export const LECTURE = "romans-lecture";
@@ -652,4 +653,5 @@ export default [
       j.see("sermons-survive-delete", await body(original.id) === before && (await body(made[0].id)).includes(ADDED), "deleting the template leaves both sermons");
     },
   },
+  frictions,
 ];

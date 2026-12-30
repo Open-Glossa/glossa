@@ -436,6 +436,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
     forget: () => { seen.length = 0; },
     // showBehind undoes a minimised window, which cannot be resized or captured.
     showBehind: () => showBehind(cur.child.pid),
+    pid: () => cur.child.pid,
     // resize pins the page to w x h (the harness default is 1480 x 950).
     resize: (w, h) => cur.cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }),
     // The settings that checks change through commands, as the run found them (see rememberSettings).
