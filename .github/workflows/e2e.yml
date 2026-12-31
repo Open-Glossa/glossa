@@ -53,3 +53,19 @@ jobs:
         with:
           name: app-test-screenshots
           path: frontend/e2e/shots
+
+  # Updating from the last release must lose nothing (frontend/e2e/upgrade.mjs).
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node frontend/e2e/upgrade.mjs
