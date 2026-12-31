@@ -18,8 +18,9 @@ const cli = join(tmpdir(), process.platform === "win32" ? "glossa-seed.exe" : "g
 execFileSync("go", ["build", "-o", cli, "./cmd/glossa"], { cwd: repo, stdio: "inherit" });
 const run = (command, ...params) => JSON.parse(execFileSync(cli, ["-library", join(folder, "library.db"), "run", command, ...params], { encoding: "utf8", maxBuffer: 1 << 28 }));
 
-// The Bibles the checks open: two English translations and the tagged Greek and Hebrew behind them.
-const TEXTS = [["helloao", "BSB"], ["ebible", "eng-kjv2006"], ["stepbible", "TAGNT"], ["stepbible", "TAHOT"]];
+// The Bibles the checks open: two English translations. Not the STEPBible Greek and Hebrew: the interlinear checks
+// write small ones of their own, and one checks what a library without them says.
+const TEXTS = [["helloao", "BSB"], ["ebible", "eng-kjv2006"]];
 const have = () => new Set(run("bible.modules").map((m) => m.id));
 if (TEXTS.some(([, item]) => !have().has(item.toLowerCase()))) {
   run("bible.sources", "enable=true", "refresh=true");
