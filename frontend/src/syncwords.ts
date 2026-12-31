@@ -102,14 +102,14 @@ export function indicator(s: SyncStatus | null, now: Date = new Date()): { state
 // advice adds what to do next to a sync error. The message the core gives is already plain.
 export function advice(code: string | undefined): string {
   switch (code) {
-    case "wrong_password": return "Check the key or password. It must be the one from your first device.";
+    case "wrong_password": return "Check the key. It must be the one from your first device.";
     case "folder_missing": return "Check that the folder is still there and that your sync service (OneDrive, Dropbox and so on) is running.";
     case "missing_file": return "Your sync service may still be copying files. Try again in a minute.";
     case "disk_full": return "Free some space on this computer or in the sync folder, then try again.";
     case "corrupt": return "Nothing was changed on this device. Try again once your sync service has finished copying.";
     case "newer_version": return "Update OpenGlossa on this computer.";
     case "forgotten": return "Turn sync off here and set it up again to rejoin.";
-    case "locked": return "Enter your sync key or password.";
+    case "locked": return "Enter your sync key.";
     case "password_needed": return "This synced copy is encrypted. Enter the key from your first device.";
     case "no_password": return "This synced copy is not encrypted. Join it with encryption off.";
     default: return "";
