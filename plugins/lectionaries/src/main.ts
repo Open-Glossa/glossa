@@ -1,17 +1,29 @@
 // Lectionaries: the appointed readings, from the lectionary files in a folder the person picks. OpenGlossa shows
 // them in reading plans, the Bible and the sermon writer. See ../README.md.
 
-import { dayKeys, format, parse, yearLetter } from "./calendar";
+import { Day, dayKeys, format, parse, yearLetter } from "./calendar";
+import { Kept, officeKeys, officeYear } from "./calendar1979";
+import office1979 from "./data/bcp1979-office.json";
 
-interface Entry { name: string; A?: string[]; B?: string[]; C?: string[]; all?: string[] }
+interface Entry { name: string; A?: string[]; B?: string[]; C?: string[]; one?: string[]; two?: string[]; all?: string[] }
 interface File { format: string; calendar: string; name: string; days: Record<string, Entry> }
 
 function plain(message: string): Error {
   return Object.assign(new Error(message), { plain: true });
 }
 
+// Each calendar says what a date keeps and which year of its cycle the date is in.
+const CALENDARS: Record<string, { keys: (t: Day) => Kept[]; year: (t: Day) => keyof Omit<Entry, "name"> }> = {
+  bcp2019: { keys: (t) => dayKeys(t).map((key) => ({ key })), year: yearLetter },
+  bcp1979: { keys: officeKeys, year: officeYear },
+};
+
+// The lectionaries that come with the plugin, by id.
+const BUILT_IN: Record<string, File> = { "built-in/1979-daily-office": office1979 };
+
 // load reads one lectionary file, or says why it can't be used.
 async function load(path: string): Promise<File> {
+  if (BUILT_IN[path]) return BUILT_IN[path];
   let f: File;
   try {
     f = JSON.parse(await glossa.folder.read(path));
@@ -19,15 +31,15 @@ async function load(path: string): Promise<File> {
     throw plain(`${path} can't be read as a lectionary file.`);
   }
   if (f?.format !== "openglossa-lectionary" || !f.name || !f.days) throw plain(`${path} is not a lectionary file.`);
-  if (f.calendar !== "bcp2019") throw plain(`${path} uses a calendar this version doesn't know.`);
+  if (!CALENDARS[f.calendar]) throw plain(`${path} uses a calendar this version doesn't know.`);
   return f;
 }
 
 async function files(): Promise<{ sources: { id: string; name: string }[]; problem?: string }> {
+  const sources = Object.entries(BUILT_IN).map(([id, f]) => ({ id, name: f.name }));
   const info = await glossa.folder.info();
-  if (!info.chosen) return { sources: [] };
-  if (info.problem) return { sources: [], problem: info.problem };
-  const sources: { id: string; name: string }[] = [];
+  if (!info.chosen) return { sources };
+  if (info.problem) return { sources, problem: info.problem };
   const problems: string[] = [];
   for (const e of await glossa.folder.list("")) {
     if (e.dir || !e.name.toLowerCase().endsWith(".json")) continue;
@@ -43,12 +55,14 @@ async function files(): Promise<{ sources: { id: string; name: string }[]; probl
 // between is the readings of every date from one to another: often one service a date, sometimes several.
 function between(f: File, from: string, to: string) {
   const days: { date: string; name: string; readings: string[] }[] = [];
+  const calendar = CALENDARS[f.calendar];
   for (let t = parse(from); t <= parse(to); t++) {
-    for (const key of dayKeys(t)) {
+    for (const { key, services } of calendar.keys(t)) {
       // A day with more than one service has "/1", "/2" and so on after its name.
-      for (const k of [key, ...[1, 2, 3, 4, 5].map((n) => `${key}/${n}`)]) {
+      const names = services ? services.map((n) => `${key}/${n}`) : [key, ...[1, 2, 3, 4, 5].map((n) => `${key}/${n}`)];
+      for (const k of names) {
         const e = f.days[k];
-        const readings = e && (e.all ?? e[yearLetter(t)]);
+        const readings = e && (e.all ?? e[calendar.year(t)]);
         if (readings?.length) days.push({ date: format(t), name: e.name, readings });
       }
     }
@@ -70,8 +84,6 @@ glossa.register({
   async status() {
     const { sources, problem } = await files();
     if (problem) return [{ text: problem, tone: "problem" as const }];
-    return sources.length
-      ? [{ text: `${sources.length === 1 ? "1 lectionary" : `${sources.length} lectionaries`}. Start a reading plan to follow one.`, tone: "ok" as const }]
-      : [{ text: "Choose a folder that holds a lectionary file.", tone: "warn" as const }];
+    return [{ text: `${sources.length === 1 ? "1 lectionary" : `${sources.length} lectionaries`}. Start a reading plan to follow one.`, tone: "ok" as const }];
   },
 });
