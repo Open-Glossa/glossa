@@ -33,7 +33,8 @@ impl Core {
                 library::add(s, &paths)
             }
             "library.folders" => library::folders(s).map(|f| json!(f)),
-            "library.items" => library::items(s, p),
+            // Other filters (type, licence, collection and so on) are not ported, so those go to the Go core.
+            "library.items" if p.as_object().is_none_or(|o| o.keys().all(|k| ["text", "kind", "added_since", "limit", "offset"].contains(&k.as_str()))) => library::items(s, p),
             "search.index" => self.search.start(s, p["folder_id"].as_str(), p["wait"].as_bool().unwrap_or(false)),
             "search.status" => self.search.status(s),
             "search.query" => self.search.query(s, p, false),

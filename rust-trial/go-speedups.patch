@@ -1,0 +1,52 @@
+diff --git a/go.mod b/go.mod
+index 00b3501..0805c37 100644
+--- a/go.mod
++++ b/go.mod
+@@ -32,6 +32,7 @@ require (
+ 	github.com/google/uuid v1.6.0 // indirect
+ 	github.com/gorilla/websocket v1.5.3 // indirect
+ 	github.com/jchv/go-winloader v0.0.0-20210711035445-715c2860da7e // indirect
++	github.com/klauspost/compress v1.21.0 // indirect
+ 	github.com/labstack/echo/v4 v4.15.3 // indirect
+ 	github.com/labstack/gommon v0.5.0 // indirect
+ 	github.com/leaanthony/go-ansi-parser v1.6.1 // indirect
+diff --git a/go.sum b/go.sum
+index a248e36..ac9d323 100644
+--- a/go.sum
++++ b/go.sum
+@@ -37,6 +37,8 @@ github.com/hashicorp/golang-lru/v2 v2.0.7 h1:a+bsQ5rvGLjzHuww6tVxozPZFVghXaHOwFs
+ github.com/hashicorp/golang-lru/v2 v2.0.7/go.mod h1:QeFd9opnmA6QUJc5vARoKUSoFhyfM2/ZepoAG6RGpeM=
+ github.com/jchv/go-winloader v0.0.0-20210711035445-715c2860da7e h1:Q3+PugElBCf4PFpxhErSzU3/PY5sFL5Z6rfv4AbGAck=
+ github.com/jchv/go-winloader v0.0.0-20210711035445-715c2860da7e/go.mod h1:alcuEEnZsY1WQsagKhZDsoPCRoOijYqhZvPwLG0kzVs=
++github.com/klauspost/compress v1.21.0 h1:sGk6j2IOVftytfzKQhHFlCqk29knNsn5S4tp4k0vNGw=
++github.com/klauspost/compress v1.21.0/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
+ github.com/labstack/echo/v4 v4.15.3 h1:lIdG4kK5RdMyhwCwSc4AmSQsLBb3AVwok6S8PX/9kwQ=
+ github.com/labstack/echo/v4 v4.15.3/go.mod h1:Xzp1Ns1RA2c9fY7nSgUJkpkUZGNbEIVHZbtbOMPktBI=
+ github.com/labstack/gommon v0.5.0 h1:6VSQ2NOzsnEJ5W6+84E0RbcaDDmgB6NIAzWCczTEe6c=
+diff --git a/internal/search/compress.go b/internal/search/compress.go
+index 6321f77..a45cbf1 100644
+--- a/internal/search/compress.go
++++ b/internal/search/compress.go
+@@ -2,7 +2,7 @@ package search
+ 
+ import (
+ 	"bytes"
+-	"compress/flate"
++	"github.com/klauspost/compress/flate"
+ 	"fmt"
+ 	"io"
+ 	"strings"
+diff --git a/internal/search/refs.go b/internal/search/refs.go
+index c2a14d9..6420382 100644
+--- a/internal/search/refs.go
++++ b/internal/search/refs.go
+@@ -28,6 +28,9 @@ var (
+ // findRefs returns the Bible references cited in text.
+ func findRefs(text string) []citation {
+ 	var out []citation
++	if !strings.Contains(text, ":") {
++		return nil // every citation has one, and Go's regexp is slow
++	}
+ 	for _, m := range refRe.FindAllStringSubmatchIndex(text, -1) {
+ 		b, ok := lookupBook(sub(text, m, 1), sub(text, m, 2))
+ 		if !ok {

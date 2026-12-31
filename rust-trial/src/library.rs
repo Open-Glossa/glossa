@@ -325,7 +325,7 @@ pub fn items(s: &Store, p: &serde_json::Value) -> Res<serde_json::Value> {
     let mut cond = vec!["i.deleted_at IS NULL".to_string()];
     let mut args: Vec<Value> = vec![];
     if let Some(x) = p["text"].as_str().filter(|x| !x.is_empty()) {
-        cond.push("(i.title LIKE ?1 OR i.subtitle LIKE ?1 OR EXISTS (SELECT 1 FROM item_people ip JOIN people pe ON pe.id = ip.person_id WHERE ip.item_id = i.id AND pe.name LIKE ?1))".into());
+        cond.push("(i.title LIKE ?1 OR i.subtitle LIKE ?1)".into());
         args.push(t(format!("%{x}%")));
     }
     if let Some(x) = p["kind"].as_str().filter(|x| !x.is_empty()) { args.push(t(x)); cond.push(format!("i.kind = ?{}", args.len())) }
