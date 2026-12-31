@@ -71,9 +71,11 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
   const scrim = anchor.closest(".phone-bar") || (onPhone() && anchor.closest("button, .place-input")) ? h("div", { class: "sheet-scrim", onclick: () => close(false) }) : null;
   if (scrim) {
     el.classList.add("sheet");
-    document.body.append(scrim);
+    (anchor.closest("dialog") ?? document.body).append(scrim);
   }
-  document.body.append(el);
+  // Opened from inside a dialog it has to sit in the dialog, or it is behind it and cannot be used.
+  const host = anchor.closest("dialog") ?? document.body;
+  host.append(el);
   anchor.setAttribute("aria-expanded", "true");
 
   const place = () => {

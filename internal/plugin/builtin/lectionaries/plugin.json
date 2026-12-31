@@ -8,8 +8,9 @@
   "apiVersion": 1,
   "kind": "tool",
   "main": "main.js",
-  "description": "See the week's appointed readings above your sermons, and start a sermon from them.",
-  "permissions": ["folder:read", "settings", "lectionary"],
+  "description": "Pick a date to see its appointed readings and start a sermon with them.",
+  "permissions": ["folder:read", "settings", "items.write"],
+  "menus": [{ "id": "find", "label": "From the lectionary…", "where": ["work"] }],
   "settings": {
     "fields": [{ "id": "folder", "type": "folder", "label": "Folder of lectionary files", "scope": "device" }]
   }

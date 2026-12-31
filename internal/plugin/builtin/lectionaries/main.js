@@ -61,6 +61,7 @@
     [6, 11, "barnabas"],
     [6, 24, "nativity-of-john-the-baptist"],
     [6, 29, "peter-and-paul"],
+    [7, 1, "canada-day"],
     [7, 4, "independence-day"],
     [7, 22, "mary-magdalene"],
     [7, 25, "james"],
@@ -74,6 +75,7 @@
     [10, 23, "james-of-jerusalem"],
     [10, 28, "simon-and-jude"],
     [11, 1, "all-saints"],
+    [11, 11, "remembrance-day"],
     [11, 30, "andrew"],
     [12, 21, "thomas"],
     [12, 25, "christmas-day"],
@@ -94,6 +96,7 @@
     let thursday = day(y, 11, 1);
     while (weekday(thursday) !== 4) thursday++;
     add(thursday + 21, "thanksgiving-day");
+    add(day(y, 5, 31) - (weekday(day(y, 5, 31)) + 6) % 7, "memorial-day");
     return out;
   }
   var MOVEABLE = {
@@ -104,6 +107,12 @@
     [-3]: "maundy-thursday",
     [-2]: "good-friday",
     [-1]: "holy-saturday",
+    [1]: "monday-of-easter-week",
+    [2]: "tuesday-of-easter-week",
+    [3]: "wednesday-of-easter-week",
+    [4]: "thursday-of-easter-week",
+    [5]: "friday-of-easter-week",
+    [6]: "saturday-of-easter-week",
     [39]: "ascension"
   };
   function dayKeys(t) {
@@ -120,10 +129,30 @@
     return keys;
   }
 
+  // lectionaries/src/passages.ts
+  function passages(text) {
+    const t = text.replace(/[–—]/g, "-").split(" or ")[0].replace(/([A-Za-z]\.?) *(?:\([^)]*\)|\[[^\]]*\])/g, "$1 ").replace(/\([^)]*\)|\[[^\]]*\]/g, ",").replace(/:[ ,]+/g, ":");
+    const out = [];
+    let book = "", chapter = "";
+    for (let part of t.split(/[,;]/).map((p) => p.trim()).filter(Boolean)) {
+      const m = /^((?:[1-3] )?[A-Za-z][A-Za-z ]*?)\.? +(\d.*)$/.exec(part);
+      if (m) [book, part, chapter] = [m[1], m[2], ""];
+      else if (!book) return [];
+      if (!part.split("-")[0].includes(":") && chapter) part = `${chapter}:${part}`;
+      part = part.replace(/(\d)[abc]/g, "$1");
+      out.push(`${book} ${part}`);
+      const colon = part.split("-");
+      const last = colon[colon.length - 1];
+      if (part.includes(":")) chapter = last.includes(":") ? last.split(":")[0] : part.split(":")[0];
+    }
+    return out;
+  }
+
   // lectionaries/src/main.ts
   function plain(message) {
     return Object.assign(new Error(message), { plain: true });
   }
+  var clip = (s, max) => s.length > max ? `${s.slice(0, max - 1)}…` : s;
   async function load(path) {
     let f;
     try {
@@ -151,30 +180,127 @@
     }
     return { sources, problem: problems.join(" ") || void 0 };
   }
-  function week(f, date) {
-    const asked = parse(date);
-    const sunday = asked + (7 - weekday(asked)) % 7;
-    const days = [];
-    for (let t = sunday - 6; t <= sunday; t++) {
-      for (const key of dayKeys(t)) {
-        for (const k of [key, ...[1, 2, 3, 4, 5].map((n) => `${key}/${n}`)]) {
-          const e = f.days[k];
-          const readings = e && (e.all ?? e[yearLetter(t)]);
-          if (readings?.length) days.push({ date: format(t), name: e.name, sunday: t === sunday, readings });
-        }
+  function services(f, date) {
+    const t = parse(date);
+    const out = [];
+    for (const key of dayKeys(t)) {
+      for (const k of [key, ...[1, 2, 3, 4, 5].map((n) => `${key}/${n}`)]) {
+        const e = f.days[k];
+        const readings = e && (e.all ?? e[yearLetter(t)]);
+        if (readings?.length) out.push({ name: e.name, readings });
       }
     }
-    return { label: `Year ${yearLetter(sunday)}`, days };
+    return out;
+  }
+  function comingSunday() {
+    const now = /* @__PURE__ */ new Date();
+    const today = parse(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`);
+    return format(today + (7 - weekday(today)) % 7);
+  }
+  var long = (date) => {
+    const d = /* @__PURE__ */ new Date(`${date}T12:00:00Z`);
+    const month = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    return `${days[d.getUTCDay()]} ${d.getUTCDate()} ${month[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  };
+  async function choose(sources) {
+    let date = comingSunday();
+    let source = sources[0].id;
+    let intro;
+    for (; ; ) {
+      const fields = [{ id: "date", type: "date", label: "Date", default: date }];
+      if (sources.length > 1) {
+        fields.push({
+          id: "source",
+          type: "select",
+          label: "Lectionary",
+          default: source,
+          options: sources.map((s) => ({ value: s.id, label: clip(s.name, 60) }))
+        });
+      }
+      const a = await glossa.ui.dialog({ title: "Lectionary readings", intro, fields, ok: "Show readings", cancel: "Close" });
+      if (!a) return null;
+      source = String(a.source ?? source);
+      if (!a.date) {
+        intro = "Choose a date.";
+        continue;
+      }
+      date = String(a.date);
+      const found = services(await load(source), date);
+      if (found.length) return { date, found };
+      intro = `No readings are listed for ${long(date)}. Choose another date.`;
+    }
+  }
+  async function start(date, service, chosen) {
+    const wanted = chosen.map((r) => ({ reading: r, refs: passages(r) }));
+    const all = wanted.flatMap((w) => w.refs);
+    const read = all.length ? await glossa.items.passages(all) : [];
+    let i = 0;
+    const missed = [];
+    const attach = [];
+    for (const w of wanted) {
+      const mine = read.slice(i, i += w.refs.length);
+      if (!mine.length || mine.includes("")) missed.push(w.reading);
+      else attach.push(...mine);
+    }
+    const sermon = await glossa.items.create("sermon", {
+      docKind: "sermon",
+      title: service.name,
+      preachedOn: date,
+      passages: attach
+    });
+    if (missed.length) glossa.ui.notice(clip(`Add these passages yourself: ${missed.join("; ")}.`, 200));
+    try {
+      await glossa.ui.open({ kind: "sermon", id: sermon.id });
+    } catch {
+      glossa.ui.notice("The sermon is in your list under Sermons.");
+    }
+  }
+  async function find() {
+    const { sources, problem } = await files();
+    if (!sources.length) {
+      glossa.ui.notice(clip(problem ?? "Choose a folder that holds a lectionary file, in the Lectionaries plugin's settings.", 200));
+      return;
+    }
+    const picked = await choose(sources);
+    if (!picked) return;
+    const { date, found } = picked;
+    let service = found[0];
+    if (found.length > 1) {
+      const a2 = await glossa.ui.dialog({
+        title: "Which service?",
+        intro: long(date),
+        ok: "Show readings",
+        cancel: "Close",
+        fields: [{
+          id: "service",
+          type: "select",
+          label: "Service",
+          options: found.map((s, n) => ({ value: String(n), label: clip(s.name, 60) }))
+        }]
+      });
+      if (!a2) return;
+      service = found[Number(a2.service)];
+    }
+    const boxes = service.readings.length <= 12;
+    const a = await glossa.ui.dialog({
+      title: clip(service.name, 60),
+      ok: "Start sermon",
+      cancel: "Close",
+      intro: boxes ? long(date) : clip(`${long(date)}. ${service.readings.join("; ")}`, 300),
+      fields: boxes ? service.readings.map((r, n) => ({ id: `r${n}`, type: "checkbox", label: clip(r, 60), default: true })) : [{ id: "all", type: "checkbox", label: "Attach all the readings", default: true }]
+    });
+    if (!a) return;
+    await start(date, service, service.readings.filter((_, n) => boxes ? a[`r${n}`] : a.all));
   }
   glossa.register({
-    async lectionary(call) {
-      if (call.type === "sources") return files();
-      return week(await load(call.source), call.date);
+    async menu() {
+      await find();
     },
     async status() {
       const { sources, problem } = await files();
       if (problem) return [{ text: problem, tone: "problem" }];
-      return sources.length ? [{ text: `${sources.length === 1 ? "1 lectionary" : `${sources.length} lectionaries`}. The readings show above your sermons.`, tone: "ok" }] : [{ text: "Choose a folder that holds a lectionary file.", tone: "warn" }];
+      return sources.length ? [{ text: `${sources.length === 1 ? "1 lectionary" : `${sources.length} lectionaries`}. Choose From the lectionary in the New menu under Sermons.`, tone: "ok" }] : [{ text: "Choose a folder that holds a lectionary file.", tone: "warn" }];
     }
   });
 })();

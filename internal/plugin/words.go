@@ -73,8 +73,6 @@ func DescribePerm(s string) string {
 			return "Play recordings in the Bible audio player from any address under " + rest + "."
 		}
 		return "Play recordings in the Bible audio player from " + p.Host + "."
-	case PermLectionary:
-		return "Show appointed readings above your sermons."
 	case PermReading:
 		return "See and set where you are in your books, and how long you read."
 	case PermHighlightsEdit:

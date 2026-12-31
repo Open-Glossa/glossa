@@ -1,7 +1,8 @@
 # Lectionaries
 
-Turn it on in Settings → Plugins, then choose the folder that holds your lectionary files. The week's readings
-then show above your sermons, and "Start sermon" makes a sermon with those passages attached.
+Turn it on in Settings → Plugins, then choose the folder that holds your lectionary files. In the New menu
+under Sermons, choose "From the lectionary": pick or type a date, see its readings, and start a sermon dated
+that day with the passages attached.
 
 No readings come with it. The church calendar does: which day each Sunday and holy day is.
 

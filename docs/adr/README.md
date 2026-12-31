@@ -40,4 +40,4 @@ Each decision is final until a later record replaces it.
 | [0035](0035-web-version.md) | A web version with no server: the core runs in the browser and the library stays there | Accepted |
 | [0036](0036-ai-app-access.md) | AI apps over MCP read only until changes are allowed, can be kept from notes and sermons, and label what they write; models are given the same guidance everywhere | Accepted |
 | [0038](0038-closed-source-plugins.md) | The store lists closed source plugins (`LicenseRef-Proprietary`), reviewed like any other and labelled Closed source | Accepted |
-| [0039](0039-lectionary-plugins.md) | Plugins give the appointed readings shown above the sermons, each with its own calendar; OpenGlossa bundles no lectionary | Proposed |
+| [0039](0039-lectionary-plugins.md) | Lectionaries are a plugin that reads lectionary files; OpenGlossa bundles no readings | Accepted |

@@ -62,10 +62,10 @@ const FEASTS: [number, number, string][] = [
   [1, 1, "holy-name"], [1, 6, "epiphany"], [1, 18, "confession-of-peter"], [1, 25, "conversion-of-paul"],
   [2, 2, "presentation"], [2, 24, "matthias"], [3, 19, "joseph"], [3, 25, "annunciation"], [4, 25, "mark"],
   [5, 1, "philip-and-james"], [5, 31, "visitation"], [6, 11, "barnabas"], [6, 24, "nativity-of-john-the-baptist"],
-  [6, 29, "peter-and-paul"], [7, 4, "independence-day"], [7, 22, "mary-magdalene"], [7, 25, "james"],
+  [6, 29, "peter-and-paul"], [7, 1, "canada-day"], [7, 4, "independence-day"], [7, 22, "mary-magdalene"], [7, 25, "james"],
   [8, 6, "transfiguration"], [8, 15, "mary"], [8, 24, "bartholomew"], [9, 14, "holy-cross"], [9, 21, "matthew"],
   [9, 29, "michael-and-all-angels"], [10, 18, "luke"], [10, 23, "james-of-jerusalem"], [10, 28, "simon-and-jude"],
-  [11, 1, "all-saints"], [11, 30, "andrew"], [12, 21, "thomas"], [12, 25, "christmas-day"], [12, 26, "stephen"],
+  [11, 1, "all-saints"], [11, 11, "remembrance-day"], [11, 30, "andrew"], [12, 21, "thomas"], [12, 25, "christmas-day"], [12, 26, "stephen"],
   [12, 27, "john"], [12, 28, "holy-innocents"],
 ];
 
@@ -84,13 +84,17 @@ function feastDates(y: number): Map<Day, string[]> {
   let thursday = day(y, 11, 1);
   while (weekday(thursday) !== 4) thursday++;
   add(thursday + 21, "thanksgiving-day");
+  // The last Monday of May.
+  add(day(y, 5, 31) - ((weekday(day(y, 5, 31)) + 6) % 7), "memorial-day");
   return out;
 }
 
 // Weekdays reckoned from Easter, by their distance from it.
 const MOVEABLE: Record<number, string> = {
   [-46]: "ash-wednesday", [-6]: "monday-of-holy-week", [-5]: "tuesday-of-holy-week", [-4]: "wednesday-of-holy-week",
-  [-3]: "maundy-thursday", [-2]: "good-friday", [-1]: "holy-saturday", [39]: "ascension",
+  [-3]: "maundy-thursday", [-2]: "good-friday", [-1]: "holy-saturday", [1]: "monday-of-easter-week",
+  [2]: "tuesday-of-easter-week", [3]: "wednesday-of-easter-week", [4]: "thursday-of-easter-week",
+  [5]: "friday-of-easter-week", [6]: "saturday-of-easter-week", [39]: "ascension",
 };
 
 // dayKeys names what a date keeps: a Sunday's set, holy days and the moveable weekdays.

@@ -1,7 +1,6 @@
 package plugin_test
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/all"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
+	"github.com/Perlsowisdom/glossa/internal/plugin"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -50,44 +50,62 @@ func TestLectionariesPlugin(t *testing.T) {
 	path, _ := json.Marshal(folder)
 	g.run("plugin.set_setting", map[string]any{"id": "lectionaries", "key": "folder", "value": json.RawMessage(path)}, nil)
 
-	var sources struct {
-		Sources  []struct{ Key, Name string }
-		Problems []string
+	// step runs the menu entry, or answers the form it showed.
+	var out plugin.CallOut
+	step := func(cmd string, params any) {
+		t.Helper()
+		out = plugin.CallOut{}
+		g.run(cmd, params, &out)
 	}
-	g.run("lectionary.sources", map[string]any{}, &sources)
-	if len(sources.Sources) != 1 || sources.Sources[0].Name != "Made up" || len(sources.Problems) > 0 {
-		t.Fatalf("%+v", sources)
+	answer := func(values map[string]any) {
+		t.Helper()
+		if out.Dialog == nil {
+			t.Fatalf("no form: %+v", out)
+		}
+		step("plugin.reply", map[string]any{"call": out.Call, "dialog": out.Dialog.ID, "values": values})
 	}
 	for date, want := range weeks {
-		var w struct {
-			Days []struct {
-				Date, Name string
-				Readings   []struct {
-					Text     string
-					Passages []struct{ Display string }
-				}
-			}
-		}
-		g.run("lectionary.week", map[string]any{"source": sources.Sources[0].Key, "date": date}, &w)
+		step("plugin.invoke", map[string]any{"id": "lectionaries", "handler": "menu", "arg": map[string]any{"id": "find", "where": "work"}})
+		answer(map[string]any{"date": date})
 		var got []string
-		for _, d := range w.Days {
-			if d.Date == date {
-				got = append(got, d.Name)
-				// Year B from Advent 2026, C from Advent 2027.
-				psalm := "Psalms 2"
-				if date > "2027-11-27" {
-					psalm = "Psalms 3"
-				}
-				if d.Readings[0].Passages[0].Display != psalm {
-					t.Errorf("%s: %+v", date, d.Readings)
-				}
+		if names := strings.Fields(want); len(names) > 1 { // two services that day: pick between them
+			for _, o := range out.Dialog.Spec.Fields[0].Options {
+				got = append(got, o.Label)
 			}
+			answer(map[string]any{"service": "0"})
+		} else {
+			got = []string{out.Dialog.Spec.Title}
 		}
 		if !slices.Equal(got, strings.Fields(want)) {
 			t.Errorf("%s: %v, want %v", date, got, want)
 		}
+		// Year B from Advent 2026, C from Advent 2027.
+		psalm := "Psalm 2"
+		if date > "2027-11-27" {
+			psalm = "Psalm 3"
+		}
+		if l := out.Dialog.Spec.Fields[0].Label; l != psalm {
+			t.Errorf("%s: %s, want %s", date, l, psalm)
+		}
+		step("plugin.reply", map[string]any{"call": out.Call, "dialog": out.Dialog.ID})
 	}
-	if _, err := g.reg.Run(context.Background(), g.env, "lectionary.week", []byte(`{"source":"lectionaries:none.json"}`)); err == nil {
-		t.Error("a file that is not there gave a week")
+
+	// A date with nothing listed asks again; one with readings starts a sermon dated that day.
+	step("plugin.invoke", map[string]any{"id": "lectionaries", "handler": "menu", "arg": map[string]any{"id": "find", "where": "work"}})
+	answer(map[string]any{"date": "2027-02-09"})
+	if out.Dialog == nil || out.Dialog.Spec.Fields[0].ID != "date" || out.Dialog.Spec.Intro == "" {
+		t.Fatalf("%+v", out)
+	}
+	answer(map[string]any{"date": "2027-03-28"})
+	answer(map[string]any{"r0": true})
+	var sermons []struct {
+		Title      string
+		PreachedOn string `json:"preached_on"`
+		Passages   []struct{ Display string }
+	}
+	g.run("document.list", map[string]any{}, &sermons)
+	if len(sermons) != 1 || sermons[0].Title != "easter-day" || sermons[0].PreachedOn != "2027-03-28" ||
+		len(sermons[0].Passages) != 1 || sermons[0].Passages[0].Display != "Psalms 2" {
+		t.Fatalf("%+v %+v", out, sermons)
 	}
 }

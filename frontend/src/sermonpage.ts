@@ -5,11 +5,12 @@
 // points), for export. Outlines from before are added to the text as headings the first time a
 // sermon opens.
 
+import { calendarPopover } from "./datepicker";
 import { saveAsTemplate } from "./templates";
 import { Message, Ref, run } from "./api";
 import { button, clear, h } from "./dom";
 import {
-  actionsMenu, calendarPopover, docChip, pageHead, quotePopover, refPopover, saveIndicator, titleBox, verseRefPopover,
+  actionsMenu, docChip, pageHead, quotePopover, refPopover, saveIndicator, titleBox, verseRefPopover,
 } from "./docpage";
 import { preachedChip } from "./docwords";
 import type { RichEditor } from "./editor";

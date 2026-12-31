@@ -9,7 +9,7 @@ import { Module, Ref, run } from "./api";
 import { installedBibles } from "./bibles";
 import { bibleBooks, type BibleBook } from "./biblebooks";
 import { button, clear, h } from "./dom";
-import { SaveStatus, addMonths, isoDate, monthDays, saveText, suggestTags } from "./docwords";
+import { SaveStatus, saveText, suggestTags } from "./docwords";
 import { formatTime } from "./helpers";
 import { icon } from "./icons";
 import { closePopover, openPopover } from "./popover";
@@ -352,65 +352,6 @@ export function quotePopover(anchor: HTMLElement, initial: string, onInsert: (md
     const want = [lastBible, ...state.modules].find((id) => mods.some((m) => m.id === id) || bs.some((b) => BOOK_MODULE + b.id === id));
     setBible(want ?? mods[0]?.id ?? (bs[0] ? BOOK_MODULE + bs[0].id : ""));
   });
-}
-
-// A month calendar ------------------------------------------------------------------------------
-
-export interface CalendarOptions {
-  value: string; // YYYY-MM-DD or ""
-  noneText: string;
-  onPick(iso: string): void;
-}
-
-export function calendarPopover(anchor: HTMLElement, o: CalendarOptions): void {
-  const now = new Date();
-  const today = isoDate(now.getFullYear(), now.getMonth(), now.getDate());
-  const at = /^(\d{4})-(\d{2})/.exec(o.value);
-  let y = at ? Number(at[1]) : now.getFullYear();
-  let m = at ? Number(at[2]) - 1 : now.getMonth();
-  const title = h("span", { class: "cal-title", "aria-live": "polite" });
-  const grid = h("div", { class: "cal-grid", role: "grid" });
-  const pick = (iso: string) => {
-    closePopover(true);
-    o.onPick(iso);
-  };
-  const draw = () => {
-    title.textContent = new Date(y, m, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-    clear(grid, ["S", "M", "T", "W", "T", "F", "S"].map((d, i) => h("span", { class: `cal-dow${i === 0 ? " sun" : ""}`, "aria-hidden": "true" }, d)),
-      monthDays(y, m).map((d) => d.day === 0 ? h("span", {}) : button(String(d.day), () => pick(d.iso), {
-        class: `cal-day${d.sunday ? " sun" : ""}${d.iso === o.value ? " on" : ""}${d.iso === today ? " today" : ""}`,
-        "aria-label": new Date(y, m, d.day).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
-        "aria-pressed": String(d.iso === o.value), tabindex: d.iso === (o.value || today) || (d.day === 1 && !grid.querySelector("[tabindex='0']")) ? "0" : "-1",
-      })));
-  };
-  const step = (by: number) => {
-    [y, m] = addMonths(y, m, by);
-    draw();
-  };
-  grid.addEventListener("keydown", (e) => {
-    const days = [...grid.querySelectorAll<HTMLElement>(".cal-day")];
-    const i = days.indexOf(document.activeElement as HTMLElement);
-    if (i < 0) return;
-    const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
-    if (!d) return;
-    e.preventDefault();
-    days[Math.min(days.length - 1, Math.max(0, i + d))]?.focus();
-  });
-  draw();
-  const body = h("div", { class: "pop-body cal-pop" },
-    h("div", { class: "cal-head" }, title,
-      h("span", { class: "cal-nav" },
-        button("", () => step(-1), { class: "ghost-btn", "aria-label": "Previous month" }),
-        button("", () => step(1), { class: "ghost-btn", "aria-label": "Next month" }))),
-    grid,
-    h("div", { class: "cal-foot" },
-      button(o.noneText, () => pick(""), { class: "cal-link muted" }),
-      button("Today", () => pick(today), { class: "cal-link" })));
-  const [prevB, nextB] = body.querySelectorAll<HTMLButtonElement>(".cal-nav button");
-  prevB.append(icon("prev"));
-  nextB.append(icon("next"));
-  openPopover(anchor, body, { label: "Choose a date", className: "doc-pop" });
-  grid.querySelector<HTMLElement>(".cal-day.on, .cal-day.today")?.focus();
 }
 
 // Tags ------------------------------------------------------------------------------------------
