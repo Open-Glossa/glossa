@@ -160,7 +160,9 @@ testament and by kind of book (Old) or writer (New), and lists the words that sh
 have it. Both read the same Hebrew and Greek texts as `bible.grammar`.
 
 `bible.modules` lists Bibles by default; `kind` lists another kind, or `all`. `bible.search` searches
-Bibles only unless given modules.
+Bibles only unless given modules. With `speaker` it keeps the verses where that person speaks, and
+without words lists them all in Bible order; `bible.speakers` lists the names. Who speaks is built into the app
+(`internal/bible/speakers.tsv`, from Glyssen), by whole verse, in English numbering.
 
 For reference works: `reference.for_passage` lists every installed commentary entry and cross-reference
 for a passage (cross-references come from cross-reference sets and from `<x>` notes in installed

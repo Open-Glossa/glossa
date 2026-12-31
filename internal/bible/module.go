@@ -366,6 +366,7 @@ type Hit struct {
 	Text    string   `json:"text"`
 	Snippet string   `json:"snippet,omitempty" desc:"Text with matches wrapped in <mark></mark>"`
 	Score   float64  `json:"score" desc:"Higher is better; scores from different modules are roughly comparable"`
+	Maybe   bool     `json:"maybe,omitempty" desc:"With speaker: translations differ on whether these are that person's words"`
 }
 
 // Match is the forgiving FTS5 query for words typed in mode (package fuzzy).
