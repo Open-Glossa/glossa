@@ -1347,6 +1347,36 @@ SOFTWARE.
    END OF TERMS AND CONDITIONS
 ```
 
+## Who speaks in each verse (data built into the app)
+
+`internal/bible/speakers.tsv` is made from `CharacterVerse.txt` of
+[Glyssen](https://github.com/sillsdev/Glyssen) (commit f6c5c89), with old and young voices joined, narration left out
+and the runs of each speaker's verses written shortly.
+
+```
+The MIT License (MIT)
+
+Copyright (c) 2014-2020 SIL LSDev and Faith Comes By Hearing
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Citation styles and locales (data, under their own licence)
 
 These files are bundled as data that Glossa reads; they are not part of Glossa's code and keep their own licence, the Creative Commons Attribution-ShareAlike 3.0 Unported licence (CC BY-SA 3.0). The full text is in `internal/csl/styles/LICENSE-CC-BY-SA-3.0.txt`, and the upstream commits and authors of each file are in `internal/csl/styles/README.md`. The files are unmodified copies from the Citation Style Language project (github.com/citation-style-language/styles and /locales).
