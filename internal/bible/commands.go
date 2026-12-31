@@ -30,6 +30,7 @@ func RegisterLibrary(r *command.Registry, l *Library) {
 		command.Define("bible.remove", "Delete an installed Bible module.", false, c.remove),
 		command.Define("bible.read", "Read a passage from one Bible.", false, c.read),
 		command.Define("bible.parallel", "Read the same passage from several Bibles, matching verse numbering.", false, c.parallel),
+		command.Define("bible.gospel_parallels", "For a Gospel passage, list the events it tells and where the other Gospels tell them.", false, gospelParallels),
 		command.Define("bible.search", "Search the text of one or more Bibles, best matches first. With speaker, only what that person says.", false, c.search),
 		command.Define("bible.speakers", "List who speaks in the Bible, or in a passage, with how many verses each is quoted in.", false, speakers),
 	)

@@ -1614,6 +1614,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Accounts the Gospels share (data built into the app)
+
+`internal/bible/gospels.tsv` is made from `out/gospel-events.jsonl.gz` of
+[Bible Ontology by Doug Egge](https://bibleontology.org)
+([source](https://github.com/bibleontology/bibleontology)), licensed
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: only the titles and verse ranges are kept, and an
+account is left out where none of its wording matches another's. Bible Ontology takes the accounts from the section
+headings and notes of the Berean Standard Bible (public domain).
+
 ## Citation styles and locales (data, under their own licence)
 
 These files are bundled as data that Glossa reads; they are not part of Glossa's code and keep their own licence, the Creative Commons Attribution-ShareAlike 3.0 Unported licence (CC BY-SA 3.0). The full text is in `internal/csl/styles/LICENSE-CC-BY-SA-3.0.txt`, and the upstream commits and authors of each file are in `internal/csl/styles/README.md`. The files are unmodified copies from the Citation Style Language project (github.com/citation-style-language/styles and /locales).

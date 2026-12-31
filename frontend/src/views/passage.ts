@@ -18,6 +18,8 @@ import { Repeats, fetchRepeats, needsText, repeatsView } from "./usage";
 
 type Part = "notes" | "highlights" | "commentaries" | "crossrefs" | "repeats";
 
+interface Account { title: string; here: string; others: string[] }
+
 export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highlights: ReturnType<typeof highlightsPanel>; go: (ref: string) => void; word: (w: WordInfo) => void }) {
   const { notes, highlights, go } = deps;
   const related = relatedPanel(go);
@@ -110,11 +112,22 @@ export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highl
       r.words.slice(0, 3).map((w) => w.gloss).join(", "), () => show("repeats"));
   }
 
+  // elsewhere lists the other Gospels' accounts of what this passage tells, when it is in a Gospel.
+  function elsewhere(accounts: Account[]): HTMLElement | null {
+    if (!accounts.length) return null;
+    return h("section", { class: "passage-section", "data-part": "gospels" },
+      h("div", { class: "passage-head" }, h("h3", {}, "In the other Gospels")),
+      accounts.map((a) => h("div", { class: "passage-account" },
+        h("span", { class: "passage-item-text" }, a.title),
+        h("span", { class: "passage-refs" }, a.others.map((ref) => button(ref, () => go(ref), { class: "link passage-item-title" }))))));
+  }
+
   async function draw() {
     const n = ++seq;
     const p = state.parsed;
-    const [mine, marks, found, again] = await Promise.all([notes.peek(), highlights.peek(), p ? peekPassage(p.osis) : null,
-      p ? fetchRepeats(p.osis).catch((e: unknown) => e as Error) : null]);
+    const [mine, marks, found, again, accounts] = await Promise.all([notes.peek(), highlights.peek(), p ? peekPassage(p.osis) : null,
+      p ? fetchRepeats(p.osis).catch((e: unknown) => e as Error) : null,
+      p ? run<Account[]>("bible.gospel_parallels", { ref: p.osis }).catch(() => []) : []]);
     const x = found?.crossref ?? null;
     const words = x ? await verseText(x.to) : "";
     if (n !== seq) return;
@@ -123,6 +136,7 @@ export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highl
     const add = h("button", { type: "button", class: "primary passage-add", "aria-keyshortcuts": "Alt+N" }, icon("plus"), h("span", {}, "Add a note"));
     add.addEventListener("click", () => create());
     clear(overview,
+      elsewhere(accounts),
       section("Your notes", "notes", mine.total,
         note ? item(noteName(note), note.body, () => { open("notes"); notes.openNote(note.id); }) : null, "No notes here yet."),
       section("Highlights", "highlights", marks.total, marks.first ? item(marks.first.where, marks.first.text, () => show("highlights")) : null,
