@@ -119,7 +119,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
       const theirs = h("input", { type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false" }) as HTMLInputElement;
       const join = h("button", { type: "submit", class: "primary" }, "Join") as HTMLButtonElement;
       const joinForm = h("form", { class: "sync-join", "aria-label": "Enter the sync key", hidden: true },
-        field("This copy is encrypted", theirs, "Enter the key you saved on your first device. A sync password works too."),
+        field("This copy is encrypted", theirs, "Enter the key you saved on your first device."),
         h("div", { class: "row wrap" }, join));
       const keyPanel = h("div", { class: "sync-key", hidden: true });
       const options = h("details", { class: "sync-options" }, h("summary", {}, "Options"),
@@ -283,10 +283,10 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
 
   function unlockForm(s: SyncStatus): HTMLElement {
     const msg = new Message();
-    const pw = h("input", { type: "password", autocomplete: "off", spellcheck: "false", "aria-label": "Sync key or password" }) as HTMLInputElement;
+    const pw = h("input", { type: "password", autocomplete: "off", spellcheck: "false", "aria-label": "Sync key" }) as HTMLInputElement;
     const remember = h("input", { type: "checkbox" }) as HTMLInputElement;
     const form = h("form", { class: "sync-unlock-form", "aria-label": "Enter the sync key" },
-      h("p", {}, "Sync is waiting for your key or password."),
+      h("p", {}, "Sync is waiting for your key."),
       h("div", { class: "row wrap" }, pw, h("button", { type: "submit", class: "primary" }, "Unlock")),
       h("label", { class: "check" }, remember, " Remember on this device"),
       msg.el);
@@ -305,7 +305,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
   }
 
   async function stop() {
-    if (!(await ask("Turn sync off on this device?", "The folder and everything on this device are left as they are. The saved password is forgotten.", "Turn off", false))) return;
+    if (!(await ask("Turn sync off on this device?", "The folder and everything on this device are left as they are. A saved key is forgotten.", "Turn off", false))) return;
     const m = new Message();
     try {
       await run("sync.stop");
@@ -332,7 +332,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
           if (!dir) return;
           await run("plugin.set_setting", { id, key: "folder", value: dir });
           await run("plugin.enable", { id });
-          notice = "Folder sync is back on this device, using the folder you chose. Your password and history are kept.";
+          notice = "Folder sync is back on this device, using the folder you chose. Your key and history are kept.";
           await show();
         } catch (e) {
           failed(msg, e);
@@ -341,7 +341,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
         }
       }, { class: "primary", "data-sync": "add-back" });
       return h("div", { class: "settings-card sync-transport", "data-sync-transport": "missing" },
-        settingRow("Folder sync is not on this device", "OpenGlossa keeps your sync files through Folder sync, and it was removed. Nothing is lost: your library, password and history are unchanged. Add it back and choose the folder again.", back));
+        settingRow("Folder sync is not on this device", "OpenGlossa keeps your sync files through Folder sync, and it was removed. Nothing is lost: your library, key and history are unchanged. Add it back and choose the folder again.", back));
     }
     const current = plugins.find((p) => p.id === s.transport);
     if (inPhoneApp()) plugins = plugins.filter((p) => p.id !== FOLDER_SYNC);
@@ -350,7 +350,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     sel.addEventListener("change", async () => {
       try {
         await run("sync.use_plugin", { plugin: sel.value });
-        notice = "Sync now goes through the plugin you chose. Your password and history are kept.";
+        notice = "Sync now goes through the plugin you chose. Your key and history are kept.";
         await show();
       } catch (e) {
         failed(msg, e);
@@ -360,7 +360,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     const folderSettings = button("Open its settings", () => { location.hash = current ? `#settings/plugin-${current.id}` : "#settings/plugins"; });
     return h("div", { class: "settings-card sync-transport", "data-sync-transport": s.transport || "folder" },
       settingRow(current ? `Files kept by ${current.name}` : "Files kept in the folder",
-        plugins.length > 1 ? "Choose the sync plugin that keeps your sync files. Switching keeps your sync password and history. To move to a place with no synced copy yet, turn sync off and set it up again." : "The sync plugin keeps the files in the folder you chose. Its folder is set in its own settings.",
+        plugins.length > 1 ? "Choose the sync plugin that keeps your sync files. Switching keeps your key and history. To move to a place with no synced copy yet, turn sync off and set it up again." : "The sync plugin keeps the files in the folder you chose. Its folder is set in its own settings.",
         plugins.length > 1 ? sel : folderSettings, "sync-plugin"));
   }
 
@@ -486,7 +486,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     if (s.no_password) {
       return settingRow("Off", `Anyone who can open the place your copy is kept can read it. To encrypt it, turn sync off on every device, delete the "Glossa Sync" folder there, and set sync up again with encryption on.`, h("span", {}));
     }
-    if (!s.key_saved) return settingRow("On", "With your sync password or key. Another device needs it to join.", h("span", {}));
+    if (!s.key_saved) return settingRow("On", "Another device needs your key to join.", h("span", {}));
     const shown = h("div", { class: "sync-key" });
     const show = button("Show key", async () => {
       try {

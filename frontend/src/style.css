@@ -2088,13 +2088,13 @@ table.list th[aria-sort="ascending"] .th-sort, table.list th[aria-sort="descendi
 .sync-page h3 { margin: var(--space-5) 0 var(--space-1); }
 .sync-more { margin-top: var(--space-6); }
 .sync-more > summary { cursor: pointer; color: var(--muted); min-height: var(--control-touch); }
-.sync-setup { max-width: 34rem; padding: var(--space-4); }
+.settings-card.sync-setup { max-width: 34rem; padding: var(--space-4); }
 .sync-setup > p { margin-top: 0; }
 .sync-plugin-part > details, .sync-folder-choice { margin-top: var(--space-4); }
 .sync-setup summary { cursor: pointer; color: var(--muted); min-height: var(--control-m); }
 .sync-setup .sync-join, .sync-setup .sync-key { margin-top: var(--space-4); }
 .sync-key-text { display: block; margin: var(--space-2) 0 var(--space-3); font-size: var(--text-l); user-select: all; overflow-wrap: anywhere; }
-.sync-setup .field, .sync-unlock-form .field { margin-bottom: var(--space-3); }
+.sync-setup .field, .sync-unlock-form .field { margin-bottom: var(--space-3); border-bottom: 0; }
 .sync-setup input[type=text], .sync-setup input[type=password] { width: 100%; max-width: 32rem; }
 .sync-setup .row input[type=text] { flex: 1; min-width: 12rem; }
 .sync-strength { min-height: 1.4em; margin: var(--space-2) 0; }
