@@ -233,6 +233,7 @@ export function plansView() {
         return;
       }
       const p: Record<string, unknown> = { start: start.value };
+      let left = 0; // lectionary readings a plan cannot hold
       if (name.value.trim()) p.name = name.value.trim();
       if (picked.length < 7) p.weekdays = picked;
       if (days.value) p.days = Number(days.value);
@@ -249,8 +250,10 @@ export function plansView() {
         }
       } else if (choice.value.startsWith(LECTIONARY)) {
         const key = choice.value.slice(LECTIONARY.length);
-        const manual = await msg.attempt(() => planDays(key, start.value));
-        if (!manual) return;
+        const found = await msg.attempt(() => planDays(key, start.value));
+        if (!found) return;
+        const manual = found.days;
+        left = found.left;
         if (!manual.length) return msg.info("That lectionary lists no readings for the year from that date.");
         for (const k of Object.keys(p)) if (k !== "start" && k !== "name") delete p[k];
         p.manual = manual;
@@ -260,7 +263,7 @@ export function plansView() {
       }
       const made = await msg.attempt(() => run<PlanInfo>("plan.create", p));
       if (made) {
-        msg.ok(`Started ${made.name}: ${made.days} days, finishing ${friendlyDate(made.finish ?? "")}.`);
+        msg.ok(`Started ${made.name}: ${made.days} days, finishing ${friendlyDate(made.finish ?? "")}.${left ? " Readings from the Apocrypha are not in it: plans can't hold those yet." : ""}`);
         open = null;
         showForm(false);
         refresh();

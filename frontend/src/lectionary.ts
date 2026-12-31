@@ -35,14 +35,19 @@ export const lectionaryDays = (source: string, from: string, to = from) =>
   run<{ days: LectionaryDay[] }>("lectionary.days", { source, from, to }).then((r) => r.days);
 
 // planDays is a year of a lectionary as the days of a plan: each date once, with that date's passages.
-export async function planDays(source: string, start: string): Promise<{ date: string; refs: string[] }[]> {
+// Plans hold only the sixty-six books (numbered 1 to 66), so readings from the Apocrypha are left out and counted.
+export async function planDays(source: string, start: string): Promise<{ days: { date: string; refs: string[] }[]; left: number }> {
   const byDate = new Map<string, string[]>();
+  let left = 0;
   for (const d of await lectionaryDays(source, start, addDays(start, 364))) {
     const refs = byDate.get(d.date) ?? [];
-    for (const p of d.readings.flatMap((r) => r.passages ?? [])) if (!refs.includes(p.display)) refs.push(p.display);
+    for (const p of d.readings.flatMap((r) => r.passages ?? [])) {
+      if (p.start >= 67_000_000) left++;
+      else if (!refs.includes(p.display)) refs.push(p.display);
+    }
     if (refs.length) byDate.set(d.date, refs);
   }
-  return [...byDate].map(([date, refs]) => ({ date, refs }));
+  return { days: [...byDate].map(([date, refs]) => ({ date, refs })), left };
 }
 
 export interface Appointed { start: number; end: number; plan: string }
