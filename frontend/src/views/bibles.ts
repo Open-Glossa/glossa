@@ -376,6 +376,9 @@ function installForm(installed: () => void) {
     language: text("e.g. eng"), version: text(), versification: text("english or hebrew"), source: text("Where it came from"),
   };
   const replace = switchInput(false, () => {});
+  // The install reports no amount done, so the bar only says that it is still running.
+  const working = h("progress", { "aria-label": "Installing", hidden: true });
+  const install = h("button", { type: "submit", class: "primary" }, "Install");
 
   const browse = async (kind: "file" | "folder") => {
     const p = await msg.attempt(() => pick(kind, kind === "file" ? "Choose a Bible file, a .leaf file or a .zip archive" : "Choose a folder of Bible or .leaf files, or a SWORD module folder"));
@@ -401,7 +404,7 @@ function installForm(installed: () => void) {
         field("Verse numbering", fields.versification),
         field("Source", fields.source)),
       h("label", { class: "check" }, replace, " Replace a Bible with the same module ID")),
-    h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Install")),
+    h("div", { class: "row" }, install, working),
     msg.el, result);
 
   form.addEventListener("submit", async (e) => {
@@ -410,9 +413,13 @@ function installForm(installed: () => void) {
     if (format.value) params.format = format.value;
     for (const [k, input] of Object.entries(fields)) if (input.value.trim()) params[k] = input.value.trim();
     if (replace.checked) params.replace = true;
-    msg.info("Installing… large files can take a minute.");
+    msg.info("Installing… large files can take a minute. You can keep using OpenGlossa while you wait.");
     clear(result);
+    working.hidden = false;
+    install.disabled = true;
     const r = await msg.attempt(() => run<{ module: Module; modules?: Module[]; warnings: string[] }>("bible.install", params));
+    working.hidden = true;
+    install.disabled = false;
     if (!r) return;
     msg.ok(r.modules && r.modules.length > 1
       ? `Installed ${r.modules.length} modules: ${r.modules.map((m) => m.name || m.id).join(", ")}.`

@@ -4,8 +4,10 @@ go 1.27.0
 
 require (
 	github.com/dop251/goja v0.0.0-20261127213540-516d13cfa287
+	github.com/dpshde/interleaf/cli v0.20.3
 	github.com/ledongthuc/pdf v0.0.0-20261020125853-5e46805f718e
 	github.com/ncruces/go-sqlite3 v0.39.1
+	github.com/tetratelabs/wazero v1.9.0
 	github.com/wailsapp/wails/v2 v2.17.0
 	github.com/zalando/go-keyring v0.2.8
 	go.uber.org/goleak v1.3.0
