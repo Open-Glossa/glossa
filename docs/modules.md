@@ -159,6 +159,9 @@ not; a Hebrew word is counted without its prefixes and suffixes. `bible.spread` 
 testament and by kind of book (Old) or writer (New), and lists the words that share its verses more often than chance would
 have it. Both read the same Hebrew and Greek texts as `bible.grammar`.
 
+`bible.gospel_parallels` (`ref`) lists the events a Gospel passage tells and where the other Gospels tell them. The list is
+built into the app (`internal/bible/gospels.tsv`, from Bible Ontology) and needs no installed Bible.
+
 `bible.modules` lists Bibles by default; `kind` lists another kind, or `all`. `bible.search` searches
 Bibles only unless given modules. With `speaker` it keeps the verses where that person speaks, and
 without words lists them all in Bible order; `bible.speakers` lists the names. Who speaks is built into the app
