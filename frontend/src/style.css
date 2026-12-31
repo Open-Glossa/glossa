@@ -1766,6 +1766,17 @@ button.danger-link { color: var(--bad); margin-top: var(--space-2); display: blo
 .bible-list { position: absolute; bottom: 36px; left: 0; z-index: 2; max-height: 220px; overflow: auto; background: var(--pop-bg);
   border: 1px solid var(--pop-line); border-radius: var(--radius-m); box-shadow: var(--pop-shadow); min-width: 9rem; }
 .bible-list button.on { color: var(--accent); font-weight: 600; }
+/* A tick box sits beside its words. */
+.plugin-field:has(> input[type=checkbox]) { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--space-2); }
+.plugin-field > input[type=checkbox] { grid-row: 1; grid-column: 1; }
+.plugin-field > input[type=checkbox] ~ .hint { grid-column: 2; }
+.plugin-field:has(> input[type=checkbox]) > .field-label { grid-row: 1; grid-column: 2; font-weight: 400; }
+.date-row { display: flex; gap: var(--space-1); align-items: center; }
+.date-row input { flex: 1; min-width: 0; }
+.date-open { min-width: 34px; height: 34px; padding: 0; }
+.date-open .icon { width: 18px; height: 18px; }
+.date-read { margin: var(--space-1) 0 0; min-height: 1.4em; }
+.date-read.bad { color: var(--bad); }
 .cal-pop { width: 252px; }
 .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-1); }
 .cal-title { font-weight: 600; font-size: var(--text-m); }
@@ -2731,3 +2742,9 @@ button.link.danger-link { color: var(--bad); }
 .spread-bar { width: 100%; }
 .spread-bar span { display: block; height: 8px; border-radius: var(--radius-xs); background: var(--accent); }
 .spread-bars .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Verses a followed lectionary appoints: a tint, which a highlight covers. */
+.verse.lect:not([data-hl]), td.lect:not([data-hl]) { background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 13%, transparent);
+  border-radius: var(--radius-xs); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.lect-dialog .lect-day { display: flex; flex-direction: column; gap: var(--space-2); }
+.lect-reading { display: flex; align-items: center; gap: var(--space-2); }

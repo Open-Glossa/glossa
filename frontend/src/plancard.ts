@@ -58,7 +58,7 @@ export function todayBlock(t: TodayInfo, o: BlockOptions): HTMLElement {
       t.missed.map((d) => row(d, friendlyDate(d.date), true)),
       h("div", { class: "row wrap" },
         button("Mark all as read", () => mark(t.missed.map((d) => d.day))),
-        button("Reschedule from today", () => act(() => run("plan.reschedule", { plan_id: t.plan.id })),
+        t.plan.template === "dated" ? null : button("Reschedule from today", () => act(() => run("plan.reschedule", { plan_id: t.plan.id })),
           { title: "Spread the days not yet read over the coming days, starting today" }))));
   }
   if (t.today) {

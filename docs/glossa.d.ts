@@ -115,6 +115,13 @@ interface PluginHandlers {
    *  a sentence. */
   audio?(call: AudioCall): AudioReply | Promise<AudioReply>;
   // guide:end
+  // guide:skip
+  /** Gives appointed readings for reading plans, the Bible and sermons. Needs the lectionary permission. `{ type: "sources" }` asks which
+   *  lectionaries you have; `{ type: "days", source, from, to }` asks for the days with readings from one date to another. Readings are
+   *  references as you want them shown, such as "Isaiah 1:1-9"; OpenGlossa attaches the passages it can read. Your plugin works
+   *  out the church calendar. Throw an error with `plain = true` to give the person a sentence. */
+  lectionary?(call: LectionaryCall): LectionaryReply | Promise<LectionaryReply>;
+  // guide:end
   /** Runs a command declared in plugin.json's "commands" when another app runs it. `args` is already checked. Return `{ text, data }` or a string (the text).
    *  Nobody is using the plugin then, so glossa.ui.dialog and glossa.ui.open throw. */
   command?(id: string, args: Record<string, unknown>, context: { via: "command" }): CommandResult | string | void | Promise<CommandResult | string | void>;
@@ -533,6 +540,14 @@ interface GlossaText {
     { bookId: string; hits: { heading: string; text: string }[]; notice?: string }>;
 }
 
+// guide:skip
+type LectionaryCall = { type: "sources" } | { type: "days"; source: string; from: string; to: string };
+type LectionaryReply =
+  /** `show` says where the person wants the readings; a place left out is off. */
+  | { sources: { id: string; name: string }[]; problem?: string; show?: { plans?: boolean; reader?: boolean; sermons?: boolean } }
+  | { days: { date: string; name: string; readings: string[] }[] };
+// guide:end
+
 interface FolderEntry {
   name: string;
   /** The path inside the folder, with forward slashes. */
@@ -665,6 +680,7 @@ interface DialogOption {
 
 interface DialogField {
   id: string;
+  /** "date" answers YYYY-MM-DD, or "". */
   type: "select" | "text" | "checkbox" | "date" | "mapping";
   label: string;
   help?: string;

@@ -3,7 +3,9 @@
 // and never block.
 
 import { button, h } from "./dom";
+import { dateField } from "./datepicker";
 import { flash } from "./listpicker";
+import { closePopover } from "./popover";
 
 export interface DialogOption { value: string; label: string }
 export interface DialogField {
@@ -49,6 +51,7 @@ export function askPluginDialog(spec: DialogSpec): Promise<Record<string, unknow
   return new Promise((resolve) => {
     const dlg = h("dialog", { class: "any-dialog plugin-dialog", "aria-labelledby": "plugin-dlg-title" }) as HTMLDialogElement;
     const getters: [string, () => unknown][] = [];
+    const dates: (() => boolean)[] = []; // false, and the box focused, when what is typed is not a date
     const rows = spec.fields.map((f) => {
       const id = `pf-${f.id}`;
       let control: HTMLElement;
@@ -71,8 +74,17 @@ export function askPluginDialog(spec: DialogSpec): Promise<Record<string, unknow
         })));
         getters.push([f.id, () => Object.fromEntries([...table.querySelectorAll<HTMLSelectElement>("select")].map((s) => [s.dataset.row!, s.value]))]);
         control = table;
+      } else if (f.type === "date") {
+        const date = dateField(id, typeof f.default === "string" ? f.default : "");
+        getters.push([f.id, () => date.value() ?? ""]);
+        dates.push(() => {
+          if (date.value() !== null) return true;
+          date.el.querySelector("input")?.focus();
+          return false;
+        });
+        control = date.el;
       } else {
-        const input = h("input", { type: f.type === "date" ? "date" : "text", id }) as HTMLInputElement;
+        const input = h("input", { type: "text", id }) as HTMLInputElement;
         if (typeof f.default === "string") input.value = f.default;
         getters.push([f.id, () => input.value]);
         control = input;
@@ -87,8 +99,15 @@ export function askPluginDialog(spec: DialogSpec): Promise<Record<string, unknow
       ...rows,
       h("div", { class: "row end" },
         button(spec.cancel ?? "Not now", () => dlg.close()),
-        button(spec.ok ?? "OK", () => { answered = true; dlg.close(); }, { class: "primary", "data-plugin-ok": "1" })));
+        button(spec.ok ?? "OK", () => { if (!dates.every((ok) => ok())) return; answered = true; dlg.close(); }, { class: "primary", "data-plugin-ok": "1" })));
+    // Enter in a box answers the form.
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement) || e.target.type !== "text") return;
+      e.preventDefault();
+      dlg.querySelector<HTMLButtonElement>("[data-plugin-ok]")?.click();
+    });
     dlg.addEventListener("close", () => {
+      closePopover();
       resolve(answered ? Object.fromEntries(getters.map(([k, g]) => [k, g()])) : null);
       dlg.remove();
     });
