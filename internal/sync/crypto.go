@@ -244,6 +244,10 @@ func keyFrom(raw []byte, password string) ([]byte, error) {
 	key := deriveKey(password, d.Salt, d.Params)
 	text, err := open(key, d.Check, kindKeyCheck, "", 0)
 	if err != nil || string(text) != keyCheckText {
+		// A generated key typed back another way (lower case, no dashes) is still that key.
+		if k, ok := canonicalKey(password); ok && k != password {
+			return keyFrom(raw, k)
+		}
 		return nil, ErrWrongPassword
 	}
 	return key, nil

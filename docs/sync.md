@@ -2,8 +2,9 @@
 
 OpenGlossa has no sync server and no account. It keeps its encrypted sync files in a folder, and your own cloud app copies that
 folder between your devices. So any service that gives you a folder on your computer works, with no sign-in inside OpenGlossa.
-With a folder, your sync password encrypts everything OpenGlossa puts there; the service only ever holds scrambled
-files. With Google Drive sync the password is optional (see `docs/privacy.md`).
+The synced copy is not encrypted against whoever can open the folder or account it is kept in, unless you switch encryption
+on (Options → Encrypt the synced copy). OpenGlossa then makes a key for you to save, and each other device asks for it (see
+`docs/privacy.md`).
 
 Choose the folder in Settings → Sync. OpenGlossa makes a `Glossa Sync` folder inside it. A library folder of books can live in
 a cloud folder too (Library → Add books → Choose a folder).
@@ -17,8 +18,8 @@ encrypted synced copy goes to Drive.
 To keep a computer and a phone in step, set both up the same way:
 
 On each device, open Settings → Sync and press "Sign in with Google". That is all: sync starts, and a device that already
-has notes of its own is backed up first. Without a password, whoever can open your Drive, Google included, could read the
-synced copy. To prevent that, type one under "Options" on the first device; the others ask for it.
+has notes of its own is backed up first. Whoever can open your Drive can read the synced copy. To prevent that, switch on
+"Encrypt the synced copy" under Options on the first device, save the key it shows, and enter it on the others.
 
 A build without OpenGlossa's own Google client (`docs/google-signin.md`) has no such button: turn on Google Drive sync in
 Settings → Plugins, enter your own client ID and secret (its "Setup guide" shows how to make them), sign in, and use the same

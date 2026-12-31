@@ -9,7 +9,7 @@ import (
 // Errors callers can act on. Messages are in plain words because the interface shows them as they are.
 var (
 	ErrFolderMissing  = transport.ErrFolderMissing
-	ErrWrongPassword  = errors.New("that password doesn't match this sync folder")
+	ErrWrongPassword  = errors.New("that key or password doesn't match this synced copy")
 	ErrNotInitialised = errors.New("this folder has no OpenGlossa sync data yet")
 	ErrAlreadyExists  = errors.New("this folder already holds OpenGlossa sync data")
 	ErrCorrupt        = errors.New("a sync file is damaged, incomplete or has been changed")
@@ -19,8 +19,8 @@ var (
 	ErrDiskFull       = transport.ErrDiskFull
 	ErrForgotten      = errors.New("this device was removed from the sync folder; set up sync again to rejoin")
 	ErrWeakPassword   = errors.New("the password is too short")
-	ErrPasswordNeeded = errors.New("this synced copy has a password; type it to join")
-	ErrNoPassword     = errors.New("this synced copy has no password; leave the password empty to join")
+	ErrPasswordNeeded = errors.New("this synced copy is encrypted; enter its key to join")
+	ErrNoPassword     = errors.New("this synced copy is not encrypted; join it without a key")
 	ErrLocked         = errors.New("sync is locked; enter the password")
 	ErrNotExist       = transport.ErrNotExist
 	ErrExists         = transport.ErrExists

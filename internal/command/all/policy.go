@@ -47,7 +47,7 @@ func applyPolicy(r *command.Registry) {
 		"connect.set_key",
 		"dbl.set_credentials",
 		"plugin.set_secret",
-		"sync.password.strength", "sync.preview", "sync.setup", "sync.unlock", // take the sync password
+		"sync.key", "sync.new_key", "sync.password.strength", "sync.preview", "sync.setup", "sync.unlock", // give or take the sync key or password
 	)
 
 	// Commands only the interface or Glossa itself uses.

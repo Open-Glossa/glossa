@@ -1,7 +1,7 @@
 // Settings → Sync: keep this library and your other devices level through a folder your own sync
 // service (OneDrive, Dropbox, Google Drive, iCloud, Syncthing) already copies, or through a sync
 // plugin such as Google Drive. A phone has no such folder, so it offers only the plugins. Setup asks
-// where to keep the synced copy and a password (optional with a sync plugin), shows what will be merged, and changes nothing until you confirm. Afterwards
+// where to keep the synced copy (encryption is a switch), shows what will be merged, and changes nothing until you confirm. Afterwards
 // the page shows the state, the devices, how books are kept, and any text kept from two edits.
 // Everything calls sync.* commands; the core does the syncing (see ADR 0013).
 
@@ -11,16 +11,14 @@ import { inPhoneApp } from "../phone";
 import { CLOUD_GUIDE, CLOUD_GUIDE_NOTE, cloudLine } from "../cloudwords";
 import { segmented, settingRow, toggleSwitch } from "../controls";
 import { runPluginHandler } from "../connectionentries";
-import { badge, button, clear, field, h } from "../dom";
+import { badge, button, clear, copyText, field, h } from "../dom";
 import { refreshSync, onSync, plain, showProblem as failed, syncNow } from "../syncstate";
 import {
-  SyncConflict, SyncPreview, SyncStatus, advice, conflictLine, countsText, lastSyncText, pendingText, percent, progressText, sizeText, strengthAdvice,
+  SyncConflict, SyncPreview, SyncStatus, advice, conflictLine, countsText, lastSyncText, pendingText, percent, progressText, sizeText,
 } from "../syncwords";
 
-interface Strength { score: number; ok: boolean; hint: string; min_length: number }
 interface SyncResult { pulled: { changes: number; conflicts: number }; pushed: number; blobs: { uploaded: number; downloaded: number; failed?: { name: string; error: string }[] } }
 
-const STRENGTH_WORDS = ["Too short", "Weak", "Fair", "Good", "Strong"];
 const FOLDER_SYNC = "foldersync";
 
 interface SyncPluginInfo { id: string; name: string }
@@ -69,7 +67,8 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
 
   // Setup -----------------------------------------------------------------------------------------
   // The task is "my library on two devices", so there is as little to do as the place allows: with Google Drive it is one
-  // press of "Sign in with Google" on each device. A password is offered, and asked for only when the other device set one.
+  // press of "Sign in with Google" on each device. Encryption is a switch, off unless turned on; a key is asked for only
+  // when the copy already there is encrypted.
 
   function setup(s: SyncStatus, places: { id: string; label: string }[]) {
     if (!places.length) {
@@ -81,7 +80,6 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     const ownName = inPhoneApp() && (!s.device_name || s.device_name === "localhost") ? "Phone" : s.device_name;
     const name = h("input", { type: "text", autocomplete: "off", spellcheck: "false", value: ownName }) as HTMLInputElement;
     const nameField = field("This device's name", name, "Shown on your other devices.");
-    const password = () => h("input", { type: "password", autocomplete: "new-password", spellcheck: "false" }) as HTMLInputElement;
     // start sets sync up and runs the first sync. A library that already has something in it is backed up first when it joins
     // another device's copy, so nothing needs checking beforehand.
     const start = async (where: { plugin: string } | { folder: string }, pw: string) => {
@@ -114,31 +112,59 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
       }
     };
 
-    // A sync plugin: sign in, and that is all.
-    const pluginPart = (place: { id: string; label: string }) => {
-      const where = { plugin: place.id };
-      const own = password(); // an optional password for a first device
-      const theirs = password(); // the password another device set
+    // setupWay is what follows the one press, wherever the copy is kept: nothing more, unless the person switched
+    // encryption on or the copy that is already there is encrypted.
+    const setupWay = (where: () => { plugin: string } | { folder: string }, placeLabel: string, action: HTMLElement) => {
+      const encrypt = h("input", { type: "checkbox", role: "switch", class: "switch" }) as HTMLInputElement;
+      const theirs = h("input", { type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false" }) as HTMLInputElement;
       const join = h("button", { type: "submit", class: "primary" }, "Join") as HTMLButtonElement;
-      const joinForm = h("form", { class: "sync-join", "aria-label": "Type the sync password", hidden: true },
-        field("Your other device set a password", theirs, "Type it to join."), h("div", { class: "row wrap" }, join));
-      // go is what follows sign-in: no password unless one was typed, and ask if the copy already there has one.
+      const joinForm = h("form", { class: "sync-join", "aria-label": "Enter the sync key", hidden: true },
+        field("This copy is encrypted", theirs, "Enter the key you saved on your first device. A sync password works too."),
+        h("div", { class: "row wrap" }, join));
+      const keyPanel = h("div", { class: "sync-key", hidden: true });
+      const options = h("details", { class: "sync-options" }, h("summary", {}, "Options"),
+        settingRow("Encrypt the synced copy", `Off: anyone who can open ${placeLabel} can read it. On: only your devices can, using a key that is made for you.`, encrypt));
+      // One name field serves whichever way is used.
+      options.addEventListener("toggle", () => { if (options.open) options.append(nameField); });
+      const ask = () => {
+        msg.clear();
+        joinForm.hidden = false;
+        action.hidden = true; // one button to press: Join
+        theirs.focus();
+      };
+      // offerKey shows a new key and starts sync only once the person says they have kept it.
+      const offerKey = (key: string) => {
+        msg.clear();
+        action.hidden = true;
+        options.hidden = true;
+        keyPanel.hidden = false;
+        const go = button("I saved it, start syncing", () => void attempt(go, () => start(where(), key)), { class: "primary" }) as HTMLButtonElement;
+        clear(keyPanel,
+          h("p", {}, h("strong", {}, "Save your key")),
+          h("p", { class: "hint" }, "Your other devices need it. Keep it in a password manager or somewhere safe: without it a new device cannot read the copy."),
+          h("code", { class: "sync-key-text", "data-sync": "key" }, key),
+          h("div", { class: "row wrap" }, go, button("Copy", () => void copyText(key).then(() => msg.ok("Copied.")))));
+      };
       const go = async () => {
+        if (!encrypt.checked) {
+          try {
+            await start(where(), "");
+          } catch (e) {
+            if (plain(e).code !== "password_needed") throw e;
+            ask();
+          }
+          return;
+        }
+        const { key } = await run<{ key: string }>("sync.new_key");
         try {
-          await start(where, joinForm.hidden ? own.value : theirs.value);
+          // Looking changes nothing. It says whether there is already a copy there, and of which kind.
+          await run("sync.preview", { ...where(), password: key });
+          offerKey(key);
         } catch (e) {
           const code = plain(e).code;
-          if (code === "password_needed") {
-            msg.clear();
-            joinForm.hidden = false;
-            action.hidden = true; // one button to press: Join
-            theirs.focus();
-          } else if (code === "no_password") {
-            own.value = theirs.value = "";
-            await start(where, "");
-          } else {
-            throw e;
-          }
+          if (code === "wrong_password") return ask();
+          if (code === "no_password") throw new Error(`The copy already in ${placeLabel} is not encrypted. To encrypt it, delete the "Glossa Sync" folder there first.`);
+          throw e;
         }
       };
       joinForm.addEventListener("submit", (e) => {
@@ -146,15 +172,21 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
         msg.clear();
         if (theirs.value) void attempt(join, async () => {
           try {
-            await go();
+            await start(where(), theirs.value);
           } catch (e2) {
             if (plain(e2).code !== "wrong_password") throw e2;
             theirs.select();
-            msg.info("That password doesn't match. Try again.");
+            msg.info("That doesn't match. Check it and try again.");
           }
         });
       });
+      return { go, parts: [joinForm, keyPanel, options] };
+    };
+
+    // A sync plugin: sign in, and that is all.
+    const pluginPart = (place: { id: string; label: string }) => {
       const action = h("div", { class: "row wrap" });
+      const way = setupWay(() => ({ plugin: place.id }), `your ${place.label}`, action);
       const offer = async () => {
         const c = await run<PluginCard>("plugin.card", { id: place.id }).catch(() => null);
         if (!c) return;
@@ -173,18 +205,15 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
             if (said.el.classList.contains("error")) throw new Error(said.el.textContent ?? "Sign-in did not finish.");
             await offer(); // signed in now, so a failure from here leaves a button that does not ask again
           }
-          await go();
+          await way.go();
         }), { class: "primary", "data-sync": "google-signin" }) as HTMLButtonElement;
         clear(action, b);
       };
       void offer();
-      return h("div", { class: "sync-plugin-part" }, action, joinForm,
-        h("details", { class: "sync-options" }, h("summary", {}, "Options"),
-          field("Password (optional)", own, `Without one, anyone who can open your ${place.label}, including the company that runs it, could read the synced copy.`),
-          nameField));
+      return h("div", { class: "sync-plugin-part" }, action, way.parts);
     };
 
-    // A folder another sync service copies: it cannot be signed in to, so it needs the folder and a password.
+    // A folder another sync service copies: it cannot be signed in to, so it is chosen.
     const folderPart = () => {
       const folder = h("input", { type: "text", spellcheck: "false", autocomplete: "off", placeholder: "For example D:\\OneDrive\\Glossa", id: "sync-folder" }) as HTMLInputElement;
       const cloudTip = h("small", { class: "hint cloud-tip", role: "status", "data-cloud-tip": "" });
@@ -194,22 +223,15 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
         const dir = await msg.attempt(() => pick("folder", "Choose the folder your sync service already copies"));
         if (dir) { folder.value = dir; void showCloud(); }
       });
-      const pw = password();
-      const strength = h("p", { class: "sync-strength hint", "aria-live": "polite" });
-      let timer = 0;
-      pw.addEventListener("input", () => {
-        clearTimeout(timer);
-        timer = window.setTimeout(async () => {
-          if (!pw.value) return void clear(strength);
-          const r = await run<Strength>("sync.password.strength", { password: pw.value }).catch(() => null);
-          if (!r) return;
-          const word = STRENGTH_WORDS[r.score] ?? "";
-          const tip = strengthAdvice(word, r.hint);
-          clear(strength, badge(word, r.ok ? (r.score >= 3 ? "ok" : "warn") : "bad"), tip ? " " : "", tip);
-        }, 150);
+      const go = h("button", { type: "button", class: "primary" }, "Start syncing") as HTMLButtonElement;
+      const action = h("div", { class: "row wrap" }, go);
+      const way = setupWay(() => ({ folder: folder.value.trim() }), "that folder", action);
+      go.addEventListener("click", () => {
+        msg.clear();
+        if (!folder.value.trim()) return msg.info("Choose the folder first.");
+        void attempt(go, way.go);
       });
-      const go = h("button", { type: "submit", class: "primary" }, "Start syncing") as HTMLButtonElement;
-      const form = h("form", { class: "sync-folder-part", "aria-label": "Sync through a folder" },
+      return h("div", { class: "sync-folder-part" },
         h("div", { class: "field" },
           h("label", { for: "sync-folder" }, "Folder your sync service copies"),
           h("div", { class: "row" }, folder, choose),
@@ -218,17 +240,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
             h("summary", {}, "Using Google Drive, iCloud, OneDrive or Dropbox"),
             h("ul", {}, CLOUD_GUIDE.map((g) => h("li", {}, h("strong", {}, g.name + ": "), g.steps))),
             h("small", { class: "hint" }, CLOUD_GUIDE_NOTE))),
-        field("Password", pw, "At least 10 characters, the same on every device. If you lose it, the synced copy cannot be read."),
-        strength,
-        h("div", { class: "row wrap" }, go));
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        msg.clear();
-        if (!folder.value.trim()) return msg.info("Choose the folder first.");
-        if (!pw.value) return msg.info("Type a password.");
-        void attempt(go, () => start({ folder: folder.value.trim() }, pw.value));
-      });
-      return form;
+        action, way.parts);
     };
 
     // Plugins lead, because signing in is the shortest way; a folder is one link away.
@@ -271,10 +283,10 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
 
   function unlockForm(s: SyncStatus): HTMLElement {
     const msg = new Message();
-    const pw = h("input", { type: "password", autocomplete: "off", spellcheck: "false", "aria-label": "Sync password" }) as HTMLInputElement;
+    const pw = h("input", { type: "password", autocomplete: "off", spellcheck: "false", "aria-label": "Sync key or password" }) as HTMLInputElement;
     const remember = h("input", { type: "checkbox" }) as HTMLInputElement;
-    const form = h("form", { class: "sync-unlock-form", "aria-label": "Enter the sync password" },
-      h("p", {}, "Sync is waiting for its password."),
+    const form = h("form", { class: "sync-unlock-form", "aria-label": "Enter the sync key" },
+      h("p", {}, "Sync is waiting for your key or password."),
       h("div", { class: "row wrap" }, pw, h("button", { type: "submit", class: "primary" }, "Unlock")),
       h("label", { class: "check" }, remember, " Remember on this device"),
       msg.el);
@@ -463,14 +475,30 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
         h("div", { class: "settings-card" }, devices),
         h("h3", {}, "Books"),
         books,
-        h("h3", {}, "Password"),
-        h("div", { class: "settings-card" },
-          s.no_password
-            ? settingRow("No password", `Anyone who can open your ${placeName(s.folder ?? "")} could read the synced copy. To add a password, turn sync off on every device, delete the "Glossa Sync" folder there, and set sync up again.`, h("span", {}))
-            : settingRow("Change password", "Not available yet. To use a new password for now, turn sync off here, choose a new folder and set sync up again.",
-              h("button", { type: "button", disabled: true, "aria-disabled": "true" }, "Change password"))),
+        h("h3", {}, "Encryption"),
+        h("div", { class: "settings-card" }, encryptionRow(s, msg)),
         h("div", { class: "row wrap" }, button("Turn sync off on this device", () => void stop(), { class: "danger" }))));
     if (s.plugin_missing) body.querySelector<HTMLDetailsElement>(".sync-more")!.open = true;
+  }
+
+  // encryptionRow says whether the copy is encrypted, and shows a generated key again.
+  function encryptionRow(s: SyncStatus, msg: Message): HTMLElement {
+    if (s.no_password) {
+      return settingRow("Off", `Anyone who can open the place your copy is kept can read it. To encrypt it, turn sync off on every device, delete the "Glossa Sync" folder there, and set sync up again with encryption on.`, h("span", {}));
+    }
+    if (!s.key_saved) return settingRow("On", "With your sync password or key. Another device needs it to join.", h("span", {}));
+    const shown = h("div", { class: "sync-key" });
+    const show = button("Show key", async () => {
+      try {
+        const { key } = await run<{ key: string }>("sync.key");
+        clear(shown, h("code", { class: "sync-key-text", "data-sync": "key" }, key),
+          button("Copy", () => void copyText(key).then(() => msg.ok("Copied."))));
+        show.hidden = true;
+      } catch (e) {
+        failed(msg, e);
+      }
+    });
+    return h("div", {}, settingRow("On", "Another device needs your key to join. Keep a copy somewhere safe.", show), shown);
   }
 
   function bookSettings(s: SyncStatus, msg: Message): HTMLElement {

@@ -94,14 +94,17 @@ is restored), that device writes them again.
 **Privacy.** Glossa makes no network request for sync; the user's own sync service moves the folder.
 `docs/privacy.md` says so.
 
-**Without a password (30 December 2026; requested by the user).** A copy kept through a sync plugin that signs in to the
-person's own account (Google Drive) may be made without a password. OpenGlossa then derives the key from 32 random bytes and
-writes them into `key.json` as `open`, so signing in is enough for another device to join, and whoever can read the account,
-its provider included, can read the copy. The file formats are otherwise unchanged. A folder copy still requires a password.
-A password and an `open` secret are never swapped for each other: a device given a password refuses an open copy, and one
-without a password refuses a protected copy, so replacing `key.json` cannot quietly remove the protection. A copy cannot
-change from one kind to the other. Versions before this one cannot join an open copy. The Settings screen no longer asks
-the person to check a preview before the first merge: it backs up a library that has anything in it, then merges.
+**Encryption is a choice (31 December 2026; decided by the user).** A copy is made without protection unless the person
+switches encryption on, folders included. OpenGlossa then derives the key from 32 random bytes and writes them into
+`key.json` as `open`, so another device joins with nothing to type, and whoever can read the folder or account, its provider
+included, can read the copy. With encryption on, OpenGlossa makes a key for the person to save (25 characters of Crockford
+base32, 125 bits) and uses it where the password went, so the file formats and older password copies are unchanged. It is
+saved in the device's credential store and can be shown again (`sync.key`). A key or password and an `open` secret are never
+swapped for each other: a device given one refuses an open copy, and one without refuses a protected copy, so replacing
+`key.json` cannot quietly remove the protection. A copy cannot change from one kind to the other. Versions before this one
+cannot join an open copy. The Settings screen no longer asks the person to check a preview before the first merge: it backs
+up a library that has anything in it, then merges. This replaces the required password described under **Crypto** and the
+promise under **Context** that the sync service can never read the notes, which now holds only with encryption on.
 
 ## What it does not do yet
 

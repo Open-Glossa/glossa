@@ -9,7 +9,7 @@ export interface SyncProgress {
 export interface SyncBooks { mode: "all" | "opened"; files: number; bytes: number; on_device: number; remote_only: number; remote_bytes: number }
 export interface SyncStatus {
   configured: boolean; folder?: string; device_id: string; device_name: string;
-  unlocked: boolean; password_saved: boolean; no_password?: boolean; last_sync?: number; pending_changes: number; conflicts: number;
+  unlocked: boolean; password_saved: boolean; no_password?: boolean; key_saved?: boolean; last_sync?: number; pending_changes: number; conflicts: number;
   folder_bytes?: number; devices?: SyncDevice[]; folder_error?: string; books?: SyncBooks; progress?: SyncProgress;
   automatic: boolean; syncing: boolean; last_error?: string; last_error_code?: string;
   transport?: string; plugin_missing?: boolean;
@@ -91,7 +91,7 @@ export type IndicatorState = "off" | "locked" | "syncing" | "problem" | "ok" | "
 export function indicator(s: SyncStatus | null, now: Date = new Date()): { state: IndicatorState; short: string; label: string } | null {
   if (!s?.configured) return null;
   if (!s.last_sync) return { state: "pending", short: "Finish sync", label: "Sync: finish setting up" };
-  if (!s.unlocked) return { state: "locked", short: "Sync locked", label: "Sync: enter the password" };
+  if (!s.unlocked) return { state: "locked", short: "Sync locked", label: "Sync: enter your key" };
   if (s.syncing) return { state: "syncing", short: "Syncing…", label: "Syncing…" };
   if (s.last_error) return { state: "problem", short: "Sync problem", label: `Sync problem: ${s.last_error}` };
   const when = lastSyncText(s.last_sync, now).toLowerCase();
@@ -102,16 +102,16 @@ export function indicator(s: SyncStatus | null, now: Date = new Date()): { state
 // advice adds what to do next to a sync error. The message the core gives is already plain.
 export function advice(code: string | undefined): string {
   switch (code) {
-    case "wrong_password": return "Check the password. It must be the one you chose when sync was first set up.";
+    case "wrong_password": return "Check the key or password. It must be the one from your first device.";
     case "folder_missing": return "Check that the folder is still there and that your sync service (OneDrive, Dropbox and so on) is running.";
     case "missing_file": return "Your sync service may still be copying files. Try again in a minute.";
     case "disk_full": return "Free some space on this computer or in the sync folder, then try again.";
     case "corrupt": return "Nothing was changed on this device. Try again once your sync service has finished copying.";
     case "newer_version": return "Update OpenGlossa on this computer.";
     case "forgotten": return "Turn sync off here and set it up again to rejoin.";
-    case "locked": return "Enter the sync password.";
-    case "password_needed": return "This synced copy has a password. Type the one chosen when sync was first set up.";
-    case "no_password": return "This synced copy was made without a password. Leave the password empty to join it.";
+    case "locked": return "Enter your sync key or password.";
+    case "password_needed": return "This synced copy is encrypted. Enter the key from your first device.";
+    case "no_password": return "This synced copy is not encrypted. Join it with encryption off.";
     default: return "";
   }
 }

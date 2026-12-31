@@ -49,8 +49,10 @@ func Register(r *command.Registry, keys secrets.Store, where ...Locations) {
 		m.loc = where[0]
 	}
 	r.Add(
+		command.Define("sync.new_key", "Make a key for encrypting a new synced copy. Give it to sync.setup as the password, and have the person keep it: every other device needs it.", false, newKey),
+		command.Define("sync.key", "Show the sync key saved on this device, so the person can keep a copy or add a device.", false, m.key),
 		command.Define("sync.password.strength", "Rate a sync password: whether it is long enough, and a hint for choosing a better one. Sends nothing anywhere.", false, passwordStrength),
-		command.Define("sync.setup", "Choose where to keep the synced copy (a folder, or a sync plugin such as Google Drive) and its password. Makes a new one, or joins one another device made. Does not merge anything yet: run sync.preview, then sync.now.", false, m.setup),
+		command.Define("sync.setup", "Choose where to keep the synced copy (a folder, or a sync plugin such as Google Drive) and, to encrypt it, a key or password. Makes a new one, or joins one another device made. Does not merge anything yet: run sync.preview, then sync.now.", false, m.setup),
 		command.Define("sync.use_plugin", "Choose which installed sync plugin keeps the sync files on this device. The password and the history are kept; the folder is the one that plugin's settings name. Refused while a sync runs.", false, m.usePlugin),
 		command.Define("sync.unlock", "Enter the sync password again after starting OpenGlossa, so syncing can continue.", false, m.unlock),
 		command.Define("sync.preview", "Show what the next sync would do on each side, without changing this library or the folder. Use it before the first sync on a device that already has data.", false, m.preview),
@@ -234,10 +236,30 @@ func passwordStrength(_ context.Context, _ *command.Env, p StrengthParams) (Stre
 	return StrengthResult{Score: s, OK: CheckPassword(p.Password) == nil, Hint: h, MinLen: MinPasswordLength}, nil
 }
 
+// SyncKey is a generated sync key.
+type SyncKey struct {
+	Key string `json:"key"`
+}
+
+func newKey(context.Context, *command.Env, struct{}) (SyncKey, error) {
+	k, err := NewKey()
+	return SyncKey{k}, err
+}
+
+// key gives back the generated key saved on this device. A password the person chose is never shown.
+func (m *manager) key(context.Context, *command.Env, struct{}) (SyncKey, error) {
+	if saved, err := m.keys.Get(secretName); err == nil {
+		if k, ok := canonicalKey(saved); ok {
+			return SyncKey{k}, nil
+		}
+	}
+	return SyncKey{}, command.Errorf("not_found", "no sync key is saved on this device")
+}
+
 type SetupParams struct {
 	Folder     string `json:"folder,omitempty" desc:"A folder your own sync service (OneDrive, Dropbox, Google Drive, iCloud, Syncthing) already copies between your devices. OpenGlossa makes a 'Glossa Sync' folder inside it. Needed unless plugin is given."`
 	Plugin     string `json:"plugin,omitempty" desc:"Keep the synced copy through this installed sync plugin (from plugin.list, kind sync) instead of a folder, for example googledrive"`
-	Password   string `json:"password,omitempty" desc:"The sync password: at least 10 characters. Needed for a folder. With a plugin it may be left out: whoever can read that account can then read the synced copy. If it is lost, the synced copy cannot be read, though the data on each device is fine. Not stored unless remember is true."`
+	Password   string `json:"password,omitempty" desc:"A key from sync.new_key, or a password of at least 10 characters. Leave it out for a copy that is not protected: whoever can open the place it is kept can then read it. If it is lost, the synced copy cannot be read, though the data on each device is fine. Not stored unless remember is true."`
 	DeviceName string `json:"device_name,omitempty" desc:"A name for this device, shown to your other devices. Default: this computer's name"`
 	Remember   bool   `json:"remember,omitempty" desc:"Save the password in this computer's credential store so sync continues after a restart"`
 }
@@ -249,7 +271,8 @@ type Status struct {
 	DeviceName     string        `json:"device_name"`
 	Unlocked       bool          `json:"unlocked" desc:"The password is available, so sync can run"`
 	PasswordSaved  bool          `json:"password_saved" desc:"The password is in the credential store"`
-	NoPassword     bool          `json:"no_password,omitempty" desc:"The synced copy was made without a password"`
+	NoPassword     bool          `json:"no_password,omitempty" desc:"The synced copy is not encrypted against whoever can open the place it is kept"`
+	KeySaved       bool          `json:"key_saved,omitempty" desc:"A generated sync key is saved on this device; sync.key shows it"`
 	LastSync       int64         `json:"last_sync,omitempty" desc:"UTC milliseconds"`
 	PendingChanges int           `json:"pending_changes" desc:"Changes on this device not yet in the folder"`
 	Conflicts      int           `json:"conflicts" desc:"Replaced text edits not yet dismissed"`
@@ -344,7 +367,7 @@ func (m *manager) setup(ctx context.Context, env *command.Env, p SetupParams) (S
 	}
 	if !ok {
 		var err error
-		if p.Password == "" && p.Plugin != "" {
+		if p.Password == "" {
 			err = InitializeOpen(ctx, t, setupKDF)
 		} else {
 			err = Initialize(ctx, t, p.Password, setupKDF)
@@ -472,7 +495,7 @@ func (m *manager) preview(ctx context.Context, env *command.Env, p PreviewParams
 		p.Plugin = ""
 	}
 	configured, _, _ := env.Store.SyncState(ctx, stateFolder)
-	if (p.Folder != "" || p.Plugin != "") && (p.Password != "" || (p.Plugin != "" && configured == "")) {
+	if (p.Folder != "" || p.Plugin != "") && (p.Password != "" || configured == "") {
 		var t Transport = NewFolder(p.Folder)
 		if p.Plugin != "" {
 			var err error
@@ -485,7 +508,7 @@ func (m *manager) preview(ctx context.Context, env *command.Env, p PreviewParams
 			return Preview{}, fail(err)
 		}
 		if !ok { // a new folder: nothing to merge yet
-			if p.Password != "" || p.Plugin == "" {
+			if p.Password != "" {
 				if err := CheckPassword(p.Password); err != nil {
 					return Preview{}, fail(err)
 				}
@@ -629,6 +652,9 @@ func (m *manager) status(ctx context.Context, env *command.Env, _ struct{}) (Sta
 	m.mu.Lock()
 	s.Unlocked = m.eng != nil && m.st == env.Store && m.fold == folder && m.tid == tid
 	m.mu.Unlock()
+	if saved, err := m.keys.Get(secretName); err == nil {
+		_, s.KeySaved = canonicalKey(saved)
+	}
 	v, _, _ := env.Store.SyncState(ctx, noPassword)
 	s.NoPassword = v != ""
 	s.Unlocked = s.Unlocked || s.PasswordSaved || s.NoPassword
