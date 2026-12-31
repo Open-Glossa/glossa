@@ -30,7 +30,8 @@ func RegisterLibrary(r *command.Registry, l *Library) {
 		command.Define("bible.remove", "Delete an installed Bible module.", false, c.remove),
 		command.Define("bible.read", "Read a passage from one Bible.", false, c.read),
 		command.Define("bible.parallel", "Read the same passage from several Bibles, matching verse numbering.", false, c.parallel),
-		command.Define("bible.search", "Search the text of one or more Bibles, best matches first.", false, c.search),
+		command.Define("bible.search", "Search the text of one or more Bibles, best matches first. With speaker, only what that person says.", false, c.search),
+		command.Define("bible.speakers", "List who speaks in the Bible, or in a passage, with how many verses each is quoted in.", false, speakers),
 	)
 	registerGrammar(r, c)
 	registerUsage(r, c)
@@ -351,11 +352,19 @@ type SearchParams struct {
 	Versification string   `json:"versification,omitempty" desc:"Numbering of ref: english (default) or hebrew"`
 	Limit         int      `json:"limit,omitempty" desc:"Most results to return (default 50)"`
 	Exact         bool     `json:"exact,omitempty" desc:"Match only the words as typed; by default other forms of a word and near spellings match too"`
+	Speaker       string   `json:"speaker,omitempty" desc:"Only verses where this person speaks, e.g. \"Jesus\" (bible.speakers lists the names); without query, all of them in Bible order"`
 }
 
 func (c cmds) search(ctx context.Context, _ *command.Env, p SearchParams) ([]Hit, error) {
-	if strings.TrimSpace(p.Query) == "" && p.Strong == "" {
-		return nil, command.Errorf("bad_params", "bible.search: query or strong is required")
+	if strings.TrimSpace(p.Query) == "" && p.Strong == "" && strings.TrimSpace(p.Speaker) == "" {
+		return nil, command.Errorf("bad_params", "bible.search: query, strong or speaker is required")
+	}
+	var who *speaker
+	if strings.TrimSpace(p.Speaker) != "" {
+		var err error
+		if who, err = lookupSpeaker(p.Speaker); err != nil {
+			return nil, err
+		}
 	}
 	if p.Limit <= 0 {
 		p.Limit = 50
@@ -375,7 +384,7 @@ func (c cmds) search(ctx context.Context, _ *command.Env, p SearchParams) ([]Hit
 	var failed error
 	searched := 0
 	for _, id := range ids {
-		h, err := c.searchModule(ctx, id, p, r)
+		h, err := c.searchModule(ctx, id, p, who, r)
 		if err != nil {
 			// With several Bibles, one that cannot be searched is left out (and noted in the log); the
 			// others still answer. A search that fails everywhere fails.
@@ -392,7 +401,15 @@ func (c cmds) search(ctx context.Context, _ *command.Env, p SearchParams) ([]Hit
 	if searched == 0 && failed != nil {
 		return nil, failed
 	}
-	sort.SliceStable(hits, func(i, j int) bool { return hits[i].Score > hits[j].Score })
+	sort.SliceStable(hits, func(i, j int) bool {
+		if hits[i].Maybe != hits[j].Maybe {
+			return hits[j].Maybe
+		}
+		if strings.TrimSpace(p.Query) == "" && p.Strong == "" {
+			return hits[i].ID < hits[j].ID // everything someone said, in Bible order
+		}
+		return hits[i].Score > hits[j].Score
+	})
 	if len(hits) > p.Limit {
 		hits = hits[:p.Limit]
 	}
@@ -400,14 +417,22 @@ func (c cmds) search(ctx context.Context, _ *command.Env, p SearchParams) ([]Hit
 }
 
 // searchModule searches one module; a module that is missing or cannot be read is an error of its own.
-func (c cmds) searchModule(ctx context.Context, id string, p SearchParams, r verse.Range) ([]Hit, error) {
+func (c cmds) searchModule(ctx context.Context, id string, p SearchParams, who *speaker, r verse.Range) ([]Hit, error) {
 	m, err := c.module(id)
 	if err != nil {
 		return nil, err
 	}
+	limit := p.Limit
+	if who != nil {
+		p.Limit = 1_000_000 // the speaker is picked out of every match
+	}
 	h, err := searchOne(ctx, m, p, c.scope(ctx, m, r, p))
 	if err != nil {
 		return nil, command.Errorf("bad_params", "bible.search: %v", err)
+	}
+	if who != nil {
+		h = spokenHits(ctx, m, who, h)
+		h = h[:min(len(h), limit)]
 	}
 	return h, nil
 }
@@ -420,6 +445,21 @@ func (c cmds) scope(ctx context.Context, m *Module, r verse.Range, p SearchParam
 }
 
 func searchOne(ctx context.Context, m *Module, p SearchParams, r verse.Range) ([]Hit, error) {
+	if p.Strong == "" && strings.TrimSpace(p.Query) == "" {
+		verses, err := m.Read(ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		hits := make([]Hit, len(verses))
+		for i, v := range verses {
+			hits[i] = Hit{Module: m.ID, ID: v.ID, Text: v.Text}
+			if v.End != v.ID {
+				hits[i].End = v.End
+			}
+			hits[i].Ref = refString(v.ID, hits[i].End)
+		}
+		return hits, nil
+	}
 	if p.Strong != "" {
 		n := normStrong(p.Strong)
 		if n == "" {

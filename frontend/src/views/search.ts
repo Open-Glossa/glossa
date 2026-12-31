@@ -29,6 +29,12 @@ interface Hit {
   text: string;
   snippet?: string;
   score: number;
+  maybe?: boolean;
+}
+
+interface Speaker {
+  name: string;
+  verses: number;
 }
 
 const BOOK = "book:";
@@ -106,6 +112,8 @@ export function searchView(embed?: Embedded) {
   const strong = h("input", { type: "text", placeholder: "e.g. G26", autocomplete: "off" });
   const modules = h("div", { class: "module-picker", role: "group", "aria-label": "Bibles to search" });
   const author = h("input", { type: "text", autocomplete: "off", placeholder: "Optional" });
+  const names = h("datalist", { id: embed ? `search-speakers-${embed.id}` : "search-speakers" });
+  const speaker = h("input", { type: "text", autocomplete: "off", placeholder: "e.g. Jesus, Paul, Ruth", list: names.id });
   const where = collectionPicker();
   const bibleFilters = h("div", { class: "sq-filter-set" },
     h("div", { class: "grid3" }, field("Only in", within, "Optional reference range"), field("Strong's number", strong, "Optional; for Bibles tagged with Strong's numbers")),
@@ -113,8 +121,13 @@ export function searchView(embed?: Embedded) {
   const bookFilters = h("div", { class: "sq-filter-set grid3" }, field("Author", author), where.el);
   const filters = h("div", { class: "sq-filters", hidden: true }, field("Match", mode), bibleFilters, bookFilters);
 
+  // "Said by" has its own row, so asking for it does not bring the other filters, which would push the results away.
+  const whoRow = h("div", { class: "sq-filters", hidden: true }, field("Said by", speaker, "Only what this person says"), names);
   const form = h("form", { role: "search", "aria-label": "Search" },
-    h("div", { class: "sq-box" }, icon("search"), query, empty, sliders), filters);
+    h("div", { class: "sq-box" }, icon("search"), query, empty, sliders), whoRow, filters);
+  const showWho = (asked = false) => {
+    whoRow.hidden = tab === "library" || tab === "notes" || tab === "languages" || !(asked || speaker.value || !filters.hidden);
+  };
   const chips = CHIPS.map(([id, label]) => h("button", { type: "button", "aria-pressed": "false", onclick: () => choose(id) }, label));
   const results = h("div", { class: "sq-results" });
   const said = h("p", { class: "sq-count", role: "status", "aria-live": "polite" });
@@ -145,8 +158,10 @@ export function searchView(embed?: Embedded) {
   sliders.addEventListener("click", () => {
     filters.hidden = !filters.hidden;
     sliders.setAttribute("aria-expanded", String(!filters.hidden));
+    showWho();
   });
   filters.addEventListener("change", () => void search());
+  whoRow.addEventListener("change", () => void search());
 
   function put(words: string) {
     query.value = words;
@@ -162,6 +177,7 @@ export function searchView(embed?: Embedded) {
     if (!filtered) filters.hidden = true;
     bibleFilters.hidden = id === "library";
     bookFilters.hidden = id === "bibles";
+    showWho();
     void search();
   }
 
@@ -192,7 +208,8 @@ export function searchView(embed?: Embedded) {
     const link = h("button", { type: "button", class: "link", onclick: open }, title);
     return h("li", {}, h("div", { class: "row" }, link, badge ? h("span", { class: "badge" }, badge) : null), h("p", {}, text));
   }
-  const verseRow = (hit: Hit) => row(hit.ref, installed.find((m) => m.id === hit.module)?.abbreviation || hit.module,
+  const verseRow = (hit: Hit) => row(hit.ref, [installed.find((m) => m.id === hit.module)?.abbreviation || hit.module,
+    hit.maybe ? "may be the writer" : ""].filter(Boolean).join(" · "),
     marked(hit.snippet || hit.text), () => void verse(hit.ref, hit.module));
   const typedBookRow = (hit: BookHit) => row([hit.title, hit.heading].filter(Boolean).join(" · "), "book", marked(hit.snippet), () => {
     keep();
@@ -228,13 +245,14 @@ export function searchView(embed?: Embedded) {
     const p: Record<string, unknown> = { mode: mode.value || "all", limit: 200 };
     if (q) p.query = q;
     if (strong.value.trim()) p.strong = strong.value.trim();
+    if (speaker.value.trim()) p.speaker = speaker.value.trim();
     if (within.value.trim()) p.ref = within.value.trim();
     const chosen = [...modules.querySelectorAll<HTMLInputElement>("input:checked")].map((b) => b.value);
     const bookIds = chosen.filter((v) => v.startsWith(BOOK)).map((v) => v.slice(BOOK.length));
     const mods = chosen.filter((v) => !v.startsWith(BOOK));
     if (mods.length) p.modules = mods;
     // Books typed Bible are searched by their words only: a verse range or Strong's number applies to Bibles.
-    const inBooks = bookIds.length > 0 && !!q && !p.strong && !p.ref;
+    const inBooks = bookIds.length > 0 && !!q && !p.strong && !p.ref && !p.speaker;
     const hits = bookIds.length > 0 && mods.length === 0 ? [] : (await msg.attempt(() => run<Hit[]>("bible.search", p))) ?? [];
     const bookHits = inBooks ? ((await msg.attempt(() => run<{ hits: BookHit[] }>("search.query", { query: q, mode: mode.value || "all", item_ids: bookIds, limit: 50 })))?.hits ?? []) : [];
     return { rows: [...bookHits.map(typedBookRow), ...hits.map(verseRow)], capped: hits.length === 200 };
@@ -255,13 +273,19 @@ export function searchView(embed?: Embedded) {
     return found.every((f) => f.length === 0);
   }
 
+  function askSpeaker() {
+    showWho(true);
+    speaker.focus();
+  }
+
   function start() {
     const tries = TRIES.map((w) => h("li", {}, h("button", { type: "button", onclick: () => put(w) }, w)));
     clear(results,
       tab === "languages" ? [
         h("p", { class: "hint" }, "Type a Greek or Hebrew word, or what it means in English."),
         tile("Search by grammar", "Every aorist passive, or a phrase", () => openWord(null)),
-      ] : group("Try", h("ul", { class: "plain sq-tries" }, tries)));
+      ] : [group("Try", h("ul", { class: "plain sq-tries" }, tries)),
+        tile("Search what someone said", "Words of Jesus, Paul, Ruth and others", askSpeaker)]);
   }
 
   async function passageStart(p: Ref) {
@@ -316,10 +340,11 @@ export function searchView(embed?: Embedded) {
     closePage();
     msg.el.textContent = "";
     said.textContent = "";
-    const filtered = (tab === "all" || tab === "bibles") && !!(strong.value.trim() || within.value.trim());
-    if (!q && !(filtered && strong.value.trim())) return start();
+    const inBibles = tab === "all" || tab === "bibles";
+    const who = inBibles ? speaker.value.trim() : "";
+    if (!q && !(inBibles && (strong.value.trim() || who))) return start();
     // A passage is letters followed by a number ("John 3", "Rom 8:28"); "1 John" alone is words.
-    const passage = (tab === "all" || tab === "bibles") && /\p{L}\.?\s*\d/u.test(q) && !/^[GH]\d+[a-z]?$/i.test(q)
+    const passage = inBibles && !who && /\p{L}\.?\s*\d/u.test(q) && !/^[GH]\d+[a-z]?$/i.test(q)
       ? await run<Ref>("verse.parse", { ref: q }).catch(() => null) : null;
     if (late()) return;
     if (passage) {
@@ -328,7 +353,8 @@ export function searchView(embed?: Embedded) {
       return;
     }
     said.textContent = "Searching…";
-    if (tab === "all") {
+    // Only Bibles know who is speaking.
+    if (tab === "all" && !who) {
       // The original words are looked up for a word or two, not for a whole sentence.
       const [verses, words, found, notes] = await Promise.all([
         findVerses(q), q && q.split(/\s+/).length <= 2 ? findWords(q, 8) : [], q ? bookQuery(q, 0) : undefined, q ? findNotes(q) : [],
@@ -347,12 +373,17 @@ export function searchView(embed?: Embedded) {
       ].filter((g) => g !== null);
       said.textContent = "";
       clear(results, groups.length ? groups : nothing());
-    } else if (tab === "bibles") {
+    } else if (inBibles) {
       const verses = await findVerses(q);
       if (late()) return;
       const n = verses.rows.length;
-      said.textContent = n === 0 ? "" : `${n} ${n === 1 ? "match" : "matches"}${verses.capped ? " (showing the best 200 Bible verses)" : ""}`;
-      clear(results, n ? rows(verses.rows) : nothing());
+      const best = q || strong.value.trim() ? "best" : "first";
+      said.textContent = n === 0 ? "" : `${n} ${n === 1 ? "match" : "matches"}${verses.capped ? ` (showing the ${best} 200 Bible verses)` : ""}`;
+      if (who) {
+        said.append(n ? " " : "", `where ${who} speaks. `, h("button", { type: "button", class: "link", onclick: () => { speaker.value = ""; showWho(); void search(); } }, "Anyone"));
+        if (!n) said.firstChild!.textContent = "Nothing ";
+      }
+      clear(results, n ? rows(verses.rows) : nothing(who ? "Try other words, or another name." : undefined));
     } else if (tab === "library") {
       const found = h("ol", { class: "results" });
       const more = h("div", {});
@@ -396,6 +427,10 @@ export function searchView(embed?: Embedded) {
     void where.reload();
     installed = await installedBibles();
     books = await bibleBooks();
+    if (!names.childElementCount) {
+      const who = await run<Speaker[]>("bible.speakers", {}).catch(() => []);
+      clear(names, who.map((s) => h("option", { value: s.name })));
+    }
     const checked = new Set([...modules.querySelectorAll<HTMLInputElement>("input:checked")].map((b) => b.value));
     clear(modules, h("span", { class: "hint" }, installed.length || books.length ? "Bibles:" : "No Bibles installed."),
       installed.map((m) => tick({ label: m.abbreviation || m.id, title: m.name, value: m.id, checked: checked.size ? checked.has(m.id) : true })),
