@@ -56,10 +56,10 @@ func TestLectionariesPlugin(t *testing.T) {
 		Problems               []string
 	}
 	g.run("lectionary.sources", map[string]any{}, &sources)
-	if len(sources.Sources) != 1 || sources.Sources[0].Name != "Made up" || !sources.Plans || !sources.Reader || !sources.Sermons {
+	if len(sources.Sources) != 2 || sources.Sources[1].Name != "Made up" || !sources.Plans || !sources.Reader || !sources.Sermons {
 		t.Fatalf("%+v", sources)
 	}
-	key := sources.Sources[0].Key
+	office, key := sources.Sources[0].Key, sources.Sources[1].Key
 	type dayList struct {
 		Days []struct {
 			Date, Name string
@@ -105,6 +105,30 @@ func TestLectionariesPlugin(t *testing.T) {
 	}
 	if _, err := g.reg.Run(context.Background(), g.env, "plan.reschedule", []byte(`{"plan_id":"`+plan.ID+`"}`)); err == nil {
 		t.Error("a plan on set dates was rescheduled")
+	}
+
+	// The daily office that comes with the plugin has morning and evening prayer on every date, with every
+	// reading attached to its verses.
+	var daily dayList
+	g.run("lectionary.days", map[string]any{"source": office, "from": "2027-01-01", "to": "2027-12-31"}, &daily)
+	prayed := map[string]int{}
+	for _, d := range daily.Days {
+		if strings.HasSuffix(d.Name, "Morning Prayer") || strings.HasSuffix(d.Name, "Evening Prayer") {
+			prayed[d.Date]++
+		}
+		for _, r := range d.Readings {
+			if len(r.Passages) == 0 {
+				t.Errorf("%s %s: a reading is not attached", d.Date, d.Name)
+			}
+		}
+	}
+	if len(prayed) != 365 {
+		t.Errorf("%d days have prayers", len(prayed))
+	}
+	for date, n := range prayed {
+		if n != 2 {
+			t.Errorf("%s: %d offices", date, n)
+		}
 	}
 
 	// A switch turned off takes the readings out of that place.
