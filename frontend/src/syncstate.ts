@@ -87,7 +87,7 @@ function closePrompt() {
 // askPassword is the small prompt at start when the password is not remembered on this device.
 function askPassword() {
   if (prompt) return;
-  const pw = h("input", { type: "password", autocomplete: "off", spellcheck: "false", "aria-label": "Sync password", placeholder: "Sync password" });
+  const pw = h("input", { type: "password", autocomplete: "off", spellcheck: "false", "aria-label": "Sync key or password", placeholder: "Sync key or password" });
   const remember = h("input", { type: "checkbox", id: "sync-unlock-remember" });
   const msg = h("p", { class: "msg", role: "alert" });
   const go = async () => {
@@ -105,7 +105,7 @@ function askPassword() {
     }
   };
   const form = h("form", { class: "update-banner sync-unlock", role: "region", "aria-label": "Unlock sync", id: "sync-unlock" },
-    h("p", {}, h("strong", {}, "Enter your sync password")),
+    h("p", {}, h("strong", {}, "Enter your sync key or password")),
     h("p", { class: "hint" }, "Sync is waiting for it. Your notes and books on this device are fine without it."),
     pw,
     h("label", { class: "check" }, remember, " Remember on this device"),

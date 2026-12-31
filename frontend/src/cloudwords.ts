@@ -33,4 +33,4 @@ export const CLOUD_GUIDE: { name: string; steps: string }[] = [
   { name: "Dropbox", steps: "Make a folder in Dropbox. If you use online-only files, right-click it and choose \"Make available offline\"." },
 ];
 
-export const CLOUD_GUIDE_NOTE = "OpenGlossa never signs in to these services. Your sync password still encrypts everything in the folder, so the service only sees scrambled files.";
+export const CLOUD_GUIDE_NOTE = "OpenGlossa never signs in to these services. To stop the service reading your copy, turn on encryption under Options.";
