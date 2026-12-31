@@ -84,6 +84,9 @@ type RefResult struct {
 	OSIS    string   `json:"osis"`
 }
 
+// Ref describes a range as commands report it.
+func Ref(r verse.Range) RefResult { return refResult(r) }
+
 func refResult(r verse.Range) RefResult {
 	osis := r.Start.OSIS()
 	if r.End != r.Start {

@@ -1239,6 +1239,15 @@ body.dragging-item .folder-row { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 .new-btn { padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2); }
 .new-btn .icon, .filter-btn .icon { width: 16px; height: 16px; }
 .work-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); }
+.lectionary { margin-bottom: var(--space-4); }
+.lectionary-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.lectionary-head h2 { margin: 0; font-size: 1em; }
+.lectionary ul { list-style: none; margin: var(--space-2) 0; padding: 0; }
+.lectionary li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.lectionary-day { display: flex; flex-direction: column; flex: 0 0 15em; }
+.lectionary-readings { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); flex: 1 1 16em; }
+.lectionary p { margin: var(--space-1) 0; }
+.lectionary[hidden] { display: none; }
 .work-search { flex: 0 1 340px; padding-left: var(--space-8) !important; background-repeat: no-repeat; background-position: 11px 50%; background-size: 15px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='M15 15l5 5'/%3E%3C/svg%3E"); }
 .filter-btn.on { border-color: var(--fill); background: var(--fill-soft); color: var(--fill-soft-fg); }

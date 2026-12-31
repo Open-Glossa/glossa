@@ -115,6 +115,13 @@ interface PluginHandlers {
    *  a sentence. */
   audio?(call: AudioCall): AudioReply | Promise<AudioReply>;
   // guide:end
+  // guide:skip
+  /** Gives appointed readings for the card above the sermons. Needs the lectionary permission. `{ type: "sources" }` asks which
+   *  lectionaries you have; `{ type: "week", source, date }` asks for the week (Monday to Sunday) that date is in. Readings are
+   *  references as you want them shown, such as "Isaiah 1:1-9"; OpenGlossa attaches the passages it can read. Your plugin works
+   *  out the church calendar. Throw an error with `plain = true` to give the person a sentence. */
+  lectionary?(call: LectionaryCall): LectionaryReply | Promise<LectionaryReply>;
+  // guide:end
   /** Runs a command declared in plugin.json's "commands" when another app runs it. `args` is already checked. Return `{ text, data }` or a string (the text).
    *  Nobody is using the plugin then, so glossa.ui.dialog and glossa.ui.open throw. */
   command?(id: string, args: Record<string, unknown>, context: { via: "command" }): CommandResult | string | void | Promise<CommandResult | string | void>;
@@ -532,6 +539,13 @@ interface GlossaText {
   book(bookId: string, opts?: { section?: number; query?: string }): Promise<{ bookId: string; title: string; section: number; sections: number; text: string; notice?: string } |
     { bookId: string; hits: { heading: string; text: string }[]; notice?: string }>;
 }
+
+// guide:skip
+type LectionaryCall = { type: "sources" } | { type: "week"; source: string; date: string };
+type LectionaryReply =
+  | { sources: { id: string; name: string }[]; problem?: string }
+  | { label?: string; days: { date: string; name: string; sunday?: boolean; readings: string[] }[] };
+// guide:end
 
 interface FolderEntry {
   name: string;

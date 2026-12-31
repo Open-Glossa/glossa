@@ -1,0 +1,16 @@
+{
+  "id": "lectionaries",
+  "name": "Lectionaries",
+  "version": "0.1.0",
+  "author": "OpenGlossa",
+  "licence": "Apache-2.0",
+  "minGlossa": "0.15.0",
+  "apiVersion": 1,
+  "kind": "tool",
+  "main": "main.js",
+  "description": "See the week's appointed readings above your sermons, and start a sermon from them.",
+  "permissions": ["folder:read", "settings", "lectionary"],
+  "settings": {
+    "fields": [{ "id": "folder", "type": "folder", "label": "Folder of lectionary files", "scope": "device" }]
+  }
+}

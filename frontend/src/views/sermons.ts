@@ -7,6 +7,7 @@ import { onPhone } from "../phone";
 import { segmented } from "../controls";
 import { openInStudy } from "../document/open";
 import { openExport } from "../printexport";
+import { lectionaryCard } from "../lectionary";
 import { Message, Ref, run } from "../api";
 import { button, clear, h } from "../dom";
 import { icon } from "../icons";
@@ -50,10 +51,11 @@ export function sermonsView() {
   const kindPills = segmented({ label: "Kind", small: true, value: kindValue, options: KINDS, onChange: (v) => { kindValue = v; void refresh(); } });
   const newBtn = h("button", { type: "button", class: "primary new-btn", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("plus"), h("span", {}, "New"));
   const table = h("div", { class: "table-wrap sermon-table-wrap" });
+  const readings = lectionaryCard(msg, (title, passages) => void create("sermon", "", { title, passages }));
   const index = h("div", { class: "sermon-index" },
     h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Sermons"), sub), newBtn),
     h("div", { class: "work-tools" }, query, kindPills),
-    msg.el, table);
+    msg.el, readings.el, table);
   const detail = h("section", { class: "doc-detail work-page", "aria-label": "Sermon or lesson", hidden: true });
   const el = h("div", { class: "view work-view" }, index, detail);
 
@@ -68,7 +70,7 @@ export function sermonsView() {
     const params: Record<string, unknown> = {};
     if (query.value.trim()) params.query = query.value.trim();
     if (kindValue) params.kind = kindValue;
-    const [got] = await Promise.all([msg.attempt(() => run<SermonDoc[]>("document.list", params)), loadFolders()]);
+    const [got] = await Promise.all([msg.attempt(() => run<SermonDoc[]>("document.list", params)), loadFolders(), readings.refresh()]);
     if (!got) return;
     docs = got;
     renderTable();
@@ -144,9 +146,9 @@ export function sermonsView() {
     return tr;
   }
 
-  async function create(kind: DocKind, body = "") {
+  async function create(kind: DocKind, body = "", more: { title?: string; passages?: string[] } = {}) {
     await closePage(false);
-    const d = await msg.attempt(() => run<SermonDoc>("document.create", { kind, body }));
+    const d = await msg.attempt(() => run<SermonDoc>("document.create", { kind, body, ...more }));
     if (!d) return;
     workChanged();
     await openBuilder(d.id, true);
