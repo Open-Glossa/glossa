@@ -1,7 +1,7 @@
 // The church calendar of the Book of Common Prayer (1979), as its daily office lectionary is laid out: by week
 // and weekday, in a two-year cycle.
 
-import { Day, day, easter, parse, format, weekday, adventSunday, sundayNear } from "./calendar";
+import { Day, day, dayKeys, easter, parse, format, weekday, adventSunday, sundayNear } from "./calendar";
 
 // A key, and which of its services ("/1" and so on) a date takes; all of them when none are named.
 export interface Kept { key: string; services?: number[] }
@@ -85,4 +85,26 @@ export function officeKeys(t: Day): Kept[] {
 
   if (w === 4 && date >= "11-22" && date <= "11-28" && date.startsWith("11")) return [{ key: "thanksgiving" }];
   return kept;
+}
+
+// Holy days of the Sunday lectionary that the daily office does not list by itself, on their own dates.
+const FIXED = ["01-01", "01-06", "07-04"];
+
+// sundayKeys names what a date keeps in the three-year lectionary of Sundays and holy days. Its Sundays and
+// moveable days are named as the 2019 book's are, and its holy days by date ("holy-11-30").
+export function sundayKeys(t: Day): Kept[] {
+  const date = format(t).slice(5);
+  const feast = FIXED.includes(date) ? date : feastDates(year(t)).get(t);
+  const names = dayKeys(t);
+  // The 2019 calendar's own holy days and dates are left out, and it has no Second Sunday before Lent.
+  const moved = weekday(t) === 0 ? names[0] : names[0].includes("-of-") || ["ash-wednesday", "maundy-thursday", "good-friday", "holy-saturday", "ascension"].includes(names[0]) ? names[0] : "";
+  let main = moved === "epiphany-second-last" ? `epiphany-${Math.floor((t - day(year(t), 1, 7)) / 7) + 1}` : moved;
+  // Christmas Day, the Holy Name and the Epiphany take a Sunday's place.
+  if (["christmas-day", "holy-name", "epiphany"].includes(main)) main = "";
+  const keys: Kept[] = [];
+  if (date === "12-25") keys.push({ key: "christmas-day" });
+  else if (main && !(feast && (feast === "02-02" || feast === "08-06" || FIXED.includes(feast)) && weekday(t) === 0)) keys.push({ key: main });
+  if (feast) keys.push({ key: `holy-${feast}` });
+  if (names.includes("thanksgiving-day")) keys.push({ key: "thanksgiving" });
+  return keys;
 }

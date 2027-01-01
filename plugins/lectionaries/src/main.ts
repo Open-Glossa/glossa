@@ -2,10 +2,11 @@
 // them in reading plans, the Bible and the sermon writer. See ../README.md.
 
 import { Day, dayKeys, format, parse, yearLetter } from "./calendar";
-import { Kept, officeKeys, officeYear } from "./calendar1979";
+import { Kept, officeKeys, officeYear, sundayKeys } from "./calendar1979";
 import { keys1928 } from "./calendar1928";
 import office1979 from "./data/bcp1979-office.json";
 import sunday1928 from "./data/bcp1928-sunday.json";
+import sunday1979 from "./data/bcp1979-sunday.json";
 
 interface Entry { name: string; A?: string[]; B?: string[]; C?: string[]; one?: string[]; two?: string[]; all?: string[] }
 interface File { format: string; calendar: string; name: string; days: Record<string, Entry> }
@@ -18,6 +19,7 @@ function plain(message: string): Error {
 const CALENDARS: Record<string, { keys: (t: Day) => Kept[]; year: (t: Day) => keyof Omit<Entry, "name"> }> = {
   bcp2019: { keys: (t) => dayKeys(t).map((key) => ({ key })), year: yearLetter },
   bcp1979: { keys: officeKeys, year: officeYear },
+  "bcp1979-sunday": { keys: sundayKeys, year: yearLetter },
   // One year's readings, so every entry is under "all".
   bcp1928: { keys: (t) => keys1928(t).map((key) => ({ key })), year: () => "all" },
 };
@@ -26,6 +28,7 @@ const CALENDARS: Record<string, { keys: (t: Day) => Kept[]; year: (t: Day) => ke
 const BUILT_IN: Record<string, File> = {
   "built-in/1928-sunday": sunday1928,
   "built-in/1979-daily-office": office1979,
+  "built-in/1979-sunday": sunday1979,
 };
 
 // load reads one lectionary file, or says why it can't be used.
