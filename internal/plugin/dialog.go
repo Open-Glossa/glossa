@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"strconv"
 	"time"
-
-	"github.com/dop251/goja"
 )
 
 // A dialog is a small form a plugin asks Glossa to show: select, text, checkbox, date, and a field-mapping list.
@@ -141,13 +139,9 @@ func checkOptions(list []Option) error {
 const maxReplyBytes = 64 << 10
 
 // uiDialog is glossa.ui.dialog. It runs on the plugin's goroutine.
-func (r *Runtime) uiDialog(call goja.FunctionCall) goja.Value {
-	promise, resolve, reject := r.vm.NewPromise()
-	fail := func(msg string) goja.Value {
-		_ = reject(r.vm.NewGoError(fmt.Errorf("%s", msg)))
-		return r.vm.ToValue(promise)
-	}
-	raw, err := r.toJSON(call.Argument(0))
+func (r *Runtime) uiDialog(call jsCall) jsValue {
+	fail := func(msg string) jsValue { return jsRejected{Message: msg} }
+	raw, err := call.JSON(0)
 	if err != nil {
 		return fail("the form could not be read")
 	}
@@ -159,10 +153,11 @@ func (r *Runtime) uiDialog(call goja.FunctionCall) goja.Value {
 	if inv == nil {
 		return fail("a question can only be asked while the person is using the plugin")
 	}
+	promise := r.newPromise()
 	r.mu.Lock()
 	r.dlgID++
 	id := r.dlgID
-	r.dlg[id] = dialogWaiter{resolve: resolve, reject: reject, inv: inv}
+	r.dlg[id] = dialogWaiter{promise: int(promise), inv: inv}
 	r.mu.Unlock()
 	select {
 	case inv.events <- Event{Kind: "dialog", Dialog: &DialogRequest{ID: id, Spec: spec}}:
@@ -171,7 +166,7 @@ func (r *Runtime) uiDialog(call goja.FunctionCall) goja.Value {
 		return fail("too many things are waiting for the person")
 	}
 	time.AfterFunc(r.lim.DialogWait, func() { r.ReplyDialog(id, nil) })
-	return r.vm.ToValue(promise)
+	return promise
 }
 
 func (r *Runtime) takeDialog(id int) (dialogWaiter, bool) {
@@ -185,7 +180,7 @@ func (r *Runtime) takeDialog(id int) (dialogWaiter, bool) {
 // ReplyDialog answers a question the plugin asked. values is the form's answers as JSON, or nil when the
 // person closed the form without answering (the plugin then gets null).
 func (r *Runtime) ReplyDialog(id int, values json.RawMessage) {
-	if len(values) > maxReplyBytes {
+	if len(values) > maxReplyBytes || !json.Valid(values) {
 		values = nil
 	}
 	r.post(func() {
@@ -193,34 +188,25 @@ func (r *Runtime) ReplyDialog(id int, values json.RawMessage) {
 		if !ok {
 			return
 		}
-		v := goja.Null()
-		if values != nil {
-			if jv, err := r.toJS(values); err == nil {
-				v = jv
-			}
-		}
-		r.as(w.inv, func() {
-			_ = w.resolve(v)
-			_, _ = r.drain(goja.Undefined())
-		})
+		r.as(w.inv, func() { r.settle(w.promise, values, nil) })
 	})
 }
 
 // uiNotice is glossa.ui.notice.
-func (r *Runtime) uiNotice(call goja.FunctionCall) goja.Value {
-	text := call.Argument(0).String()
+func (r *Runtime) uiNotice(call jsCall) jsValue {
+	text := call.Str(0)
 	if msg := CheckWords("The notice", text, 200); msg != "" {
-		panic(r.vm.NewTypeError(msg))
+		panic(&jsThrow{jsFault: jsFault{Message: msg}, typeError: true})
 	}
 	if inv := r.person(); inv != nil {
 		select {
 		case inv.events <- Event{Kind: "notice", Text: text}:
 		default: // notices never block
 		}
-		return goja.Undefined()
+		return nil
 	}
 	if r.svc.Notice != nil {
 		r.svc.Notice(r.m.ID, text)
 	}
-	return goja.Undefined()
+	return nil
 }
