@@ -22,7 +22,7 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   client (`core/src/net.rs`) does not run in the web version, which downloads Bibles too. One way, not yet
   tried: the Rust core says what to fetch and the browser fetches it.
 - Then writing module files, SWORD settings files, the Church Fathers excerpt headings, and turning `.leaf`
-  notes into modules (the format's own engine that reads them still runs from Go). Also who speaks where, and
+  notes into modules (read by the format's own Rust reader, `interleaf-core`). Also who speaks where, and
   the Gospel parallels, with their data.
 - Also still in Go for Bibles, and still to move: licences; the library of installed modules and the `bible.*`
   commands, which go through the command registry the whole app shares. Cancelling a request no longer stops a Bible search that is already running; those searches

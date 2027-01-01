@@ -1,12 +1,13 @@
 //! Interleaf ".leaf" files: notes and cross-references tied to verses in the English numbering.
-//! They are read by the format's own engine, which the Go side runs (internal/leafengine); this
-//! turns what it read into a commentary and a cross-reference set. Highlights, reading logs,
-//! chains, rules and drafts are counted and left out.
+//! They are read by the format's own Rust reader, interleaf-core, so OpenGlossa accepts and refuses
+//! the same things Interleaf does. Notes become a commentary and cross-references a cross-reference
+//! set; highlights, reading logs, chains, rules and drafts are counted and left out.
 use super::builder::{esc, squeeze};
 use super::numbering;
 use crate::verse::{END_OF_CHAPTER, Range};
+use interleaf_core::parser::{Artifact, Blame, parse_document};
 use regex::Regex;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::LazyLock;
 
@@ -21,72 +22,9 @@ const OTHER: &str = "lines OpenGlossa does not understand";
 
 type Left = BTreeMap<&'static str, usize>;
 
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct Header {
-    title: Option<String>,
-    by: Option<String>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct Blame {
-    by: String,
-    via: Option<String>,
-    status: String,
-    #[serde(rename = "verifiedBy")]
-    verified_by: Option<String>,
-}
-
-/// One highlight, note, cross-reference or reading log entry.
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct Artifact {
-    kind: String,
-    id: String,
-    #[serde(rename = "ref")]
-    reference: String,
-    from: String,
-    to: String,
-    bidirectional: bool,
-    text: String,
-    line: i64,
-    blame: Blame,
-}
-
-impl Artifact {
-    /// Whether AI or a tool made this and no person has checked it.
-    fn proposed(&self) -> bool {
-        self.blame.status == "proposed"
-            || self.blame.by.starts_with("ai:") && self.blame.verified_by.is_none()
-    }
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct Diagnostic {
-    severity: String,
-    code: String,
-}
-
-/// What the engine read.
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct Document {
-    header: Header,
-    artifacts: Option<Vec<Artifact>>,
-    chains: Option<Vec<serde::de::IgnoredAny>>,
-    rules: Option<Vec<serde::de::IgnoredAny>>,
-    diagnostics: Option<Vec<Diagnostic>>,
-}
-
-#[derive(Deserialize)]
-pub struct File {
-    /// The file's name, without its folder.
-    name: String,
-    /// The text the engine was given.
-    data: String,
-    document: Document,
+/// Whether AI or a tool made this and no person has checked it.
+fn proposed(blame: &Blame) -> bool {
+    blame.status == "proposed" || blame.by.starts_with("ai:") && blame.verified_by.is_none()
 }
 
 struct Note {
@@ -231,13 +169,17 @@ fn paragraphs<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<String> {
 /// Statements that cannot be used are counted, not refused, so that one bad line does not lose a
 /// whole book; a file without the "by" header the format requires, or in another numbering, is
 /// refused.
-fn parse(file: &File) -> Result<Parsed, String> {
-    let doc = &file.document;
+fn parse(data: &str) -> Result<Parsed, String> {
+    let data = data
+        .strip_prefix('\u{feff}')
+        .unwrap_or(data)
+        .replace("\r\n", "\n");
+    let doc = parse_document(&data);
     let mut f = Parsed::default();
     let mut left = |k, n: usize| *f.left.entry(k).or_default() += n;
     let mut bad_ref = false;
-    for d in doc.diagnostics.iter().flatten() {
-        match d.code.as_str() {
+    for d in &doc.diagnostics {
+        match d.code {
             "E007" => {
                 return Err(
                     "uses another verse numbering; only \"v11n eng\" is part of the format".into(),
@@ -257,39 +199,40 @@ fn parse(file: &File) -> Result<Parsed, String> {
             }
         }
     }
-    let by = doc.header.by.clone().unwrap_or_default();
+    let by = doc.header.by.unwrap_or_default();
     if by.is_empty() {
         return Err("has no \"by\" line saying who wrote it".into());
     }
-    left(CHAINS, doc.chains.as_ref().map_or(0, Vec::len));
-    left(RULES, doc.rules.as_ref().map_or(0, Vec::len));
+    left(CHAINS, doc.chains.len());
+    left(RULES, doc.rules.len());
     // Each target of one "xref" line is an artifact of its own.
-    let mut last_line = -1;
-    for a in doc.artifacts.iter().flatten() {
-        // Cross-references the engine made from a chain are counted above and left out.
-        if a.kind == "xref" && a.id.starts_with("chain:") {
-            continue;
-        }
-        match a.kind.as_str() {
-            "mark" => left(MARKS, 1),
-            "read" => left(READS, 1),
-            "note" => {
-                let Some(at) = leaf_ref(&a.reference) else {
+    let mut last_line = 0;
+    for a in &doc.artifacts {
+        match a {
+            Artifact::Mark { .. } => left(MARKS, 1),
+            Artifact::Read { .. } => left(READS, 1),
+            Artifact::Note {
+                ref_str,
+                text,
+                blame,
+                ..
+            } => {
+                let Some(at) = leaf_ref(ref_str) else {
                     left(REFS, 1);
                     continue;
                 };
-                let mut paras = paragraphs(a.text.split('\n').map(str::trim));
+                let mut paras = paragraphs(text.split('\n').map(str::trim));
                 if paras.is_empty() {
                     continue;
                 }
                 let mut said = Vec::new();
-                if a.blame.by != by {
-                    said.push(actor_name(&a.blame.by));
+                if blame.by != by {
+                    said.push(actor_name(&blame.by));
                 }
-                if a.proposed() {
-                    let mut who = a.blame.by.as_str();
+                if proposed(blame) {
+                    let mut who = blame.by.as_str();
                     let machine = who.starts_with("ai:") || who.starts_with("tool:");
-                    if let (false, Some(via)) = (machine, &a.blame.via) {
+                    if let (false, Some(via)) = (machine, &blame.via) {
                         who = via;
                     }
                     said.push(format!(
@@ -302,29 +245,39 @@ fn parse(file: &File) -> Result<Parsed, String> {
                 }
                 f.notes.push(Note { at, paras });
             }
-            "xref" => {
-                if a.proposed() {
-                    if a.line != last_line {
+            // Cross-references the reader made from a chain are counted above and left out.
+            Artifact::Xref {
+                from_chain: true, ..
+            } => {}
+            Artifact::Xref {
+                line,
+                from,
+                to,
+                bidirectional,
+                blame,
+                ..
+            } => {
+                if proposed(blame) {
+                    if *line != last_line {
                         left(AI_REFS, 1);
                     }
-                    last_line = a.line;
+                    last_line = *line;
                     continue;
                 }
-                match (leaf_ref(&a.from), leaf_ref(&a.to)) {
+                match (leaf_ref(from), leaf_ref(to)) {
                     (Some(from), Some(to)) => f.xrefs.push(Xref {
                         from,
                         to,
-                        both: a.bidirectional,
+                        both: *bidirectional,
                     }),
                     _ => left(REFS, 1),
                 }
             }
-            _ => left(OTHER, 1),
         }
     }
-    f.title = doc.header.title.clone().unwrap_or_default();
-    // The engine drops comments, so the ones saying where a file came from are read here.
-    for line in file.data.split('\n') {
+    f.title = doc.header.title.unwrap_or_default();
+    // The reader drops comments, so the ones saying where a file came from are read here.
+    for line in data.split('\n') {
         for (key, value) in [
             ("# Source:", &mut f.source),
             ("# Upstream:", &mut f.upstream),
@@ -483,8 +436,9 @@ pub struct Converted {
     left: Vec<(&'static str, usize)>,
 }
 
-/// Groups files that have the same author and, apart from a book name at the end, the same title.
-pub fn convert(files: &[File]) -> Result<Converted, String> {
+/// Reads the files and groups those that have the same author and, apart from a book name at the
+/// end, the same title.
+pub fn convert(paths: &[String]) -> Result<Converted, String> {
     struct Group {
         by: String,
         title: String,
@@ -493,15 +447,15 @@ pub fn convert(files: &[File]) -> Result<Converted, String> {
     }
     let mut groups: Vec<Group> = Vec::new();
     let mut left = Left::new();
-    for file in files {
-        let f = parse(file).map_err(|e| format!("bible: {} {e}", file.name))?;
+    for path in paths {
+        let path = std::path::Path::new(path);
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let data = std::fs::read(path).map_err(|e| format!("bible: {name}: {e}"))?;
+        let f = parse(&String::from_utf8_lossy(&data)).map_err(|e| format!("bible: {name} {e}"))?;
         for (k, n) in &f.left {
             *left.entry(k).or_default() += n;
         }
-        let stem = file
-            .name
-            .rsplit_once('.')
-            .map_or(file.name.as_str(), |x| x.0);
+        let stem = name.rsplit_once('.').map_or(name.as_ref(), |x| x.0);
         let full = if f.title.is_empty() { stem } else { &f.title }.to_string();
         let mut title = full.as_str();
         if let Some(i) = full.rfind(" — ").filter(|&i| i > 0) {

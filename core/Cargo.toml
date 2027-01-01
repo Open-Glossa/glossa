@@ -22,6 +22,8 @@ zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
 percent-encoding = "2"
 unicode-normalization = "0.1"
 bzip2 = "0.6"
+# Interleaf's reader of .leaf files. Pinned, so that what a file means changes only when we choose.
+interleaf-core = "=0.20.3"
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc"] }
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 
