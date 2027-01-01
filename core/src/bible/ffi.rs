@@ -119,6 +119,21 @@ enum Request {
         start: i64,
         end: i64,
     },
+    /// The tagged words of verses, matched with the original words behind them.
+    Words {
+        verses: Vec<study::Pair>,
+    },
+    StrongCounts {
+        handle: u64,
+        start: i64,
+        end: i64,
+    },
+    Renderings {
+        handle: u64,
+        number: String,
+        start: i64,
+        end: i64,
+    },
     SwordCheck(sword::Module),
     SwordWalk(sword::Module),
     SwordDict(sword::DictModule),
@@ -206,6 +221,16 @@ fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
             start,
             end,
         } => value(to_value(study::spread(handle, &strong, start, end)?)),
+        Request::Words { verses } => value(to_value(study::words(&verses))),
+        Request::StrongCounts { handle, start, end } => {
+            value(to_value(study::strong_counts(handle, start, end)?))
+        }
+        Request::Renderings {
+            handle,
+            number,
+            start,
+            end,
+        } => value(to_value(study::renderings(handle, &number, start, end)?)),
         Request::Entries { markup, entries } => {
             value(to_value(entries::verses(&markup, &entries)?))
         }

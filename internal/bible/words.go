@@ -45,19 +45,27 @@ func (l *Library) AddWords(ctx context.Context, id string, words map[verse.ID][]
 		return Meta{}, err
 	}
 	found, wanted := 0, 0
+	marked := make([]versePair, len(vs))
 	for i := range vs {
 		v := &vs[i]
-		var strongs []string
 		if ws := words[v.ID]; len(ws) > 0 && !strings.Contains(v.Markup, "<w ") {
 			markup, n, of := alignWords(v.Markup, v.Text, ws)
 			v.Markup = markup
 			found, wanted = found+n, wanted+of
 		}
-		for _, w := range wordsOf(v.Markup) {
-			strongs = append(strongs, strongsIn(w.attrs["s"])...)
+		marked[i].Markup = v.Markup
+	}
+	tagged, err := taggedWords(ctx, marked)
+	if err != nil {
+		return Meta{}, err
+	}
+	for i := range vs {
+		var strongs []string
+		for _, w := range tagged[i] {
+			strongs = append(strongs, strongsIn(w.Attrs["s"])...)
 		}
 		slices.Sort(strongs)
-		v.Strongs = slices.Compact(strongs)
+		vs[i].Strongs = slices.Compact(strongs)
 	}
 	if found == 0 || found*10 < wanted*7 {
 		return Meta{}, fmt.Errorf("bible: the word data does not fit %s (%d of %d phrases)", meta.Name, found, wanted)

@@ -561,3 +561,167 @@ pub fn spread(handle: u64, strong: &str, start: i64, end: i64) -> Result<Spread,
     out.companions.truncate(MAX_COMPANIONS);
     Ok(out)
 }
+
+/// One original-language word behind an English word.
+#[derive(Serialize)]
+pub struct Original {
+    strong: String,
+    text: String,
+    translit: String,
+    lemma: String,
+    morph: String,
+    gloss: String,
+    /// 1-based position of the word in the original verse.
+    order: usize,
+}
+
+/// A word of a verse, with the original words its Strong's numbers match.
+#[derive(Serialize)]
+pub struct Matched {
+    attrs: HashMap<String, String>,
+    originals: Vec<Original>,
+}
+
+#[derive(Deserialize)]
+pub struct Pair {
+    markup: String,
+    /// The same verse in the original language, when its words are to be matched.
+    original: Option<String>,
+}
+
+/// The numbers an original word answers to, each once.
+fn keys(w: &Word) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for n in std::iter::once(w.attr("s")).chain(w.attr("p").split('/')) {
+        let n = base(n);
+        if !n.is_empty() && !out.contains(&n) {
+            out.push(n);
+        }
+    }
+    out
+}
+
+/// Pairs each English word's numbers with original words: the nth use of a number in the English
+/// verse goes with the nth use in the original. Each word's originals are in the original's order.
+fn pair(english: Vec<Word>, original: &[Word]) -> Vec<Matched> {
+    let mut queues: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, w) in original.iter().enumerate() {
+        for k in keys(w) {
+            queues.entry(k).or_default().push(i);
+        }
+    }
+    let mut used: HashMap<String, usize> = HashMap::new();
+    english
+        .into_iter()
+        .map(|e| {
+            let mut picked = BTreeMap::new();
+            for k in e.attr("s").split_whitespace().map(base) {
+                if k.is_empty() {
+                    continue;
+                }
+                let nth = used.entry(k.clone()).or_default();
+                let i = queues.get(&k).and_then(|q| q.get(*nth)).copied();
+                *nth += 1;
+                if let Some(i) = i {
+                    picked.entry(i).or_insert(k);
+                }
+            }
+            let originals = picked
+                .into_iter()
+                .map(|(i, strong)| {
+                    let o = &original[i];
+                    Original {
+                        strong,
+                        text: o.text.clone(),
+                        translit: o.attr("t").into(),
+                        lemma: o.attr("l").into(),
+                        morph: o.attr("m").into(),
+                        gloss: o.attr("g").into(),
+                        order: i + 1,
+                    }
+                })
+                .collect();
+            Matched {
+                attrs: e.attrs,
+                originals,
+            }
+        })
+        .collect()
+}
+
+/// The words of each verse's markup, matched with the original's where one is given.
+pub fn words(verses: &[Pair]) -> Vec<Vec<Matched>> {
+    verses
+        .iter()
+        .map(|v| {
+            let original = v.original.as_deref().map(words_of).unwrap_or_default();
+            pair(words_of(&v.markup), &original)
+        })
+        .collect()
+}
+
+/// How many words of the verses carry each Strong's number; a Hebrew word counts for its own
+/// number and for each of its parts'.
+pub fn strong_counts(handle: u64, start: i64, end: i64) -> Result<HashMap<String, i64>, String> {
+    let mut out = HashMap::new();
+    each_verse(handle, start, end, |_, _, markup| {
+        for w in words_of(markup) {
+            let numbers: HashSet<String> = w
+                .attr("s")
+                .split_whitespace()
+                .chain(w.attr("p").split('/'))
+                .map(base)
+                .filter(|n| !n.is_empty())
+                .collect();
+            for n in numbers {
+                *out.entry(n).or_default() += 1;
+            }
+        }
+    })?;
+    Ok(out)
+}
+
+static TAGGED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?s)<w s="([^"]*)"[^>]*>(.*?)</w>"#).unwrap());
+
+/// A verse that has a Strong's number, and how each word tagged with it reads.
+#[derive(Serialize)]
+pub struct Rendered {
+    id: i64,
+    texts: Vec<String>,
+}
+
+/// The verses tagged with number, or with it and a letter suffix.
+pub fn renderings(
+    handle: u64,
+    number: &str,
+    start: i64,
+    end: i64,
+) -> Result<Vec<Rendered>, String> {
+    module::get(handle)?.with(|c| {
+        let fail = |e: rusqlite::Error| e.to_string();
+        let mut s = c
+            .prepare_cached(
+                "SELECT DISTINCT v.id, v.markup FROM strongs s JOIN verses v ON v.id = s.verse_id
+                 WHERE (s.number = ?1 OR s.number >= ?2 AND s.number < ?3) AND v.id <= ?4 AND v.end_id >= ?5
+                 ORDER BY v.id",
+            )
+            .map_err(fail)?;
+        let (low, high) = (format!("{number}A"), format!("{number}["));
+        let rows = s
+            .query_map(params![number, low, high, end, start], |r| {
+                let markup: String = r.get(1)?;
+                let texts = TAGGED
+                    .captures_iter(&markup)
+                    .filter(|m| {
+                        m[1].split_whitespace()
+                            .any(|n| n == number || base_strong(n) == number)
+                    })
+                    .map(|m| unescape(&strip_tags(&m[2])).trim().to_lowercase())
+                    .collect();
+                Ok(Rendered { id: r.get(0)?, texts })
+            })
+            .map_err(fail)?;
+        rows.collect::<Result<_, _>>().map_err(fail)
+    })
+}
