@@ -3,6 +3,7 @@
 
 mod collections;
 mod duplicates;
+mod edit;
 mod filter;
 
 use super::tx::{Tx, text};
@@ -66,6 +67,8 @@ fn authors_of(tx: &Tx, ids: &[String]) -> Res<HashMap<String, Vec<String>>> {
 pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
     match name {
         "library.page" => filter::page(tx, super::params(p)?),
+        "library.update_item" => edit::update_item(tx, super::params(p)?),
+        "library.remove_items" => edit::remove_items(tx, super::params(p)?),
         "library.duplicates" => duplicates::duplicates(tx, super::params(p)?),
         _ => collections::run(tx, name, p),
     }

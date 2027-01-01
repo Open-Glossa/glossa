@@ -160,6 +160,12 @@ impl Tx {
         Self::found(v, name).map(drop)
     }
 
+    /// Removes the row for good, and its values from the history.
+    pub fn purge(&mut self, name: &str, key: &Row) -> Res<()> {
+        let v = self.store("purge", name, json!({"key": key.wire()}), 1)?;
+        Self::found(v, name).map(drop)
+    }
+
     /// Soft for tables with deleted_at.
     pub fn delete(&mut self, name: &str, key: &Row) -> Res<()> {
         let request = json!({"key": key.wire(), "deleted": self.ctx.deleted});
