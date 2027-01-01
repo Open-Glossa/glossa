@@ -5,8 +5,8 @@ package bible
 import (
 	"context"
 	"database/sql"
-	"database/sql/driver"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Perlsowisdom/glossa/internal/fuzzy"
+	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
@@ -233,10 +233,12 @@ func insertMaps(ctx context.Context, tx *sql.Tx, maps []Mapping) error {
 	return nil
 }
 
-// Module is an open module file.
+// Module is an open module file. The Rust core reads and searches it (core/src/bible/module.rs);
+// db is for the dictionary, grammar and word-study queries still written in Go.
 type Module struct {
 	Meta
 	db      *sql.DB
+	handle  uint64
 	systems map[verse.System]bool // systems with rows in versification_map
 
 	charsOnce sync.Once
@@ -251,110 +253,110 @@ func openModule(path string) (*Module, error) {
 		return nil, err
 	}
 	m := &Module{db: db, systems: map[verse.System]bool{}}
-	if err := m.load(); err != nil {
-		db.Close()
+	if err := m.load(path); err != nil {
+		m.Close()
 		return nil, fmt.Errorf("bible: %s: %w", filepath.Base(path), err)
 	}
 	return m, nil
 }
 
-func (m *Module) load() error {
-	var v int
-	if err := m.db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+func (m *Module) load(path string) error {
+	var r struct {
+		Meta
+		Handle  uint64         `json:"handle"`
+		Licence string         `json:"licence"`
+		Books   string         `json:"books"`
+		Systems []verse.System `json:"systems"`
+		Strongs bool           `json:"strongs"`
+	}
+	if err := biblecore.Call(map[string]any{"op": "module_open", "path": path}, &r); err != nil {
 		return err
 	}
-	if v != FormatVersion {
-		return fmt.Errorf("module format %d, want %d", v, FormatVersion)
-	}
-	var lic, books string
-	err := m.db.QueryRow(`SELECT id, kind, name, abbreviation, language, versification, licence, source,
-		version, books, verse_count, created_at FROM module`).Scan(&m.ID, &m.Kind, &m.Name, &m.Abbreviation,
-		&m.Language, &m.Versification, &lic, &m.Source, &m.Version, &books, &m.VerseCount, &m.CreatedAt)
-	if err != nil {
-		return err
-	}
-	m.Books = strings.Fields(books)
+	m.Meta, m.handle = r.Meta, r.Handle
+	m.Books = strings.Fields(r.Books)
 	m.Interlinear = interlinearState(m.Meta)
 	m.Editions = editionsState(m.Meta)
 	if _, original := OriginalTestament(m.Meta); m.Kind == KindBible && !original {
-		var one int
-		m.Tagged = m.db.QueryRow(`SELECT 1 FROM strongs LIMIT 1`).Scan(&one) == nil
+		m.Tagged = r.Strongs
 	}
-	if err := json.Unmarshal([]byte(lic), &m.Licence); err != nil {
+	if err := json.Unmarshal([]byte(r.Licence), &m.Licence); err != nil {
 		return err
 	}
 	m.LicenceKind = m.Licence.WorkInfo()
-	rows, err := m.db.Query(`SELECT DISTINCT system FROM versification_map`)
-	if err != nil {
-		return err
+	for _, s := range r.Systems {
+		m.systems[s] = true
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var s string
-		if err := rows.Scan(&s); err != nil {
-			return err
-		}
-		m.systems[verse.System(s)] = true
-	}
-	return rows.Err()
+	return nil
 }
 
-func (m *Module) Close() error { return m.db.Close() }
+// Close closes the module's connections, so that its file can be replaced or deleted.
+func (m *Module) Close() error {
+	var err error
+	if m.handle != 0 {
+		err = biblecore.Call(map[string]any{"op": "module_close", "handle": m.handle}, new(any))
+		m.handle = 0
+	}
+	return errors.Join(err, m.db.Close())
+}
+
+// query runs one read of the module in the core.
+func (m *Module) query(ctx context.Context, request map[string]any, out any) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	request["handle"] = m.handle
+	return biblecore.Call(request, out)
+}
 
 // Read returns the verses overlapping r, in this module's numbering.
 func (m *Module) Read(ctx context.Context, r verse.Range) ([]Verse, error) {
-	rows, err := m.db.QueryContext(ctx, `SELECT id, end_id, text, markup FROM verses
-		WHERE id <= ? AND end_id >= ? ORDER BY id`, int64(r.End), int64(r.Start))
-	if err != nil {
+	out := []Verse{}
+	if err := m.query(ctx, map[string]any{"op": "module_read", "start": r.Start, "end": r.End}, &out); err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []Verse{}
-	for rows.Next() {
-		var v Verse
-		if err := rows.Scan(&v.ID, &v.End, &v.Text, &v.Markup); err != nil {
-			return nil, err
+	return out, nil
+}
+
+// convert maps verses into (fromOther) or out of this module's numbering: by the module's own
+// table where it has one, else by the built-in one. A verse that cannot be converted is unchanged.
+func (m *Module) convert(ctx context.Context, other verse.System, fromOther bool, ids ...verse.ID) []verse.ID {
+	if m.systems[other] {
+		var out []verse.ID
+		err := m.query(ctx, map[string]any{"op": "module_map", "ids": ids, "other": other,
+			"versification": m.Versification, "from_other": fromOther}, &out)
+		if err == nil && len(out) == len(ids) {
+			return out
 		}
-		out = append(out, v)
 	}
-	return out, rows.Err()
+	from, to := verse.System(m.Versification), other
+	if fromOther {
+		from, to = to, from
+	}
+	out := make([]verse.ID, len(ids))
+	for i, id := range ids {
+		if c, err := verse.Convert(id, from, to); err == nil {
+			out[i] = c
+		} else {
+			out[i] = id
+		}
+	}
+	return out
 }
 
 // ToModule converts a verse from another numbering into this module's numbering.
 func (m *Module) ToModule(ctx context.Context, id verse.ID, from verse.System) verse.ID {
-	if m.systems[from] {
-		var out int64
-		err := m.db.QueryRowContext(ctx, `SELECT module_id FROM versification_map WHERE system = ? AND system_id = ?
-			ORDER BY module_id LIMIT 1`, string(from), int64(id)).Scan(&out)
-		if err == nil {
-			return verse.ID(out)
-		}
-	}
-	if c, err := verse.Convert(id, from, verse.System(m.Versification)); err == nil {
-		return c
-	}
-	return id
+	return m.convert(ctx, from, true, id)[0]
 }
 
 // FromModule converts one of this module's verses into another numbering.
 func (m *Module) FromModule(ctx context.Context, id verse.ID, to verse.System) verse.ID {
-	if m.systems[to] {
-		var out int64
-		err := m.db.QueryRowContext(ctx, `SELECT system_id FROM versification_map WHERE system = ? AND module_id = ?`,
-			string(to), int64(id)).Scan(&out)
-		if err == nil {
-			return verse.ID(out)
-		}
-	}
-	if c, err := verse.Convert(id, verse.System(m.Versification), to); err == nil {
-		return c
-	}
-	return id
+	return m.convert(ctx, to, false, id)[0]
 }
 
 // ToModuleRange converts both ends of a range.
 func (m *Module) ToModuleRange(ctx context.Context, r verse.Range, from verse.System) verse.Range {
-	return verse.Range{Start: m.ToModule(ctx, r.Start, from), End: m.ToModule(ctx, r.End, from)}
+	ids := m.convert(ctx, from, true, r.Start, r.End)
+	return verse.Range{Start: ids[0], End: ids[1]}
 }
 
 // Hit is one search result.
@@ -371,71 +373,30 @@ type Hit struct {
 
 // Match is the forgiving FTS5 query for words typed in mode (package fuzzy).
 func (m *Module) Match(ctx context.Context, q, mode string) (string, error) {
-	// fts5vocab goes in the temp schema, which is per connection, so it is made and read on one.
-	// query_only also forbids temp tables; the file itself stays read-only (mode=ro).
-	conn, err := m.db.Conn(ctx)
-	if err != nil {
-		return "", err
-	}
-	defer conn.Close()
-	if _, err := conn.ExecContext(ctx, `PRAGMA query_only = 0`); err != nil {
-		return "", err
-	}
-	_, err = conn.ExecContext(ctx, `CREATE VIRTUAL TABLE IF NOT EXISTS temp.verses_vocab USING fts5vocab(main, verses_fts, row)`)
-	if _, err2 := conn.ExecContext(ctx, `PRAGMA query_only = 1`); err2 != nil {
-		conn.Raw(func(any) error { return driver.ErrBadConn }) // never hand back a connection that can write
-		return "", err2
-	}
-	if err != nil {
-		return "", err
-	}
-	return fuzzy.Match(ctx, conn.QueryContext, "temp.verses_vocab", q, mode)
+	var out string
+	err := m.query(ctx, map[string]any{"op": "module_match", "q": q, "mode": mode}, &out)
+	return out, err
 }
 
 // Search runs an FTS5 query within r, best matches first.
 func (m *Module) Search(ctx context.Context, match string, r verse.Range, limit int) ([]Hit, error) {
-	rows, err := m.db.QueryContext(ctx, `SELECT v.id, v.end_id, v.text,
-		snippet(verses_fts, 0, '<mark>', '</mark>', '…', 16), bm25(verses_fts) AS rank
-		FROM verses_fts JOIN verses v ON v.id = verses_fts.rowid
-		WHERE verses_fts MATCH ? AND v.id <= ? AND v.end_id >= ?
-		ORDER BY rank LIMIT ?`, match, int64(r.End), int64(r.Start), limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return m.scanHits(rows, true)
+	return m.hits(ctx, map[string]any{"op": "module_search", "query": match, "start": r.Start, "end": r.End, "limit": limit})
 }
 
 // SearchStrong finds verses tagged with a Strong's number within r.
 func (m *Module) SearchStrong(ctx context.Context, number string, r verse.Range, limit int) ([]Hit, error) {
-	rows, err := m.db.QueryContext(ctx, `SELECT v.id, v.end_id, v.text, '', 0 FROM strongs s
-		JOIN verses v ON v.id = s.verse_id WHERE s.number = ? AND v.id <= ? AND v.end_id >= ?
-		ORDER BY v.id LIMIT ?`, number, int64(r.End), int64(r.Start), limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return m.scanHits(rows, false)
+	return m.hits(ctx, map[string]any{"op": "module_search_strong", "number": number, "start": r.Start, "end": r.End, "limit": limit})
 }
 
-func (m *Module) scanHits(rows *sql.Rows, ranked bool) ([]Hit, error) {
+func (m *Module) hits(ctx context.Context, request map[string]any) ([]Hit, error) {
 	out := []Hit{}
-	for rows.Next() {
-		h := Hit{Module: m.ID}
-		var rank float64
-		if err := rows.Scan(&h.ID, &h.End, &h.Text, &h.Snippet, &rank); err != nil {
-			return nil, err
-		}
-		if h.End == h.ID {
-			h.End = 0
-		}
-		h.Ref = refString(h.ID, h.End)
-		if ranked {
-			h.Score = -rank
-		}
-		out = append(out, h)
+	if err := m.query(ctx, request, &out); err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	for i := range out {
+		out[i].Module = m.ID
+	}
+	return out, nil
 }
 
 func refString(id, end verse.ID) string {
@@ -451,7 +412,7 @@ func now() int64 { return time.Now().UnixMilli() }
 // the whole work. It is counted once per open module.
 func (m *Module) TextChars(ctx context.Context) (int, error) {
 	m.charsOnce.Do(func() {
-		m.charsErr = m.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(length(text)), 0) FROM verses`).Scan(&m.chars)
+		m.charsErr = m.query(ctx, map[string]any{"op": "module_text_chars"}, &m.chars)
 	})
 	return m.chars, m.charsErr
 }

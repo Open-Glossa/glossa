@@ -16,7 +16,8 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   is still read in Go, so that its paragraphs do not change.
 - Also moved: reading OSIS, USFM and USX Bibles and SWORD module files
   (`core/src/bible`), then the conversion of verse and dictionary markup and of data tables (STEPBible,
-  MACULA, BSB, cross-references).
+  MACULA, BSB, cross-references), then opening, reading and searching installed Bible modules. Cancelling a
+  request no longer stops a Bible search that is already running; those searches take milliseconds.
 - Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
   Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).
   Saving, history and sync can then move to Rust a part at a time.

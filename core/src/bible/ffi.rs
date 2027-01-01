@@ -1,6 +1,6 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
-use super::{entries, import, sword, tables};
+use super::{entries, import, module, sword, tables};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, to_value};
 use std::borrow::Cow;
@@ -52,6 +52,47 @@ enum Request {
     CrossReferences {
         per_verse: usize,
     },
+    ModuleOpen {
+        path: String,
+    },
+    ModuleClose {
+        handle: u64,
+    },
+    ModuleRead {
+        handle: u64,
+        start: i64,
+        end: i64,
+    },
+    /// Converts verse numbers into (from_other) or out of the module's numbering.
+    ModuleMap {
+        handle: u64,
+        ids: Vec<i64>,
+        other: String,
+        versification: String,
+        from_other: bool,
+    },
+    ModuleMatch {
+        handle: u64,
+        q: String,
+        mode: String,
+    },
+    ModuleSearch {
+        handle: u64,
+        query: String,
+        start: i64,
+        end: i64,
+        limit: i64,
+    },
+    ModuleSearchStrong {
+        handle: u64,
+        number: String,
+        start: i64,
+        end: i64,
+        limit: i64,
+    },
+    ModuleTextChars {
+        handle: u64,
+    },
     SwordCheck(sword::Module),
     SwordWalk(sword::Module),
     SwordDict(sword::DictModule),
@@ -77,6 +118,47 @@ fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
     let value = |r: Result<Value, serde_json::Error>| r.map_err(|e| e.to_string());
     match serde_json::from_slice(request).map_err(|e| e.to_string())? {
         Request::Import { files, format } => value(to_value(import::files(&files, &format)?)),
+        Request::ModuleOpen { path } => value(to_value(module::open(path)?)),
+        Request::ModuleClose { handle } => {
+            module::close(handle);
+            Ok(Value::Null)
+        }
+        Request::ModuleRead { handle, start, end } => {
+            value(to_value(module::read(handle, start, end)?))
+        }
+        Request::ModuleMap {
+            handle,
+            ids,
+            other,
+            versification,
+            from_other,
+        } => value(to_value(module::map(
+            handle,
+            &ids,
+            &other,
+            &versification,
+            from_other,
+        )?)),
+        Request::ModuleMatch { handle, q, mode } => {
+            value(to_value(module::matching(handle, &q, &mode)?))
+        }
+        Request::ModuleSearch {
+            handle,
+            query,
+            start,
+            end,
+            limit,
+        } => value(to_value(module::search(handle, &query, start, end, limit)?)),
+        Request::ModuleSearchStrong {
+            handle,
+            number,
+            start,
+            end,
+            limit,
+        } => value(to_value(module::search_strong(
+            handle, &number, start, end, limit,
+        )?)),
+        Request::ModuleTextChars { handle } => value(to_value(module::text_chars(handle)?)),
         Request::Entries { markup, entries } => {
             value(to_value(entries::verses(&markup, &entries)?))
         }

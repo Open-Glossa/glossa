@@ -50,7 +50,7 @@ legal claims.
 ## Architecture
 
 - **Go core** in `internal/`: every feature is a registered command (`internal/command`).
-- **Rust core** in `core/`: SQLite for every database (`internal/sqldriver`), book reading for the search index, the index and book search, OSIS, USFM and USX import, reading SWORD module files, and turning markup and data tables (STEPBible, MACULA, BSB, cross-references, dictionary entries) into verses and entries
+- **Rust core** in `core/`: SQLite for every database (`internal/sqldriver`), book reading for the search index, the index and book search, OSIS, USFM and USX import, reading SWORD module files, and turning markup and data tables (STEPBible, MACULA, BSB, cross-references, dictionary entries) into verses and entries, and reading and searching installed Bible modules
   (ADR 0040). Desktop and Android builds link it (`scripts/build-core.sh`); the web build runs it as a second
   WebAssembly module (`scripts/build-core-web.sh`).
 - **Interfaces call commands**: the desktop app (`app/`, Wails), the CLI and MCP server (`cmd/glossa`).

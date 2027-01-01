@@ -1,9 +1,11 @@
 //! Bible modules, as internal/bible. So far: reading source formats (OSIS, USFM, USX,
-//! SWORD, ThML, GBF, TEI and the tagged and tabular texts) into verses.
+//! SWORD, ThML, GBF, TEI and the tagged and tabular texts) into verses, and reading and searching
+//! installed modules.
 mod builder;
 mod entries;
 mod ffi;
 mod import;
+mod module;
 mod numbering;
 mod osis;
 mod sword;
