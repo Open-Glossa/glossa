@@ -7,7 +7,7 @@ mod highlights;
 mod library;
 mod lists;
 mod plan;
-mod reference;
+pub(crate) mod reference;
 mod tx;
 
 use crate::store::sql::Conn;
@@ -96,6 +96,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "list" => lists::run(tx, name, p),
         "highlight" | "ink" => highlights::run(tx, name, p),
         "library" | "collection" | "facet" => library::run(tx, name, p),
+        "reader" => crate::reader::run(name, p),
         _ => Err(format!("core: no command {name}").into()),
     }
 }

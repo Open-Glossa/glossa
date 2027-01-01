@@ -340,7 +340,6 @@ func (s *service) exportBook(ctx context.Context, env *command.Env, p ExportPara
 	if err != nil {
 		return annotations.Set{}, ExportResult{}, err
 	}
-	defer t.Close()
 	marks := make([]annotations.Mark, 0, len(rows))
 	for _, r := range rows {
 		if r.loc == nil {
@@ -394,7 +393,7 @@ func (t *bookText) markFor(r hlRow, m *annotations.Mark) {
 	if ch.href != "" {
 		m.Source = ch.href
 	}
-	if h := strings.TrimSpace(ch.r.heading); h != "" {
+	if h := strings.TrimSpace(ch.r.Heading); h != "" {
 		m.Headings = []annotations.Heading{{Level: 1, Txt: h}}
 	}
 	sp, ok := a.span()
@@ -412,13 +411,13 @@ func (t *bookText) markFor(r hlRow, m *annotations.Mark) {
 	if t.e == nil {
 		return
 	}
-	if r1, ok1 := rawAt(ch.r.runs, sp.start.para, sp.start.off, false); ok1 {
-		if r2, ok2 := rawAt(ch.r.runs, sp.end.para, sp.end.off, true); ok2 && r2 > r1 {
+	if r1, ok1 := rawAt(ch.r.Runs, sp.start.para, sp.start.off, false); ok1 {
+		if r2, ok2 := rawAt(ch.r.Runs, sp.end.para, sp.end.off, true); ok2 && r2 > r1 {
 			m.Chapter = &annotations.ChapterRef{Spine: a.Section - 1, Start: r1, End: r2}
 		}
 	}
-	p1, o1, f1 := cfiAt(ch.r.runs, sp.start.para, sp.start.off, false)
-	p2, o2, f2 := cfiAt(ch.r.runs, sp.end.para, sp.end.off, true)
+	p1, o1, f1 := cfiAt(ch.r.Runs, sp.start.para, sp.start.off, false)
+	p2, o2, f2 := cfiAt(ch.r.Runs, sp.end.para, sp.end.off, true)
 	if f1 && f2 {
 		m.CFI = &annotations.CFIRange{Start: pointOf(p1, o1), End: pointOf(p2, o2)}
 	}

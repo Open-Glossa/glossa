@@ -180,7 +180,7 @@ type IDParams struct {
 }
 
 func templatesCmd(context.Context, *command.Env, struct{}) ([]Template, error) {
-	return store.Pure[[]Template]("plan.templates")
+	return store.Pure[[]Template]("plan.templates", nil)
 }
 
 func (s *service) create(ctx context.Context, env *command.Env, p CreateParams) (Plan, error) {

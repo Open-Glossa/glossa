@@ -2,10 +2,8 @@ package reader
 
 import (
 	"fmt"
-	"os"
 	"path"
 	"strings"
-	"unicode/utf16"
 
 	"github.com/Perlsowisdom/glossa/internal/annotations"
 	"github.com/Perlsowisdom/glossa/internal/search"
@@ -34,40 +32,24 @@ type bookText struct {
 func openText(b book) (*bookText, error) {
 	t := &bookText{b: b, chaps: map[int]*chapView{}}
 	if b.file.Format == "epub" {
-		e, err := openEPUB(b.file.Path)
+		e, err := openEPUB(b.file.Path, false)
 		if err != nil {
-			return nil, unreadable(err)
+			return nil, err
 		}
 		t.e = e
 	}
 	return t, nil
 }
 
-func (t *bookText) Close() {
-	if t.e != nil {
-		t.e.Close()
-	}
-}
-
 // sections is the number of sections: EPUB chapters, PDF pages, or 1.
 func (t *bookText) sections() int {
 	switch {
 	case t.e != nil:
-		return len(t.e.spine)
+		return len(t.e.Spine)
 	case t.b.file.Format == "pdf":
 		return len(t.pdfPages())
 	}
 	return 1
-}
-
-// paraStrings is the text of each numbered paragraph of rendered HTML, in order.
-func paraStrings(r rendered) []string {
-	units := paraUnits(r.html)
-	out := make([]string, r.paras)
-	for p := 1; p <= r.paras; p++ {
-		out[p-1] = string(utf16.Decode(units[p]))
-	}
-	return out
 }
 
 // chapter gives a reflowable book's section. EPUB sections carry the element paths for CFIs.
@@ -75,43 +57,15 @@ func (t *bookText) chapter(n int) (*chapView, error) {
 	if c, ok := t.chaps[n]; ok {
 		return c, nil
 	}
-	var c chapView
-	switch t.b.file.Format {
-	case "epub":
-		if n < 1 || n > len(t.e.spine) || !t.e.spine[n-1].html {
-			return nil, fmt.Errorf("section %d has no text", n)
-		}
-		it := t.e.spine[n-1]
-		doc, err := t.e.read(it.path)
-		if err != nil {
-			return nil, err
-		}
-		// The import needs only the text; an illustrated book's images could fill a phone's memory.
-		c.r = sanitizeRuns(doc, epubRes{e: t.e, base: it.path, noData: true}, true)
-		c.href, c.cfi = it.href, t.e.cfi(n)
-	case "html":
-		doc, err := os.ReadFile(t.b.file.Path)
-		if err != nil || n != 1 {
-			return nil, fmt.Errorf("section %d has no text", n)
-		}
-		c.r = sanitize(doc, docRes{})
-	case "pdf":
+	if t.b.file.Format == "pdf" {
 		return nil, fmt.Errorf("a PDF has pages, not chapters")
-	default:
-		if n != 1 {
-			return nil, fmt.Errorf("section %d has no text", n)
-		}
-		secs, err := search.ReadSections(t.b.file.Path, t.b.file.Format)
-		if err != nil {
-			return nil, err
-		}
-		var blocks []search.Block
-		for _, sec := range secs {
-			blocks = append(blocks, sec.Blocks...)
-		}
-		c.r = blocksHTML(blocks)
 	}
-	c.doc = annotations.NewDoc(paraStrings(c.r))
+	// The import needs only the text; an illustrated book's images could fill a phone's memory.
+	r, err := text(t.b.file.Path, t.b.file.Format, n, renderOptions{runs: t.e != nil, noData: true})
+	if err != nil {
+		return nil, err
+	}
+	c := chapView{r: r, doc: annotations.NewDoc(r.Texts), href: r.Href, cfi: r.CFI}
 	t.chaps[n] = &c
 	return &c, nil
 }
@@ -147,8 +101,8 @@ func (t *bookText) sectionOfSource(source string) int {
 	source = strings.TrimPrefix(path.Clean(strings.ReplaceAll(source, "\\", "/")), "/")
 	lower := strings.ToLower(source)
 	found := 0
-	for i, it := range t.e.spine {
-		for _, p := range []string{it.href, it.path} {
+	for i, it := range t.e.Spine {
+		for _, p := range []string{it.Href, it.Path} {
 			if strings.EqualFold(p, source) {
 				return i + 1
 			}

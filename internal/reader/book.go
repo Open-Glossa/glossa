@@ -60,18 +60,11 @@ func (s *service) openCmd(ctx context.Context, env *command.Env, p BookParams) (
 	}
 	switch b.file.Format {
 	case "epub":
-		e, err := openEPUB(b.file.Path)
+		e, err := openEPUB(b.file.Path, true)
 		if err != nil {
-			return Book{}, unreadable(err)
+			return Book{}, err
 		}
-		defer e.Close()
-		out.Sections = len(e.spine)
-		for _, it := range e.spine {
-			out.Narrated = out.Narrated || it.overlay != ""
-		}
-		if out.TOC = e.toc(); len(out.TOC) == 0 {
-			out.TOC = e.chapterTOC()
-		}
+		out.Sections, out.Narrated, out.TOC = len(e.Spine), e.Narrated, e.TOC
 	case "pdf":
 		if out.Sections, err = pdfPages(b.file.Path); err != nil {
 			return Book{}, unreadable(err)
@@ -95,25 +88,6 @@ func (s *service) openCmd(ctx context.Context, env *command.Env, p BookParams) (
 	}
 	out.Position, err = loadPosition(ctx, env.Store, b.item.ID)
 	return out, err
-}
-
-// chapterTOC lists every chapter under its first heading, for books without a navigation
-// document.
-func (e *epub) chapterTOC() []TOCEntry {
-	out := []TOCEntry{}
-	for i, it := range e.spine {
-		if !it.html {
-			continue
-		}
-		title := fmt.Sprintf("Section %d", i+1)
-		if b, err := e.read(it.path); err == nil {
-			if h := sanitize(b, epubRes{e: e, base: it.path}).heading; h != "" {
-				title = h
-			}
-		}
-		out = append(out, TOCEntry{Title: title, Section: i + 1, Level: 1})
-	}
-	return out
 }
 
 func unreadable(err error) error {
@@ -142,56 +116,17 @@ func (s *service) sectionCmd(ctx context.Context, env *command.Env, p SectionPar
 	if err != nil {
 		return Section{}, err
 	}
-	switch b.file.Format {
-	case "epub":
-		return epubSection(b.file.Path, p.Section)
-	case "pdf":
+	if b.file.Format == "pdf" {
 		return pdfSection(b.file.Path, p.Section)
 	}
-	if p.Section != 1 {
-		return Section{}, command.Errorf("not_found", "%s books have one section", b.file.Format)
-	}
-	var r rendered
-	if b.file.Format == "html" {
-		doc, err := os.ReadFile(b.file.Path)
-		if err != nil {
-			return Section{}, unreadable(err)
-		}
-		r = sanitize(doc, docRes{})
-	} else {
-		secs, err := search.ReadSections(b.file.Path, b.file.Format)
-		if err != nil {
-			return Section{}, unreadable(err)
-		}
-		var blocks []search.Block
-		for _, sec := range secs {
-			blocks = append(blocks, sec.Blocks...)
-		}
-		r = blocksHTML(blocks)
-	}
-	return Section{Section: 1, Sections: 1, Title: r.heading, HTML: r.html, Paras: r.paras}, nil
-}
-
-func epubSection(file string, n int) (Section, error) {
-	e, err := openEPUB(file)
+	r, err := render(b.file.Path, b.file.Format, p.Section, renderOptions{})
 	if err != nil {
-		return Section{}, unreadable(err)
+		return Section{}, err
 	}
-	defer e.Close()
-	if n < 1 || n > len(e.spine) {
-		return Section{}, command.Errorf("not_found", "the book has %d sections", len(e.spine))
+	out := Section{Section: p.Section, Sections: r.Count, Title: r.Heading, HTML: r.HTML, Paras: r.Paras}
+	if b.file.Format == "epub" {
+		out.CFI, out.Href = r.CFI, r.Href
 	}
-	it := e.spine[n-1]
-	out := Section{Section: n, Sections: len(e.spine), CFI: e.cfi(n), Href: it.href}
-	if !it.html {
-		return out, nil
-	}
-	doc, err := e.read(it.path)
-	if err != nil {
-		return Section{}, unreadable(err)
-	}
-	r := sanitize(doc, epubRes{e: e, base: it.path})
-	out.Title, out.HTML, out.Paras = r.heading, r.html, r.paras
 	return out, nil
 }
 
@@ -304,21 +239,20 @@ func (s *service) locateCmd(ctx context.Context, env *command.Env, p LocateParam
 	out := Location{FileID: b.file.ID, Section: 1, Para: l.Para}
 	switch b.file.Format {
 	case "epub":
-		e, err := openEPUB(b.file.Path)
+		e, err := openEPUB(b.file.Path, false)
 		if err != nil {
-			return Location{}, unreadable(err)
+			return Location{}, err
 		}
-		defer e.Close()
 		out.Section = l.Spine
-		if l.Href != "" && (out.Section < 1 || out.Section > len(e.spine) || e.spine[out.Section-1].href != l.Href) {
+		if l.Href != "" && (out.Section < 1 || out.Section > len(e.Spine) || e.Spine[out.Section-1].Href != l.Href) {
 			out.Section = 0
-			for i, it := range e.spine {
-				if it.href == l.Href {
+			for i, it := range e.Spine {
+				if it.Href == l.Href {
 					out.Section = i + 1
 				}
 			}
 		}
-		if out.Section < 1 || out.Section > len(e.spine) {
+		if out.Section < 1 || out.Section > len(e.Spine) {
 			return Location{}, command.Errorf("not_found", "the locator names no chapter of this book")
 		}
 	case "pdf":

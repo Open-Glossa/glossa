@@ -352,8 +352,8 @@ func cfiPlace(ch *chapView, r *annotations.CFIRange) ([2]int, bool) {
 		}
 		return out
 	}
-	p1, o1, ok1 := positionOf(ch.r.runs, steps(r.Start), r.Start.Offset, false)
-	p2, o2, ok2 := positionOf(ch.r.runs, steps(r.End), r.End.Offset, true)
+	p1, o1, ok1 := positionOf(ch.r.Runs, steps(r.Start), r.Start.Offset, false)
+	p2, o2, ok2 := positionOf(ch.r.Runs, steps(r.End), r.End.Offset, true)
 	if !ok1 || !ok2 {
 		return [2]int{}, false
 	}
@@ -367,8 +367,8 @@ func cfiPlace(ch *chapView, r *annotations.CFIRange) ([2]int, bool) {
 
 // rawPlace turns offsets into the chapter's body text (UTF-16 units) into rune positions in the chapter.
 func rawPlace(ch *chapView, start, end int) ([2]int, bool) {
-	p1, o1, ok1 := paraOfRaw(ch.r.runs, start, false)
-	p2, o2, ok2 := paraOfRaw(ch.r.runs, end, true)
+	p1, o1, ok1 := paraOfRaw(ch.r.Runs, start, false)
+	p2, o2, ok2 := paraOfRaw(ch.r.Runs, end, true)
 	if !ok1 || !ok2 {
 		return [2]int{}, false
 	}
@@ -445,7 +445,6 @@ func (s *service) importBook(ctx context.Context, env *command.Env, p ImportPara
 	if err != nil {
 		return res, err
 	}
-	defer t.Close()
 
 	rows, err := highlightRows(ctx, env.Store, itemID)
 	if err != nil {

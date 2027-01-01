@@ -2,11 +2,8 @@ package reader
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"unicode/utf16"
-
-	xhtml "golang.org/x/net/html"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/verse"
@@ -26,23 +23,11 @@ type VerseText struct {
 	OSIS    string `json:"osis,omitempty"`
 }
 
-// paraUnits is the text of each numbered paragraph of rendered HTML, in UTF-16 units as positions count.
-func paraUnits(html string) map[int][]uint16 {
+// paraUnits is the text of each numbered paragraph, in UTF-16 units as positions count.
+func paraUnits(r rendered) map[int][]uint16 {
 	out := map[int][]uint16{}
-	z := xhtml.NewTokenizer(strings.NewReader(html))
-	para := 0
-	for tt := z.Next(); tt != xhtml.ErrorToken; tt = z.Next() {
-		t := z.Token()
-		switch tt {
-		case xhtml.StartTagToken, xhtml.SelfClosingTagToken:
-			if t.Data == "span" && attrOf(t, "class") == "bp" {
-				para, _ = strconv.Atoi(attrOf(t, "data-p"))
-			}
-		case xhtml.TextToken:
-			if para > 0 {
-				out[para] = append(out[para], utf16.Encode([]rune(t.Data))...)
-			}
-		}
+	for i, t := range r.Texts {
+		out[i+1] = utf16.Encode([]rune(t))
 	}
 	return out
 }
@@ -115,10 +100,10 @@ func (s *service) verseTextCmd(ctx context.Context, env *command.Env, p VerseTex
 	if !ok {
 		return no("the chapter's place in " + out.Title + " is not clear")
 	}
-	marks := acceptedMarks(rs.marks, from, to)
+	marks := acceptedMarks(rs.Marks, from, to)
 	first, last := r.Start.Verse(), r.End.Verse()
 	var m1 *verseMark
-	nextAfter := verseMark{Para: rs.paras + 1}
+	nextAfter := verseMark{Para: rs.Paras + 1}
 	if to > 0 {
 		nextAfter.Para = to
 	}
@@ -134,7 +119,7 @@ func (s *service) verseTextCmd(ctx context.Context, env *command.Env, p VerseTex
 	if m1 == nil || first > 1 && m1.N != first {
 		return no(out.Title + " has no verse numbers to find " + r.String() + " by")
 	}
-	text := textBetween(paraUnits(rs.html), m1.Para, m1.Offset+m1.Skip, nextAfter.Para, nextAfter.Offset, marks)
+	text := textBetween(paraUnits(rs), m1.Para, m1.Offset+m1.Skip, nextAfter.Para, nextAfter.Offset, marks)
 	if text == "" {
 		return no("no text was found for " + r.String())
 	}

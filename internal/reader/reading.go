@@ -110,7 +110,6 @@ func (s *service) placeOf(b book, pos *Position) Place {
 		sp := pos.Section - 1
 		out.Spine = &sp
 		if t, err := openText(b); err == nil {
-			defer t.Close()
 			out.CFI = epubPlace(t, pos.Section, pos.Para)
 		}
 	default:
@@ -130,7 +129,7 @@ func epubPlace(t *bookText, section, para int) string {
 	if err != nil {
 		return base + ")"
 	}
-	path, off, ok := cfiAt(ch.r.runs, para, 0, false)
+	path, off, ok := cfiAt(ch.r.Runs, para, 0, false)
 	if !ok {
 		return base + ")"
 	}
@@ -213,7 +212,6 @@ func (s *service) epubTarget(b book, p SetPlaceParams) (section, para int, err e
 	if err != nil {
 		return 0, 0, err
 	}
-	defer t.Close()
 	if section < 1 || section > t.sections() {
 		return 0, 0, command.Errorf("not_found", "the book has no chapter %d (the first is 0)", section-1)
 	}
@@ -223,7 +221,7 @@ func (s *service) epubTarget(b book, p SetPlaceParams) (section, para int, err e
 			for i, st := range rng.Start.Steps {
 				steps[i] = st.N
 			}
-			if pa, _, ok := positionOf(ch.r.runs, steps, rng.Start.Offset, false); ok {
+			if pa, _, ok := positionOf(ch.r.Runs, steps, rng.Start.Offset, false); ok {
 				para = pa
 			}
 		}

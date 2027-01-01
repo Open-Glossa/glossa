@@ -101,9 +101,9 @@ func Write[T any](ctx context.Context, s *Store, name string, params any) (T, er
 }
 
 // Pure runs a command of the Rust core that needs no library.
-func Pure[T any](name string) (T, error) {
+func Pure[T any](name string, params any) (T, error) {
 	var out T
-	request, err := json.Marshal(map[string]any{"name": name, "context": map[string]any{
+	request, err := json.Marshal(map[string]any{"name": name, "params": params, "context": map[string]any{
 		"device": "", "command": name, "now": 0, "hlc": "", "deleted": 0,
 	}})
 	if err != nil {
@@ -114,14 +114,18 @@ func Pure[T any](name string) (T, error) {
 		return out, err
 	}
 	var reply struct {
-		OK  T       `json:"ok"`
-		Err *string `json:"err"`
+		OK   T       `json:"ok"`
+		Err  *string `json:"err"`
+		Code string  `json:"code"`
 	}
 	if err := json.Unmarshal([]byte(raw), &reply); err != nil {
 		return out, err
 	}
 	if reply.Err != nil {
-		return out, errors.New(*reply.Err)
+		if reply.Code == "" {
+			return out, errors.New(*reply.Err)
+		}
+		return out, &CoreError{reply.Code, *reply.Err}
 	}
 	return reply.OK, nil
 }

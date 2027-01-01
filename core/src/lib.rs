@@ -10,6 +10,7 @@ mod extract;
 mod ffi;
 mod fuzzy;
 mod index;
+mod reader;
 mod refs;
 mod store;
 mod verse;

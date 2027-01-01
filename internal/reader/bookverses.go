@@ -63,7 +63,7 @@ func placeVerse(r rendered, entries []MapEntry, section, para, off int, end bool
 			continue
 		}
 		if e.Section == section && e.Anchor != "" {
-			p := r.ids[e.Anchor]
+			p := r.IDs[e.Anchor]
 			if p == 0 || p > para {
 				continue
 			}
@@ -77,7 +77,7 @@ func placeVerse(r rendered, entries []MapEntry, section, para, off int, end bool
 	v, have := 0, false
 	if e.Section == section {
 		if from, to, ok := chapterBounds(r, entries, idx); ok {
-			for _, m := range acceptedMarks(r.marks, from, to) {
+			for _, m := range acceptedMarks(r.Marks, from, to) {
 				have = true
 				if m.Para < para || m.Para == para && m.Offset <= off {
 					v = m.N
