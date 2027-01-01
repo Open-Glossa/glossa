@@ -54,6 +54,9 @@ jobs:
       - name: Test library
         run: node e2e/seed.mjs "$env:GLOSSA_E2E_SOURCE"
         working-directory: frontend
+      - name: Build the Rust core
+        shell: bash
+        run: ./scripts/build-core.sh
       - run: npm run e2e
         working-directory: frontend
       - uses: actions/upload-artifact@v4

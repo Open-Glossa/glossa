@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +21,11 @@ if (!tag) throw new Error("No release tag found (a shallow checkout needs fetch-
 
 const work = mkdtempSync(join(tmpdir(), "glossa-upgrade-"));
 const exe = (name) => join(work, process.platform === "win32" ? `${name}.exe` : name);
-const build = (name, cwd) => execFileSync("go", ["build", "-o", exe(name), "./cmd/glossa"], { cwd, stdio: "inherit" });
+const build = (name, cwd) => {
+  // A version with a Rust core needs it built first.
+  if (existsSync(join(cwd, "scripts", "build-core.sh"))) execFileSync("bash", ["scripts/build-core.sh"], { cwd, stdio: "inherit" });
+  execFileSync("go", ["build", "-o", exe(name), "./cmd/glossa"], { cwd, stdio: "inherit" });
+};
 const old = join(work, "old-source");
 git("worktree", "add", "--detach", old, tag);
 try {
