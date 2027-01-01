@@ -7,6 +7,7 @@ mod duplicates;
 mod edit;
 mod facets;
 mod filter;
+mod item;
 mod licences;
 
 use super::tx::{Tx, text};
@@ -69,7 +70,8 @@ fn authors_of(tx: &Tx, ids: &[String]) -> Res<HashMap<String, Vec<String>>> {
 
 pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
     match name {
-        "library.page" => filter::page(tx, super::params(p)?),
+        "library.item" => item::item(tx, p),
+        "library.items" => item::items(tx, p),
         "library.update_item" => edit::update_item(tx, super::params(p)?),
         "library.remove_items" => edit::remove_items(tx, super::params(p)?),
         "library.set_licence" => licences::set(tx, super::params(p)?),

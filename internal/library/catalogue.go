@@ -2,8 +2,6 @@ package library
 
 import (
 	"context"
-	"encoding/json"
-	"path/filepath"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/licence"
@@ -74,116 +72,19 @@ func listItems(ctx context.Context, env *command.Env, p ItemsParams) (ItemsResul
 	if err := needStore(env); err != nil {
 		return ItemsResult{}, err
 	}
-	page, err := store.Read[itemsPage](ctx, env.Store, "library.page", p)
+	folders, err := online(ctx, env.Store)
 	if err != nil {
 		return ItemsResult{}, err
 	}
-	res := ItemsResult{Items: []ItemSummary{}, Total: page.Total}
-	rows := page.Rows
-	ids := make([]string, len(rows))
-	for i, r := range rows {
-		ids[i] = r.ID
-	}
-	authors, err := authorsOf(ctx, env.Store, ids)
-	if err != nil {
-		return res, err
-	}
-	status, err := newStatus(ctx, env.Store)
-	if err != nil {
-		return res, err
-	}
-	states, err := status.items(ctx, env.Store, ids)
-	if err != nil {
-		return res, err
-	}
-	rights, err := rightsOf(ctx, env.Store, ids)
-	if err != nil {
-		return res, err
-	}
-	types, err := currentFacets(ctx, env.Store, facetType, ids)
-	if err != nil {
-		return res, err
-	}
-	trads, err := currentFacets(ctx, env.Store, facetTradition, ids)
-	if err != nil {
-		return res, err
-	}
-	for _, r := range rows {
-		id := r.ID
-		it := ItemSummary{ID: id, Kind: r.Kind, Title: r.Title, Subtitle: r.Subtitle,
-			Year: r.Year, Language: r.Language, Authors: authors[id], Status: states[id],
-			Licence: r.Licence, LicenceOrigin: r.Origin}
-		if it.Authors == nil {
-			it.Authors = []string{}
-		}
-		l := licence.Licence{Type: licence.Type(it.Licence), SPDX: r.SPDX, Share: r.Share == 1, Commercial: r.Commercial == 1}
-		if s := r.ExportLimit; s != "" {
-			var lim licence.Limit
-			if json.Unmarshal([]byte(s), &lim) == nil {
-				l.Export = &lim
-			}
-		}
-		if it.Licence == "" {
-			l = suggest(rights[id])
-			it.Suggested = &l
-			it.Licence, it.LicenceOrigin = string(l.Type), l.Origin
-		}
-		it.LicenceName, it.LicenceKind = l.Plain(), l.Info()
-		it.Type, it.TypeBy, it.TypeReason = chosen(types[id])
-		it.Tradition, it.TraditionBy, it.TraditionReason = chosen(trads[id])
-		res.Items = append(res.Items, it)
-	}
-	return res, nil
+	return store.Read[ItemsResult](ctx, env.Store, "library.items", struct {
+		ItemsParams
+		Folders map[string]string `json:"folders"`
+	}{p, folders})
 }
 
-// itemsPage is a page of books as the core picks them (core/src/commands/library/filter.rs), with the
-// licence columns still to be put in words.
-type itemsPage struct {
-	Total int `json:"total"`
-	Rows  []struct {
-		ID          string `json:"id"`
-		Kind        string `json:"kind"`
-		Title       string `json:"title"`
-		Subtitle    string `json:"subtitle"`
-		Year        int    `json:"year"`
-		Language    string `json:"language"`
-		Licence     string `json:"licence"`
-		Origin      string `json:"origin"`
-		Share       int    `json:"share"`
-		SPDX        string `json:"spdx"`
-		Commercial  int    `json:"commercial"`
-		ExportLimit string `json:"export_limit"`
-	} `json:"rows"`
-}
-
-func authorsOf(ctx context.Context, s *store.Store, ids []string) (map[string][]string, error) {
-	out := map[string][]string{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	marks, args := in(ids)
-	rows, err := s.Query(ctx, `SELECT ip.item_id, pe.name FROM item_people ip JOIN people pe ON pe.id = ip.person_id
-		WHERE ip.role = 'author' AND ip.item_id IN (`+marks+`) ORDER BY ip.item_id, ip.position`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
-			return nil, err
-		}
-		out[id] = append(out[id], name)
-	}
-	return out, rows.Err()
-}
-
-// status knows which library folders are online, found by a quick check of each marker.
-type status struct {
-	paths map[string]string // folder ID -> current path, "" if offline
-}
-
-func newStatus(ctx context.Context, s *store.Store) (*status, error) {
+// online is where each library folder that can be reached now is, found by a quick check of each
+// marker.
+func online(ctx context.Context, s *store.Store) (map[string]string, error) {
 	rows, err := queryFolders(ctx, s, "WHERE deleted_at IS NULL")
 	if err != nil {
 		return nil, err
@@ -192,38 +93,10 @@ func newStatus(ctx context.Context, s *store.Store) (*status, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := &status{paths: map[string]string{}}
-	for _, f := range rows {
-		st.paths[f.id] = l.find(f)
-	}
-	return st, nil
-}
-
-func (st *status) items(ctx context.Context, s *store.Store, ids []string) (map[string]string, error) {
 	out := map[string]string{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	marks, args := in(ids)
-	rows, err := queryRows(ctx, s, `SELECT item_id, folder_id, deleted_at IS NULL AS live FROM files
-		WHERE item_id IN (`+marks+`)`, args...)
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range rows {
-		id, live := str(r["item_id"]), num(r["live"]) == 1
-		switch {
-		case live && st.paths[str(r["folder_id"])] != "":
-			out[id] = "online"
-		case live && out[id] != "online":
-			out[id] = "offline"
-		case out[id] == "":
-			out[id] = "missing"
-		}
-	}
-	for _, id := range ids {
-		if out[id] == "" {
-			out[id] = "online" // not file-backed, e.g. a Bible module
+	for _, f := range rows {
+		if path := l.find(f); path != "" {
+			out[f.id] = path
 		}
 	}
 	return out, nil
@@ -283,92 +156,11 @@ func getItem(ctx context.Context, env *command.Env, p IDParams) (Item, error) {
 }
 
 func loadItem(ctx context.Context, s *store.Store, id string) (Item, error) {
-	rows, err := queryRows(ctx, s, `SELECT * FROM items WHERE id = ? AND deleted_at IS NULL`, id)
+	folders, err := online(ctx, s)
 	if err != nil {
 		return Item{}, err
 	}
-	if len(rows) == 0 {
-		return Item{}, command.Errorf("not_found", "no item %s", id)
-	}
-	r := rows[0]
-	it := Item{ID: id, Kind: str(r["kind"]), Title: str(r["title"]), Subtitle: str(r["subtitle"]),
-		Language: str(r["language"]), Year: int(num(r["year"])), Publisher: str(r["publisher"]),
-		Series: str(r["series"]), SeriesNo: str(r["series_no"]), ISBN: str(r["isbn"]), Source: str(r["source"]),
-		SourceRef: str(r["source_ref"]), ModuleID: str(r["module_id"]), CreatedAt: num(r["created_at"]),
-		UpdatedAt: num(r["updated_at"]), Files: []File{}, People: []ItemPerson{}, Facets: []Facet{}}
-	st, err := newStatus(ctx, s)
-	if err != nil {
-		return it, err
-	}
-	states, err := st.items(ctx, s, []string{id})
-	if err != nil {
-		return it, err
-	}
-	it.Status = states[id]
-	if err := it.loadFiles(ctx, s, st); err != nil {
-		return it, err
-	}
-	if err := it.loadPeople(ctx, s); err != nil {
-		return it, err
-	}
-	if err := it.loadFacets(ctx, s); err != nil {
-		return it, err
-	}
-	return it, it.loadLicence(ctx, s)
-}
-
-func (it *Item) loadFiles(ctx context.Context, s *store.Store, st *status) error {
-	rows, err := queryRows(ctx, s, `SELECT id, folder_id, rel_path, format, size_bytes, sha256 FROM files
-		WHERE item_id = ? AND deleted_at IS NULL ORDER BY rel_path`, it.ID)
-	for _, r := range rows {
-		f := File{ID: str(r["id"]), FolderID: str(r["folder_id"]), RelPath: str(r["rel_path"]),
-			Format: str(r["format"]), Size: num(r["size_bytes"]), SHA256: str(r["sha256"])}
-		if dir := st.paths[f.FolderID]; dir != "" {
-			f.Online, f.Path = true, filepath.Join(dir, filepath.FromSlash(f.RelPath))
-		}
-		it.Files = append(it.Files, f)
-	}
-	return err
-}
-
-func (it *Item) loadPeople(ctx context.Context, s *store.Store) error {
-	rows, err := queryRows(ctx, s, `SELECT pe.id, pe.name, pe.sort_name, ip.role FROM item_people ip
-		JOIN people pe ON pe.id = ip.person_id WHERE ip.item_id = ? ORDER BY ip.role, ip.position`, it.ID)
-	for _, r := range rows {
-		it.People = append(it.People, ItemPerson{ID: str(r["id"]), Name: str(r["name"]),
-			SortName: str(r["sort_name"]), Role: str(r["role"])})
-	}
-	return err
-}
-
-func (it *Item) loadFacets(ctx context.Context, s *store.Store) error {
-	rows, err := queryRows(ctx, s, `SELECT facet, value, origin, reason, confidence FROM item_facets WHERE item_id = ?
-		ORDER BY facet, value`, it.ID)
-	for _, r := range rows {
-		it.Facets = append(it.Facets, Facet{Facet: str(r["facet"]), Value: str(r["value"]), Origin: str(r["origin"]), Reason: str(r["reason"]), Confidence: flt(r["confidence"])})
-	}
-	return err
-}
-
-func (it *Item) loadLicence(ctx context.Context, s *store.Store) error {
-	rows, err := queryRows(ctx, s, `SELECT * FROM licences WHERE item_id = ?`, it.ID)
-	if err != nil {
-		return err
-	}
-	if len(rows) > 0 {
-		l := licenceFromRow(rows[0])
-		it.Licence, it.LicenceName, it.LicenceKind = &l, l.Plain(), l.Info()
-		return nil
-	}
-	rights := ""
-	for _, f := range it.Facets {
-		if f.Facet == "rights" {
-			rights = f.Value
-		}
-	}
-	sug := suggest(rights)
-	it.Suggested, it.Licence, it.LicenceName, it.LicenceKind = &sug, &sug, sug.Plain(), sug.Info()
-	return nil
+	return store.Read[Item](ctx, s, "library.item", map[string]any{"id": id, "folders": folders})
 }
 
 // queryRows runs a query and returns every row as column values.

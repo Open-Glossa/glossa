@@ -306,6 +306,11 @@ impl Licence {
         out
     }
 
+    /// The licence as one of the four kinds, as the catalogue shows it.
+    pub(crate) fn shown(&self) -> Json {
+        self.info(self.ai())
+    }
+
     /// Everything worked out from a licence.
     fn describe(&self) -> Json {
         let (percent, days) = self.ai_cap();

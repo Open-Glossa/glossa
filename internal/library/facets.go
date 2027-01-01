@@ -17,25 +17,6 @@ const (
 	facetTradition = "tradition"
 )
 
-// current is a facet value an item has now.
-type current struct{ value, origin, reason string }
-
-// currentFacets returns, for each item, its rows of one facet.
-func currentFacets(ctx context.Context, s *store.Store, facet string, ids []string) (map[string][]current, error) {
-	out := map[string][]current{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	marks, args := in(ids)
-	rows, err := queryRows(ctx, s, `SELECT item_id, value, origin, reason FROM item_facets WHERE facet = ? AND item_id IN (`+marks+`)`,
-		append([]any{facet}, args...)...)
-	for _, r := range rows {
-		id := str(r["item_id"])
-		out[id] = append(out[id], current{str(r["value"]), str(r["origin"]), str(r["reason"])})
-	}
-	return out, err
-}
-
 type Rule struct {
 	ID        string `json:"id"`
 	Facet     string `json:"facet" enum:"tradition"`
@@ -160,22 +141,4 @@ func editRules(ctx context.Context, env *command.Env, p RulesParams) (RulesResul
 		return RulesResult{}, err
 	}
 	return store.Write[RulesResult](ctx, env.Store, "facet.rules", p)
-}
-
-func flt(v any) float64 {
-	f, _ := v.(float64)
-	return f
-}
-
-// chosen picks the value to show for a facet: the user's if there is one, else the automatic one.
-func chosen(cur []current) (value, by, reason string) {
-	for _, c := range cur {
-		if c.origin == "user" {
-			return c.value, "user", ""
-		}
-	}
-	if len(cur) > 0 {
-		return cur[0].value, "auto", cur[0].reason
-	}
-	return "", "", ""
 }

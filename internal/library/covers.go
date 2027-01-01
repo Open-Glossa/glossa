@@ -65,7 +65,7 @@ func cover(ctx context.Context, env *command.Env, p CoverParams) (CoverResult, e
 		h = defaultCoverHeight
 	}
 	h = min(h, 1000)
-	st, err := newStatus(ctx, env.Store)
+	folders, err := online(ctx, env.Store)
 	if err != nil {
 		return CoverResult{}, err
 	}
@@ -75,7 +75,7 @@ func cover(ctx context.Context, env *command.Env, p CoverParams) (CoverResult, e
 		return CoverResult{}, err
 	}
 	for _, r := range rows {
-		dir := st.paths[str(r["folder_id"])]
+		dir := folders[str(r["folder_id"])]
 		if dir == "" {
 			continue
 		}

@@ -81,7 +81,7 @@ func add(ctx context.Context, env *command.Env, p AddParams) (AddResult, error) 
 	if len(p.Paths) == 0 {
 		return res, command.Errorf("bad_params", "give at least one file or folder in paths")
 	}
-	known, err := onlineFolders(ctx, env.Store)
+	known, err := online(ctx, env.Store)
 	if err != nil {
 		return res, err
 	}
@@ -164,21 +164,6 @@ func add(ctx context.Context, env *command.Env, p AddParams) (AddResult, error) 
 	}
 	res.Summary = summary(res)
 	return res, nil
-}
-
-// onlineFolders maps live library folders that are online now to their paths.
-func onlineFolders(ctx context.Context, s *store.Store) (map[string]string, error) {
-	st, err := newStatus(ctx, s)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]string{}
-	for id, dir := range st.paths {
-		if dir != "" {
-			out[id] = dir
-		}
-	}
-	return out, nil
 }
 
 // folderHolding returns the library folder that path is in, or "".

@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
@@ -50,49 +49,10 @@ func setLicence(ctx context.Context, env *command.Env, p SetLicenceParams) (SetL
 	}{p, time.Now().Format("2006-01-02")})
 }
 
-func rightsOf(ctx context.Context, s *store.Store, items []string) (map[string]string, error) {
-	out := map[string]string{}
-	if len(items) == 0 {
-		return out, nil
-	}
-	marks, args := in(items)
-	rows, err := queryRows(ctx, s, `SELECT item_id, value FROM item_facets WHERE facet = 'rights' AND item_id IN (`+marks+`)`, args...)
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range rows {
-		out[str(r["item_id"])] = str(r["value"])
-	}
-	return out, nil
-}
-
-func licenceFromRow(r store.Row) licence.Licence {
-	l := licence.Licence{Type: licence.Type(str(r["type"])), SPDX: str(r["spdx_or_cc"]),
-		RightsHolder: str(r["rights_holder"]), URL: str(r["licence_url"]), Attribution: str(r["attribution_text"]),
-		Commercial: num(r["commercial_allowed"]) == 1, Share: num(r["share_allowed"]) == 1,
-		Store: num(r["store_allowed"]) == 1, Confirmed: num(r["confirmed_by_user"]) == 1, Origin: str(r["origin"]),
-		AIUse: licence.AIUse(str(r["ai_use"])), AIWords: str(r["ai_words"]), AIConfirmed: str(r["ai_confirmed"]),
-		AICapPercent: floatOf(r["ai_cap_percent"]), AICapDays: int(num(r["ai_cap_days"])), AICapConfirmed: str(r["ai_cap_confirmed"])}
-	for dst, col := range map[**licence.Limit]string{&l.Print: "print_limit", &l.Export: "export_limit"} {
-		if s := str(r[col]); s != "" {
-			var lim licence.Limit
-			if json.Unmarshal([]byte(s), &lim) == nil {
-				*dst = &lim
-			}
-		}
-	}
-	return l
-}
-
 // fillDefaults gives every item in a folder that has no licence row the licence its own details
 // name, or a personal copy. Licences already recorded, above all the user's, are left alone.
 func fillDefaults(ctx context.Context, s *store.Store, cmd, folderID string) (int, error) {
 	var n int
 	err := s.WriteCommandAs(ctx, cmd, "library.fill_licences", map[string]any{"folder_id": folderID}, &n)
 	return n, err
-}
-
-func floatOf(v any) float64 {
-	f, _ := v.(float64)
-	return f
 }
