@@ -104,3 +104,13 @@ func coreStore(db dbHandle, request []byte) string {
 	defer m.Free()
 	return webcore.Take(webcore.Call("gc_store", db, m.Bytes(request), len(request)))
 }
+
+var noDB dbHandle
+
+func coreCommands() string { return webcore.Take(webcore.Call("gc_commands")) }
+
+func coreCommand(db dbHandle, request []byte) string {
+	var m webcore.Memory
+	defer m.Free()
+	return webcore.Take(webcore.Call("gc_command", db, m.Bytes(request), len(request)))
+}

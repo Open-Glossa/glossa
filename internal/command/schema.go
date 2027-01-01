@@ -1,8 +1,11 @@
 package command
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -137,6 +140,37 @@ func checkRequired(params any) error {
 			if !found {
 				return fmt.Errorf("%s must be one of %s", name, e)
 			}
+		}
+	}
+	return nil
+}
+
+// checkSchema is checkRequired for parameters that have a schema instead of a Go struct. It also
+// refuses parameters the schema does not name.
+func checkSchema(s *Schema, raw json.RawMessage) error {
+	var params map[string]any
+	if len(bytes.TrimSpace(raw)) > 0 {
+		if err := json.Unmarshal(raw, &params); err != nil {
+			return err
+		}
+	}
+	if s == nil {
+		return nil
+	}
+	for name := range params {
+		if s.Properties[name] == nil {
+			return fmt.Errorf("unknown field %q", name)
+		}
+	}
+	for _, name := range s.Required {
+		switch v := params[name]; v {
+		case nil, "", false, float64(0):
+			return fmt.Errorf("%s is required", name)
+		}
+	}
+	for name, p := range s.Properties {
+		if v, ok := params[name].(string); ok && v != "" && len(p.Enum) > 0 && !slices.Contains(p.Enum, v) {
+			return fmt.Errorf("%s must be one of %s", name, strings.Join(p.Enum, ","))
 		}
 	}
 	return nil
