@@ -32,7 +32,7 @@ export default [
       await page.evaluate(() => { location.hash = "#settings/plugin-obsidian"; });
       const c = card(page);
       await c.waitFor({ timeout: 15000 });
-      t.assert.ok((await c.innerText()).includes("Included"), "shipped with OpenGlossa");
+      t.assert.ok((await c.textContent()).includes("Included"), "shipped with OpenGlossa");
       await c.getByRole("switch", { name: /Use Obsidian/ }).click();
       await c.locator(".plugin-status", { hasText: "Choose your Obsidian vault folder" }).waitFor({ timeout: 15000 });
       const note = await app.run("note.create", { title: "Love in John 3", body: "God so loved the world.", ref: "John 3:16", tags: ["gospel"] });
@@ -43,18 +43,19 @@ export default [
       await page.evaluate(() => { location.hash = "#settings/connections"; });
       await page.locator(".settings-section:visible [data-plugin-master]").first().waitFor({ timeout: 15000 });
       await page.evaluate(() => { location.hash = "#settings/plugin-obsidian"; });
-      await card(page).locator(".plugin-status", { hasText: "Notes and sermons go to the “OpenGlossa” folder" }).waitFor({ timeout: 15000 });
+      await card(page).locator(".plugin-status", { hasText: "Notes and sermons go to the “Glossa” folder" }).waitFor({ timeout: 15000 })
+        .catch(async (e) => { throw new Error(`${e.message.split("\n")[0]} The card says: ${(await card(page).innerText()).replaceAll("\n", " / ")}`); });
       const label = async () => (await app.run("plugin.menu", { where: "note", item_id: note.id })).entries.map((e) => e.label).join("|");
       t.assert.equal(await label(), "Send to Obsidian");
 
       // Send to Obsidian: one Markdown file, with the front matter; the menu then says Update.
       const sent = await app.run("plugin.invoke", { id: ID, handler: "menu", arg: { id: "send", where: "note", itemId: note.id } });
       t.assert.ok(sent.done && sent.notices.join(" ").includes("Sent to Obsidian as Glossa/Love in John 3.md"), `sent: ${JSON.stringify(sent.notices)}`);
-      const file = join(vault, "OpenGlossa", "Love in John 3.md");
+      const file = join(vault, "Glossa", "Love in John 3.md");
       const text = readFileSync(file, "utf8");
       t.assert.ok(text.includes(`glossa_id: ${note.id}`) && text.includes("passages:\n  - John 3:16") && text.includes("tags:\n  - gospel"), "the file has the front matter");
       t.assert.equal(await label(), "Update in Obsidian");
-      t.assert.equal(readdirSync(join(vault, "OpenGlossa")).length, 1, "one file");
+      t.assert.equal(readdirSync(join(vault, "Glossa")).length, 1, "one file");
 
       // Both sides change: the file in Obsidian, the note in Glossa.
       writeFileSync(file, text.replace("God so loved the world.", "God so loved the world, said Obsidian."));
@@ -82,7 +83,7 @@ export default [
       await page.locator(".plugin-conflicts:visible").waitFor({ state: "detached", timeout: 15000 });
       const after = readFileSync(file, "utf8");
       t.assert.ok(after.includes("said OpenGlossa") && !after.includes("said Obsidian"), "the file has OpenGlossa's text");
-      t.assert.equal(readdirSync(join(vault, "OpenGlossa")).length, 1, "nothing else was written or deleted");
+      t.assert.equal(readdirSync(join(vault, "Glossa")).length, 1, "nothing else was written or deleted");
 
       // Leave nothing behind: the plugin removed with its links; the vault is a temporary folder.
       await app.run("plugin.remove", { id: ID, keep_links: false });
