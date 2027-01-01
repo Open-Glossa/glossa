@@ -246,6 +246,9 @@ func (s *Service) installHelloAO(ctx context.Context, key string, it Item, o bib
 
 // The JSON of one translation's complete.json that Glossa uses.
 type haoComplete struct {
+	Translation struct {
+		ID string `json:"id"`
+	} `json:"translation"`
 	Books []struct {
 		ID       string `json:"id"`
 		Chapters []struct {
@@ -329,7 +332,7 @@ func helloaoToUSFM(path, dir string) ([]string, error) {
 		var w strings.Builder
 		fmt.Fprintf(&w, "\\id %s\n", strings.ToUpper(bk.ID))
 		for _, ch := range bk.Chapters {
-			if err := writeHaoChapter(&w, ch.Chapter.Number, ch.Chapter.Content, ch.Chapter.Footnotes); err != nil {
+			if err := writeHaoChapter(&w, ch.Chapter.Number, ch.Chapter.Content, ch.Chapter.Footnotes, strings.EqualFold(c.Translation.ID, "BSB")); err != nil {
 				return warnings, fmt.Errorf("%s %d: %w", bk.ID, ch.Chapter.Number, err)
 			}
 		}
@@ -356,7 +359,43 @@ func usfmText(s string) string {
 	return strings.Join(strings.Fields(strings.ReplaceAll(s, `\`, " ")), " ")
 }
 
-func writeHaoChapter(w *strings.Builder, number int, content []haoContent, notes []haoFootnote) error {
+// finishRed carries the words of Jesus on to where he stops speaking. helloao's BSB often stops marking them partway
+// through a sentence ("Come with Me privately to | a solitary place,"), so only the first words print in red. A red
+// piece that leaves a quotation or a sentence unfinished runs on to the closing quote mark, or to the end of the verse.
+func finishRed(items []haoInline) []haoInline {
+	var out []haoInline
+	depth := 0 // quotations to close before the speech ends; 0 when nothing is running on
+	for _, it := range items {
+		switch {
+		case it.WordsOfJesus:
+			t := strings.TrimSpace(it.Text)
+			depth = max(0, strings.Count(t, "“")-strings.Count(t, "”"))
+			if depth == 0 && t != "" && !strings.HasSuffix(t, ".") && !strings.HasSuffix(t, "?") &&
+				!strings.HasSuffix(t, "!") && !strings.HasSuffix(t, "”") && !strings.HasSuffix(t, "’") {
+				depth = 1 // mid-discourse: the quotation opened in an earlier verse
+			}
+		case depth > 0 && it.Text != "":
+			it.WordsOfJesus = true
+			for j, r := range it.Text {
+				if r == '“' {
+					depth++
+				} else if r == '”' {
+					if depth--; depth == 0 {
+						red := it
+						red.Text = it.Text[:j+len("”")]
+						out = append(out, red)
+						it.Text, it.Poem, it.WordsOfJesus = it.Text[j+len("”"):], 0, false
+						break
+					}
+				}
+			}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+func writeHaoChapter(w *strings.Builder, number int, content []haoContent, notes []haoFootnote, redRunsOn bool) error {
 	byID := map[int]haoFootnote{}
 	for _, n := range notes {
 		byID[n.NoteID] = n
@@ -384,6 +423,9 @@ func writeHaoChapter(w *strings.Builder, number int, content []haoContent, notes
 			return err
 		}
 		inPoem := false
+		if redRunsOn {
+			items = finishRed(items)
+		}
 		for _, it := range items {
 			switch {
 			case it.NoteID != nil:

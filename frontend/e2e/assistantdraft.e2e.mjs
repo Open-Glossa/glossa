@@ -112,7 +112,7 @@ export default [
         await card.waitFor();
         await card.getByText("The check found no problems.").waitFor({ timeout: 10000 });
         const text = await card.innerText();
-        for (const want of ["plugin draft", "Word count", "Read your notes, sermons, documents and book highlights", "Install draft", "Save as…", "Copy"]) {
+        for (const want of ["plugin draft", "Word count", "Read your notes, sermons, documents and highlights, and your books' titles and authors", "Install draft", "Save as…", "Copy"]) {
           t.assert.ok(text.toLowerCase().includes(want.toLowerCase()), `missing "${want}" in ${text}`);
         }
         t.assert.ok(await page.locator("#rightbar .tool-line").first().innerText().then((s) => s.includes("Checked Word count: no problems")), "the check shows as a tool line");
@@ -124,7 +124,7 @@ export default [
         const dlg = page.locator("dialog.plugin-install");
         await dlg.waitFor();
         const screen = await dlg.innerText();
-        t.assert.ok(screen.includes("Install Word count?") && screen.includes("Not reviewed") && screen.includes("Read your notes, sermons, documents and book highlights"), screen);
+        t.assert.ok(screen.includes("Install Word count?") && screen.includes("Not reviewed") && screen.includes("Read your notes, sermons, documents and highlights, and your books' titles and authors"), screen);
         await notInstalled("still nothing installed on the install screen");
         await shot1536(t, "t53a-draft-install-1536x816.png");
 

@@ -44,7 +44,7 @@ export default [
         await row.waitFor({ timeout: 15000 });
         t.assert.ok((await row.innerText()).includes("Not reviewed"), "a plugin from a file says Not reviewed");
         // The Settings list has one Plugins entry: no plugin adds its own.
-        const entry = page.locator("nav.settings-nav a[href="#settings/plugins"]");
+        const entry = page.locator('nav.settings-nav a[href="#settings/plugins"]');
         t.assert.deepEqual(await entry.allTextContents(), ["Plugins"]);
         t.assert.equal(await page.locator('nav.settings-nav a[href*="#settings/plugin-"]').count(), 0);
 

@@ -100,8 +100,12 @@ const checks = [
       await paneMenu(t, "Write on this PDF");
       await visibleBook(t).locator(".pdf-ink-bar").waitFor({ state: "visible" });
       await draw(t, stroke);
-      const saved = await t.app.run("ink.page.get", { item_id: shared.pdf.id, page: 1 });
-      t.assert.equal(saved.ink.strokes.length, 1, "one stroke saved");
+      let saved;
+      for (const end = Date.now() + 10000; Date.now() < end; await page.waitForTimeout(100)) {
+        saved = await t.app.run("ink.page.get", { item_id: shared.pdf.id, page: 1 });
+        if (saved.ink.strokes?.length) break;
+      }
+      t.assert.equal(saved.ink.strokes?.length, 1, "one stroke saved");
       const s = saved.ink.strokes[0];
       t.assert.equal(s.t, "pen");
       near(t, s.p[0][0], 0.2, 0.01, "first x as a fraction of the page");

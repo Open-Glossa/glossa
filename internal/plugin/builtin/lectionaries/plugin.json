@@ -12,10 +12,10 @@
   "permissions": ["folder:read", "settings", "lectionary"],
   "settings": {
     "fields": [
-      { "id": "folder", "type": "folder", "label": "Folder of lectionary files", "scope": "device" },
       { "id": "plans", "type": "checkbox", "label": "In reading plans", "help": "Start a reading plan that follows a lectionary.", "default": "true" },
       { "id": "reader", "type": "checkbox", "label": "Mark readings in the Bible", "help": "Tint the verses your lectionary plans appoint, in Reader and Study.", "default": "true" },
-      { "id": "sermons", "type": "checkbox", "label": "In the sermon writer", "help": "Add a date's readings to a sermon.", "default": "true" }
+      { "id": "sermons", "type": "checkbox", "label": "In the sermon writer", "help": "Add a date's readings to a sermon.", "default": "true" },
+      { "id": "folder", "type": "folder", "label": "Your own lectionary files (optional)", "scope": "device" }
     ]
   }
 }
