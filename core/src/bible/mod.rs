@@ -2,6 +2,7 @@
 //! SWORD, ThML, GBF, TEI and the tagged and tabular texts) into verses, and reading and searching
 //! installed modules.
 mod builder;
+mod dict;
 mod entries;
 mod ffi;
 mod import;

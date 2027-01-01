@@ -1,6 +1,6 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
-use super::{entries, import, module, study, sword, tables};
+use super::{dict, entries, import, module, study, sword, tables};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, to_value};
 use std::borrow::Cow;
@@ -134,6 +134,23 @@ enum Request {
         start: i64,
         end: i64,
     },
+    /// Dictionary entries by Strong's number or folded word.
+    Lookup {
+        handle: u64,
+        strong: String,
+        word: String,
+        prefix: bool,
+        limit: i64,
+    },
+    LookupEnglish {
+        handle: u64,
+        english: String,
+        limit: usize,
+    },
+    ByTranslit {
+        handle: u64,
+        word: String,
+    },
     SwordCheck(sword::Module),
     SwordWalk(sword::Module),
     SwordDict(sword::DictModule),
@@ -231,6 +248,21 @@ fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
             start,
             end,
         } => value(to_value(study::renderings(handle, &number, start, end)?)),
+        Request::Lookup {
+            handle,
+            strong,
+            word,
+            prefix,
+            limit,
+        } => value(to_value(dict::lookup(
+            handle, &strong, &word, prefix, limit,
+        )?)),
+        Request::LookupEnglish {
+            handle,
+            english,
+            limit,
+        } => value(to_value(dict::english(handle, &english, limit)?)),
+        Request::ByTranslit { handle, word } => value(to_value(dict::by_translit(handle, &word)?)),
         Request::Entries { markup, entries } => {
             value(to_value(entries::verses(&markup, &entries)?))
         }

@@ -135,69 +135,14 @@ func (m *Module) Glosses(ctx context.Context) (map[string]string, error) {
 	return out, rows.Err()
 }
 
+// The Rust core runs the lookups (core/src/bible/dict.rs), following entries that only point to another headword.
 func (m *Module) lookup(ctx context.Context, strong, word string, prefix bool, limit int) ([]Headword, error) {
 	if VerseKeyed(m.Kind) {
 		return nil, nil
 	}
-	var rows *sql.Rows
-	var err error
-	cols := `SELECT key, strong, lemma, translit, morph, gloss, text, markup FROM entries`
-	if strong != "" {
-		base := baseStrong(strong)
-		rows, err = m.db.QueryContext(ctx, cols+` WHERE strong = ? OR strong = ? OR (strong >= ? AND strong < ?)
-			ORDER BY strong = ? DESC, rowid LIMIT ?`, strong, base, base+"A", base+"[", strong, limit)
-	} else if f := fold(word); prefix && f != "" {
-		rows, err = m.db.QueryContext(ctx, cols+` WHERE lemma_fold = ? OR (fold >= ? AND fold < ?)
-			ORDER BY fold != ?, substr(fold, ?, 1) != ' ', length(fold), rowid LIMIT ?`,
-			f, f, f+"\U0010FFFF", f, len([]rune(f))+1, limit)
-	} else {
-		rows, err = m.db.QueryContext(ctx, cols+` WHERE lemma_fold = ? OR fold = ? ORDER BY rowid LIMIT ?`, f, f, limit)
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 	out := []Headword{}
-	for rows.Next() {
-		var h Headword
-		if err := rows.Scan(&h.Key, &h.Strong, &h.Lemma, &h.Translit, &h.Morph, &h.Gloss, &h.Text, &h.Markup); err != nil {
-			return nil, err
-		}
-		out = append(out, h)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows.Close()
-	for i := range out {
-		if err := m.followLink(ctx, &out[i]); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
-}
-
-// followLink replaces an entry that only points to another headword ("@LINK ὁ", as some SWORD
-// lexicons key their Strong's numbers) with that headword's entry, keeping the Strong's number.
-func (m *Module) followLink(ctx context.Context, h *Headword) error {
-	target, ok := strings.CutPrefix(strings.TrimSpace(h.Text), "@LINK")
-	if !ok {
-		return nil
-	}
-	f := fold(strings.TrimSpace(target))
-	var to Headword
-	err := m.db.QueryRowContext(ctx, `SELECT key, lemma, translit, morph, gloss, text, markup FROM entries
-		WHERE (lemma_fold = ? OR fold = ?) AND text NOT LIKE '@LINK%' ORDER BY rowid LIMIT 1`, f, f).
-		Scan(&to.Key, &to.Lemma, &to.Translit, &to.Morph, &to.Gloss, &to.Text, &to.Markup)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	to.Strong = h.Strong
-	*h = to
-	return nil
+	err := m.query(ctx, map[string]any{"op": "lookup", "strong": strong, "word": fold(word), "prefix": prefix, "limit": limit}, &out)
+	return out, err
 }
 
 var strongSuffix = regexp.MustCompile(`^([HG][0-9]+)[A-Za-z]*$`)

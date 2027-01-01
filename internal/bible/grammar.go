@@ -213,33 +213,9 @@ func (c cmds) grammarQuery(ctx context.Context, p WordQuery) (grammarQuery, erro
 
 // byTranslit lists the Strong's numbers of the entries transliterated as word, ignoring accents and marks.
 func (m *Module) byTranslit(ctx context.Context, word string) ([]string, error) {
-	rows, err := m.db.QueryContext(ctx, `SELECT strong, translit FROM entries WHERE strong != '' AND translit != ''`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	want := plainLatin(word)
 	var out []string
-	for rows.Next() {
-		var strong, translit string
-		if err := rows.Scan(&strong, &translit); err != nil {
-			return nil, err
-		}
-		if plainLatin(translit) == want {
-			out = append(out, strong)
-		}
-	}
-	return out, rows.Err()
-}
-
-// plainLatin drops the accents, length marks and syllable dots of a transliteration.
-func plainLatin(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) && unicode.Is(unicode.Latin, r) {
-			return r
-		}
-		return -1
-	}, fold(s))
+	err := m.query(ctx, map[string]any{"op": "by_translit", "word": word}, &out)
+	return out, err
 }
 
 func testamentOfStrong(n string) int {

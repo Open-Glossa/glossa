@@ -76,7 +76,7 @@ fn base(s: &str) -> String {
 }
 
 /// A lookup key: lower case, without accents or vowel points.
-fn fold(s: &str) -> String {
+pub(super) fn fold(s: &str) -> String {
     s.trim()
         .to_lowercase()
         .nfd()
