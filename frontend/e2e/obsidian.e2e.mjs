@@ -32,7 +32,7 @@ export default [
       await page.evaluate(() => { location.hash = "#settings/plugin-obsidian"; });
       const c = card(page);
       await c.waitFor({ timeout: 15000 });
-      t.assert.ok((await c.innerText()).includes("Included"), "shipped with OpenGlossa");
+      t.assert.ok((await c.textContent()).includes("Included"), "shipped with OpenGlossa");
       await c.getByRole("switch", { name: /Use Obsidian/ }).click();
       await c.locator(".plugin-status", { hasText: "Choose your Obsidian vault folder" }).waitFor({ timeout: 15000 });
       const note = await app.run("note.create", { title: "Love in John 3", body: "God so loved the world.", ref: "John 3:16", tags: ["gospel"] });

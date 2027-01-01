@@ -102,7 +102,7 @@ export default [
       await dlg.getByRole("button", { name: "Cancel" }).click();
       t.assert.equal((await app.run("plugin.list")).installed.length, 0, "cancelling the install screen installs nothing");
       const card = await installFixture(t);
-      t.assert.ok((await card.innerText()).includes("Not reviewed"), "the card says Not reviewed");
+      t.assert.ok((await card.textContent()).includes("Not reviewed"), "the card says Not reviewed");
       t.assert.equal(await card.getByRole("switch", { name: /Use Fixture connection/ }).isChecked(), false, "off after install");
       t.assert.equal((await app.run("plugin.list")).installed[0]?.enabled, false, "plugin.list says the fixture is installed and off");
       t.assert.equal(await card.locator(".plugin-settings").count(), 0, "no settings card while it is off");

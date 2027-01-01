@@ -1,13 +1,14 @@
 // Presses every button on every main screen, one at a time, as someone poking around would, and fails when a press
 // throws an error, puts an error on screen, breaks the layout or stops the app answering. It knows nothing about what
-// each button is for, so it covers new screens without being told about them.
+// each button is for, so it covers new screens without being told about them. The file is named to run last, as pressing
+// switches changes settings the other checks rely on.
 
 import { audit } from "./layout-sanity.e2e.mjs";
 
 // Not pressed: these open Windows' own dialogs or another program (nothing here can answer them), end the app, or
 // reach the internet.
 const LEFT_ALONE = /quit|exit|restart|uninstall|delete|remove|erase|reset|sign|connect|download|install|update|check for|choose|browse|import|export|print|add book|add folder|add files|move|open folder|open in|website|github|report|turn on|send|read aloud|listen|record/i;
-const BUTTONS = "button, [role=button], [role=tab], [role=switch], summary";
+const BUTTONS = "button, [role=button], [role=tab], [role=switch], input[type=checkbox], summary";
 
 const SCREENS = [
   ["Reader", "#reader"],
@@ -36,7 +37,7 @@ export default SCREENS.map(([screen, hash]) => ({
     // The buttons on screen, outside the rails (every screen has the same ones, and they are places of their own).
     const list = () => page.evaluate((selector) => [...document.querySelectorAll(selector)].map((e, i) => ({
       i,
-      name: (e.getAttribute("aria-label") || e.textContent || e.title || "").trim().replaceAll(/\s+/g, " ").slice(0, 60),
+      name: (e.getAttribute("aria-label") || e.labels?.[0]?.textContent || e.textContent || e.title || "").trim().replaceAll(/\s+/g, " ").slice(0, 60),
       press: !!e.getClientRects().length && !e.disabled && !e.closest(".rail, .right-rail, input[type=file]"),
     })).filter((b) => b.press), BUTTONS);
     const problems = [];
@@ -51,7 +52,10 @@ export default SCREENS.map(([screen, hash]) => ({
         errors.length = 0;
         const label = `"${b.name || `button ${b.i}`}"`;
         // A button that something else covers cannot be pressed by a person either.
-        try { await page.locator(BUTTONS).nth(now.i).click({ timeout: 5000 }); } catch (e) { problems.push(`${label} cannot be pressed: ${String(e.message).split("\n")[0]}`); continue; }
+        // A switch is drawn over its own box, so a person presses its label; so does this.
+        const at = page.locator(BUTTONS).nth(now.i);
+        const target = (await at.evaluate((e) => e.tagName === "INPUT" && !!e.closest("label"))) ? at.locator("xpath=ancestor::label[1]") : at;
+        try { await target.click({ timeout: 5000 }); } catch (e) { problems.push(`${label} cannot be pressed: ${String(e.message).split("\n")[0]}`); continue; }
         await page.waitForTimeout(400);
         const said = await page.locator(".msg.error:visible").allInnerTexts();
         for (const s of said) problems.push(`${label} shows an error: ${s.slice(0, 160)}`);

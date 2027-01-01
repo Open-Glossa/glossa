@@ -67,7 +67,7 @@ export default [
         const detail = page.locator(`[data-store-detail=${ID}]`);
         await detail.waitFor();
         const facts = await detail.innerText();
-        t.assert.ok(facts.includes("Licence") && facts.includes("Needs OpenGlossa") && facts.includes("Read your notes, sermons, documents and book highlights"), facts);
+        t.assert.ok(facts.includes("Licence") && facts.includes("Needs OpenGlossa") && facts.includes("Read your notes, sermons, documents and highlights, and your books' titles and authors"), facts);
         await shot1536(t, "t63a-details-1536x816.png");
         await shot800(t, "t63a-details-800px.png");
         await detail.getByRole("button", { name: /^‹ Plugins/ }).click();
@@ -78,7 +78,7 @@ export default [
         const dlg = page.locator("dialog.plugin-install");
         await dlg.waitFor({ timeout: 45000 });
         const screen = await dlg.innerText();
-        t.assert.ok(screen.includes("Install Word count?") && screen.includes("Read your notes, sermons, documents and book highlights"), screen);
+        t.assert.ok(screen.includes("Install Word count?") && screen.includes("Read your notes, sermons, documents and highlights, and your books' titles and authors"), screen);
         t.assert.ok(!screen.includes("Not reviewed"), screen);
         t.assert.equal((await app.run("plugin.list")).installed.length, 0, "nothing is installed on the install screen");
 

@@ -37,6 +37,7 @@ export default [
         // Added after the last sync, so this computer holds the only copy.
         await b.run("library.add", { paths: [book("Only copy")], into: join(into, "b") });
 
+        // force: a window behind another never counts as holding still on GitHub's machines, and a click waits for that.
         const { page } = b;
         await page.evaluate(() => { location.hash = "#settings/storage"; });
         const row = (title) => page.locator(".storage-row", { has: page.locator("strong", { hasText: title }) });
@@ -59,8 +60,8 @@ export default [
         const downloaded = () => readdirSync(synced.path).filter((f) => f.startsWith("Shared book"));
         t.assert.equal(downloaded().length, 1);
 
-        await free("Shared book").click();
-        await page.locator("dialog.confirm").getByRole("button", { name: "Free up space" }).click();
+        await free("Shared book").click({ force: true });
+        await page.locator("dialog.confirm").getByRole("button", { name: "Free up space" }).click({ force: true });
         const keep = row("Shared book").getByRole("button", { name: "Keep on this device" });
         await keep.waitFor({ timeout: 30000 });
         t.assert.equal(downloaded().length, 0, "the file is still there");
@@ -69,7 +70,7 @@ export default [
         await b.shot("storage-freed.png");
         t.shotTaken = true;
 
-        await keep.click();
+        await keep.click({ force: true });
         await freeable();
         t.assert.equal(downloaded().length, 1, "the book did not come back");
 

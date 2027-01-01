@@ -67,7 +67,7 @@ export default [
       await t.page.locator("[data-e2e=current] .rich-text .ref-chip").click();
       await t.page.waitForFunction(() => /^#(reader|study)/.test(location.hash) && !!document.querySelector(".study-grid, .grid-body"), null, { timeout: 8000 });
       await t.page.waitForTimeout(800);
-      const places = await t.page.locator("input").evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.value));
+      const places = await t.page.locator("input, .grid-tab-pass-text").evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.value ?? e.textContent));
       t.assert.ok(places.some((v) => /Romans 8/.test(v)), `the Study grid shows Romans 8 (place boxes: ${places})`);
       await t.shot("in-02b-verse-ref-opened.png");
     },
