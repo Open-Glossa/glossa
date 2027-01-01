@@ -165,9 +165,9 @@ enum Request {
         meanings: bool,
     },
     /// Fills a new module file.
+    /// One part of a module, in the data, where it is read as it stands rather than held twice.
     ModuleWrite {
         path: String,
-        module: Box<write::Module>,
     },
     /// A module's .conf file, in the data.
     SwordConf,
@@ -321,8 +321,9 @@ fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
             &String::from_utf8_lossy(data),
             meanings,
         ))),
-        Request::ModuleWrite { path, module } => {
-            write::write(&path, &module)?;
+        Request::ModuleWrite { path } => {
+            let part = serde_json::from_slice(data).map_err(|e| format!("bible: {e}"))?;
+            write::write(&path, &part)?;
             Ok(Value::Null)
         }
         Request::SwordConf => value(to_value(sword::parse_conf(&String::from_utf8_lossy(data))?)),

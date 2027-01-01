@@ -3,6 +3,7 @@
 package bible
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -90,21 +91,13 @@ func write(ctx context.Context, path string, m Meta, verses []Verse, maps []Mapp
 	if err != nil {
 		return err
 	}
-	type row struct {
-		Verse
-		Strongs []string `json:"strongs"`
-	}
-	rows := make([]row, len(verses))
-	for i, v := range verses {
-		rows[i] = row{v, v.Strongs}
-	}
 	tmp := path + ".tmp"
 	os.Remove(tmp)
-	err = biblecore.Call(map[string]any{"op": "module_write", "path": tmp, "module": map[string]any{"meta": map[string]any{
+	err = writeParts(tmp, map[string]any{
 		"id": m.ID, "kind": m.Kind, "name": m.Name, "abbreviation": m.Abbreviation, "language": m.Language,
 		"versification": m.Versification, "licence": string(lic), "source": m.Source, "version": m.Version,
 		"books": strings.Join(m.Books, " "), "verse_count": m.VerseCount, "created_at": m.CreatedAt,
-	}, "verses": rows, "maps": maps, "headwords": heads}}, new(any))
+	}, verses, maps, heads)
 	if err == nil {
 		err = ctx.Err()
 	}
@@ -113,6 +106,46 @@ func write(ctx context.Context, path string, m Meta, verses []Verse, maps []Mapp
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+// partRows is how many verses or headwords go to the core at a time: a whole Bible at once is more memory than a phone
+// has to spare.
+const partRows = 500
+
+// writeParts sends a module to the core, which writes the file, a part at a time.
+func writeParts(path string, meta map[string]any, verses []Verse, maps []Mapping, heads []Headword) error {
+	type row struct {
+		Verse
+		Strongs []string `json:"strongs"`
+	}
+	var data bytes.Buffer
+	enc := json.NewEncoder(&data)
+	enc.SetEscapeHTML(false) // markup would grow several times over
+	part := map[string]any{"meta": meta, "maps": maps}
+	rows := make([]row, 0, partRows)
+	for {
+		rows = rows[:0]
+		n := min(len(verses), partRows)
+		for _, v := range verses[:n] {
+			rows = append(rows, row{v, v.Strongs})
+		}
+		h := min(len(heads), partRows)
+		part["verses"], part["headwords"] = rows, heads[:h]
+		verses, heads = verses[n:], heads[h:]
+		last := len(verses) == 0 && len(heads) == 0
+		part["last"] = last
+		data.Reset()
+		if err := enc.Encode(part); err != nil {
+			return err
+		}
+		if err := biblecore.CallData(map[string]any{"op": "module_write", "path": path}, data.Bytes(), new(any)); err != nil {
+			return err
+		}
+		if last {
+			return nil
+		}
+		part = map[string]any{}
+	}
 }
 
 // Module is an open module file. The Rust core reads and searches it (core/src/bible/module.rs);
