@@ -19,6 +19,7 @@ func applyPolicy(r *command.Registry) {
 	r.MarkWrites(
 		"apibible.clear_key", "apibible.set_key",
 		"assistant.draft.discard", "assistant.draft.save", "assistant.draft.stage",
+		"assistant.signin.end", "assistant.signin.start",
 		"backup.auto", "backup.create",
 		"bible.get", "bible.install", "bible.remove", "bible.set_licence", "bible.sources",
 		"connect.clear_key", "connect.set_key",
@@ -30,7 +31,7 @@ func applyPolicy(r *command.Registry) {
 		"plugin.install", "plugin.invoke", "plugin.set_secret", "plugin.set_setting",
 		"problems.dismiss", "problems.log", "problems.save", "problems.settings",
 		"meaning.set_level",
-		"mcp.settings",
+		"mcp.settings", "mcp.desktop.connect", "mcp.desktop.disconnect",
 		"atlas.get", "atlas.remove",
 		"search.index", "search.rebuild",
 		"storage.free",
@@ -52,7 +53,7 @@ func applyPolicy(r *command.Registry) {
 
 	// Commands only the interface or Glossa itself uses.
 	r.MarkInternal(
-		"app.*", "assistant.*", "problems.*", "connect.*",
+		"app.*", "assistant.*", "found.*", "problems.*", "connect.*",
 		// Pictures are the interface's: other apps see a note's picture as [picture: caption] and never its bytes.
 		"picture.*",
 		"plugin.invoke", "plugin.reply", "plugin.menu", "plugin.forget_files",
