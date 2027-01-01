@@ -1,7 +1,5 @@
-//go:build !js
+//go:build !js && goindex
 
-// Package sqldriver registers the SQLite driver Glossa uses as "sqlite". Desktop and phone builds use
-// modernc.org/sqlite, which does not build for WebAssembly, so the web build (js) uses ncruces/go-sqlite3.
 package sqldriver
 
 import (

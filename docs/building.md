@@ -17,7 +17,7 @@ go build -tags desktop,production -o glossa-desktop ./app   # desktop app (add ,
 
 Release builds (setup, Store package, macOS disk image and Linux packages) are made by `scripts/package-nsis.ps1`, `scripts/package-msix.ps1`, `scripts/package-macos.sh` and `scripts/package-linux.sh`; [releasing.md](releasing.md) has the whole process. `go run ./cmd/glossa version` prints the version a build was stamped with.
 
-`go build -tags goindex` uses the Go search index instead of the Rust one, as the web version does, and needs no Rust.
+`go build -tags goindex` uses the Go search index and `modernc.org/sqlite` instead of the Rust core, and needs no Rust.
 
 ## Using the CLI
 
