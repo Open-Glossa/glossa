@@ -91,14 +91,31 @@ fn start(e: &BytesStart) -> Result<Start, String> {
     })
 }
 
+/// HTML's empty elements, which need no end tag in ThML and TEI.
+const HTML_EMPTY: [&str; 13] = [
+    "basefont", "br", "area", "link", "img", "param", "hr", "input", "col", "frame", "isindex",
+    "base", "meta",
+];
+
 /// Calls f with each token of src. Errors name the line.
-pub fn tokens(src: &[u8], mut f: impl FnMut(Token)) -> Result<(), String> {
+pub fn tokens(src: &[u8], f: impl FnMut(Token)) -> Result<(), String> {
+    read(src, false, f)
+}
+
+/// As tokens, closing HTML's empty elements where they start.
+pub fn html_tokens(src: &[u8], f: impl FnMut(Token)) -> Result<(), String> {
+    read(src, true, f)
+}
+
+fn read(src: &[u8], html: bool, mut f: impl FnMut(Token)) -> Result<(), String> {
     let mut r = Reader::from_reader(src);
     r.config_mut().check_end_names = false;
     r.config_mut().allow_unmatched_ends = true;
     r.config_mut().allow_dangling_amp = true;
     let mut open: Vec<String> = vec![];
     let mut text = String::new();
+    // An empty element just closed, whose own end tag may follow.
+    let mut closed: Option<String> = None;
     loop {
         let event = r.read_event();
         let line = || {
@@ -109,10 +126,12 @@ pub fn tokens(src: &[u8], mut f: impl FnMut(Token)) -> Result<(), String> {
         let event = event.map_err(|e| fail(&e))?;
         match &event {
             Event::Text(t) => {
+                closed = None;
                 text.push_str(&newlines(utf8(t).map_err(|e| fail(&e))?));
                 continue;
             }
             Event::GeneralRef(g) => {
+                closed = None;
                 let name = utf8(g).map_err(|e| fail(&e))?;
                 match entity(name) {
                     Some(s) => text.push_str(&s),
@@ -129,11 +148,19 @@ pub fn tokens(src: &[u8], mut f: impl FnMut(Token)) -> Result<(), String> {
         if !text.is_empty() {
             f(Token::Text(std::mem::take(&mut text)));
         }
+        let was_closed = closed.take();
         match event {
             Event::Start(e) => {
                 let s = start(&e).map_err(|e| fail(&e))?;
-                open.push(s.name.clone());
-                f(Token::Start(s));
+                if html && HTML_EMPTY.iter().any(|n| s.name.eq_ignore_ascii_case(n)) {
+                    let name = s.name.clone();
+                    f(Token::Start(s));
+                    f(Token::End(name.clone()));
+                    closed = Some(name);
+                } else {
+                    open.push(s.name.clone());
+                    f(Token::Start(s));
+                }
             }
             Event::Empty(e) => {
                 let s = start(&e).map_err(|e| fail(&e))?;
@@ -144,6 +171,9 @@ pub fn tokens(src: &[u8], mut f: impl FnMut(Token)) -> Result<(), String> {
             Event::End(e) => {
                 let local = e.local_name();
                 let name = utf8(local.as_ref()).map_err(|e| fail(&e))?;
+                if was_closed.is_some_and(|c| c.eq_ignore_ascii_case(name)) {
+                    continue;
+                }
                 loop {
                     let Some(top) = open.pop() else {
                         return Err(fail(&format!("unexpected end element </{name}>")));

@@ -1,8 +1,9 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
-use super::{import, sword};
+use super::{entries, import, sword, tables};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, to_value};
+use std::borrow::Cow;
 use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -26,16 +27,78 @@ enum Request {
         /// osis, usfm or usx; empty to detect from each file.
         format: String,
     },
+    /// Verse entries in OSIS, ThML, GBF or plain text.
+    Entries {
+        markup: String,
+        entries: Vec<entries::Entry>,
+    },
+    /// Dictionary entries.
+    Definitions {
+        source_type: String,
+        entries: Vec<String>,
+    },
+    /// STEPBible tagged texts: the data is the files one after another, sizes their lengths.
+    Step {
+        sizes: Vec<usize>,
+    },
+    /// MACULA tables, as Step.
+    Macula {
+        sizes: Vec<usize>,
+        hebrew: bool,
+    },
+    /// The Berean Standard Bible tables, in the data.
+    Bsb,
+    /// A cross-reference list, in the data.
+    CrossReferences {
+        per_verse: usize,
+    },
     SwordCheck(sword::Module),
     SwordWalk(sword::Module),
     SwordDict(sword::DictModule),
-    SwordEnglishMap { versification: String },
+    SwordEnglishMap {
+        versification: String,
+    },
 }
 
-fn run(request: &[u8]) -> Result<Value, String> {
+/// Cuts data into files of the given sizes.
+fn split<'a>(data: &'a [u8], sizes: &[usize]) -> Result<Vec<Cow<'a, str>>, String> {
+    let mut rest = data;
+    sizes
+        .iter()
+        .map(|&n| {
+            let (file, more) = rest.split_at_checked(n).ok_or("bible: short data")?;
+            rest = more;
+            Ok(String::from_utf8_lossy(file))
+        })
+        .collect()
+}
+
+fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
     let value = |r: Result<Value, serde_json::Error>| r.map_err(|e| e.to_string());
     match serde_json::from_slice(request).map_err(|e| e.to_string())? {
         Request::Import { files, format } => value(to_value(import::files(&files, &format)?)),
+        Request::Entries { markup, entries } => {
+            value(to_value(entries::verses(&markup, &entries)?))
+        }
+        Request::Definitions {
+            source_type,
+            entries,
+        } => value(to_value(entries::definitions(&source_type, &entries))),
+        Request::Step { sizes } => {
+            let files = split(data, &sizes)?;
+            let files: Vec<&str> = files.iter().map(Cow::as_ref).collect();
+            value(to_value(tables::step(&files)))
+        }
+        Request::Macula { sizes, hebrew } => {
+            let files = split(data, &sizes)?;
+            let files: Vec<&str> = files.iter().map(Cow::as_ref).collect();
+            value(to_value(tables::macula(&files, hebrew)))
+        }
+        Request::Bsb => value(to_value(tables::bsb(&String::from_utf8_lossy(data)))),
+        Request::CrossReferences { per_verse } => value(to_value(tables::cross_references(
+            &String::from_utf8_lossy(data),
+            per_verse,
+        ))),
         Request::SwordCheck(m) => value(to_value(sword::check(&m)?)),
         Request::SwordWalk(m) => value(to_value(sword::walk(&m)?)),
         Request::SwordDict(m) => value(to_value(sword::walk_dict(&m)?)),
@@ -48,9 +111,23 @@ fn run(request: &[u8]) -> Result<Value, String> {
 /// Runs one Bible request.
 ///
 /// # Safety
-/// request is a C string that outlives the call.
+/// request is a C string, and data points to len bytes (or len is 0); both outlive the call.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gc_bible(request: *const c_char) -> *mut c_char {
-    // SAFETY: the caller's promise above.
-    reply(|| run(unsafe { CStr::from_ptr(request) }.to_bytes()))
+pub unsafe extern "C" fn gc_bible(
+    request: *const c_char,
+    data: *const u8,
+    len: usize,
+) -> *mut c_char {
+    reply(|| {
+        // SAFETY: the caller's promise above.
+        let (request, data) = unsafe {
+            let data = if len == 0 {
+                &[][..]
+            } else {
+                std::slice::from_raw_parts(data, len)
+            };
+            (CStr::from_ptr(request).to_bytes(), data)
+        };
+        run(request, data)
+    })
 }

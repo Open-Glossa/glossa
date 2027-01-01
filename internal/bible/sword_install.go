@@ -82,9 +82,17 @@ func (l *Library) installSWORDDict(ctx context.Context, dir string, c sword.Conf
 		}
 	}
 	say("converting")
-	var heads []Headword
+	var keys, texts []string
 	err = d.Walk(func(k, text string) error {
-		h := DictMarkup(text, c.Get("SourceType"))
+		keys, texts = append(keys, k), append(texts, text)
+		return nil
+	})
+	if err != nil {
+		return Meta{}, nil, err
+	}
+	var heads []Headword
+	for i, h := range dictMarkups(texts, c.Get("SourceType")) {
+		k := keys[i]
 		h.Key = k
 		if prefix != "" {
 			num := strings.TrimLeft(strings.TrimRight(k, `\ `), "0")
@@ -92,7 +100,7 @@ func (l *Library) installSWORDDict(ctx context.Context, dir string, c sword.Conf
 			case num != "" && strings.Trim(num, "0123456789") == "":
 				h.Strong = prefix + num
 			case strings.Trim(k, "0123456789 ") == "" || strings.EqualFold(k, "intro"):
-				return nil // the introduction and other non-word keys
+				continue // the introduction and other non-word keys
 			default:
 				// A lexicon keyed by original-language headwords (Abbott-Smith, for one); its
 				// Strong's-keyed companion points here with "@LINK <headword>".
@@ -102,10 +110,6 @@ func (l *Library) installSWORDDict(ctx context.Context, dir string, c sword.Conf
 			}
 		}
 		heads = append(heads, h)
-		return nil
-	})
-	if err != nil {
-		return Meta{}, nil, err
 	}
 	o.Kind = KindDictionary
 	if prefix != "" {

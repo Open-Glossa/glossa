@@ -133,9 +133,12 @@ impl Text<'_> {
         let mut source = Source::open(self, i)?;
         let records = index.chunks_exact(self.record_size());
         for (n, (slot, rec)) in self.v.slots(i).iter().zip(records).enumerate() {
-            let raw = source
-                .entry(rec, self.size_bytes)
-                .map_err(|e| format!("entry {n} ({}): {e}", crate::bible::numbering::format(slot.id)))?;
+            let raw = source.entry(rec, self.size_bytes).map_err(|e| {
+                format!(
+                    "entry {n} ({}): {e}",
+                    crate::bible::numbering::format(slot.id)
+                )
+            })?;
             let markup = decode(raw, self.m.latin);
             if slot.id != 0 && !markup.trim().is_empty() {
                 out.push(Entry {
@@ -166,7 +169,9 @@ impl Source {
             let b = &t.m.block;
             let blocks = load(&t.file(&format!("{name}.{b}zs")))?;
             if blocks.len() % 12 != 0 {
-                return Err(format!("{name}.{b}zs is not a whole number of 12-byte entries"));
+                return Err(format!(
+                    "{name}.{b}zs is not a whole number of 12-byte entries"
+                ));
             }
             (open(&t.file(&format!("{name}.{b}zz")))?, Some(blocks))
         } else {
@@ -197,7 +202,11 @@ impl Source {
             self.data = read_at(&mut self.file, u64::from(start), n)?;
             return Ok(&self.data);
         }
-        let (b, start, n) = (le32(rec) as usize, le32(&rec[4..]) as usize, size(&rec[8..]));
+        let (b, start, n) = (
+            le32(rec) as usize,
+            le32(&rec[4..]) as usize,
+            size(&rec[8..]),
+        );
         if n == 0 {
             return Ok(&[]);
         }

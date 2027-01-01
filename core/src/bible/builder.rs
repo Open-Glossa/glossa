@@ -1,4 +1,5 @@
-//! Collects verses from an importer's stream of events, as internal/bible/builder.go.
+//! Collects verses from an importer's stream of events, and writes the
+//! verse markup the app draws.
 use super::numbering;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, btree_map::Entry};

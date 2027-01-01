@@ -82,7 +82,9 @@ fn parse(name: &'static str, system: &'static str, data: &str) -> Result<Versifi
             })
             .collect::<Result<Vec<_>, _>>()?;
         if numbering::book(number).is_some_and(|b| verses.len() as i64 > b.chapters) {
-            return Err(format!("sword: {name} numbering: {osis} has too many chapters"));
+            return Err(format!(
+                "sword: {name} numbering: {osis} has too many chapters"
+            ));
         }
         let book = Book { number, verses };
         if section == "[nt]" || (section.is_empty() && number >= 40) {

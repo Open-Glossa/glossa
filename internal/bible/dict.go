@@ -3,10 +3,8 @@ package bible
 import (
 	"context"
 	"database/sql"
-	"encoding/xml"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"regexp"
 	"strings"
@@ -16,6 +14,7 @@ import (
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
@@ -217,111 +216,22 @@ func NormStrong(s string) string { return normStrong(s) }
 
 // DictMarkup converts a dictionary entry in TEI, ThML, OSIS or plain text into Glossa markup,
 // and picks out the headword fields TEI gives (orth, pron, def).
-func DictMarkup(src, sourceType string) Headword {
-	var h Headword
-	b := newBuilder()
-	b.startVerse(1_001_001, 1_001_001)
-	var err error
-	if strings.Contains(src, "<entryFree") || strings.Contains(src, "<orth") {
-		sourceType = "tei"
-	}
-	switch strings.ToLower(sourceType) {
-	case "tei":
-		err = readTEIFragment(src, b, &h)
-	case "thml":
-		err = readThMLFragment(src, b)
-	case "osis":
-		err = readOSISFragment(src, b)
-	default:
-		for i, para := range strings.Split(strings.ReplaceAll(src, "\r", ""), "\n\n") {
-			if i > 0 {
-				b.paragraph()
-			}
-			b.addText(para)
-		}
-	}
-	if err != nil {
-		b.addText(stripTags(src))
-	}
-	b.closeAll()
-	d := b.doc()
-	if len(d.Verses) > 0 {
-		h.Text, h.Markup = d.Verses[0].Text, d.Verses[0].Markup
-	}
-	return h
-}
+func DictMarkup(src, sourceType string) Headword { return dictMarkups([]string{src}, sourceType)[0] }
 
-// readTEIFragment reads the TEI used in dictionary entries: orth (the word; type="trans" is a
-// transliteration), pron, def, ref and lb.
-func readTEIFragment(s string, b *builder, h *Headword) error {
-	d := xml.NewDecoder(strings.NewReader("<entry>" + s + "</entry>"))
-	d.Strict = false
-	d.AutoClose = xml.HTMLAutoClose
-	d.Entity = xml.HTMLEntity
-	var stack []string
-	field := ""
-	for {
-		tok, err := d.Token()
-		if errors.Is(err, io.EOF) {
-			return nil
+// dictMarkups converts many entries at once, in the Rust core (core/src/bible/entries.rs).
+func dictMarkups(entries []string, sourceType string) []Headword {
+	var r []struct{ Lemma, Translit, Text, Markup string }
+	out := make([]Headword, len(entries))
+	// The request is only strings, so this cannot fail short of the core stopping.
+	err := biblecore.Call(map[string]any{"op": "definitions", "source_type": sourceType, "entries": entries}, &r)
+	for i := range out {
+		if err != nil || i >= len(r) {
+			out[i] = Headword{Text: entries[i], Markup: esc(entries[i])}
+			continue
 		}
-		if err != nil {
-			return err
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			tag := ""
-			switch strings.ToLower(t.Name.Local) {
-			case "orth":
-				field = "orth"
-				if get(t, "type") == "trans" {
-					field = "trans"
-				} else if get(t, "type") != "" {
-					field = "skip"
-				}
-			case "pron":
-				field = "pron"
-			case "ref":
-				ref := ""
-				if id, err := osisVerse(get(t, "osisRef")); err == nil {
-					ref = id.OSIS()
-				}
-				b.openSpan("r", attr("o", ref), false, false)
-				tag = "r"
-			case "lb", "p":
-				b.paragraph()
-			}
-			stack = append(stack, tag)
-		case xml.EndElement:
-			switch strings.ToLower(t.Name.Local) {
-			case "orth", "pron":
-				field = ""
-			}
-			if n := len(stack); n > 0 {
-				if stack[n-1] != "" {
-					b.closeSpan(stack[n-1])
-				}
-				stack = stack[:n-1]
-			}
-		case xml.CharData:
-			text := string(t)
-			switch field {
-			case "orth":
-				if h.Lemma == "" {
-					h.Lemma = strings.TrimSpace(text)
-				}
-				continue
-			case "trans":
-				if h.Translit == "" {
-					h.Translit = strings.TrimSpace(text)
-				}
-				continue
-			case "pron", "skip":
-				continue
-			}
-			b.addText(text)
-		}
+		out[i] = Headword{Lemma: r[i].Lemma, Translit: r[i].Translit, Text: r[i].Text, Markup: r[i].Markup}
 	}
+	return out
 }
 
 // STEPRef turns a STEPBible reference such as "Jhn.13.35" into a verse ID.

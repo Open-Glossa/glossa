@@ -26,8 +26,8 @@ fn has(set: &str, style: &str) -> bool {
     set.split_whitespace().any(|s| s == style)
 }
 
-fn book_number(code: &str) -> i64 {
-    let code = code.to_uppercase();
+/// The verse book number of a code as written, or 0.
+pub fn book_code(code: &str) -> i64 {
     CODES
         .split_whitespace()
         .position(|c| c == code)
@@ -88,7 +88,7 @@ impl<'a> Handler<'a> {
         self.b.end_verse();
         self.b.close_all();
         self.chars.clear();
-        (self.book, self.chapter) = (book_number(code), 0);
+        (self.book, self.chapter) = (book_code(&code.to_uppercase()), 0);
         if self.book == 0 {
             self.b.warn(format!("unknown USFM book {code:?} skipped"));
         }

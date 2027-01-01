@@ -119,3 +119,53 @@ pub fn convert(verse: i64, from: &str, to: &str) -> Option<i64> {
     }
     Some(verse)
 }
+
+/// "Gen.1.1"
+pub fn osis(id: i64) -> String {
+    let name = book(id / 1_000_000).map_or("", |b| b.osis);
+    format!("{name}.{}.{}", id / 1000 % 1000, id % 1000)
+}
+
+/// "Romans 8:28-30", "Romans 8", "Romans 8:28-9:2", as verse.Range.String.
+pub fn format_range(start: i64, end: i64) -> String {
+    let Some(b) = book(start / 1_000_000) else {
+        return format!("{start}-{end}");
+    };
+    let (sc, sv) = (start / 1000 % 1000, start % 1000);
+    let (ec, ev) = (end / 1000 % 1000, end % 1000);
+    let whole = sv <= 1 && ev == crate::verse::END_OF_CHAPTER;
+    if end / 1_000_000 != start / 1_000_000 {
+        format!("{}-{}", format(start), format(end))
+    } else if whole && sc == ec {
+        format!("{} {sc}", b.name)
+    } else if whole {
+        format!("{} {sc}-{ec}", b.name)
+    } else if start == end {
+        format(start)
+    } else if sc == ec {
+        format!("{} {sc}:{sv}-{ev}", b.name)
+    } else {
+        format!("{} {sc}:{sv}-{ec}:{ev}", b.name)
+    }
+}
+
+/// The first verse of a reference, as verse.Parse reads it.
+pub fn parse_start(r: &str) -> Option<i64> {
+    let r = r.trim().replace('–', "-");
+    if r.matches('.').count() < 2 || r.contains([' ', ':']) {
+        return crate::verse::parse(&r).map(|r| r.start);
+    }
+    let one = |s: &str| {
+        let p: Vec<&str> = s.split('.').collect();
+        let [name, c, v] = p[..] else { return None };
+        let b = crate::verse::lookup(name)?;
+        make(b.number, c.parse().ok()?, v.parse().ok()?).ok()
+    };
+    match r.split_once('-') {
+        Some((a, z)) => {
+            let (a, z) = (one(a)?, one(z)?);
+            (z >= a).then_some(a)
+        }
+        None => one(&r),
+    }
+}

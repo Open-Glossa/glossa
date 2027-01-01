@@ -1,4 +1,4 @@
-//! OSIS import, as internal/bible/osis.go, following the OSIS 2.1.1 user manual. Verses may be
+//! OSIS import, following the OSIS 2.1.1 user manual. Verses may be
 //! containers or sID/eID milestones; an osisID listing several verses is a combined verse.
 use super::builder::{Builder, attr, norm_strong, squeeze};
 use super::numbering;
@@ -28,17 +28,26 @@ struct Osis<'a> {
     title: Option<String>,
     name: String,
     language: String,
+    /// Reading one SWORD entry: the verse is already known, so verse and book elements in the
+    /// entry are ignored.
+    fragment: bool,
 }
 
 /// Returns the title and language the source states.
 pub fn read(src: &[u8], b: &mut Builder) -> Result<(String, String), String> {
-    let out = decode(src, b);
+    let out = decode(src, b, false);
     b.end_verse();
     b.close_all();
     out
 }
 
-fn decode(src: &[u8], b: &mut Builder) -> Result<(String, String), String> {
+/// Reads the markup of one verse entry into the verse the builder has open. Elements left open at
+/// the end of the entry stay open, as OSIS milestones may continue.
+pub fn read_fragment(s: &str, b: &mut Builder) -> Result<(), String> {
+    decode(format!("<entry>{s}</entry>").as_bytes(), b, true).map(drop)
+}
+
+fn decode(src: &[u8], b: &mut Builder, fragment: bool) -> Result<(String, String), String> {
     let mut o = Osis {
         b,
         stack: vec![],
@@ -47,6 +56,7 @@ fn decode(src: &[u8], b: &mut Builder) -> Result<(String, String), String> {
         title: None,
         name: String::new(),
         language: String::new(),
+        fragment,
     };
     xml::tokens(src, |t| match t {
         Token::Start(s) => {
@@ -72,6 +82,7 @@ impl Osis<'_> {
         }
         match name {
             "osisText" => self.language = t.get("lang").to_string(),
+            "verse" if self.fragment => {}
             "verse" => return self.verse(t),
             "w" => return self.word(t),
             "note" => {
@@ -115,7 +126,7 @@ impl Osis<'_> {
             "lb" => self.b.add_text(" "),
             "div" => {
                 let typ = t.get("type");
-                if typ == "book" {
+                if typ == "book" && !self.fragment {
                     return Action::End;
                 }
                 if (typ == "paragraph" || typ == "x-p") && t.get("eID").is_empty() {

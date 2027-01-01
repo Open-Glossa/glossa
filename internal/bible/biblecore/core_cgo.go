@@ -25,10 +25,11 @@ import "unsafe"
 // coreStamp puts the linked library's hash in this package, so a new library is a new build.
 var coreStamp = C.GC_STAMP
 
-func call(request string) string {
+func call(request string, data []byte) string {
 	c := C.CString(request)
 	defer C.free(unsafe.Pointer(c))
-	r := C.gc_bible(c)
+	// Rust only reads data, and only during the call.
+	r := C.gc_bible(c, (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(data))), C.size_t(len(data)))
 	defer C.gc_free(r)
 	return C.GoString(r)
 }
