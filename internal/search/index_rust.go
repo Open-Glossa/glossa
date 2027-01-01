@@ -14,7 +14,7 @@ package search
 #cgo darwin LDFLAGS: -framework Security -framework CoreFoundation
 #cgo linux,!android LDFLAGS: -lm -ldl -lpthread
 #cgo android LDFLAGS: -lm -ldl
-#cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
+#cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization -lbcrypt
 #include <stdlib.h>
 #include "glossacore.h"
 #include "glossacore_stamp.h" // written by scripts/build-core.sh
