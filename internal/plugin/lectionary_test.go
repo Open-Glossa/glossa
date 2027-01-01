@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/all"
@@ -56,10 +57,10 @@ func TestLectionariesPlugin(t *testing.T) {
 		Problems               []string
 	}
 	g.run("lectionary.sources", map[string]any{}, &sources)
-	if len(sources.Sources) != 2 || sources.Sources[1].Name != "Made up" || !sources.Plans || !sources.Reader || !sources.Sermons {
+	if len(sources.Sources) != 3 || sources.Sources[2].Name != "Made up" || !sources.Plans || !sources.Reader || !sources.Sermons {
 		t.Fatalf("%+v", sources)
 	}
-	office, key := sources.Sources[0].Key, sources.Sources[1].Key
+	sundays, office, key := sources.Sources[0].Key, sources.Sources[1].Key, sources.Sources[2].Key
 	type dayList struct {
 		Days []struct {
 			Date, Name string
@@ -128,6 +129,24 @@ func TestLectionariesPlugin(t *testing.T) {
 	for date, n := range prayed {
 		if n != 2 {
 			t.Errorf("%s: %d offices", date, n)
+		}
+	}
+
+	// The 1928 list that comes with it has an Epistle and a Gospel for every Sunday.
+	var old dayList
+	g.run("lectionary.days", map[string]any{"source": sundays, "from": "2027-01-01", "to": "2027-12-31"}, &old)
+	kept := map[string]bool{}
+	for _, d := range old.Days {
+		kept[d.Date] = true
+		for _, r := range d.Readings {
+			if len(r.Passages) == 0 {
+				t.Errorf("%s %s: a reading is not attached", d.Date, d.Name)
+			}
+		}
+	}
+	for d := time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC); d.Year() == 2027; d = d.AddDate(0, 0, 7) {
+		if !kept[d.Format("2006-01-02")] {
+			t.Errorf("%s: a Sunday with nothing", d.Format("2006-01-02"))
 		}
 	}
 
