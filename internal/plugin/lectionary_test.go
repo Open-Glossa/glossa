@@ -57,11 +57,11 @@ func TestLectionariesPlugin(t *testing.T) {
 		Problems               []string
 	}
 	g.run("lectionary.sources", map[string]any{}, &sources)
-	if len(sources.Sources) != 5 || sources.Sources[4].Name != "Made up" || !sources.Plans || !sources.Reader || !sources.Sermons {
+	if len(sources.Sources) != 8 || sources.Sources[7].Name != "Made up" || !sources.Plans || !sources.Reader || !sources.Sermons {
 		t.Fatalf("%+v", sources)
 	}
-	sundays, offices := []string{sources.Sources[0].Key, sources.Sources[3].Key}, []string{sources.Sources[1].Key, sources.Sources[2].Key}
-	key := sources.Sources[4].Key
+	sundays, offices := []string{sources.Sources[0].Key, sources.Sources[3].Key, sources.Sources[4].Key}, []string{sources.Sources[1].Key, sources.Sources[2].Key}
+	orthodox, oldCalendar, key := sources.Sources[5].Key, sources.Sources[6].Key, sources.Sources[7].Key
 	type dayList struct {
 		Days []struct {
 			Date, Name string
@@ -150,6 +150,20 @@ func TestLectionariesPlugin(t *testing.T) {
 			if kept[d.Format("2006-01-02")] == nil {
 				t.Errorf("%s: %s: a Sunday with nothing", source, d.Format("2006-01-02"))
 			}
+		}
+	}
+
+	// The Orthodox readings cover every date, and the old calendar keeps Christmas thirteen days later.
+	for _, source := range []string{orthodox, oldCalendar} {
+		if n := len(year2027(source)); n != 365 {
+			t.Errorf("%s: %d days have readings", source, n)
+		}
+	}
+	for source, date := range map[string]string{orthodox: "2027-12-25", oldCalendar: "2027-01-07"} {
+		var l dayList
+		g.run("lectionary.days", map[string]any{"source": source, "from": date}, &l)
+		if len(l.Days) == 0 || !strings.Contains(l.Days[0].Name, "Nativity of Christ") {
+			t.Errorf("%s %s: %+v", source, date, l.Days)
 		}
 	}
 
