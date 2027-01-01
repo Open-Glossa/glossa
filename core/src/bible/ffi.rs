@@ -1,6 +1,8 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
-use super::{dict, entries, helloao, import, lexicon, module, study, sword, tables, write};
+use super::{
+    dict, entries, fathers, helloao, import, lexicon, module, study, sword, tables, write,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, to_value};
 use std::borrow::Cow;
@@ -166,6 +168,15 @@ enum Request {
         path: String,
         module: Box<write::Module>,
     },
+    /// A module's .conf file, in the data.
+    SwordConf,
+    /// Rewrites an entry's excerpt records, keeping the translators allowed.
+    Excerpts {
+        entry: String,
+        keep: Option<Vec<bool>>,
+    },
+    /// The Church Fathers commentary's table of translators, in the data.
+    Translators,
     SwordCheck(sword::Module),
     SwordWalk(sword::Module),
     SwordDict(sword::DictModule),
@@ -291,6 +302,11 @@ fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
             write::write(&path, &module)?;
             Ok(Value::Null)
         }
+        Request::SwordConf => value(to_value(sword::parse_conf(&String::from_utf8_lossy(data))?)),
+        Request::Excerpts { entry, keep } => {
+            value(to_value(fathers::label(&entry, keep.as_deref())))
+        }
+        Request::Translators => value(to_value(fathers::translators(data)?)),
         Request::Entries { markup, entries } => {
             value(to_value(entries::verses(&markup, &entries)?))
         }

@@ -1,7 +1,8 @@
 //! The files of CrossWire SWORD modules, as internal/bible/sword: verse-keyed texts and
 //! commentaries, headword-keyed dictionaries, and the numberings' english tables. Written from
-//! CrossWire's published documentation and public-domain modules (ADR 0007). The .conf file is
-//! read in Go, which passes on what is needed here.
+//! CrossWire's published documentation and public-domain modules (ADR 0007).
+mod conf;
+pub use conf::parse as parse_conf;
 mod dict;
 mod english;
 mod text;

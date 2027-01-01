@@ -47,8 +47,9 @@ func (l *Library) installSWORD(ctx context.Context, dir string, c sword.Conf, o 
 	o.Mappings = englishRows(text.Versification())
 	return l.InstallEntries(ctx, o, EntryMarkup(c.Get("SourceType")), func(emit func(Entry) error) error {
 		return text.Walk(func(id verse.ID, intro bool, markup string) error {
-			if markup = labelExcerpts(markup, keep); markup == "" {
-				return nil
+			markup, err := labelExcerpts(markup, keep)
+			if err != nil || markup == "" {
+				return err
 			}
 			return emit(Entry{ID: id, Intro: intro, Markup: markup})
 		})
