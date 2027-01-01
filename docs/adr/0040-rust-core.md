@@ -21,6 +21,10 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   through JavaScript. The indexer and databases are not written twice: the Go indexer and the other SQLite drivers
   are gone. Plugins are the exception (below).
 
+- Citing is in Rust (`core/src/csl/cite`): the citation syntax in Markdown, SBL passages, the CSL-JSON of library books
+  and typed entries, and the rendering of a document's citations. `internal/cite` still registers the commands and finds
+  the sources, which are in the library, the Bibles and the plugins, and downloads styles.
+
 ## Plugin engine (second stage)
 
 - Plugins run in QuickJS (MIT), through the `rquickjs` crate, in place of goja. Everything the `glossa` object does,

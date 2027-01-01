@@ -1,8 +1,9 @@
 package cite
 
 import (
-	"regexp"
 	"strings"
+
+	"github.com/Perlsowisdom/glossa/internal/csl"
 )
 
 // Cite is one citation of one source, as it is written in a document.
@@ -19,55 +20,27 @@ type Cite struct {
 // IsBible reports whether the citation is of a Bible version.
 func (c Cite) IsBible() bool { return strings.HasPrefix(c.Key, "bible:") }
 
-// In the Markdown a document is saved as, a citation is Pandoc-like, in square brackets:
-//
-//	[@lib:01HX...]                      the source alone
-//	[@lib:01HX..., p. 12]               with a locator (p., pp., ch., sec., v., para., fig., n., vol., col., l., art.)
-//	[see @lib:01HX..., p. 12, for more] with words before and after
-//	[-@lib:01HX...]                     without the author
-//	[@bible:nrsv, Rom 8:28-30]          a Bible version: the passage is the locator
-//
-// In the words before and after, a backslash, [ and ] are escaped with a backslash, and so is @ in the
-// words before. A "[...]" followed by "(" is an ordinary link and is never read as a citation.
-// In the expression, x5c is the backslash.
-var citeRe = regexp.MustCompile(`^\[(?:((?:[^\[\]\x5c@]|\x5c.)+?) )?(-?)@((?:lib|bible|zotero|manual):[A-Za-z0-9_.:-]*[A-Za-z0-9_])(?:, ((?:[^\[\]\x5c]|\x5c.)*))?\]`)
-
-var labelRe = regexp.MustCompile(`^(p|pp|ch|chap|sec|v|vv|para|fig|n|nn|vol|col|l|ll|art|§|¶)\.? (.+)$`)
-
-var tokenLabel = map[string]string{"p": "page", "pp": "page", "ch": "chapter", "chap": "chapter", "sec": "section", "§": "section",
-	"v": "verse", "vv": "verse", "para": "paragraph", "¶": "paragraph", "fig": "figure", "n": "note", "nn": "note",
-	"vol": "volume", "col": "column", "l": "line", "ll": "line", "art": "article"}
-
-var labelToken = map[string]string{"page": "p.", "chapter": "ch.", "section": "sec.", "verse": "v.", "paragraph": "para.",
-	"figure": "fig.", "note": "n.", "volume": "vol.", "column": "col.", "line": "l.", "article": "art."}
-
 // Labels lists the locator labels, in the order a picker offers them.
 var Labels = []string{"page", "chapter", "section", "verse", "paragraph", "figure", "note", "volume", "column", "line", "article"}
 
-const backslash = "\x5c"
+// The form a citation takes in a document's Markdown is read and written by the Rust core
+// (core/src/csl/cite/markdown.rs).
 
-func unescape(s string) string {
-	if !strings.Contains(s, backslash) {
-		return s
-	}
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] == 0x5c && i+1 < len(s) {
+// closing is the length of s up to and including the first ] that no backslash escapes, and a
+// ( that follows it, which is as far as a citation at the start of s can matter. 0 if there is none.
+func closing(s string) int {
+	for i := 1; i < len(s); i++ {
+		switch s[i] {
+		case 0x5c:
 			i++
+		case ']':
+			if i+1 < len(s) && s[i+1] == '(' {
+				return i + 2
+			}
+			return i + 1
 		}
-		b.WriteByte(s[i])
 	}
-	return b.String()
-}
-
-var escaper = strings.NewReplacer(backslash, backslash+backslash, "[", backslash+"[", "]", backslash+"]")
-
-func escape(s string, at bool) string {
-	s = escaper.Replace(s)
-	if at {
-		s = strings.ReplaceAll(s, "@", backslash+"@")
-	}
-	return s
+	return 0
 }
 
 // ParseInline reads a citation at the start of s, and says how many bytes it took.
@@ -75,73 +48,37 @@ func ParseInline(s string) (Cite, int, bool) {
 	if len(s) == 0 || s[0] != '[' {
 		return Cite{}, 0, false
 	}
-	m := citeRe.FindStringSubmatch(s)
-	if m == nil || strings.HasPrefix(s[len(m[0]):], "(") {
+	n := closing(s)
+	if n == 0 {
 		return Cite{}, 0, false
 	}
-	c := Cite{Key: m[3], Prefix: unescape(m[1]), SuppressAuthor: m[2] == "-"}
-	tail := unescape(m[4])
-	if tail == "" {
-		return c, len(m[0]), true
+	var got *struct {
+		Cite Cite `json:"cite"`
+		Len  int  `json:"len"`
 	}
-	first, rest, more := strings.Cut(tail, ", ")
-	if !more {
-		first, rest = tail, ""
+	if err := csl.AskCite("parse", nil, map[string]any{"text": s[:n]}, &got); err != nil || got == nil || got.Len > len(s) {
+		return Cite{}, 0, false
 	}
-	switch lm := labelRe.FindStringSubmatch(first); {
-	case c.IsBible():
-		c.Locator, c.Suffix = first, rest
-	case lm != nil:
-		c.Label, c.Locator, c.Suffix = tokenLabel[lm[1]], lm[2], rest
-	default:
-		c.Suffix = tail
-	}
-	return c, len(m[0]), true
+	return got.Cite, got.Len, true
 }
 
 // Format writes a citation as ParseInline reads it.
 func Format(c Cite) string {
-	var b strings.Builder
-	b.WriteByte('[')
-	if c.Prefix != "" {
-		b.WriteString(escape(c.Prefix, true) + " ")
+	var out string
+	if err := csl.AskCite("format", nil, map[string]any{"cite": c}, &out); err != nil {
+		panic(err) // every Cite can be written
 	}
-	if c.SuppressAuthor {
-		b.WriteByte('-')
-	}
-	b.WriteString("@" + c.Key)
-	loc := strings.ReplaceAll(normalSpace(c.Locator), ", ", ",")
-	switch {
-	case c.IsBible() && loc != "":
-		b.WriteString(", " + escape(loc, false))
-	case !c.IsBible() && loc != "":
-		tok := labelToken[c.Label]
-		if tok == "" {
-			tok = "p."
-		}
-		if tok == "p." && strings.ContainsAny(loc, "-–,&") {
-			tok = "pp."
-		}
-		b.WriteString(", " + tok + " " + escape(loc, false))
-	}
-	if c.Suffix != "" {
-		b.WriteString(", " + escape(c.Suffix, false))
-	}
-	b.WriteByte(']')
-	return b.String()
+	return out
 }
 
 // Extract lists the citations in a Markdown text, in order.
 func Extract(md string) []Cite {
 	var out []Cite
-	for i := 0; i < len(md); i++ {
-		if md[i] != '[' {
-			continue
-		}
-		if c, n, ok := ParseInline(md[i:]); ok {
-			out = append(out, c)
-			i += n - 1
-		}
+	if err := csl.AskCite("extract", nil, map[string]any{"text": md}, &out); err != nil {
+		panic(err) // any text can be read
+	}
+	if len(out) == 0 {
+		return nil
 	}
 	return out
 }
