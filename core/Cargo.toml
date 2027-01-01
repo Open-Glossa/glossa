@@ -21,6 +21,14 @@ html5gum = "0.8"
 zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
 percent-encoding = "2"
 unicode-normalization = "0.1"
+csv = "1.4.0"
+
+# Web requests (src/net.rs). The web version has no use for these: its book sources are left out.
+[target.'cfg(not(target_os = "wasi"))'.dependencies]
+rustls-native-certs = "0.8.5"
+webpki-root-certs = "1"
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [profile.release]
 lto = true

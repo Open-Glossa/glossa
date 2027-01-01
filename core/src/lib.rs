@@ -8,5 +8,7 @@ mod extract;
 mod ffi;
 mod fuzzy;
 mod index;
+#[cfg(not(target_os = "wasi"))]
+mod net;
 mod refs;
 mod verse;
