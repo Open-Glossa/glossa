@@ -32,13 +32,15 @@ func (s *Store) WriteCommandAs(ctx context.Context, logged, name string, params,
 }
 
 func (s *Store) command(ctx context.Context, name, logged string, writes bool, params, out any) error {
-	return s.RunCore(ctx, logged, writes, func(c *sql.Conn, meta map[string]string) (string, error) {
+	return s.RunCore(ctx, logged, writes, func(c *sql.Conn, meta map[string]any) (string, error) {
 		request := map[string]any{"id": name, "params": params}
 		for k, v := range meta {
 			request[k] = v
 		}
-		// The time is read here, inside the transaction.
-		request["now"], request["deleted"] = nowMS(), s.deletedMS()
+		// A command that only reads is told the time too.
+		if !writes {
+			request["now"] = nowMS()
+		}
 		return run(c, request, out)
 	})
 }
