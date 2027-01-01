@@ -200,12 +200,24 @@ func (s *Store) compact(ctx context.Context, all []Change) ([]Change, error) {
 	if len(all) == 0 {
 		return nil, nil
 	}
-	var out []Change
-	if err := s.pure(ctx, map[string]any{"op": "compact", "changes": all}, &out); err != nil {
+	// Which changes are kept does not depend on their values, which stay here.
+	bare := make([]Change, len(all))
+	byID := make(map[string]int, len(all))
+	for i, c := range all {
+		byID[c.ID] = i
+		c.Before, c.After = nil, nil
+		bare[i] = c
+	}
+	var kept []string
+	if err := s.pure(ctx, map[string]any{"op": "compact", "changes": bare}, &kept); err != nil {
 		return nil, err
 	}
-	for i := range out {
-		out[i].Before, out[i].After = decoded(out[i].Before), decoded(out[i].After)
+	out := make([]Change, len(kept))
+	for i, id := range kept {
+		out[i] = all[byID[id]]
+		if out[i].Op == "update" {
+			out[i].Before = nil
+		}
 	}
 	return out, nil
 }

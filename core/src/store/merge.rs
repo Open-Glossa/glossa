@@ -346,11 +346,11 @@ fn record(
     Ok(json!({"field": winner.field, "loser": loser, "winner": winner, "new": added > 0}))
 }
 
-/// A compact set of changes that rebuilds the current state on a device that has none: for each
-/// object its create, the latest change to each field, and its latest delete or purge. The input is
-/// sorted by object and clock, the output by clock.
+/// Which changes a snapshot keeps, as their IDs in the order to write them. The values play no part,
+/// so the caller leaves them out, and drops the "before" of each update it keeps: without it, the
+/// gap is not mistaken for a text conflict.
 pub fn compact(changes: &[Change]) -> Json {
-    let mut out: Vec<Change> = Vec::new();
+    let mut out: Vec<&Change> = Vec::new();
     for object in
         changes.chunk_by(|a, b| a.object_type == b.object_type && a.object_id == b.object_id)
     {
@@ -369,20 +369,15 @@ pub fn compact(changes: &[Change]) -> Json {
                 _ => {}
             }
         }
-        out.extend(create.cloned());
+        out.extend(create);
         // A purged object keeps only its create (already erased) and the purge.
         if !purged {
-            out.extend(latest.values().map(|&u| {
-                let mut u = u.clone();
-                // Without the value before, the gap is not mistaken for a text conflict.
-                u.before = Json::Null;
-                u
-            }));
+            out.extend(latest.values());
         }
-        out.extend(delete.cloned());
+        out.extend(delete);
     }
     out.sort_by(|a, b| a.hlc.cmp(&b.hlc));
-    json!(out)
+    json!(out.iter().map(|c| &c.id).collect::<Vec<_>>())
 }
 
 /// The row as it was just after the change, or null if the object did not exist then. The reply is
