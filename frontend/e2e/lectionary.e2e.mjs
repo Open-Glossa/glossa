@@ -26,7 +26,8 @@ export default [
         const value = await page.waitForFunction((name) => [...document.querySelectorAll(".plan-start option")].find((o) => o.textContent.includes(name))?.value, FIRST, { timeout: 15000 });
         await choice.selectOption(await value.jsonValue());
         await page.locator(".plan-start button[type=submit]").click();
-        plan = await page.waitForFunction(async (name) => (JSON.parse(await window.go.main.App.Run("plan.list", "{}")) ?? []).find((p) => p.name.includes(name))?.id, FIRST, { timeout: 30000 }).then((h) => h.jsonValue());
+        await page.getByText(/^Started .*1979 Prayer Book/).waitFor({ timeout: 60000 }); // a year of readings takes a while
+        plan = (await app.run("plan.list")).find((p) => p.name.includes(FIRST))?.id;
 
         await t.showMode("Reader"); // the line of today's reading is part of Read mode, not Study
         await page.locator(".today-strip:visible").first().waitFor({ timeout: 15000 });
