@@ -53,6 +53,8 @@ func TestOldIndexRebuilt(t *testing.T) {
 // A word in more passages than a slice holds is ranked among a sample from every slice.
 func TestBroadSearch(t *testing.T) {
 	e := setup(t)
+	// One worker writes the books in order; which books a sample holds depends on that order.
+	e.svc.workers = 1
 	dir := t.TempDir()
 	for i := range 40 {
 		body := fmt.Sprintf("Title: Book %02d\n\n", i)

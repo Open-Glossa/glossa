@@ -15,6 +15,7 @@ package plugin
 #cgo android LDFLAGS: -lm -ldl
 #cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
 #include "engine.h"
+#include "../search/glossacore_stamp.h" // written by scripts/build-core.sh
 
 void glossaJSHost(uintptr_t data, int function, gc_js_call *call);
 */
@@ -28,6 +29,9 @@ import (
 	"sync"
 	"unsafe"
 )
+
+// coreStamp puts the linked library's hash in this package, so a new library is a new build.
+var coreStamp = C.GC_STAMP
 
 type rustEngine struct {
 	host   jsHost
