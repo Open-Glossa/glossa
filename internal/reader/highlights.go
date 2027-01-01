@@ -1,10 +1,13 @@
 package reader
 
+// Highlights and PDF ink are made, split and read by the Rust core (core/src/commands/highlights.rs);
+// this file describes the commands to the app and gathers what the core cannot see yet: the verses a
+// passage of a Bible-type book covers, and the words of a Bible.
+
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
@@ -29,20 +32,6 @@ type Anchor struct {
 	Ink       *PageInk     `json:"ink,omitempty" desc:"PDF: the strokes of an ink annotation (see ink.page.set)"`
 }
 
-func (a Anchor) valid() bool {
-	if a.Section < 1 || a.Para < 0 || a.Offset < 0 || a.EndPara < 0 || a.EndOffset < 0 || len(a.Text) > 20000 {
-		return false
-	}
-	for _, r := range a.Rects {
-		for _, v := range r {
-			if v < -0.01 || v > 1.01 {
-				return false
-			}
-		}
-	}
-	return a.Page > 0 || a.Para > 0
-}
-
 type HighlightCreateParams struct {
 	ItemID        string  `json:"item_id,omitempty" desc:"The book; give it with locator"`
 	Locator       *Anchor `json:"locator,omitempty" desc:"Where in the book"`
@@ -60,27 +49,6 @@ type RangeParams struct {
 	Module string      `json:"module,omitempty" desc:"With range: the Bible the offsets count in"`
 	Parts  []QuotePart `json:"parts,omitempty" desc:"With range: each verse's highlighted words, as shown"`
 	Quote  string      `json:"quote,omitempty" desc:"With range and no parts: the highlighted words"`
-}
-
-// locator checks the range and gives what is stored for it.
-func (p RangeParams) locator(id string) (verseLocator, error) {
-	r := *p.Range
-	if err := validRange(id, r, p.Module, p.Quote); err != nil {
-		return verseLocator{}, err
-	}
-	loc := verseLocator{Range: r, Module: p.Module, Quote: p.Quote}
-	for _, w := range p.Parts {
-		if w.Verse < r.Start.Verse || w.Verse > r.End.Verse {
-			return loc, command.Errorf("bad_params", "%s: the words of verse %d are outside the range", id, w.Verse)
-		}
-	}
-	if len(p.Parts) > 0 {
-		loc.Parts, loc.Quote = p.Parts, joinParts(p.Parts)
-	}
-	if len(loc.Quote) > 20000 {
-		return loc, command.Errorf("bad_params", "%s: the quoted words are too long", id)
-	}
-	return loc, nil
 }
 
 type Highlight struct {
@@ -105,93 +73,6 @@ type Highlight struct {
 	UpdatedAt int64 `json:"updated_at,omitempty" desc:"When the note kept with the highlight was last set, in milliseconds since 1970"`
 }
 
-func (s *service) highlightCreate(ctx context.Context, env *command.Env, p HighlightCreateParams) (Highlight, error) {
-	anchor := store.Row{"id": store.NewID()}
-	if p.Locator != nil && p.Locator.Ink != nil {
-		return Highlight{}, command.Errorf("bad_params", "highlight.create: ink goes through ink.page.set")
-	}
-	r, haveVerses, err := passage.Resolve("highlight.create", p.Ref, p.Start, p.End, p.Versification)
-	if err != nil {
-		return Highlight{}, err
-	}
-	var cuts []ranged
-	var cut VerseRange
-	var bookCuts []bookHL
-	var newSpan bookSpan
-	if p.Range != nil {
-		if p.ItemID != "" || p.Locator != nil {
-			return Highlight{}, command.Errorf("bad_params", "highlight.create: a range is for Bible verses; a book passage uses locator")
-		}
-		if p.Versification != "" && verse.System(p.Versification) != verse.English {
-			return Highlight{}, command.Errorf("bad_params", "highlight.create: a range is given in English numbering")
-		}
-		loc, err := p.RangeParams.locator("highlight.create")
-		if err != nil {
-			return Highlight{}, err
-		}
-		if haveVerses && (int64(r.Start) != loc.Range.Start.Verse || int64(r.End) != loc.Range.End.Verse) {
-			return Highlight{}, command.Errorf("bad_params", "highlight.create: the verses do not match the range")
-		}
-		r, haveVerses = verse.Range{Start: verse.ID(loc.Range.Start.Verse), End: verse.ID(loc.Range.End.Verse)}, true
-		raw, _ := json.Marshal(loc)
-		anchor["locator_json"] = string(raw)
-		cut = loc.Range
-		if cuts, err = overlapping(ctx, env.Store, cut, loc.Module, ""); err != nil {
-			return Highlight{}, err
-		}
-	} else if p.Module != "" || len(p.Parts) > 0 || p.Quote != "" {
-		return Highlight{}, command.Errorf("bad_params", "highlight.create: module, parts and quote go with range")
-	}
-	switch {
-	case p.ItemID != "" && p.Locator != nil && !haveVerses:
-		if !p.Locator.valid() {
-			return Highlight{}, command.Errorf("bad_params", "highlight.create: the locator needs a section and a paragraph or page")
-		}
-		if err := itemExists(ctx, env.Store, p.ItemID); err != nil {
-			return Highlight{}, err
-		}
-		raw, _ := json.Marshal(p.Locator)
-		anchor["item_id"], anchor["locator_json"] = p.ItemID, string(raw)
-		if vr, ok := s.bookVerses(ctx, env, p.ItemID, *p.Locator); ok {
-			anchor["verse_start"], anchor["verse_end"], anchor["versification"] = int64(vr.Start), int64(vr.End), string(verse.English)
-		}
-		if sp, ok := p.Locator.span(); ok {
-			newSpan = sp
-			if bookCuts, err = bookOverlapping(ctx, env.Store, p.ItemID, p.Locator.Section, sp); err != nil {
-				return Highlight{}, err
-			}
-		}
-	case haveVerses && p.ItemID == "" && p.Locator == nil:
-		anchor["verse_start"], anchor["verse_end"], anchor["versification"] = int64(r.Start), int64(r.End), string(verse.English)
-	default:
-		return Highlight{}, command.Errorf("bad_params", "highlight.create: give item_id with locator, or ref")
-	}
-	if p.Style == "" {
-		p.Style = "yellow"
-	}
-	id := store.NewID()
-	err = env.Store.Write(ctx, "highlight.create", func(tx *store.Tx) error {
-		if err := split(tx, cut, cuts); err != nil {
-			return err
-		}
-		if err := splitBook(tx, p.ItemID, newSpan, bookCuts); err != nil {
-			return err
-		}
-		if err := tx.Create("anchors", anchor); err != nil {
-			return err
-		}
-		return tx.Create("highlights", store.Row{"id": id, "anchor_id": anchor["id"], "style": p.Style, "created_at": now()})
-	})
-	if err != nil {
-		return Highlight{}, err
-	}
-	list, err := queryHighlights(ctx, env.Store, ` AND h.id = ?`, id)
-	if err != nil || len(list) == 0 {
-		return Highlight{}, err
-	}
-	return list[0], nil
-}
-
 type HighlightListParams struct {
 	ItemID  string `json:"item_id,omitempty" desc:"Only highlights in this book"`
 	Section int    `json:"section,omitempty" desc:"With item_id, only this section or PDF page"`
@@ -205,97 +86,173 @@ type HighlightListParams struct {
 	Limit   int    `json:"limit,omitempty" desc:"Most highlights to return (default 500)"`
 }
 
-func (s *service) highlightList(ctx context.Context, env *command.Env, p HighlightListParams) ([]Highlight, error) {
-	if env.Store == nil {
-		return nil, command.Errorf("unavailable", "no library is open")
-	}
-	where, args := "", []any{}
-	if p.ItemID != "" {
-		where += ` AND a.item_id = ?`
-		args = append(args, p.ItemID)
-		if p.Section > 0 {
-			where += ` AND json_extract(a.locator_json, '$.section') = ?`
-			args = append(args, p.Section)
-		}
-	}
-	if p.Ref != "" {
-		r, err := verse.Parse(p.Ref)
-		if err != nil {
-			return nil, command.Errorf("bad_params", "%v", err)
-		}
-		where += ` AND a.verse_start <= ? AND a.verse_end >= ?`
-		args = append(args, int64(r.End), int64(r.Start))
-	}
-	if p.Book != "" {
-		b, ok := verse.LookupBook(p.Book)
-		if !ok {
-			return nil, command.Errorf("bad_params", "highlight.list: unknown book of the Bible %q", p.Book)
-		}
-		where += ` AND a.verse_start BETWEEN ? AND ?`
-		args = append(args, int64(b.Number)*1_000_000, int64(b.Number+1)*1_000_000-1)
-	}
-	switch p.On {
-	case "verses":
-		where += ` AND a.verse_start IS NOT NULL AND a.item_id IS NULL`
-	case "books":
-		where += ` AND a.item_id IS NOT NULL`
-	}
-	if p.Colour != "" {
-		styles := []any{p.Colour, p.Colour + "-underline", p.Colour + "-strikethrough", p.Colour + "-outline"}
-		if p.Colour == "yellow" {
-			styles = append(styles, "underline")
-		}
-		where += ` AND h.style IN (?` + strings.Repeat(", ?", len(styles)-1) + `)`
-		args = append(args, styles...)
-	}
-	order := ` ORDER BY a.verse_start IS NULL, a.verse_start, json_extract(a.locator_json, '$.range.start.offset'), a.verse_end, i.title, json_extract(a.locator_json, '$.section'),
-		json_extract(a.locator_json, '$.para'), json_extract(a.locator_json, '$.offset'), h.created_at, h.rowid`
-	if p.Newest {
-		order = ` ORDER BY h.created_at DESC, h.rowid DESC`
-	}
-	list, err := queryHighlights(ctx, env.Store, where+order, args...)
-	if err != nil {
-		return nil, err
-	}
-	if p.Module != "" {
-		s.verseText(ctx, env, p.Module, list)
-	}
-	if q := strings.Fields(strings.ToLower(p.Query)); len(q) > 0 {
-		kept := list[:0]
-		for _, h := range list {
-			hay := strings.ToLower(h.Text + " " + h.Ref + " " + h.ItemTitle)
-			all := true
-			for _, w := range q {
-				all = all && strings.Contains(hay, w)
-			}
-			if all {
-				kept = append(kept, h)
-			}
-		}
-		list = kept
-	}
-	if p.Limit <= 0 {
-		p.Limit = 500
-	}
-	if len(list) > p.Limit {
-		list = list[:p.Limit]
-	}
-	return list, nil
+type HighlightUpdateParams struct {
+	ID    string `json:"id" required:"true" desc:"The highlight's id"`
+	Style string `json:"style,omitempty" enum:"yellow,green,blue,pink,purple,orange,underline,yellow-underline,green-underline,blue-underline,pink-underline,purple-underline,orange-underline,yellow-strikethrough,green-strikethrough,blue-strikethrough,pink-strikethrough,purple-strikethrough,orange-strikethrough,yellow-outline,green-outline,blue-outline,pink-outline,purple-outline,orange-outline" desc:"The new colour, with -underline, -strikethrough or -outline to mark it that way"`
+	RangeParams
 }
 
-// verseText gives Bible highlights their words from a Bible, when it is installed and has them.
-func (s *service) verseText(ctx context.Context, env *command.Env, module string, list []Highlight) {
-	for i := range list {
-		h := &list[i]
-		if h.Ref == "" || h.Text != "" {
+type HighlightNoteParams struct {
+	ID   string `json:"id" required:"true" desc:"The highlight's id"`
+	Note string `json:"note" desc:"The note kept with the highlight, as Markdown; empty clears it"`
+}
+
+type IDParams struct {
+	ID string `json:"id" required:"true" desc:"The highlight's id"`
+}
+
+// A Bible highlight may cover exact words: a range from a character in one verse to a character in
+// the same or a later verse. Offsets count characters (Unicode code points) of the verse's plain
+// text as the app draws it, without verse numbers or notes, so they depend on the Bible the range
+// was made in; it is kept with the range. The range is stored in the anchor's locator_json, and
+// the anchor's verse_start and verse_end still name the verses, so lookups by verse keep working.
+// Highlights without a range cover whole verses, as before.
+
+// TextPoint is a place in a verse's text.
+type TextPoint struct {
+	Verse  int64 `json:"verse" desc:"Verse ID (BBCCCVVV), in English numbering"`
+	Offset int   `json:"offset" desc:"Characters into the verse's text"`
+}
+
+// VerseRange is the exact words of a Bible highlight: from Start up to, not including, End.
+type VerseRange struct {
+	Start TextPoint `json:"start" desc:"The first verse, as a verse id"`
+	End   TextPoint `json:"end" desc:"The last verse, as a verse id"`
+}
+
+// verseLocator is what a ranged Bible highlight keeps in locator_json.
+type verseLocator struct {
+	Range  VerseRange  `json:"range"`
+	Module string      `json:"module"`
+	Quote  string      `json:"quote,omitempty"`
+	Parts  []QuotePart `json:"parts,omitempty"`
+}
+
+// QuotePart is the highlighted words of one verse.
+type QuotePart struct {
+	Verse int64  `json:"verse" desc:"Verse ID"`
+	Text  string `json:"text" desc:"The highlighted words of that verse, exactly as shown"`
+}
+
+// Ink on a PDF page is one annotation per (book, page): a highlights row with the style "ink" whose
+// anchor's locator_json holds the page and its strokes, so it is listed, backed up, exported and
+// restored from history like any highlight. One row per page, not per stroke, keeps a page of
+// handwriting to one row to list and one change to undo; the whole page of strokes is a few kilobytes.
+// Points are fractions of the page box: x of its width, y of its height, so strokes line up at every
+// zoom. The book file never changes.
+
+// InkStroke is one pen or highlighter line. T is "pen" or "hl", C a colour name, W a width step.
+type InkStroke struct {
+	T string       `json:"t" desc:"pen or hl (highlighter)"`
+	C string       `json:"c" desc:"ink, yellow, green, blue, pink or purple"`
+	W int          `json:"w" desc:"Width step, 1 to 3"`
+	P [][3]float64 `json:"p" desc:"Points [x, y, pressure]: x and y as fractions of the page's width and height; pressure 0 to 1, or 0 when the device gave none"`
+}
+
+// PageInk is the ink on one PDF page. In listings Strokes is left out and Count says how many.
+type PageInk struct {
+	Aspect  float64     `json:"aspect" desc:"The page's height divided by its width"`
+	Strokes []InkStroke `json:"strokes,omitempty" desc:"The pen strokes on the page"`
+	Count   int         `json:"count,omitempty" desc:"Number of strokes (listings leave the strokes out)"`
+}
+
+type InkGetParams struct {
+	ItemID string `json:"item_id" required:"true" desc:"The PDF book"`
+	Page   int    `json:"page" required:"true" desc:"1-based page"`
+}
+
+type InkSetParams struct {
+	ItemID  string      `json:"item_id" required:"true" desc:"The PDF book"`
+	Page    int         `json:"page" required:"true" desc:"1-based page"`
+	Aspect  float64     `json:"aspect" required:"true" desc:"The page's height divided by its width"`
+	Strokes []InkStroke `json:"strokes" desc:"All the strokes now on the page, replacing what was there; none clears the page"`
+}
+
+type InkPage struct {
+	ID   string  `json:"id,omitempty" desc:"The ink annotation, for highlight.delete; empty when the page has no ink"`
+	Page int     `json:"page"`
+	Ink  PageInk `json:"ink"`
+}
+
+// read and write run a command in the Rust core.
+func read[T any](ctx context.Context, env *command.Env, name string, params any) (T, error) {
+	if env.Store == nil {
+		var none T
+		return none, command.Errorf("unavailable", "no library is open")
+	}
+	return store.Read[T](ctx, env.Store, name, params)
+}
+
+func write[T any](ctx context.Context, env *command.Env, name string, params any) (T, error) {
+	if env.Store == nil {
+		var none T
+		return none, command.Errorf("unavailable", "no library is open")
+	}
+	return store.Write[T](ctx, env.Store, name, params)
+}
+
+func (s *service) highlightCreate(ctx context.Context, env *command.Env, p HighlightCreateParams) (Highlight, error) {
+	if p.Locator != nil && p.Locator.Ink != nil {
+		return Highlight{}, command.Errorf("bad_params", "highlight.create: ink goes through ink.page.set")
+	}
+	r, haveVerses, err := passage.Resolve("highlight.create", p.Ref, p.Start, p.End, p.Versification)
+	if err != nil {
+		return Highlight{}, err
+	}
+	params := struct {
+		HighlightCreateParams
+		LocatorJSON string `json:"locator_json,omitempty"`
+		HasVerses   bool   `json:"has_verses"`
+		BookStart   int    `json:"book_start,omitempty"`
+		BookEnd     int    `json:"book_end,omitempty"`
+	}{HighlightCreateParams: p, HasVerses: haveVerses}
+	params.Start, params.End = int(r.Start), int(r.End)
+	if p.Locator != nil {
+		raw, err := json.Marshal(p.Locator)
+		if err != nil {
+			return Highlight{}, command.Errorf("bad_params", "highlight.create: the locator is not valid")
+		}
+		params.LocatorJSON = string(raw)
+		if p.ItemID != "" && !haveVerses && p.Range == nil {
+			if vr, ok := s.bookVerses(ctx, env, p.ItemID, *p.Locator); ok {
+				params.BookStart, params.BookEnd = int(vr.Start), int(vr.End)
+			}
+		}
+	}
+	return write[Highlight](ctx, env, "highlight.create", params)
+}
+
+func (s *service) highlightList(ctx context.Context, env *command.Env, p HighlightListParams) ([]Highlight, error) {
+	params := struct {
+		HighlightListParams
+		Texts map[string]string `json:"texts,omitempty"`
+	}{HighlightListParams: p}
+	if p.Module != "" {
+		refs, err := read[[]string](ctx, env, "highlight.untexted", p)
+		if err != nil {
+			return nil, err
+		}
+		params.Texts = s.refTexts(ctx, env, p.Module, refs)
+	}
+	return read[[]Highlight](ctx, env, "highlight.list", params)
+}
+
+// refTexts reads the words of each reference from a Bible, when it is installed and has them.
+func (s *service) refTexts(ctx context.Context, env *command.Env, module string, refs []string) map[string]string {
+	out := map[string]string{}
+	for _, ref := range refs {
+		raw, err := json.Marshal(map[string]any{"module": module, "ref": ref})
+		if err != nil {
 			continue
 		}
-		raw, _ := json.Marshal(map[string]any{"module": module, "ref": h.Ref})
 		res, err := s.reg.Run(ctx, env, "bible.read", raw)
 		if err != nil {
 			continue
 		}
-		b, _ := json.Marshal(res)
+		b, err := json.Marshal(res)
+		if err != nil {
+			continue
+		}
 		var pas struct {
 			Verses []struct {
 				Text string `json:"text"`
@@ -308,176 +265,138 @@ func (s *service) verseText(ctx context.Context, env *command.Env, module string
 		for _, v := range pas.Verses {
 			words = append(words, strings.Join(strings.Fields(v.Text), " "))
 		}
-		h.Text = strings.Join(words, " ")
+		out[ref] = strings.Join(words, " ")
 	}
-}
-
-type HighlightUpdateParams struct {
-	ID    string `json:"id" required:"true" desc:"The highlight's id"`
-	Style string `json:"style,omitempty" enum:"yellow,green,blue,pink,purple,orange,underline,yellow-underline,green-underline,blue-underline,pink-underline,purple-underline,orange-underline,yellow-strikethrough,green-strikethrough,blue-strikethrough,pink-strikethrough,purple-strikethrough,orange-strikethrough,yellow-outline,green-outline,blue-outline,pink-outline,purple-outline,orange-outline" desc:"The new colour, with -underline, -strikethrough or -outline to mark it that way"`
-	RangeParams
+	return out
 }
 
 func (s *service) highlightUpdate(ctx context.Context, env *command.Env, p HighlightUpdateParams) (Highlight, error) {
-	if p.Style == "" && p.Range == nil {
-		return Highlight{}, command.Errorf("bad_params", "highlight.update: give style, or range")
-	}
-	var loc verseLocator
-	var cuts []ranged
-	if p.Range != nil {
-		var err error
-		if loc, err = p.RangeParams.locator("highlight.update"); err != nil {
-			return Highlight{}, err
-		}
-		if cuts, err = overlapping(ctx, env.Store, loc.Range, loc.Module, p.ID); err != nil {
-			return Highlight{}, err
-		}
-	} else if p.Module != "" || len(p.Parts) > 0 || p.Quote != "" {
-		return Highlight{}, command.Errorf("bad_params", "highlight.update: module, parts and quote go with range")
-	}
-	err := env.Store.Write(ctx, "highlight.update", func(tx *store.Tx) error {
-		cur, err := tx.Get("highlights", store.ByID(p.ID))
-		if err != nil {
-			return err
-		}
-		if cur["deleted_at"] != nil {
-			return command.Errorf("not_found", "highlight %s is deleted", p.ID)
-		}
-		if cur["style"] == inkStyle {
-			return command.Errorf("bad_params", "highlight.update: ink is changed with ink.page.set")
-		}
-		if p.Range != nil {
-			anchorID, _ := cur["anchor_id"].(string)
-			a, err := tx.Get("anchors", store.ByID(anchorID))
-			if err != nil {
-				return err
-			}
-			if a["verse_start"] == nil {
-				return command.Errorf("bad_params", "highlight.update: a range is for Bible highlights")
-			}
-			if err := split(tx, loc.Range, cuts); err != nil {
-				return err
-			}
-			raw, _ := json.Marshal(loc)
-			fields := store.Row{"verse_start": loc.Range.Start.Verse, "verse_end": loc.Range.End.Verse, "locator_json": string(raw)}
-			if err := tx.Update("anchors", store.ByID(anchorID), fields); err != nil {
-				return err
-			}
-		}
-		if p.Style == "" || cur["style"] == p.Style {
-			return nil
-		}
-		return tx.Update("highlights", store.ByID(p.ID), store.Row{"style": p.Style})
-	})
-	if err != nil {
-		return Highlight{}, err
-	}
-	list, err := queryHighlights(ctx, env.Store, ` AND h.id = ?`, p.ID)
-	if err != nil || len(list) == 0 {
-		return Highlight{}, err
-	}
-	return list[0], nil
+	return write[Highlight](ctx, env, "highlight.update", p)
 }
 
-type HighlightNoteParams struct {
-	ID   string `json:"id" required:"true" desc:"The highlight's id"`
-	Note string `json:"note" desc:"The note kept with the highlight, as Markdown; empty clears it"`
-}
-
-// highlightSetNote keeps a note with a highlight (the same place an imported highlight's note lives), so it is exported with it.
 func (s *service) highlightSetNote(ctx context.Context, env *command.Env, p HighlightNoteParams) (Highlight, error) {
-	if len(p.Note) > 1<<20 {
-		return Highlight{}, command.Errorf("bad_params", "highlight.set_note: the note is too long")
-	}
-	err := env.Store.Write(ctx, "highlight.set_note", func(tx *store.Tx) error {
-		cur, err := tx.Get("highlights", store.ByID(p.ID))
-		if err != nil {
-			return err
-		}
-		if cur["deleted_at"] != nil {
-			return command.Errorf("not_found", "highlight %s is deleted", p.ID)
-		}
-		key := store.Row{"highlight_id": p.ID}
-		x, err := tx.Get("highlight_extras", key)
-		if errors.Is(err, store.ErrNotFound) {
-			return tx.Create("highlight_extras", store.Row{"highlight_id": p.ID, "annotation_id": "", "note_md": p.Note, "tags_json": "[]", "extra_json": "{}", "updated_at": now()})
-		}
-		if err != nil {
-			return err
-		}
-		if x["note_md"] == p.Note {
-			return nil
-		}
-		return tx.Update("highlight_extras", key, store.Row{"note_md": p.Note, "updated_at": now()})
-	})
-	if err != nil {
-		return Highlight{}, err
-	}
-	list, err := queryHighlights(ctx, env.Store, ` AND h.id = ?`, p.ID)
-	if err != nil || len(list) == 0 {
-		return Highlight{}, err
-	}
-	return list[0], nil
-}
-
-type IDParams struct {
-	ID string `json:"id" required:"true" desc:"The highlight's id"`
+	return write[Highlight](ctx, env, "highlight.set_note", p)
 }
 
 func (s *service) highlightDelete(ctx context.Context, env *command.Env, p IDParams) (struct{}, error) {
-	return struct{}{}, env.Store.Write(ctx, "highlight.delete", func(tx *store.Tx) error {
-		cur, err := tx.Get("highlights", store.ByID(p.ID))
-		if err != nil {
-			return err
-		}
-		if cur["deleted_at"] != nil {
-			return command.Errorf("not_found", "highlight %s is deleted", p.ID)
-		}
-		return tx.Delete("highlights", store.ByID(p.ID))
-	})
+	return write[struct{}](ctx, env, "highlight.delete", p)
 }
 
-func queryHighlights(ctx context.Context, st *store.Store, where string, args ...any) ([]Highlight, error) {
-	if !strings.Contains(where, "ORDER BY") {
-		where += ` ORDER BY h.created_at, h.id`
+// coreInk is a page's ink annotation as the core reads it.
+type coreInk struct {
+	ID  string   `json:"id"`
+	Ink *PageInk `json:"ink"`
+}
+
+func inkPage(id string, page int, ink PageInk) InkPage {
+	ink.Count = len(ink.Strokes)
+	if ink.Strokes == nil {
+		ink.Strokes = []InkStroke{}
 	}
-	rows, err := st.Query(ctx, `SELECT h.id, h.style, h.created_at, a.item_id, a.locator_json, a.verse_start, a.verse_end, COALESCE(i.title, ''), COALESCE(x.note_md, ''), COALESCE(x.tags_json, '[]'), COALESCE(x.annotation_id, ''), COALESCE(x.updated_at, 0)
-		FROM highlights h JOIN anchors a ON a.id = h.anchor_id LEFT JOIN items i ON i.id = a.item_id LEFT JOIN highlight_extras x ON x.highlight_id = h.id WHERE h.deleted_at IS NULL AND (h.style != 'ink' OR json_array_length(json_extract(a.locator_json, '$.ink.strokes')) > 0)`+where, args...)
+	return InkPage{ID: id, Page: page, Ink: ink}
+}
+
+func (s *service) inkGet(ctx context.Context, env *command.Env, p InkGetParams) (InkPage, error) {
+	found, err := read[coreInk](ctx, env, "ink.page.get", p)
 	if err != nil {
-		return nil, err
+		return InkPage{}, err
 	}
-	defer rows.Close()
-	out := []Highlight{}
-	for rows.Next() {
-		var h Highlight
-		var item, loc sql.NullString
-		var tags string
-		var start, end sql.NullInt64
-		if err := rows.Scan(&h.ID, &h.Style, &h.CreatedAt, &item, &loc, &start, &end, &h.ItemTitle, &h.Note, &tags, &h.AnnotationID, &h.UpdatedAt); err != nil {
-			return nil, err
-		}
-		h.ItemID = item.String
-		_ = json.Unmarshal([]byte(tags), &h.Tags)
-		if loc.Valid && !item.Valid {
-			var v verseLocator
-			if json.Unmarshal([]byte(loc.String), &v) == nil && !v.Range.empty() {
-				h.Range, h.Module, h.Parts, h.Text = &v.Range, v.Module, v.Parts, v.Quote
-			}
-		} else if loc.Valid {
-			var a Anchor
-			if json.Unmarshal([]byte(loc.String), &a) == nil {
-				h.Locator = &a
-				h.Text = a.Text
-				if a.Ink != nil {
-					a.Ink = &PageInk{Aspect: a.Ink.Aspect, Count: len(a.Ink.Strokes)}
-				}
-			}
-		}
-		if start.Valid && end.Valid {
-			h.Ref = verse.Range{Start: verse.ID(start.Int64), End: verse.ID(end.Int64)}.String()
-			h.Start, h.End = start.Int64, end.Int64
-		}
-		out = append(out, h)
+	if found.Ink == nil {
+		found.Ink = &PageInk{}
 	}
-	return out, rows.Err()
+	return inkPage(found.ID, p.Page, *found.Ink), nil
+}
+
+func (s *service) inkSet(ctx context.Context, env *command.Env, p InkSetParams) (InkPage, error) {
+	ink := PageInk{Aspect: p.Aspect, Strokes: p.Strokes}
+	raw, err := json.Marshal(Anchor{Section: p.Page, Page: p.Page, Text: fmt.Sprintf("Ink · page %d", p.Page), Ink: &ink})
+	if err != nil {
+		return InkPage{}, command.Errorf("bad_params", "ink.page.set: a point is not a number")
+	}
+	id, err := write[string](ctx, env, "ink.page.set", struct {
+		InkSetParams
+		LocatorJSON string `json:"locator_json"`
+	}{p, string(raw)})
+	if err != nil {
+		return InkPage{}, err
+	}
+	return inkPage(id, p.Page, ink), nil
+}
+
+// The rest of this file serves highlight import and export, which are still in Go.
+
+const inkStyle = "ink"
+
+func before(a, b TextPoint) bool {
+	return a.Verse < b.Verse || (a.Verse == b.Verse && a.Offset < b.Offset)
+}
+
+// empty reports whether the range covers no characters.
+func (r VerseRange) empty() bool { return !before(r.Start, r.End) }
+
+// overlaps reports whether two ranges share a character.
+func (r VerseRange) overlaps(o VerseRange) bool {
+	return before(r.Start, o.End) && before(o.Start, r.End)
+}
+
+// validRange checks a range given to highlight.create or highlight.update.
+func validRange(id string, r VerseRange, module, quote string) error {
+	switch {
+	case !verse.ID(r.Start.Verse).Valid() || !verse.ID(r.End.Verse).Valid():
+		return command.Errorf("bad_params", "%s: the range needs verse IDs (BBCCCVVV)", id)
+	case r.Start.Offset < 0 || r.End.Offset < 0:
+		return command.Errorf("bad_params", "%s: a range's offsets cannot be negative", id)
+	case r.empty():
+		return command.Errorf("bad_params", "%s: the range must end after it starts", id)
+	case verse.ID(r.Start.Verse).Book() != verse.ID(r.End.Verse).Book():
+		return command.Errorf("bad_params", "%s: a range stays within one book of the Bible", id)
+	case module == "":
+		return command.Errorf("bad_params", "%s: give the Bible (module) the range was made in", id)
+	case len(quote) > 20000:
+		return command.Errorf("bad_params", "%s: the quoted words are too long", id)
+	}
+	return nil
+}
+
+// joinParts is the quote of a range's words: the verses' words with their spacing tidied.
+func joinParts(parts []QuotePart) string {
+	words := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if t := strings.Join(strings.Fields(p.Text), " "); t != "" {
+			words = append(words, t)
+		}
+	}
+	return strings.Join(words, " ")
+}
+
+type bookPoint struct{ para, off int }
+
+func (a bookPoint) before(b bookPoint) bool {
+	return a.para < b.para || (a.para == b.para && a.off < b.off)
+}
+
+type bookSpan struct{ start, end bookPoint }
+
+func (s bookSpan) empty() bool { return !s.start.before(s.end) }
+
+func (s bookSpan) overlaps(o bookSpan) bool { return s.start.before(o.end) && o.start.before(s.end) }
+
+// span gives the words an anchor covers; ok is false for PDF boxes and for an anchor without an end.
+func (a Anchor) span() (bookSpan, bool) {
+	if a.Page > 0 || a.Para < 1 {
+		return bookSpan{}, false
+	}
+	endPara, endOff := a.EndPara, a.EndOffset
+	if endPara == 0 {
+		endPara, endOff = a.Para, a.EndOffset
+	}
+	s := bookSpan{start: bookPoint{a.Para, a.Offset}, end: bookPoint{endPara, endOff}}
+	return s, !s.empty()
+}
+
+// bibleHighlights lists the highlights made on Bible verses that share a verse with r.
+func bibleHighlights(ctx context.Context, env *command.Env, r verse.Range) ([]Highlight, error) {
+	return read[[]Highlight](ctx, env, "highlight.list", map[string]any{
+		"on": "verses", "ref": r.Start.OSIS() + "-" + r.End.OSIS(), "limit": 1 << 30,
+	})
 }

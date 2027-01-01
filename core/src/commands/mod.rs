@@ -3,6 +3,7 @@
 //! {"name": ..., "params": ..., "context": ...}; the reply is {"ok": ..., "hlc": ...} or
 //! {"err": ..., "code": ...}.
 
+mod highlights;
 mod lists;
 mod plan;
 mod reference;
@@ -81,6 +82,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
     match name.split_once('.').map_or(name, |(area, _)| area) {
         "plan" => plan::run(tx, name, p),
         "list" => lists::run(tx, name, p),
+        "highlight" | "ink" => highlights::run(tx, name, p),
         _ => Err(format!("core: no command {name}").into()),
     }
 }

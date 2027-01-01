@@ -703,7 +703,7 @@ func (s *service) importBible(ctx context.Context, env *command.Env, p ImportPar
 				rng = &cand
 			}
 		}
-		existing, err := queryHighlights(ctx, env.Store, ` AND a.item_id IS NULL AND a.verse_start <= ? AND a.verse_end >= ?`, int64(r.End), int64(r.Start))
+		existing, err := bibleHighlights(ctx, env, r)
 		if err != nil {
 			return res, err
 		}
