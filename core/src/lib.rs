@@ -10,8 +10,17 @@ mod extract;
 mod ffi;
 mod fuzzy;
 mod index;
+// The web version runs plugins in Go (internal/plugin/engine_goja.go), so it has no engine here.
+#[cfg(not(target_os = "wasi"))]
+mod js;
+#[cfg(not(target_os = "wasi"))]
+mod js_ffi;
+#[cfg(not(target_os = "wasi"))]
+mod net;
 mod refs;
 mod sealed;
+#[cfg(not(target_os = "wasi"))]
+mod sources;
 mod store;
 mod verse;
 #[cfg(target_os = "wasi")]
