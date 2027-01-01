@@ -11,9 +11,10 @@ package sqldriver
 #cgo darwin,arm64 LDFLAGS: -L${SRCDIR}/../../core/lib/darwin_arm64
 #cgo windows,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/windows_amd64
 #cgo LDFLAGS: -lglossacore
+#cgo darwin LDFLAGS: -framework Security -framework CoreFoundation
 #cgo linux,!android LDFLAGS: -lm -ldl -lpthread
 #cgo android LDFLAGS: -lm -ldl
-#cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
+#cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization -lbcrypt
 #include <stdlib.h>
 #include "glossadb.h"
 #include "glossacore_stamp.h" // written by scripts/build-core.sh
@@ -94,4 +95,24 @@ func coreRows(s stmtHandle) ([]byte, error) {
 		return nil, coreError(failed)
 	}
 	return unsafe.Slice((*byte)(p), int(n)), nil
+}
+
+func coreStore(db dbHandle, request []byte) string {
+	reply := C.gc_store(db, pointer(request), C.size_t(len(request)))
+	defer C.gc_free(reply)
+	return C.GoString(reply)
+}
+
+var noDB dbHandle
+
+func coreCommands() string {
+	reply := C.gc_commands()
+	defer C.gc_free(reply)
+	return C.GoString(reply)
+}
+
+func coreCommand(db dbHandle, request []byte) string {
+	reply := C.gc_command(db, pointer(request), C.size_t(len(request)))
+	defer C.gc_free(reply)
+	return C.GoString(reply)
 }

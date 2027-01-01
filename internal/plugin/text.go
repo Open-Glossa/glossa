@@ -9,8 +9,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/dop251/goja"
-
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/picture"
 )
@@ -323,7 +321,7 @@ func openRequest(t map[string]any) (map[string]any, error) {
 
 // uiOpen is glossa.ui.open. Like ui.dialog it only works while the person is using the plugin (a menu entry, a button, a dialog they
 // answered): a plugin cannot move Glossa's window around on its own.
-func (r *Runtime) uiOpen(call goja.FunctionCall) goja.Value {
+func (r *Runtime) uiOpen(call jsCall) jsValue {
 	t := r.argMap(call, 0)
 	if r.person() == nil {
 		r.throw("a place can only be opened while the person is using the plugin")

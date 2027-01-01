@@ -11,7 +11,8 @@ On 27 November 2026 every gutenberg.org page the task asked to be read answered 
 "come back later". So the URLs and terms below come from the T43 brief and from how Gutenberg's files are
 named, **not** from reading the policy pages that day. **Someone should read them and correct this page
 before a release** (see "To check"). The app is built so that a change is one constant in
-`internal/gutenberg/gutenberg.go`.
+`core/src/sources/gutenberg.rs`
+(the site's address is also `DefaultBase` in `internal/gutenberg`).
 
 ## What the app does
 

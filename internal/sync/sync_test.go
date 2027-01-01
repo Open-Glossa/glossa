@@ -12,6 +12,7 @@ import (
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
+	"github.com/Perlsowisdom/glossa/internal/corecmd"
 	"github.com/Perlsowisdom/glossa/internal/folder"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
@@ -53,13 +54,13 @@ func TestPasswordRules(t *testing.T) {
 	if err := CheckPassword("long enough pw"); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := Strength("short"); s != 0 {
+	if s, _ := strength(t, "short"); s != 0 {
 		t.Errorf("short = %d", s)
 	}
-	if s, _ := Strength("aaaaaaaaaaaaaaaaaaaa"); s > 1 {
+	if s, _ := strength(t, "aaaaaaaaaaaaaaaaaaaa"); s > 1 {
 		t.Errorf("repeated = %d", s)
 	}
-	if s, h := Strength("tree harbour violet 42 lantern"); s != 4 || h == "" {
+	if s, h := strength(t, "tree harbour violet 42 lantern"); s != 4 || h == "" {
 		t.Errorf("phrase = %d %q", s, h)
 	}
 	if err := Initialize(context.Background(), testTransport(t, t.TempDir()), "short", fastKDF); !errors.Is(err, ErrWeakPassword) {
@@ -1047,4 +1048,24 @@ func TestSyncRemovesAStaleJoinedNew(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, joinedTmpName)); !os.IsNotExist(err) {
 		t.Fatalf("joined.new still there after a sync: %v", err)
 	}
+}
+
+// strength asks sync.password.strength, which is in the Rust core.
+func strength(t *testing.T, password string) (int, string) {
+	t.Helper()
+	r := command.NewRegistry()
+	corecmd.Register(r, "")
+	params, _ := json.Marshal(map[string]string{"password": password})
+	res, err := r.Run(context.Background(), &command.Env{}, "sync.password.strength", params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out struct {
+		Score int    `json:"score"`
+		Hint  string `json:"hint"`
+	}
+	if err := json.Unmarshal(res.(json.RawMessage), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out.Score, out.Hint
 }

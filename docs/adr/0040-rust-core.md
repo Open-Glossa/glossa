@@ -18,7 +18,16 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).
   Saving, history and sync can then move to Rust a part at a time.
 - The web version runs the same Rust library, compiled to WebAssembly beside the Go program, which calls it
-  through JavaScript. No part is written twice. The Go indexer and the other SQLite drivers are gone.
+  through JavaScript. The indexer and databases are not written twice: the Go indexer and the other SQLite drivers
+  are gone. Plugins are the exception (below).
+
+## Plugin engine (second stage)
+
+- Plugins run in QuickJS (MIT), through the `rquickjs` crate, in place of goja. Everything the `glossa` object does,
+  and every permission check, stays in Go: the Rust engine calls back for it, because the library and its commands are still in Go.
+- QuickJS, not a JavaScript engine written in Rust, because it supports more of the language and is faster than
+  they are. Plugins now also have limits on stack (512 KB) and memory (512 MB).
+- The web version keeps goja, behind the same interface (`internal/plugin/engine.go`).
 
 - Citation formatting (`internal/csl`) is in `core/src/csl`, for the apps and the web version alike. It sorts
   with ICU4X.
@@ -27,3 +36,7 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 
 - Building needs Rust and a C compiler as well as Go.
 - The web version downloads one more file, and building it needs clang and the WASI C library.
+- A change to how the plugin engine behaves is made twice until the web version moves.
+- The free book sources (Project Gutenberg, CCEL) are in Rust too, with their web requests (`core/src/net.rs`).
+  The web version leaves them out, because a web page may not read those sites: `core/` is built for it without
+  them, and the Go commands answer that they are off.
