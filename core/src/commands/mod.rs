@@ -3,6 +3,7 @@
 //! any it does not list itself.
 
 mod cloudfolder;
+mod datadir;
 mod exchange;
 mod highlights;
 mod library;
@@ -109,6 +110,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "meta" => crate::bookmeta::run(name, p),
         "disk" => crate::disk::run(name, p),
         "cloud" => cloudfolder::run(name, p),
+        "datadir" => datadir::run(name, p),
         _ => Err(format!("core: no command {name}").into()),
     }
 }

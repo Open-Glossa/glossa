@@ -45,7 +45,7 @@ func Apply(ctx context.Context, def string) (string, error) {
 	})
 	if err == nil {
 		if err = repoint(ctx, cur, dst); err != nil {
-			removeContents(dst)
+			discard(dst, true)
 		}
 	}
 	if err != nil {
@@ -57,7 +57,7 @@ func Apply(ctx context.Context, def string) (string, error) {
 		next.Dir = ""
 	}
 	if err := Write(def, next); err != nil {
-		removeContents(dst)
+		discard(dst, true)
 		return cur, err
 	}
 	return dst, nil
@@ -78,11 +78,11 @@ func repoint(ctx context.Context, from, to string) error {
 
 	// under maps a path inside the old folder to the same place in the new one.
 	under := func(path string) (string, bool) {
-		rel, err := filepath.Rel(resolve(from), resolve(path))
-		if path == "" || err != nil || !inside(resolve(path), resolve(from)) {
+		p, err := do[*string]("under", map[string]any{"from": from, "to": to, "path": path})
+		if err != nil || p == nil {
 			return "", false
 		}
-		return filepath.Join(to, rel), true
+		return *p, true
 	}
 
 	rows, err := st.Query(ctx, `SELECT id, path_on_volume FROM library_folders WHERE deleted_at IS NULL`)
@@ -131,13 +131,4 @@ func repoint(ctx context.Context, from, to string) error {
 func asJSON(v any) json.RawMessage {
 	b, _ := json.Marshal(v) // plain structs of strings and numbers
 	return b
-}
-
-func removeContents(dir string) {
-	entries, _ := os.ReadDir(dir)
-	for _, e := range entries {
-		if e.Name() != PointerName && e.Name() != "window" {
-			_ = os.RemoveAll(filepath.Join(dir, e.Name()))
-		}
-	}
 }

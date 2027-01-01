@@ -2,7 +2,6 @@ package datadir
 
 import (
 	"context"
-	"io/fs"
 	"path/filepath"
 
 	"github.com/Perlsowisdom/glossa/internal/cloudfolder"
@@ -46,14 +45,9 @@ func Register(r *command.Registry, defaultDir func() (string, error), dataDir st
 			return Info{}, err
 		}
 		out := Info{Dir: dataDir, Movable: movable(), Pending: s.Pending, Old: s.Old, Error: s.Error}
-		_ = filepath.WalkDir(dataDir, func(_ string, d fs.DirEntry, err error) error {
-			if err == nil && d.Type().IsRegular() {
-				if fi, err := d.Info(); err == nil {
-					out.Bytes += fi.Size()
-				}
-			}
-			return nil
-		})
+		if out.Bytes, err = do[int64]("size", map[string]any{"dir": dataDir}); err != nil {
+			return Info{}, err
+		}
 		return out, nil
 	}
 	change := func(edit func(*State) error) (Info, error) {
