@@ -13,7 +13,7 @@ package biblecore
 #cgo LDFLAGS: -lglossacore
 #cgo linux,!android LDFLAGS: -lm -ldl -lpthread
 #cgo android LDFLAGS: -lm -ldl
-#cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
+#cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization -lbcrypt
 #include <stdlib.h>
 #include <string.h>
 #include "glossacore.h"
