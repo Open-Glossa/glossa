@@ -5,6 +5,9 @@ use std::sync::LazyLock;
 
 pub struct Citation {
     pub range: Range,
+    /// Where the reference, with any list that follows it, is in the text, in bytes.
+    pub start: usize,
+    pub end: usize,
 }
 
 // (?-u:\b) and [0-9] keep Go's ASCII meaning.
@@ -26,6 +29,7 @@ pub fn find(text: &str) -> Vec<Citation> {
         return out;
     }
     for m in REF.captures_iter(text) {
+        let whole = m.get(0).expect("the match itself");
         let (num, name) = (m.get(1).map_or("", |x| x.as_str()), &m[2]);
         let book = verse::lookup(format!("{num} {name}").trim()).or_else(|| {
             if num.is_empty() {
@@ -38,7 +42,11 @@ pub fn find(text: &str) -> Vec<Citation> {
         let Some(r) = verse::parse(&format!("{} {}", book.osis, m[3].replace(' ', ""))) else {
             continue;
         };
-        out.push(Citation { range: r });
+        out.push(Citation {
+            range: r,
+            start: whole.start(),
+            end: whole.end(),
+        });
         let mut chapter = r.end / 1000 % 1000;
         for mm in MORE.captures_iter(m.get(4).map_or("", |x| x.as_str())) {
             let mut nums = mm[2].replace(' ', "");
@@ -47,7 +55,11 @@ pub fn find(text: &str) -> Vec<Citation> {
             }
             if let Some(r) = verse::parse(&format!("{} {nums}", book.osis)) {
                 chapter = r.end / 1000 % 1000;
-                out.push(Citation { range: r });
+                out.push(Citation {
+                    range: r,
+                    start: whole.start(),
+                    end: whole.end(),
+                });
             }
         }
     }

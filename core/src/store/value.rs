@@ -13,7 +13,7 @@ pub enum Val {
 
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-fn base64(b: &[u8]) -> String {
+pub(crate) fn base64(b: &[u8]) -> String {
     let mut out = String::with_capacity(b.len().div_ceil(3) * 4);
     for c in b.chunks(3) {
         let n = c
@@ -31,7 +31,7 @@ fn base64(b: &[u8]) -> String {
     out
 }
 
-fn unbase64(s: &str) -> Vec<u8> {
+pub(crate) fn unbase64(s: &str) -> Vec<u8> {
     let (mut n, mut bits, mut out) = (0u32, 0, Vec::new());
     for c in s.bytes() {
         let Some(v) = BASE64.iter().position(|&b| b == c) else {

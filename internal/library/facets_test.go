@@ -7,50 +7,6 @@ import (
 	"testing"
 )
 
-func TestClassifyType(t *testing.T) {
-	cases := []struct {
-		name string
-		in   ClassifyInput
-		want string
-		why  string
-	}{
-		{"nt commentary", ClassifyInput{Title: "Commentary on Romans"}, TypeCommentaryN, "commentary on Romans"},
-		{"author is not a book", ClassifyInput{Title: "John Calvin's Commentary on Genesis"}, TypeCommentaryO, "Genesis"},
-		{"book before the word", ClassifyInput{Title: "Philippians: A Commentary"}, TypeCommentaryN, "Philippians"},
-		{"series says testament", ClassifyInput{Title: "The Gospel Accounts", Series: "Commentary on the New Testament"}, TypeCommentaryN, "series"},
-		{"whole bible", ClassifyInput{Title: "One Volume Bible Commentary"}, TypeCommentaryW, "commentary"},
-		{"lcsh commentary", ClassifyInput{Title: "Eglossa", Subjects: []string{"Bible. Romans -- Commentaries"}}, TypeCommentaryN, "Romans"},
-		{"lcsh ot", ClassifyInput{Title: "Notes", Subjects: []string{"Bible. O.T. -- Commentaries"}}, TypeCommentaryO, "Old Testament"},
-		{"bible text", ClassifyInput{Title: "The Holy Bible, English Standard Version"}, TypeBible, "Bible"},
-		{"bible study is not a bible", ClassifyInput{Title: "Bible Study Guide for Small Groups"}, "", ""},
-		{"dictionary", ClassifyInput{Title: "New Bible Dictionary"}, TypeDictionary, "dictionary"},
-		{"lexicon", ClassifyInput{Title: "A Greek-English Lexicon"}, TypeLexicon, "lexicon"},
-		{"sermons by subject", ClassifyInput{Title: "Spurgeon on Faith", Subjects: []string{"Sermons"}}, TypeSermons, "Sermons"},
-		{"biography code", ClassifyInput{Title: "Augustine", Subjects: []string{"BIO018000"}}, TypeBiography, "BIO018000"},
-		{"fiction", ClassifyInput{Title: "Pilgrim", Subjects: []string{"Christian fiction"}}, TypeFiction, "fiction"},
-		{"theology folder", ClassifyInput{Title: "Institutes", Folders: []string{"Theology"}}, TypeTheology, "folder"},
-		{"folder commentaries and a book", ClassifyInput{Title: "Notes on Hebrews", Folders: []string{"Commentaries"}}, TypeCommentaryN, "Hebrews"},
-		{"church history", ClassifyInput{Title: "A History of the Church", Subjects: []string{"Church history"}}, TypeHistory, "Church history"},
-		{"installed dictionary", ClassifyInput{Kind: "dictionary", Title: "Strong"}, TypeDictionary, ""},
-		{"nothing", ClassifyInput{Title: "Hope in Hard Times"}, "", ""},
-	}
-	for _, c := range cases {
-		got, ok := ClassifyType(c.in)
-		if c.want == "" {
-			if ok {
-				t.Errorf("%s: got %+v, want no suggestion", c.name, got)
-			}
-			continue
-		}
-		if !ok || got.Value != c.want || !strings.Contains(got.Reason, c.why) || got.Confidence <= 0 || got.Confidence > 1 {
-			t.Errorf("%s: got %+v, want %s with reason containing %q", c.name, got, c.want, c.why)
-		}
-	}
-	if s, _ := ClassifyType(ClassifyInput{Title: "Notes", Subjects: []string{"FIC027000"}}); s.Origin != "bisac" {
-		t.Errorf("subject code origin = %q", s.Origin)
-	}
-}
-
 func TestScanSuggestsAndUserChoicesSurvive(t *testing.T) {
 	r, env := setup(t)
 	dir := t.TempDir()

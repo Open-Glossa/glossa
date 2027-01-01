@@ -7,7 +7,11 @@ mod bible;
 mod books;
 mod command;
 mod csl;
+mod annotations;
+mod bookmeta;
+mod commands;
 mod db;
+mod disk;
 mod extract;
 mod ffi;
 mod fuzzy;
@@ -17,8 +21,10 @@ mod index;
 mod js;
 #[cfg(not(target_os = "wasi"))]
 mod js_ffi;
+mod licence;
 #[cfg(not(target_os = "wasi"))]
 mod net;
+mod reader;
 mod refs;
 mod sealed;
 #[cfg(not(target_os = "wasi"))]
@@ -29,3 +35,4 @@ mod verse;
 mod web;
 #[cfg(target_os = "wasi")]
 mod webvfs;
+mod xmltree;

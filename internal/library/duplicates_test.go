@@ -7,32 +7,6 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
-func TestNormaliseTitle(t *testing.T) {
-	same := [][2]string{
-		{"The Pilgrim's Progress", "pilgrims progress"},
-		{"Institutes: Vol. 1 (2nd ed.)", "INSTITUTES VOL 1 [EPUB]"},
-		{"An Introduction to Romans", "Introduction to Romans!"},
-	}
-	for _, c := range same {
-		if a, b := NormaliseTitle(c[0]), NormaliseTitle(c[1]); a != b || a == "" {
-			t.Errorf("%q -> %q, %q -> %q", c[0], a, c[1], b)
-		}
-	}
-	apart := [][2]string{
-		{"Romans", "Romans 2"},
-		{"The", "A"},
-		{"Commentary on Romans", "Commentary on Galatians"},
-	}
-	for _, c := range apart {
-		if NormaliseTitle(c[0]) == NormaliseTitle(c[1]) {
-			t.Errorf("%q and %q should differ", c[0], c[1])
-		}
-	}
-	if NormaliseTitle("(Untitled)") == "" {
-		t.Error("a title only in brackets became empty")
-	}
-}
-
 func TestDuplicatesGroupsCopiesAndSameBooks(t *testing.T) {
 	r, env := setup(t)
 	ids := seed(t, env, []seedBook{

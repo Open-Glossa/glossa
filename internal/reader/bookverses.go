@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/store"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
@@ -32,10 +33,6 @@ func (s *service) bookVerses(ctx context.Context, env *command.Env, itemID strin
 	if err != nil || len(m.Entries) == 0 {
 		return verse.Range{}, false
 	}
-	r, ok := renderedSection(b, a.Section)
-	if !ok {
-		return verse.Range{}, false
-	}
 	ep, eo := a.EndPara, a.EndOffset
 	if ep == 0 {
 		ep, eo = a.Para, a.Offset
@@ -43,55 +40,15 @@ func (s *service) bookVerses(ctx context.Context, env *command.Env, itemID strin
 	if eo == 0 && ep > a.Para {
 		ep, eo = ep-1, 1<<30 // a selection that ends at the start of a paragraph stops before it
 	}
-	start, ok1 := placeVerse(r, m.Entries, a.Section, a.Para, a.Offset, false)
-	end, ok2 := placeVerse(r, m.Entries, a.Section, ep, eo, true)
-	if !ok1 {
+	got, err := store.Pure[*struct {
+		Start verse.ID `json:"start"`
+		End   verse.ID `json:"end"`
+	}]("reader.place_verses", map[string]any{"path": b.file.Path, "format": b.file.Format, "section": a.Section,
+		"entries": m.Entries, "para": a.Para, "place": a.Offset, "end_para": ep, "end_place": eo})
+	if err != nil || got == nil {
 		return verse.Range{}, false
 	}
-	if !ok2 || end < start {
-		end = start
-	}
-	return verse.Range{Start: start, End: end}, true
-}
-
-// placeVerse names the verse a position falls in. A position in a chapter with no readable verse
-// numbers gives the chapter's first verse, or, as an end, the chapter's last.
-func placeVerse(r rendered, entries []MapEntry, section, para, off int, end bool) (verse.ID, bool) {
-	idx := -1
-	for i, e := range entries {
-		if e.Chapter == 0 || e.Section > section {
-			continue
-		}
-		if e.Section == section && e.Anchor != "" {
-			p := r.ids[e.Anchor]
-			if p == 0 || p > para {
-				continue
-			}
-		}
-		idx = i
-	}
-	if idx < 0 {
-		return 0, false
-	}
-	e := entries[idx]
-	v, have := 0, false
-	if e.Section == section {
-		if from, to, ok := chapterBounds(r, entries, idx); ok {
-			for _, m := range acceptedMarks(r.marks, from, to) {
-				have = true
-				if m.Para < para || m.Para == para && m.Offset <= off {
-					v = m.N
-				}
-			}
-		}
-	}
-	if v == 0 {
-		v = 1
-		if end && !have {
-			v = verse.EndOfChapter
-		}
-	}
-	return verse.ID(e.Book*1_000_000 + e.Chapter*1000 + v), true
+	return verse.Range{Start: got.Start, End: got.End}, true
 }
 
 // BookVerses is the command package's book linker: the locator is a note's or highlight's book place as JSON.

@@ -28,6 +28,8 @@ chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["
 # Citations: sorting in Unicode order (Unicode-3.0) and Unicode character classes.
 icu_collator = "2.1"
 unicode-properties = "0.1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
+sha2 = { version = "0.11", default-features = false }
 
 # Key derivation on its four lanes at once. The web build has no threads.
 [target.'cfg(not(target_os = "wasi"))'.dependencies]

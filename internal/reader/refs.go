@@ -2,10 +2,9 @@ package reader
 
 import (
 	"context"
-	"unicode/utf16"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
-	"github.com/Perlsowisdom/glossa/internal/search"
+	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
 type RefsParams struct {
@@ -23,20 +22,5 @@ type FoundRef struct {
 // refsCmd finds Bible references in text the core did not render itself, such as a PDF's text
 // layer, using the same rules as EPUB chapters and the search index.
 func (s *service) refsCmd(_ context.Context, _ *command.Env, p RefsParams) ([][]FoundRef, error) {
-	out := make([][]FoundRef, len(p.Texts))
-	for i, t := range p.Texts {
-		out[i] = []FoundRef{}
-		pos := 0
-		for _, c := range search.FindRefs(t) {
-			if c.Start < pos {
-				continue // a further reference in a list already found
-			}
-			out[i] = append(out[i], FoundRef{Start: units(t[:c.Start]), End: units(t[:c.End]), Ref: osis(c)})
-			pos = c.End
-		}
-	}
-	return out, nil
+	return store.Pure[[][]FoundRef]("reader.refs", map[string]any{"texts": p.Texts})
 }
-
-// units is the length of s in UTF-16 code units.
-func units(s string) int { return len(utf16.Encode([]rune(s))) }

@@ -2,10 +2,8 @@ package reader
 
 import (
 	"context"
-	"database/sql"
 	"strings"
 
-	"github.com/Perlsowisdom/glossa/internal/annotations"
 	"github.com/Perlsowisdom/glossa/internal/bookmatch"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/library"
@@ -18,41 +16,6 @@ type BookMatch struct {
 	Title   string   `json:"title"`
 	Authors []string `json:"authors"`
 	How     string   `json:"how" enum:"given,remembered,isbn,title" desc:"given: chosen by the person; remembered: confirmed before; isbn: the same ISBN; title: the same title and author"`
-}
-
-// isbn13 writes an ISBN-10 or ISBN-13 as ISBN-13 digits, so the two forms of one book agree.
-func isbn13(s string) string {
-	c := cleanISBN(s)
-	switch len(c) {
-	case 13:
-		return c
-	case 10:
-		core := "978" + c[:9]
-		sum := 0
-		for i, r := range core {
-			d := int(r - '0')
-			if i%2 == 1 {
-				d *= 3
-			}
-			sum += d
-		}
-		return core + string(rune('0'+(10-sum%10)%10))
-	}
-	return ""
-}
-
-// matchKeys are the ways a file's about record is remembered: each ISBN, and the title with the authors' surnames.
-func matchKeys(a annotations.About) []string {
-	var keys []string
-	for _, id := range a.Identifier {
-		if n := isbn13(id); n != "" {
-			keys = append(keys, "isbn:"+n)
-		}
-	}
-	if t := strings.Join(strings.Fields(strings.ToLower(a.Title)), " "); t != "" {
-		keys = append(keys, "title:"+t+"|"+strings.ToLower(strings.Join(a.Creator, ";")))
-	}
-	return keys
 }
 
 func (s *service) bookMatch(ctx context.Context, env *command.Env, id, how string) (BookMatch, bool) {
@@ -75,42 +38,17 @@ func (s *service) bookMatch(ctx context.Context, env *command.Env, id, how strin
 
 // findBook looks for the library book a file is about: one the person confirmed before, then the same ISBN, then the
 // same title and author by From Logos's rules (bookmatch.MatchAll). It never guesses past that.
-func (s *service) findBook(ctx context.Context, env *command.Env, a annotations.About) (BookMatch, bool) {
-	keys := matchKeys(a)
-	for _, k := range keys {
-		var id string
-		err := env.Store.QueryRow(ctx, `SELECT m.item_id FROM annotation_matches m JOIN items i ON i.id = m.item_id
-			WHERE m.match_key = ? AND i.deleted_at IS NULL`, k).Scan(&id)
-		if err == nil {
-			if m, ok := s.bookMatch(ctx, env, id, "remembered"); ok {
-				return m, true
-			}
-		} else if err != sql.ErrNoRows {
-			return BookMatch{}, false
-		}
+func (s *service) findBook(ctx context.Context, env *command.Env, a ImportAbout) (BookMatch, bool) {
+	known, err := store.Read[[]struct {
+		ItemID string `json:"item_id"`
+		How    string `json:"how"`
+	}](ctx, env.Store, "exchange.remembered", a)
+	if err != nil {
+		return BookMatch{}, false
 	}
-	want := map[string]bool{}
-	for _, k := range keys {
-		if strings.HasPrefix(k, "isbn:") {
-			want[strings.TrimPrefix(k, "isbn:")] = true
-		}
-	}
-	if len(want) > 0 {
-		rows, err := env.Store.Query(ctx, `SELECT id, isbn FROM items WHERE deleted_at IS NULL AND isbn IS NOT NULL AND isbn <> ''`)
-		if err == nil {
-			var hit string
-			for rows.Next() {
-				var id, isbn string
-				if rows.Scan(&id, &isbn) == nil && want[isbn13(isbn)] && hit == "" {
-					hit = id
-				}
-			}
-			rows.Close()
-			if hit != "" {
-				if m, ok := s.bookMatch(ctx, env, hit, "isbn"); ok {
-					return m, true
-				}
-			}
+	for _, k := range known {
+		if m, ok := s.bookMatch(ctx, env, k.ItemID, k.How); ok {
+			return m, true
 		}
 	}
 	if strings.TrimSpace(a.Title) == "" {
@@ -137,7 +75,7 @@ func (s *service) findBook(ctx context.Context, env *command.Env, a annotations.
 			break
 		}
 	}
-	got := bookmatch.MatchAll([]bookmatch.Book{{Title: a.Title, Authors: strings.Join(a.Creator, "; "), Type: "text.monograph"}}, free)
+	got := bookmatch.MatchAll([]bookmatch.Book{{Title: a.Title, Authors: strings.Join(a.Authors, "; "), Type: "text.monograph"}}, free)
 	if m, ok := got[0]; ok {
 		return s.bookMatch(ctx, env, m.Item.ID, "title")
 	}
@@ -153,23 +91,4 @@ func itoa(n int) string {
 		b = append([]byte{byte('0' + n%10)}, b...)
 	}
 	return string(b)
-}
-
-// rememberMatch keeps that a file's about record is this book, so the person is not asked again.
-func rememberMatch(tx *store.Tx, a annotations.About, itemID string, at int64) error {
-	for _, k := range matchKeys(a) {
-		cur, err := tx.Get("annotation_matches", store.Row{"match_key": k})
-		if err != nil {
-			if err := tx.Create("annotation_matches", store.Row{"match_key": k, "item_id": itemID, "confirmed_at": at}); err != nil {
-				return err
-			}
-			continue
-		}
-		if cur["item_id"] != itemID {
-			if err := tx.Update("annotation_matches", store.Row{"match_key": k}, store.Row{"item_id": itemID, "confirmed_at": at}); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }

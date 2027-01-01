@@ -4,7 +4,7 @@ Read on 4 December 2026 (T57a), with the GitHub API (two reads: the commit and t
 BSD-3-Clause. The copy Glossa follows is the default branch `main` at commit
 `2ec606fda53565aef5f9c599c538347b73b357c0` (3 September 2026). It has two documents: `README.md` (the format) and
 `Selectors.md` ("New Selectors", a proposal). There is no version number, no stability label and no JSON schema
-(section 5 of the README is empty). Nothing of Readium's code is used; Glossa's converter (`internal/annotations`) is
+(section 5 of the README is empty). Nothing of Readium's code is used; Glossa's converter (`core/src/annotations`) is
 written from the text of these two documents.
 
 ## What Glossa follows
