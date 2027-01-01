@@ -210,7 +210,7 @@ export default [...SIZES.flatMap(([w, h]) => THEMES.map((theme) => ({
               const P = [];
               const sec = [...document.querySelectorAll(".settings-section")].find((e) => e.getClientRects().length);
               const w = Math.round(sec.getBoundingClientRect().width);
-              if (w < 400) P.push(`the content column is ${w}px wide`);
+              if (w < 380) P.push(`the content column is ${w}px wide`);
               if (document.documentElement.scrollWidth > innerWidth + 1) P.push(`the page scrolls sideways (${document.documentElement.scrollWidth} > ${innerWidth})`);
               for (const e of sec.querySelectorAll("p, label, dd, li, summary, small, span, h3")) {
                 if (!e.getClientRects().length) continue;

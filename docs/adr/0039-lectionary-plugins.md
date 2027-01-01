@@ -20,8 +20,9 @@ reuse.
   are free to share, so that it is useful as soon as it is turned on: the Sunday readings and the
   daily lessons of the 1928 and 1979 Books of Common Prayer, both of which are in the public domain (the 1979 daily
   office from an MIT-licensed transcription), the Sundays of the 1962 Roman Missal and the Orthodox daily readings
-  (both from MIT-licensed projects); see THIRD-PARTY-NOTICES.md. Lists a publisher limits, such as
-  the 2019 book's and the Catholic lectionary in use since 1970, are not shipped.
+  (both from MIT-licensed projects); see THIRD-PARTY-NOTICES.md. The Catholic lectionary in
+  use since 1970 is not shipped, as its publisher limits it. The 2019 book's Sunday table is shipped by the
+  maintainer's decision; its publisher has not given permission.
 - Dates are chosen with the app's own date box, which plugins also get from a form's `date` field.
 
 ## Consequences

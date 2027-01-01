@@ -5,6 +5,12 @@ name: Student journey
 # (docs/e2e-scope.md), so it is not a required check.
 # By hand: the Actions tab, or gh workflow run journey.yml --ref <branch>
 on:
+  workflow_call: # the Release workflow, which makes no release unless this passes
+    inputs:
+      ref:
+        description: "Commit to walk through"
+        required: false
+        type: string
   workflow_dispatch:
   pull_request:
     paths:
@@ -16,7 +22,7 @@ on:
       - ".github/workflows/journey.yml"
 
 concurrency:
-  group: journey-${{ github.ref }}
+  group: journey-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -28,6 +34,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -41,6 +49,9 @@ jobs:
       # The runner's screen is 1024 x 768, too small for the large window step.
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
         shell: pwsh
+      - name: Build the Rust core
+        shell: bash
+        run: ./scripts/build-core.sh
       - run: npm run journey
         working-directory: frontend
       - uses: actions/upload-artifact@v4

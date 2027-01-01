@@ -317,7 +317,7 @@ export default [
       await page.waitForTimeout(200);
       await startReading();
       t.assert.equal(await page.evaluate(() => window.__speech.overlaps), 0, "no two voices at once");
-      t.assert.ok((await count(page)) > spokenBefore);
+      await waitCount(page, spokenBefore + 1); // the new voice starts a moment after the bar says playing
       t.assert.equal(await page.locator(".reading-now").count() >= 1, true);
       t.assert.ok((await page.evaluate(() => window.__speech.cancels)) > casesBefore);
       // the app is hidden

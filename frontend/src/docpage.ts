@@ -73,13 +73,13 @@ export interface TitleOptions {
   compact?: boolean;
 }
 
-// titleBox is the title typed straight into, in bold on the page's top line after where the page is filed: one line, no box.
+// titleBox is the title typed straight into, in bold on the page's top line after where the page is filed: no box.
 // Enter or Tab moves on to the text.
 export function titleBox(o: TitleOptions) {
   const el = proseField(h("div", { class: `page-title${o.compact ? " compact" : ""}`, contenteditable: "plaintext-only", role: "textbox",
     "aria-label": o.label, "data-placeholder": o.placeholder }));
   el.textContent = o.value;
-  // The line cuts a long title short; the whole of it shows on hover, and in full while it is edited (style.css).
+  // A long title is shown whole, over more lines (style.css).
   const sync = () => {
     el.toggleAttribute("data-empty", !el.textContent);
     el.title = (el.textContent ?? "").trim();
