@@ -18,8 +18,7 @@ trap 'rm -rf "$tools"' EXIT
 version="$(go list -m -f '{{.Version}}' golang.org/x/mobile)"
 GOBIN="$tools" go install "golang.org/x/mobile/cmd/gomobile@$version"
 GOBIN="$tools" go install "golang.org/x/mobile/cmd/gobind@$version"
-# Phones are arm64. An amd64 build is only for the CI emulator check: the SQLite driver makes system calls
-# there that Android forbids to apps (scripts/check-android.sh).
+# Phones are arm64. An amd64 build is only for the CI emulator check.
 # The store tag leaves out the desktop's updater.
 # OpenGlossa's Google sign-in client, when the build has it (docs/google-signin.md).
 ld="-s -w"

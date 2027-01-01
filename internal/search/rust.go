@@ -1,24 +1,4 @@
-//go:build !js && !goindex
-
 package search
-
-/*
-#cgo linux,!android,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/linux_amd64
-#cgo linux,!android,arm64 LDFLAGS: -L${SRCDIR}/../../core/lib/linux_arm64
-#cgo android,arm64 LDFLAGS: -L${SRCDIR}/../../core/lib/android_arm64
-#cgo android,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/android_amd64
-#cgo darwin,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/darwin_amd64
-#cgo darwin,arm64 LDFLAGS: -L${SRCDIR}/../../core/lib/darwin_arm64
-#cgo windows,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/windows_amd64
-#cgo LDFLAGS: -lglossacore
-#cgo linux,!android LDFLAGS: -lm -ldl -lpthread
-#cgo android LDFLAGS: -lm -ldl
-#cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
-#include <stdlib.h>
-#include "glossacore.h"
-#include "glossacore_stamp.h" // written by scripts/build-core.sh
-*/
-import "C"
 
 import (
 	"context"
@@ -26,13 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"unsafe"
 
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
-
-// coreStamp puts the linked library's hash in this package, so a new library is a new build.
-var coreStamp = C.GC_STAMP
 
 // Variables so tests can change them: how many matches each slice of a broad search ranks, and the
 // most items whose passages are searched range by range under a filter (core/src/index.rs).
@@ -41,14 +17,13 @@ var (
 	itemRanges = 256
 )
 
-// reply unpacks and frees a reply from the Rust library.
-func reply(r *C.char, out any) error {
-	defer C.gc_free(r)
+// decode reads a reply from the core.
+func decode(r string, out any) error {
 	var v struct {
 		OK  json.RawMessage `json:"ok"`
 		Err string          `json:"err"`
 	}
-	if err := json.Unmarshal([]byte(C.GoString(r)), &v); err != nil {
+	if err := json.Unmarshal([]byte(r), &v); err != nil {
 		return err
 	}
 	if v.Err != "" {
@@ -60,43 +35,36 @@ func reply(r *C.char, out any) error {
 	return json.Unmarshal(v.OK, out)
 }
 
-type rustIndex struct{ p *C.gc_index }
+type rustIndex struct{ p indexHandle }
 
 func openFolderIndex(path, folderID string) (folderIndex, error) {
-	cpath, cfolder := C.CString(path), C.CString(folderID)
-	defer C.free(unsafe.Pointer(cpath))
-	defer C.free(unsafe.Pointer(cfolder))
-	var failed *C.char
-	p := C.gc_open(cpath, cfolder, &failed)
-	if p == nil {
-		return nil, fmt.Errorf("index %s: %w", filepath.Base(path), reply(failed, nil))
+	p, err := coreOpenIndex(path, folderID)
+	if err != nil {
+		return nil, fmt.Errorf("index %s: %w", filepath.Base(path), err)
 	}
 	return &rustIndex{p}, nil
 }
 
 // close is called once, after every run and search on the index has ended.
 func (ix *rustIndex) close() error {
-	C.gc_close(ix.p)
-	ix.p = nil
+	coreCloseIndex(ix.p)
 	return nil
 }
 
 // call runs one operation. b is the book "put" writes.
-func (ix *rustIndex) call(out any, req map[string]any, b *C.gc_book_t) error {
+func (ix *rustIndex) call(out any, req map[string]any, b bookHandle) error {
 	raw, err := json.Marshal(req)
 	if err != nil {
 		return err
 	}
-	creq := C.CString(string(raw))
-	defer C.free(unsafe.Pointer(creq))
-	return reply(C.gc_call(ix.p, creq, b), out)
+	return decode(coreCall(ix.p, string(raw), b), out)
 }
 
-type rustBook struct{ p *C.gc_book_t }
+type rustBook struct{ p bookHandle }
 
 func (b *rustBook) discard() {
-	C.gc_free_book(b.p)
-	b.p = nil
+	coreFreeBook(b.p)
+	b.p = noBook
 }
 
 // rustSection is a section as the Rust library writes and reads it.
@@ -113,10 +81,9 @@ type rustSection struct {
 func readBook(path, format string) (b book, err error) {
 	out := &rustBook{}
 	if format != "pdf" {
-		cpath, cformat := C.CString(path), C.CString(format)
-		defer C.free(unsafe.Pointer(cpath))
-		defer C.free(unsafe.Pointer(cformat))
-		return out, reply(C.gc_read_book(cpath, cformat, &out.p), nil)
+		var r string
+		r, out.p = coreReadBook(path, format)
+		return out, decode(r, nil)
 	}
 	defer func() {
 		if x := recover(); x != nil {
@@ -139,9 +106,9 @@ func readBook(path, format string) (b book, err error) {
 	if err != nil {
 		return out, err
 	}
-	csend := C.CString(string(raw))
-	defer C.free(unsafe.Pointer(csend))
-	return out, reply(C.gc_book(csend, &out.p), nil)
+	var r string
+	r, out.p = coreBook(string(raw))
+	return out, decode(r, nil)
 }
 
 // sectionsOf reads a file's text as indexing does.
@@ -149,11 +116,8 @@ func sectionsOf(path, format string) ([]section, error) {
 	if format == "pdf" {
 		return pdfText(path)
 	}
-	cpath, cformat := C.CString(path), C.CString(format)
-	defer C.free(unsafe.Pointer(cpath))
-	defer C.free(unsafe.Pointer(cformat))
 	var got []rustSection
-	if err := reply(C.gc_sections(cpath, cformat), &got); err != nil {
+	if err := decode(coreSections(path, format), &got); err != nil {
 		return nil, err
 	}
 	out := make([]section, len(got))
@@ -179,7 +143,7 @@ func (ix *rustIndex) put(_ context.Context, f libFile, b book, readErr error) er
 }
 
 func (ix *rustIndex) remove(_ context.Context, fileID string) error {
-	return ix.call(nil, map[string]any{"op": "remove", "id": fileID}, nil)
+	return ix.call(nil, map[string]any{"op": "remove", "id": fileID}, noBook)
 }
 
 func (ix *rustIndex) indexed(context.Context) (map[string]indexedFile, error) {
@@ -188,7 +152,7 @@ func (ix *rustIndex) indexed(context.Context) (map[string]indexedFile, error) {
 		Size int64  `json:"size"`
 		Err  string `json:"err"`
 	}
-	if err := ix.call(&got, map[string]any{"op": "indexed"}, nil); err != nil {
+	if err := ix.call(&got, map[string]any{"op": "indexed"}, noBook); err != nil {
 		return nil, err
 	}
 	out := make(map[string]indexedFile, len(got))
@@ -199,26 +163,26 @@ func (ix *rustIndex) indexed(context.Context) (map[string]indexedFile, error) {
 }
 
 func (ix *rustIndex) passageCount(context.Context) (n int, err error) {
-	return n, ix.call(&n, map[string]any{"op": "passages"}, nil)
+	return n, ix.call(&n, map[string]any{"op": "passages"}, noBook)
 }
 
 func (ix *rustIndex) getState(_ context.Context, key string) (v string) {
-	if err := ix.call(&v, map[string]any{"op": "state", "key": key}, nil); err != nil {
+	if err := ix.call(&v, map[string]any{"op": "state", "key": key}, noBook); err != nil {
 		return ""
 	}
 	return v
 }
 
 func (ix *rustIndex) setState(_ context.Context, kv map[string]string) error {
-	return ix.call(nil, map[string]any{"op": "set_state", "values": kv}, nil)
+	return ix.call(nil, map[string]any{"op": "set_state", "values": kv}, noBook)
 }
 
 func (ix *rustIndex) fillVocab(context.Context) error {
-	return ix.call(nil, map[string]any{"op": "fill_vocab"}, nil)
+	return ix.call(nil, map[string]any{"op": "fill_vocab"}, noBook)
 }
 
 func (ix *rustIndex) checkpoint(context.Context) {
-	ix.call(nil, map[string]any{"op": "checkpoint"}, nil)
+	ix.call(nil, map[string]any{"op": "checkpoint"}, noBook)
 }
 
 type rustHit struct {
@@ -245,7 +209,7 @@ func (h rustHit) raw() rawHit {
 func (ix *rustIndex) query(_ context.Context, query, mode string, exact bool, items []string, n int) ([]rawHit, error) {
 	var got []rustHit
 	err := ix.call(&got, map[string]any{"op": "search", "query": query, "mode": mode, "exact": exact, "items": items,
-		"n": n, "slice_rows": sliceRows, "item_ranges": itemRanges}, nil)
+		"n": n, "slice_rows": sliceRows, "item_ranges": itemRanges}, noBook)
 	out := make([]rawHit, len(got))
 	for i, h := range got {
 		out[i] = h.raw()
@@ -255,7 +219,7 @@ func (ix *rustIndex) query(_ context.Context, query, mode string, exact bool, it
 
 func (ix *rustIndex) refs(_ context.Context, r verse.Range, items []string, n int) ([]rawHit, error) {
 	var got []rustHit
-	err := ix.call(&got, map[string]any{"op": "refs", "start": r.Start, "end": r.End, "items": items, "n": n}, nil)
+	err := ix.call(&got, map[string]any{"op": "refs", "start": r.Start, "end": r.End, "items": items, "n": n}, noBook)
 	out := make([]rawHit, len(got))
 	for i, h := range got {
 		out[i] = h.raw()

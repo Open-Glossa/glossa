@@ -1,5 +1,3 @@
-//go:build !js && !goindex
-
 package sqldriver
 
 import (

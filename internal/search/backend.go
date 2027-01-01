@@ -10,9 +10,7 @@ import (
 )
 
 // One index per library folder (ADR 0006), at <data>/index/<folder-id>.db. It is a cache: it can
-// always be rebuilt from the folder's files. Desktop and phone builds use the Rust library in core/
-// (index_rust.go); the web build, and any build with the goindex tag, use the Go code (index_go.go).
-// Both write the same format.
+// always be rebuilt from the folder's files. The Rust core writes and searches it (core/src/index.rs).
 
 // folderIndex is one folder's open index.
 type folderIndex interface {

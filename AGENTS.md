@@ -51,13 +51,11 @@ legal claims.
 
 - **Go core** in `internal/`: every feature is a registered command (`internal/command`).
 - **Rust core** in `core/`: SQLite for every database (`internal/sqldriver`), book reading for the search index, the index and book search
-  (ADR 0040). Desktop and
-  Android builds link it (`scripts/build-core.sh`); the web build uses the Go code in `internal/search`. A change to
-  either must be made to both.
+  (ADR 0040). Desktop and Android builds link it (`scripts/build-core.sh`); the web build runs it as a second
+  WebAssembly module (`scripts/build-core-web.sh`).
 - **Interfaces call commands**: the desktop app (`app/`, Wails), the CLI and MCP server (`cmd/glossa`).
   No feature may be reachable only from the interface, because scripts and AI agents use the same commands.
-- **Storage**: SQLite through `database/sql`; desktop and Android use the SQLite in the Rust core, so one library opens
-  every file. `library.db` holds user data and the change history;
+- **Storage**: SQLite through `database/sql`; it is the one in the Rust core, so one library opens every file. `library.db` holds user data and the change history;
   `index/<folder>.db` holds one library folder's search index; `modules/<id>.db` holds one Bible or dataset.
 - **Every write is a command and is logged** in the `changes` table. Never write to `library.db` outside
   `internal/store`, because undo, history and sync all read that log.
