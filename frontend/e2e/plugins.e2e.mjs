@@ -120,6 +120,7 @@ export default [
       await settings.getByText("No key yet.").waitFor();
       await settings.locator("[data-plugin-button=check]").click();
       await flashText(t).filter({ hasText: "Fixture checked" }).waitFor({ timeout: 10000 });
+      await t.settled(); // the card redraws after its button, which would empty a box typed into too soon
       await settings.locator("input[type=password]").fill("fixture-secret-key");
       await settings.locator("[data-field-save=apiKey]").click();
       await settings.getByText("A key is saved.").waitFor({ timeout: 10000 });
