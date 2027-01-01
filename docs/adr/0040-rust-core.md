@@ -14,7 +14,8 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   the interface keeps calling the same commands.
 - First to move: reading EPUB, Word, HTML, Markdown and text files, the search index, and book search. PDF text
   is still read in Go, so that its paragraphs do not change.
-- Also moved: reading OSIS, USFM and USX Bibles (`core/src/bible`).
+- Also moved: reading OSIS, USFM and USX Bibles and SWORD module files
+  (`core/src/bible`).
 - Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
   Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).
   Saving, history and sync can then move to Rust a part at a time.

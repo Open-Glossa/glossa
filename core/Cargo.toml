@@ -21,6 +21,7 @@ html5gum = "0.8"
 zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
 percent-encoding = "2"
 unicode-normalization = "0.1"
+bzip2 = "0.6"
 
 [profile.release]
 lto = true
