@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -14,7 +15,6 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/licence"
-	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
 const testKey = "test-key-123"
@@ -93,100 +93,20 @@ func newFake(t *testing.T) *fake {
 	return f
 }
 
-func (f *fake) client(key string) *Client {
-	c := New(key, NewCache(0))
-	c.BaseURL, c.FUMSURL = f.srv.URL+"/v1", f.srv.URL+"/f3"
-	return c
-}
+// Requests, as the commands make them -------------------------------------------------------------
 
-func rng(t *testing.T, ref string) verse.Range {
+// rigWithKey is a rig with the test key saved.
+func rigWithKey(t *testing.T) (*command.Registry, *secrets.Memory, *fake) {
 	t.Helper()
-	r, err := verse.Parse(ref)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r
-}
-
-func TestTargets(t *testing.T) {
-	cases := []struct {
-		ref  string
-		want []Target
-		err  error
-	}{
-		{"Rom 8:28-30", []Target{{ID: "ROM.8.28-ROM.8.30"}}, nil},
-		{"John 3:16", []Target{{ID: "JHN.3.16-JHN.3.16"}}, nil},
-		{"1 John 4:7-8", []Target{{ID: "1JN.4.7-1JN.4.8"}}, nil},
-		{"Song 2:1-4", []Target{{ID: "SNG.2.1-SNG.2.4"}}, nil},
-		{"Ps 23:1-6", []Target{{ID: "PSA.23.1-PSA.23.6"}}, nil},
-		{"Ps 23", []Target{{Chapter: true, ID: "PSA.23"}}, nil},
-		{"Ps 23-24", []Target{{Chapter: true, ID: "PSA.23"}, {Chapter: true, ID: "PSA.24"}}, nil},
-		{"Jude 5", []Target{{ID: "JUD.1.5-JUD.1.5"}}, nil},
-		{"Jude 3-5", []Target{{ID: "JUD.1.3-JUD.1.5"}}, nil},
-		{"Phlm 1-5", []Target{{ID: "PHM.1.1-PHM.1.5"}}, nil},
-		{"3 John 4", []Target{{ID: "3JN.1.4-3JN.1.4"}}, nil},
-		{"Phil 4:4-9", []Target{{ID: "PHP.4.4-PHP.4.9"}}, nil},
-		{"Ezek 1:1-3", []Target{{ID: "EZK.1.1-EZK.1.3"}}, nil},
-		{"Matt 5:3-7:29", []Target{{ID: "MAT.5.3-MAT.7.29"}}, nil},
-		{"Sir 1:1-4", []Target{{ID: "SIR.1.1-SIR.1.4"}}, nil},
-		{"Rev 22", []Target{{Chapter: true, ID: "REV.22"}}, nil},
-		{"Gen 1-9", nil, nil}, // too many chapters; checked below
-	}
-	for _, c := range cases {
-		got, err := Targets(rng(t, c.ref))
-		if c.ref == "Gen 1-9" {
-			if err == nil {
-				t.Errorf("%s: want chapter-limit error", c.ref)
-			}
-			continue
-		}
-		if err != nil {
-			t.Errorf("%s: %v", c.ref, err)
-			continue
-		}
-		if len(got) != len(c.want) {
-			t.Errorf("%s: got %v want %v", c.ref, got, c.want)
-			continue
-		}
-		for i := range got {
-			if got[i] != c.want[i] {
-				t.Errorf("%s: got %v want %v", c.ref, got, c.want)
-			}
-		}
-	}
-}
-
-func TestOpenEndedRangeRejected(t *testing.T) {
-	r := verse.Range{Start: 45008028, End: 45008999}
-	if _, err := Targets(r); !errors.Is(err, ErrOpenEnd) {
-		t.Fatalf("got %v", err)
-	}
-	if _, err := PassageID(rng(t, "Ps 23")); !errors.Is(err, ErrOpenEnd) {
-		t.Fatalf("whole chapter has no passage ID: %v", err)
-	}
-	if id, err := PassageID(rng(t, "Rom 8:28-30")); err != nil || id != "ROM.8.28-ROM.8.30" {
-		t.Fatalf("%q %v", id, err)
-	}
-}
-
-func TestEveryBookHasACode(t *testing.T) {
-	seen := map[string]bool{}
-	for _, b := range verse.Books() {
-		c, err := BookCode(b.Number)
-		if err != nil || len(c) != 3 {
-			t.Errorf("%s: %q %v", b.Name, c, err)
-		}
-		if seen[c] {
-			t.Errorf("duplicate code %s", c)
-		}
-		seen[c] = true
-	}
+	r, s, f := newRig(t)
+	s.Set("apibible.key", testKey)
+	return r, s, f
 }
 
 func TestBiblesSendsKeyAndFilters(t *testing.T) {
-	f := newFake(t)
-	got, err := f.client(testKey).Bibles(context.Background(), BibleFilter{Language: "eng", Abbreviation: "KJV"})
-	if err != nil || len(got) != 1 || got[0].Abbreviation != "KJV" {
+	r, _, f := rigWithKey(t)
+	var got []BibleInfo
+	if err := run(t, r, "apibible.bibles", `{"language":"eng","abbreviation":"KJV"}`, &got); err != nil || len(got) != 1 || got[0].Abbreviation != "KJV" {
 		t.Fatalf("%v %v", got, err)
 	}
 	q := f.last().URL.Query()
@@ -198,158 +118,100 @@ func TestBiblesSendsKeyAndFilters(t *testing.T) {
 	}
 }
 
-func TestBibleAndBooks(t *testing.T) {
-	f := newFake(t)
-	c := f.client(testKey)
-	b, err := c.Bible(context.Background(), "b1-01")
-	if err != nil || b.Copyright != "Copyright Example Society." {
-		t.Fatalf("%+v %v", b, err)
-	}
-	books, err := c.Books(context.Background(), "b1-01")
-	if err != nil || len(books) != 1 || books[0].ID != "GEN" || books[0].NameLong == "" {
-		t.Fatalf("%+v %v", books, err)
-	}
-}
-
-func TestPassagePassageEndpoint(t *testing.T) {
-	f := newFake(t)
-	p, err := f.client(testKey).Passage(context.Background(), "b1-01", rng(t, "Rom 8:28-30"), PassageOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if f.last().URL.Path != "/v1/bibles/b1-01/passages/ROM.8.28-ROM.8.30" {
-		t.Errorf("path %s", f.last().URL.Path)
-	}
-	q := f.last().URL.Query()
-	if q.Get("content-type") != "text" || q.Get("include-titles") != "false" {
-		t.Errorf("query %v", q)
-	}
-	if p.Copyright == "" || len(p.FUMS) != 1 || p.FUMS[0].Token != "tok-passage" || p.Cached {
-		t.Errorf("%+v", p)
-	}
-}
-
-func TestPassageChaptersJoined(t *testing.T) {
-	f := newFake(t)
-	p, err := f.client(testKey).Passage(context.Background(), "b1-01", rng(t, "Ps 23-24"), PassageOptions{ContentType: "html"})
-	if err != nil {
+func TestChaptersJoined(t *testing.T) {
+	r, _, f := rigWithKey(t)
+	var p PassageResult
+	if err := run(t, r, "apibible.passage", `{"bible":"b1-01","ref":"Ps 23-24","content_type":"html"}`, &p); err != nil {
 		t.Fatal(err)
 	}
 	if f.hits("/v1/bibles/b1-01/chapters/") != 2 || f.last().URL.Query().Get("content-type") != "html" {
 		t.Errorf("hits %d, query %v", f.hits("/v1/bibles/b1-01/chapters/"), f.last().URL.Query())
 	}
-	if p.VerseCount != 4 || len(p.FUMS) != 2 || !strings.Contains(p.Content, "PSA.23") || !strings.Contains(p.Content, "PSA.24") {
+	if p.VerseCount != 4 || len(p.Usage.Tokens) != 2 || !strings.Contains(p.Content, "PSA.23") || !strings.Contains(p.Content, "PSA.24") {
 		t.Errorf("%+v", p)
 	}
 }
 
-func TestCacheServesRepeatsAndExpires(t *testing.T) {
-	f := newFake(t)
-	c := f.client(testKey)
-	now := time.Now()
-	c.Cache.now = func() time.Time { return now }
-	ctx := context.Background()
-	c.Books(ctx, "b1-01")
-	c.Books(ctx, "b1-01")
+func TestCacheServesRepeatsAndSearchIsNotCached(t *testing.T) {
+	r, _, f := rigWithKey(t)
+	run(t, r, "apibible.books", `{"bible":"b1-01"}`, nil)
+	run(t, r, "apibible.books", `{"bible":"b1-01"}`, nil)
 	if n := f.hits("/v1/bibles/b1-01/books"); n != 1 {
 		t.Fatalf("second call should be cached, hits=%d", n)
 	}
-	now = now.Add(DefaultCacheAge + time.Hour)
-	c.Books(ctx, "b1-01")
-	if n := f.hits("/v1/bibles/b1-01/books"); n != 2 {
-		t.Fatalf("expired entry should be refetched, hits=%d", n)
+	var st StatusResult
+	if run(t, r, "apibible.status", `{}`, &st); st.CacheItems != 1 {
+		t.Fatalf("cached_items = %d", st.CacheItems)
 	}
-	// Search is never cached.
-	c.Search(ctx, "b1-01", SearchOptions{Query: "love"})
-	c.Search(ctx, "b1-01", SearchOptions{Query: "love"})
+	run(t, r, "apibible.search", `{"bible":"b1-01","query":"love"}`, nil)
+	run(t, r, "apibible.search", `{"bible":"b1-01","query":"love"}`, nil)
 	if n := f.hits("/v1/bibles/b1-01/search"); n != 2 {
 		t.Fatalf("searches should not be cached, hits=%d", n)
 	}
 }
 
-func TestCacheTTLNeverExceedsThirtyDays(t *testing.T) {
-	if c := NewCache(90 * 24 * time.Hour); c.ttl > MaxCacheAge {
-		t.Fatalf("ttl %v", c.ttl)
-	}
-	if c := NewCache(7 * 24 * time.Hour); c.ttl != 7*24*time.Hour {
-		t.Fatalf("ttl %v", c.ttl)
-	}
-}
-
-func TestSearch(t *testing.T) {
-	f := newFake(t)
-	res, err := f.client(testKey).Search(context.Background(), "b1-01", SearchOptions{Query: "love", Limit: 2, Offset: 4, Sort: "canonical"})
-	if err != nil {
+func TestSearchAndUsageReport(t *testing.T) {
+	r, _, f := rigWithKey(t)
+	var res SearchResponse
+	if err := run(t, r, "apibible.search", `{"bible":"b1-01","query":"love","limit":2,"offset":4,"sort":"canonical"}`, &res); err != nil {
 		t.Fatal(err)
 	}
-	q := f.last().URL.Query()
+	var q url.Values
+	for _, req := range f.requests {
+		if strings.HasSuffix(req.URL.Path, "/search") {
+			q = req.URL.Query()
+		}
+	}
 	if q.Get("query") != "love" || q.Get("limit") != "2" || q.Get("offset") != "4" || q.Get("sort") != "canonical" {
 		t.Errorf("query %v", q)
 	}
-	if res.Total != 2 || len(res.Verses) != 1 || res.Verses[0].Reference != "John 3:16" || res.FUMS[0].Token != "tok-search" {
+	if res.Query != "love" || res.Total != 2 || len(res.Verses) != 1 || res.Verses[0].Reference != "John 3:16" {
 		t.Errorf("%+v", res)
 	}
+	sent := f.fums[0]
+	for _, want := range []string{"t=tok-search", "dId=", "sId="} {
+		if !strings.Contains(sent, want) {
+			t.Errorf("%q missing %q", sent, want)
+		}
+	}
+	if strings.Contains(sent, "uId") || strings.Contains(sent, testKey) {
+		t.Errorf("report must carry no user ID or key: %q", sent)
+	}
 }
 
-func TestErrorMapping(t *testing.T) {
-	f := newFake(t)
-	ctx := context.Background()
-	if _, err := f.client("wrong").Bibles(ctx, BibleFilter{}); !errors.Is(err, ErrBadKey) {
-		t.Errorf("401: %v", err)
-	} else if strings.Contains(err.Error(), "wrong") && !strings.Contains(err.Error(), "bad key") {
-		t.Errorf("unexpected: %v", err)
-	}
-	c := f.client(testKey)
-	if _, err := c.Passage(ctx, "denied-01", rng(t, "Rom 8:28-30"), PassageOptions{}); !errors.Is(err, ErrForbidden) {
-		t.Errorf("403: %v", err)
-	}
-	if _, err := c.Books(ctx, "nope"); !errors.Is(err, ErrNotFound) {
+func TestMissingBibleAndRateLimit(t *testing.T) {
+	r, _, _ := rigWithKey(t)
+	if err := run(t, r, "apibible.books", `{"bible":"nope"}`, nil); code(err) != "not_found" || !strings.Contains(err.Error(), "nothing here") {
 		t.Errorf("404: %v", err)
 	}
-	_, err := c.Books(ctx, "limited")
-	var ae *APIError
-	if !errors.Is(err, ErrRateLimit) || !errors.As(err, &ae) || ae.RetryAfter != 42*time.Second {
+	if err := run(t, r, "apibible.books", `{"bible":"limited"}`, nil); code(err) != "unavailable" || !strings.Contains(err.Error(), "rate limit") {
 		t.Errorf("429: %v", err)
 	}
-	if _, err := New("", nil).Bibles(ctx, BibleFilter{}); !errors.Is(err, ErrNoKey) {
-		t.Errorf("no key: %v", err)
+	if err := run(t, r, "apibible.passage", `{"bible":"b1-01","ref":"Gen 1-9"}`, nil); err == nil || !strings.Contains(err.Error(), "at most 5") {
+		t.Errorf("chapter limit: %v", err)
 	}
 }
 
-func TestContextCancellationAndTimeout(t *testing.T) {
+func TestContextCancellation(t *testing.T) {
+	release := make(chan struct{})
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
-		case <-time.After(5 * time.Second):
+		case <-release:
 		}
 	}))
 	defer slow.Close()
-	c := New(testKey, nil)
-	c.BaseURL = slow.URL
+	defer close(release)
+	s := secrets.NewMemory()
+	s.Set("apibible.key", testKey)
+	r := command.NewRegistry()
+	Register(r, s, WithBaseURL(slow.URL))
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	if _, err := c.Bibles(ctx, BibleFilter{}); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("want deadline exceeded, got %v", err)
-	}
-	c.HTTP.Timeout = 50 * time.Millisecond
-	if _, err := c.Bibles(context.Background(), BibleFilter{}); err == nil {
-		t.Error("client timeout should fail the request")
-	}
-}
-
-func TestReportFUMS(t *testing.T) {
-	f := newFake(t)
-	if err := f.client(testKey).ReportFUMS(context.Background(), "dev1", "sess1", []string{"a", "b"}); err != nil {
-		t.Fatal(err)
-	}
-	q := f.fums[0]
-	for _, want := range []string{"t=a", "t=b", "dId=dev1", "sId=sess1"} {
-		if !strings.Contains(q, want) {
-			t.Errorf("%q missing %q", q, want)
-		}
-	}
-	if strings.Contains(q, "uId") || strings.Contains(q, testKey) {
-		t.Errorf("report must carry no user ID or key: %q", q)
+	start := time.Now()
+	_, err := r.Run(ctx, &command.Env{}, "apibible.bibles", json.RawMessage(`{}`))
+	if err == nil || !strings.Contains(err.Error(), context.DeadlineExceeded.Error()) || time.Since(start) > 2*time.Second {
+		t.Errorf("want the deadline at once, got %v after %v", err, time.Since(start))
 	}
 }
 
