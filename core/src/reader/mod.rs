@@ -2,6 +2,7 @@
 //! EPUB, and narration. These are not commands of the app's own: the Go commands that open books
 //! (internal/reader) find the file and ask here. Nothing here reads the database.
 
+mod bible;
 mod cfipath;
 mod epub;
 mod narration;
@@ -81,6 +82,16 @@ struct Params {
     toc: bool,
     /// Pieces of text to find references in.
     texts: Vec<String>,
+    /// The chapters a Bible-type book was found to hold, and which of them is meant.
+    entries: Vec<bible::Entry>,
+    index: usize,
+    /// Verses, and the place in the section to name the verses of.
+    first: i64,
+    last: i64,
+    para: i64,
+    end_para: i64,
+    place: usize,
+    end_place: usize,
     /// A recording inside the book, and where in it to start.
     name: String,
     offset: i64,
@@ -127,8 +138,9 @@ fn answer(r: Rendered, href: &str, cfi: &str, sections: usize) -> Res {
     Ok(out)
 }
 
-/// One section, sanitised.
-fn section(p: &Params) -> Res {
+/// One section, sanitised, with the chapter's path and CFI and how many sections there are. An
+/// EPUB entry that is not a text gives nothing rendered.
+fn rendered(p: &Params) -> Res<(Option<Rendered>, String, String, usize)> {
     if p.format == "epub" {
         let mut e = open(p)?;
         let i = spine_index(&e, p.section)?;
@@ -138,9 +150,7 @@ fn section(p: &Params) -> Res {
             (s.href.clone(), s.path.clone(), s.html)
         };
         if !html {
-            let mut out = answer(Rendered::default(), &href, &cfi, count)?;
-            out["no_text"] = json!(true);
-            return Ok(out);
+            return Ok((None, href, cfi, count));
         }
         let doc = e.read(&path).map_err(unreadable)?;
         let mut res = Chapter {
@@ -148,7 +158,8 @@ fn section(p: &Params) -> Res {
             base: path,
             no_data: p.no_data,
         };
-        return answer(sanitize(&doc, &mut res, p.runs), &href, &cfi, count);
+        let r = sanitize(&doc, &mut res, p.runs);
+        return Ok((Some(r), href, cfi, count));
     }
     if p.section != 1 {
         let message = format!("{} books have one section", p.format);
@@ -161,7 +172,25 @@ fn section(p: &Params) -> Res {
         let sections = extract::sections(Path::new(&p.path), &p.format).map_err(unreadable)?;
         sanitize::blocks(sections.into_iter().flat_map(|s| s.blocks).collect())
     };
-    answer(r, "", "", 1)
+    Ok((Some(r), String::new(), String::new(), 1))
+}
+
+fn section(p: &Params) -> Res {
+    let (r, href, cfi, count) = rendered(p)?;
+    let no_text = r.is_none();
+    let mut out = answer(r.unwrap_or_default(), &href, &cfi, count)?;
+    if no_text {
+        out["no_text"] = json!(true);
+    }
+    Ok(out)
+}
+
+/// A section whose verse numbers can be read: an EPUB chapter or an HTML document.
+fn with_verses(p: &Params) -> Option<Rendered> {
+    if p.format != "epub" && p.format != "html" {
+        return None;
+    }
+    rendered(p).ok()?.0
 }
 
 fn narration(p: &Params) -> Res {
@@ -228,9 +257,67 @@ fn references(p: &Params) -> Res {
     Ok(json!(found))
 }
 
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Contents {
+    toc: Vec<bible::TocEntry>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Numbers {
+    marks: Vec<sanitize::Mark>,
+    from: i64,
+    to: i64,
+    verse: i64,
+}
+
 pub fn run(name: &str, p: Json) -> Res {
+    match name {
+        "reader.bible_map" => {
+            let p: Contents = params(p)?;
+            let (entries, unmapped) = bible::map(&p.toc);
+            return Ok(json!({"entries": entries, "unmapped": unmapped}));
+        }
+        "reader.pick_verse" => {
+            let p: Numbers = params(p)?;
+            let marks = bible::accepted(&p.marks, p.from, p.to);
+            return Ok(json!(marks.into_iter().find(|m| m.n == p.verse)));
+        }
+        _ => {}
+    }
     let p: Params = params(p)?;
     match name {
+        // Where a verse starts, if the text shows it.
+        "reader.verse_at" => {
+            Ok(json!(with_verses(&p).as_ref().and_then(|r| {
+                bible::verse_at(r, &p.entries, p.index, p.first)
+            })))
+        }
+        "reader.verse_text" => {
+            let Some(r) = with_verses(&p) else {
+                return Ok(json!({"why": "format"}));
+            };
+            Ok(
+                match bible::text(&r, &p.entries, p.index, p.first, p.last) {
+                    Ok(text) => json!({"text": text}),
+                    Err(why) => json!({"why": why}),
+                },
+            )
+        }
+        // The verses a selection falls in: its start and its end.
+        "reader.place_verses" => {
+            let Some(r) = with_verses(&p) else {
+                return Ok(Json::Null);
+            };
+            let of =
+                |para, place, end| bible::verse_of(&r, &p.entries, p.section, para, place, end);
+            let Some(start) = of(p.para, p.place, false) else {
+                return Ok(Json::Null);
+            };
+            let end = of(p.end_para, p.end_place, true).filter(|end| *end >= start);
+            Ok(json!({"start": start, "end": end.unwrap_or(start)}))
+        }
         "reader.outline" => outline(&p),
         "reader.section" => section(&p),
         "reader.narration" => narration(&p),

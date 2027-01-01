@@ -10,7 +10,7 @@ use super::tokens::{Piece, attr, pieces};
 use crate::store::{base64, unbase64};
 use crate::{refs, verse};
 use regex::Regex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::sync::LazyLock;
@@ -228,7 +228,7 @@ pub fn data_image(src: &str) -> Option<Image> {
 }
 
 /// Where a verse number starts (see note_text).
-#[derive(Serialize, Clone, Copy)]
+#[derive(Serialize, Deserialize, Clone, Copy)]
 pub struct Mark {
     pub n: i64,
     pub para: i64,
