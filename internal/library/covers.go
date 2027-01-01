@@ -330,3 +330,18 @@ func thumbnail(src []byte, h int) []byte {
 	}
 	return out.Bytes()
 }
+
+type xmlElem struct {
+	XMLName xml.Name
+	Attrs   []xml.Attr `xml:",any,attr"`
+	Text    string     `xml:",chardata"`
+}
+
+func (e xmlElem) attr(local string) string {
+	for _, a := range e.Attrs {
+		if a.Name.Local == local {
+			return a.Value
+		}
+	}
+	return ""
+}

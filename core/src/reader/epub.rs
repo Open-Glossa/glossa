@@ -7,7 +7,7 @@ use super::sanitize::{
     IMAGE_TYPES, Image, MAX_IMAGE, Resources, book_id, data_image, has_scheme, sanitize,
 };
 use super::tokens::{Piece, attr, pieces};
-use roxmltree::Node;
+use crate::xmltree::{self, Element};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::Read;
@@ -68,26 +68,6 @@ pub fn resolve(base: &str, href: &str) -> String {
     parts.join("/")
 }
 
-fn document(text: &str) -> Result<roxmltree::Document<'_>, roxmltree::Error> {
-    let options = roxmltree::ParsingOptions {
-        allow_dtd: true,
-        ..Default::default()
-    };
-    roxmltree::Document::parse_with_options(text.trim_start_matches('\u{feff}'), options)
-}
-
-fn named<'a, 'i>(n: Node<'a, 'i>, name: &'static str) -> impl Iterator<Item = Node<'a, 'i>> {
-    n.children()
-        .filter(move |c| c.is_element() && c.tag_name().name() == name)
-}
-
-/// An attribute by its local name.
-fn value<'a>(n: Node<'a, '_>, name: &str) -> &'a str {
-    n.attributes()
-        .find(|a| a.name() == name)
-        .map_or("", |a| a.value())
-}
-
 impl Epub {
     pub fn open(path: &str) -> Result<Epub, String> {
         let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
@@ -110,37 +90,35 @@ impl Epub {
     }
 
     fn load(&mut self) -> Result<(), String> {
-        let container = self.text("META-INF/container.xml")?;
-        let bad = |name: &str, e: roxmltree::Error| format!("epub: {name}: {e}");
-        let d = document(&container).map_err(|e| bad("META-INF/container.xml", e))?;
-        let opf = named(d.root_element(), "rootfiles")
-            .flat_map(|r| named(r, "rootfile"))
+        let bad = |name: &str, e: String| format!("epub: {name}: {e}");
+        let container = self.read("META-INF/container.xml")?;
+        let d = xmltree::parse(&container).map_err(|e| bad("META-INF/container.xml", e))?;
+        let opf = d
+            .named("rootfiles")
+            .flat_map(|r| r.named("rootfile"))
             .next()
-            .map(|r| value(r, "full-path").to_string())
+            .map(|r| r.attr("full-path").to_string())
             .ok_or("epub: container.xml names no package document")?;
-        let package = self.text(&opf)?;
-        let d = document(&package).map_err(|e| bad(&opf, e))?;
+        let package = self.read(&opf)?;
+        let d = xmltree::parse(&package).map_err(|e| bad(&opf, e))?;
         let mut by_id: HashMap<&str, (&str, &str, &str)> = HashMap::new();
-        for item in named(d.root_element(), "manifest").flat_map(|m| named(m, "item")) {
-            let (href, media) = (value(item, "href"), value(item, "media-type"));
-            by_id.insert(
-                value(item, "id"),
-                (href, media, value(item, "media-overlay")),
-            );
+        for item in d.named("manifest").flat_map(|m| m.named("item")) {
+            let (href, media) = (item.attr("href"), item.attr("media-type"));
+            by_id.insert(item.attr("id"), (href, media, item.attr("media-overlay")));
             if media.starts_with("audio/") {
                 self.audio
                     .insert(resolve(&opf, href).to_lowercase(), media.to_string());
             }
-            if value(item, "properties").split(' ').any(|p| p == "nav") {
+            if item.attr("properties").split(' ').any(|p| p == "nav") {
                 self.nav = resolve(&opf, href);
             }
         }
-        for spine in named(d.root_element(), "spine") {
-            if let Some((href, _, _)) = by_id.get(value(spine, "toc")) {
+        for spine in d.named("spine") {
+            if let Some((href, _, _)) = by_id.get(spine.attr("toc")) {
                 self.ncx = resolve(&opf, href);
             }
-            for reference in named(spine, "itemref") {
-                let idref = value(reference, "idref");
+            for reference in spine.named("itemref") {
+                let idref = reference.attr("idref");
                 let (href, media, overlay) = by_id.get(idref).copied().unwrap_or_default();
                 let html = !href.is_empty() && media.contains("html");
                 let overlay = by_id
@@ -187,10 +165,6 @@ impl Epub {
         }
     }
 
-    fn text(&mut self, name: &str) -> Result<String, String> {
-        String::from_utf8(self.read(name)?).map_err(|e| format!("epub: {name}: {e}"))
-    }
-
     /// The 1-based spine position of a zip path.
     pub fn section(&self, path: &str) -> Option<usize> {
         let wanted = path.to_lowercase();
@@ -221,9 +195,9 @@ impl Epub {
         }
         if out.is_empty() && !self.ncx.is_empty() {
             let ncx = self.ncx.clone();
-            if let Ok(text) = self.text(&ncx) {
-                if let Ok(d) = document(&text) {
-                    for map in named(d.root_element(), "navMap") {
+            if let Ok(bytes) = self.read(&ncx) {
+                if let Ok(d) = xmltree::parse(&bytes) {
+                    for map in d.named("navMap") {
                         self.ncx_points(&ncx, map, 1, &mut out);
                     }
                 }
@@ -302,15 +276,14 @@ impl Epub {
         out
     }
 
-    fn ncx_points(&self, base: &str, n: Node, level: usize, out: &mut Vec<TocEntry>) {
-        for point in named(n, "navPoint") {
-            let label: String = named(point, "navLabel")
-                .flat_map(|l| named(l, "text"))
-                .filter_map(|t| t.text())
+    fn ncx_points(&self, base: &str, n: &Element, level: usize, out: &mut Vec<TocEntry>) {
+        for point in n.named("navPoint") {
+            let label: String = point
+                .named("navLabel")
+                .flat_map(|l| l.named("text"))
+                .map(|t| t.text.as_str())
                 .collect();
-            let src = named(point, "content")
-                .next()
-                .map_or("", |c| value(c, "src"));
+            let src = point.named("content").next().map_or("", |c| c.attr("src"));
             out.extend(self.entry(base, src, &label, level));
             self.ncx_points(base, point, level + 1, out);
         }

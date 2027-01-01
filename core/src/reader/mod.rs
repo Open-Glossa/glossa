@@ -11,6 +11,43 @@ mod tokens;
 use crate::commands::{Error, Res, params};
 use crate::extract;
 use cfipath::utf16_len;
+
+/// Text with its character references read, as in an HTML attribute.
+pub(crate) fn pieces_text(s: &str) -> String {
+    let escaped = s.replace('<', "&lt;");
+    let mut out = String::new();
+    for piece in tokens::pieces(escaped.as_bytes()) {
+        if let tokens::Piece::Text(t) = piece {
+            out.push_str(&t);
+        }
+    }
+    out
+}
+
+type Archive = zip::ZipArchive<std::io::BufReader<std::fs::File>>;
+
+fn archive(path: &str) -> Result<Archive, String> {
+    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    zip::ZipArchive::new(std::io::BufReader::new(file))
+        .map_err(|_| "zip: not a valid zip file".to_string())
+}
+
+pub(crate) fn zip_check(path: &str) -> Result<(), String> {
+    archive(path).map(drop)
+}
+
+/// The start of an entry of a zip file, at most 4 MiB.
+pub(crate) fn zip_entry(path: &str, name: &str) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let mut zip = archive(path)?;
+    let found = zip.by_name(name).map_err(|_| format!("{name} not found"))?;
+    let mut out = Vec::new();
+    found
+        .take(4 << 20)
+        .read_to_end(&mut out)
+        .map_err(|e| e.to_string())?;
+    Ok(out)
+}
 use epub::{Chapter, Epub};
 use sanitize::{Document, Rendered, sanitize};
 use serde::Deserialize;

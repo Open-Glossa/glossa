@@ -113,6 +113,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "library" | "collection" | "facet" => library::run(tx, name, p),
         "reader" => crate::reader::run(name, p),
         "licence" => crate::licence::run(name, p),
+        "meta" => crate::bookmeta::run(name, p),
         _ => Err(format!("core: no command {name}").into()),
     }
 }

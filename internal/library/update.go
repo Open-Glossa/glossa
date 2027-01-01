@@ -30,11 +30,14 @@ func updateItem(ctx context.Context, env *command.Env, p UpdateItemParams) (Item
 		People []Person `json:"people"`
 	}{UpdateItemParams: p}
 	if p.Authors != nil {
-		m := Meta{}
+		read := Meta{}
 		for _, n := range *p.Authors {
-			m.People = append(m.People, Person{Name: n})
+			read.People = append(read.People, Person{Name: n})
 		}
-		m.tidy()
+		m, err := extractWith("", "", &read)
+		if err != nil {
+			return Item{}, err
+		}
 		params.People = append([]Person{}, m.People...)
 	}
 	if _, err := coreWrite[any](ctx, env, "library.update_item", params); err != nil {
