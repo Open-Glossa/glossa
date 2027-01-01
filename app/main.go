@@ -70,6 +70,7 @@ func (a *App) startup(ctx context.Context) {
 	// The assistant streams its replies to the interface as events.
 	emit := func(name string, data any) { runtime.EventsEmit(ctx, name, data) }
 	a.ctx = foldersync.WithEmitter(assistant.WithEmitter(ctx, emit), emit)
+	a.ctx = assistant.WithBrowser(a.ctx, func(url string) error { return openExternal(ctx, url, false) })
 	if a.problems != nil {
 		a.problems.OnProblem = func(p problems.Problem) { emit("problem:new", p) }
 	}
@@ -266,6 +267,11 @@ func main() {
 		serveAssistantMCP(os.Args[1:i], slices.Contains(os.Args[i+1:], assistant.InAppArg))
 		return
 	}
+	if n := len(os.Args); n == 4 && os.Args[1] == "-library" && os.Args[3] == "mcp" {
+		// Claude Desktop starts the app's executable like this (mcp.desktop.connect); no window opens.
+		serveMCP(os.Args[2])
+		return
+	}
 	setMemoryLimit()
 	mode := windowlink.ParseMode(os.Args[1:])
 	if mode == windowlink.Library {
@@ -313,6 +319,22 @@ func main() {
 	})
 	if err != nil {
 		log.Fatal(err)
+	}
+}
+
+// serveMCP serves the library to another app on standard input and output, as "glossa mcp" does.
+func serveMCP(lib string) {
+	s, err := store.Open(lib)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer s.Close()
+	reg := all.Registry(filepath.Dir(lib), secrets.OS())
+	env := &command.Env{Store: s}
+	srv := &mcp.Server{Reg: reg, Env: env, Name: "glossa", Version: core.Version, Core: assistant.CoreTools(reg, env), Gate: assistant.TextGate(reg, env),
+		Access: func() mcp.Access { return mcp.LoadAccess(filepath.Dir(lib)) }}
+	if err := srv.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
+		log.Print(err)
 	}
 }
 

@@ -23,6 +23,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/document"
 	"github.com/Perlsowisdom/glossa/internal/export"
 	"github.com/Perlsowisdom/glossa/internal/folder"
+	"github.com/Perlsowisdom/glossa/internal/found"
 	"github.com/Perlsowisdom/glossa/internal/gutenberg"
 	"github.com/Perlsowisdom/glossa/internal/integrations/apibible"
 	"github.com/Perlsowisdom/glossa/internal/integrations/dbl"
@@ -86,6 +87,7 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	plan.Register(r)
 	report.Register(r)
 	mcp.Register(r, dataDir)
+	found.Register(r)
 	document.Register(r)
 	folder.Register(r)
 	picture.Register(r)
