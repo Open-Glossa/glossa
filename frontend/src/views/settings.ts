@@ -413,6 +413,13 @@ function aiAppsSection(): { el: HTMLElement | null; show: () => Promise<void> } 
   if (inWebApp() || inPhoneApp()) return { el: null, show: async () => {} };
   const msg = new Message();
   const card = h("div", { class: "settings-card" });
+  async function desktop(connect: boolean) {
+    if (connect && !(await ask("Connect Claude Desktop?", "Claude will be able to read your library when you ask it to, and what it reads goes to Anthropic. The two switches here still apply.", "Connect", false))) return;
+    if ((await msg.attempt(() => run(connect ? "mcp.desktop.connect" : "mcp.desktop.disconnect"))) !== undefined) {
+      msg.ok(connect ? "Connected. Quit Claude Desktop and open it again." : "Disconnected. It applies when Claude Desktop next opens.");
+    }
+    await show();
+  }
   async function set(params: Partial<AiAccess>) {
     if ((await msg.attempt(() => run("mcp.settings", params))) !== undefined) msg.ok("Saved. It applies from an AI app’s next request.");
     await show();
@@ -420,7 +427,12 @@ function aiAppsSection(): { el: HTMLElement | null; show: () => Promise<void> } 
   async function show() {
     const a = await msg.attempt(() => run<AiAccess>("mcp.settings"));
     if (!a) return;
+    const d = await run<{ found: boolean; connected: boolean }>("mcp.desktop.status").catch(() => null);
     clear(card,
+      d ? settingRow("Claude Desktop", d.connected ? "Set up to use this library." : d.found ? "Add OpenGlossa to it, with no files to edit." : "Not found on this computer.",
+        !d.found ? h("span", { class: "setting-value" }, "") : d.connected
+          ? button("Disconnect", () => void desktop(false))
+          : button("Connect to Claude Desktop", () => void desktop(true))) : null,
       toggleSwitch({ label: "Let AI apps make changes", checked: a.allow_changes, hint: "Off, apps such as Claude Desktop can read your library but not change it. Notes and sermons they write are labelled “Written with AI”.", onChange: (on) => void set({ allow_changes: on }) }),
       toggleSwitch({ label: "Keep notes and sermons private", checked: a.keep_writing_private, hint: "AI apps can use your Bibles and books, but cannot read or change your notes, sermons, lessons or studies.", onChange: (on) => void set({ keep_writing_private: on }) }));
   }
@@ -669,6 +681,20 @@ function modelPage(): PageView {
     else window.open(url, "_blank", "noopener");
   };
   const isTool = (id: string) => !!cfg?.presets.find((p) => p.id === id)?.cli;
+
+  // Signing in with a button. The command waits for the browser, so the page shows Cancel meanwhile.
+  async function signInWith(id: string, cmd: "assistant.signin.start" | "assistant.signin.end", into: Message) {
+    signingIn = cmd === "assistant.signin.start" ? id : "";
+    render();
+    await into.attempt(() => run(cmd, { id }));
+    signingIn = "";
+    cfg = (await msg.attempt(() => run<AssistantConfig>("assistant.config.get"))) ?? cfg;
+    if (id === "chatgpt") await loadStatus(id);
+    document.dispatchEvent(new CustomEvent("glossa:assistant-changed"));
+    render();
+    void loadModels();
+  }
+  const cancelSignIn = (id: string) => button("Cancel", () => void run("assistant.signin.cancel", { id }).catch(() => undefined));
   const chip = (id: string, label: string) => {
     if (!isTool(id)) {
       return h("button", { type: "button", class: "provider-chip", "aria-pressed": "false", "data-id": id, onclick: () => void pick(id) }, label);
@@ -704,7 +730,7 @@ function modelPage(): PageView {
       h("div", { class: "settings-card" }, h("div", { class: "setting-block" },
         h("div", { class: "row wrap", role: "group", "aria-label": "Your subscriptions" }, SUBSCRIPTIONS.map((x) =>
           h("button", { type: "button", class: "provider-chip", "aria-pressed": String(cfg?.provider === x.id), "data-sub": x.id, onclick: () => void pickSub(x.id) }, x.chip))),
-        on ? subPanel(on.id) : h("p", { class: "hint" }, "Choose one to use your Claude or ChatGPT subscription through its own tool, with no key."))));
+        on ? subPanel(on.id) : h("p", { class: "hint" }, "Choose one to use a subscription you already pay for, with no key."))));
   }
 
   function subPanel(id: string): HTMLElement {
@@ -712,7 +738,9 @@ function modelPage(): PageView {
     const v = subscriptionView(id, st, signingIn === id);
     const t = tools.find((x) => x.id === id);
     const status = new Message();
+    const own = id === "chatgpt"; // signed in here, not by a tool
     const act = async (cmd: string) => {
+      if (own) return signInWith(id, cmd === "assistant.cli.sign_in" ? "assistant.signin.start" : "assistant.signin.end", status);
       signingIn = cmd === "assistant.cli.sign_in" ? id : "";
       renderSubs();
       const r = await status.attempt(() => run<CLIStatus>(cmd, { id }));
@@ -727,7 +755,7 @@ function modelPage(): PageView {
     } else if (v.action === "sign-in") {
       action = signingIn === id
         ? h("span", { class: "row wrap" }, h("button", { type: "button", class: "primary", disabled: true }, v.actionLabel),
-          button("Cancel", () => void run("assistant.cli.cancel", { id }).catch(() => undefined)))
+          own ? cancelSignIn(id) : button("Cancel", () => void run("assistant.cli.cancel", { id }).catch(() => undefined)))
         : button(v.actionLabel, () => void act("assistant.cli.sign_in"), { class: "primary" });
     } else if (v.action === "sign-out") {
       action = button(v.actionLabel, () => void act("assistant.cli.sign_out"));
@@ -738,14 +766,19 @@ function modelPage(): PageView {
       h("div", { class: "row wrap" }, action,
         h("a", { class: "refresh-link", href: "#", onclick: (e: Event) => { e.preventDefault(); void loadStatus(id); } }, "Refresh")),
       v.note ? h("p", { class: "hint" }, v.note) : null,
-      h("p", { class: "hint" }, "These tools send what they read from your library to their own service. OpenGlossa never sees your sign-in."),
+      h("p", { class: "hint" }, own
+        ? "What the assistant reads from your library goes to OpenAI and counts against your plan. OpenGlossa never sees your password."
+        : "These tools send what they read from your library to their own service. OpenGlossa never sees your sign-in."),
       status.el);
   }
 
   async function loadStatus(id: string) {
     statuses.delete(id);
     renderSubs();
-    const r = await run<CLIStatus>("assistant.cli.status", { id }).catch(() => null);
+    const r = id === "chatgpt"
+      ? await run<{ signedIn: boolean; account?: string }>("assistant.signin.status", { id })
+        .then((s): CLIStatus => ({ id, label: "ChatGPT", installed: true, ...s })).catch(() => null)
+      : await run<CLIStatus>("assistant.cli.status", { id }).catch(() => null);
     if (r) statuses.set(id, r);
     renderSubs();
   }
@@ -779,7 +812,13 @@ function modelPage(): PageView {
         c.key_saved ? button("Remove key", async () => {
           if (await set({ clear_key: true })) { msg.ok("Key removed from the keychain."); render(); }
         }, { class: "danger" }) : null),
-      h("p", { class: "key-state" }, c.key_saved ? badge("Saved", "ok") : badge(c.needs_key ? "No key" : "No key needed", c.needs_key ? "warn" : "")));
+      h("p", { class: "key-state" }, c.key_saved ? badge("Saved", "ok") : badge(c.needs_key ? "No key" : "No key needed", c.needs_key ? "warn" : "")),
+      c.provider === "openrouter" && !c.key_saved && !inPhoneApp()
+        ? h("div", { class: "row wrap" }, signingIn === c.provider
+          ? [h("button", { type: "button", class: "primary", disabled: true }, "Waiting for your browser…"), cancelSignIn(c.provider)]
+          : button("Sign in with OpenRouter", () => void signInWith(c.provider, "assistant.signin.start", msg)),
+        h("span", { class: "hint" }, "Or paste a key above."))
+        : null);
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const k = key.value.trim();
@@ -796,6 +835,7 @@ function modelPage(): PageView {
 
   const models = h("div", { class: "model-chips row wrap", role: "group", "aria-label": "Models" });
   async function loadModels() {
+    if (cfg?.provider === "chatgpt" && !cfg.signed_in) return void clear(models, h("span", { class: "hint" }, "Sign in to see the models."));
     if (!cfg || cfg.provider === "off" || isTool(cfg.provider) || (cfg.needs_key && !cfg.key_saved)) {
       clear(models, h("span", { class: "hint" }, cfg?.needs_key ? "Save the key to see the models." : ""));
       return;
@@ -847,7 +887,7 @@ function modelPage(): PageView {
         if (m && (await set({ model: m }))) { saved.textContent = `Model: ${m}.`; void loadModels(); }
       })),
       c.provider === "custom" ? [h("h3", {}, "Address"), address]
-        : h("details", { class: "more-options" }, h("summary", {}, "More options"), field("Address", address, "Change it only for a proxy or another server with the same interface.")),
+        : c.provider === "chatgpt" ? null : h("details", { class: "more-options" }, h("summary", {}, "More options"), field("Address", address, "Change it only for a proxy or another server with the same interface.")),
       h("div", { class: "row wrap test-row" }, button("Test connection", async () => {
         test.info("Testing…");
         const r = await test.attempt(() => run<{ ok: boolean; message: string }>("assistant.test"));
@@ -887,7 +927,7 @@ function modelPage(): PageView {
     if (SUBSCRIPTIONS.some((x) => x.id === cfg?.provider)) void loadStatus(cfg!.provider);
   }
 
-  const el = pageEl("Assistant", "Online services use a key kept in your system keychain. Claude Code and Codex use the account already set up on this computer. The assistant only reads your library; what it writes comes as a draft that you check and install yourself.",
+  const el = pageEl("Assistant", "Online services use a key or a sign-in kept in your system keychain. Claude Code and Codex use the account already set up on this computer. The assistant only reads your library; what it writes comes as a draft that you check and install yourself.",
     h("div", { class: "settings-card" }, settingRow("Provider", "Who answers the assistant’s questions. Choosing sends nothing.", h("div", { class: "row wrap provider-row" }, current, change))),
     subs, chips, saved, details, msg.el);
   return { el, show };
