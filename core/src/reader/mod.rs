@@ -193,6 +193,42 @@ fn with_verses(p: &Params) -> Option<Rendered> {
     rendered(p).ok()?.0
 }
 
+/// One section as text, numbered as the reader numbers it, for placing highlights.
+pub(crate) struct SectionText {
+    pub texts: Vec<String>,
+    pub heading: String,
+    /// EPUB: the chapter's path as the package lists it, and its CFI.
+    pub href: String,
+    pub cfi: String,
+    pub runs: Vec<cfipath::Run>,
+}
+
+pub(crate) fn section_text(path: &str, format: &str, section: i64) -> Option<SectionText> {
+    let p = Params {
+        path: path.into(),
+        format: format.into(),
+        section,
+        runs: format == "epub",
+        no_data: true,
+        ..Params::default()
+    };
+    let (r, href, cfi, _) = rendered(&p).ok()?;
+    let r = r.unwrap_or_default();
+    Some(SectionText {
+        texts: r.texts,
+        heading: r.heading,
+        href,
+        cfi,
+        runs: r.runs,
+    })
+}
+
+/// An EPUB's reading order: each chapter's path as listed, and in the zip.
+pub(crate) fn spine(path: &str) -> Result<Vec<(String, String)>, Error> {
+    let e = Epub::open(path).map_err(unreadable)?;
+    Ok(e.spine.into_iter().map(|s| (s.href, s.path)).collect())
+}
+
 fn narration(p: &Params) -> Res {
     let mut e = open(p)?;
     let i = spine_index(&e, p.section)?;

@@ -60,38 +60,3 @@ func positionOf(runs []textRun, path []int, offset int, end bool) (para, off int
 	}
 	return 0, 0, false
 }
-
-// rawAt gives the place of a paragraph position in the chapter's body text, in UTF-16 units. For the end of a range (end
-// true) a position at the very end of a run belongs to that run.
-func rawAt(runs []textRun, para, off int, end bool) (int, bool) {
-	for _, r := range runs {
-		if r.Para != para || r.Raw < 0 {
-			continue
-		}
-		in := off >= r.Off && off < r.Off+r.Len
-		if end {
-			in = off > r.Off && off <= r.Off+r.Len
-		}
-		if in {
-			return r.Raw + off - r.Off, true
-		}
-	}
-	return 0, false
-}
-
-// paraOfRaw is the inverse: the paragraph position of a place in the chapter's body text.
-func paraOfRaw(runs []textRun, raw int, end bool) (para, off int, ok bool) {
-	for _, r := range runs {
-		if r.Raw < 0 {
-			continue
-		}
-		in := raw >= r.Raw && raw < r.Raw+r.Len
-		if end {
-			in = raw > r.Raw && raw <= r.Raw+r.Len
-		}
-		if in {
-			return r.Para, r.Off + raw - r.Raw, true
-		}
-	}
-	return 0, 0, false
-}

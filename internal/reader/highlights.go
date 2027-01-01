@@ -13,7 +13,6 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/passage"
 	"github.com/Perlsowisdom/glossa/internal/store"
-	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
 // Anchor is a place in a book, stored as an anchor's locator_json. Reflowable books are anchored
@@ -323,41 +322,6 @@ func (s *service) inkSet(ctx context.Context, env *command.Env, p InkSetParams) 
 	return inkPage(id, p.Page, ink), nil
 }
 
-// The rest of this file serves highlight import and export, which are still in Go.
-
-const inkStyle = "ink"
-
-func before(a, b TextPoint) bool {
-	return a.Verse < b.Verse || (a.Verse == b.Verse && a.Offset < b.Offset)
-}
-
-// empty reports whether the range covers no characters.
-func (r VerseRange) empty() bool { return !before(r.Start, r.End) }
-
-// overlaps reports whether two ranges share a character.
-func (r VerseRange) overlaps(o VerseRange) bool {
-	return before(r.Start, o.End) && before(o.Start, r.End)
-}
-
-// validRange checks a range given to highlight.create or highlight.update.
-func validRange(id string, r VerseRange, module, quote string) error {
-	switch {
-	case !verse.ID(r.Start.Verse).Valid() || !verse.ID(r.End.Verse).Valid():
-		return command.Errorf("bad_params", "%s: the range needs verse IDs (BBCCCVVV)", id)
-	case r.Start.Offset < 0 || r.End.Offset < 0:
-		return command.Errorf("bad_params", "%s: a range's offsets cannot be negative", id)
-	case r.empty():
-		return command.Errorf("bad_params", "%s: the range must end after it starts", id)
-	case verse.ID(r.Start.Verse).Book() != verse.ID(r.End.Verse).Book():
-		return command.Errorf("bad_params", "%s: a range stays within one book of the Bible", id)
-	case module == "":
-		return command.Errorf("bad_params", "%s: give the Bible (module) the range was made in", id)
-	case len(quote) > 20000:
-		return command.Errorf("bad_params", "%s: the quoted words are too long", id)
-	}
-	return nil
-}
-
 // joinParts is the quote of a range's words: the verses' words with their spacing tidied.
 func joinParts(parts []QuotePart) string {
 	words := make([]string, 0, len(parts))
@@ -367,36 +331,4 @@ func joinParts(parts []QuotePart) string {
 		}
 	}
 	return strings.Join(words, " ")
-}
-
-type bookPoint struct{ para, off int }
-
-func (a bookPoint) before(b bookPoint) bool {
-	return a.para < b.para || (a.para == b.para && a.off < b.off)
-}
-
-type bookSpan struct{ start, end bookPoint }
-
-func (s bookSpan) empty() bool { return !s.start.before(s.end) }
-
-func (s bookSpan) overlaps(o bookSpan) bool { return s.start.before(o.end) && o.start.before(s.end) }
-
-// span gives the words an anchor covers; ok is false for PDF boxes and for an anchor without an end.
-func (a Anchor) span() (bookSpan, bool) {
-	if a.Page > 0 || a.Para < 1 {
-		return bookSpan{}, false
-	}
-	endPara, endOff := a.EndPara, a.EndOffset
-	if endPara == 0 {
-		endPara, endOff = a.Para, a.EndOffset
-	}
-	s := bookSpan{start: bookPoint{a.Para, a.Offset}, end: bookPoint{endPara, endOff}}
-	return s, !s.empty()
-}
-
-// bibleHighlights lists the highlights made on Bible verses that share a verse with r.
-func bibleHighlights(ctx context.Context, env *command.Env, r verse.Range) ([]Highlight, error) {
-	return read[[]Highlight](ctx, env, "highlight.list", map[string]any{
-		"on": "verses", "ref": r.Start.OSIS() + "-" + r.End.OSIS(), "limit": 1 << 30,
-	})
 }

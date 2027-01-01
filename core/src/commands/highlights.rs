@@ -24,25 +24,25 @@ const MAX_QUOTE: usize = 20000;
 /// A place in a verse's text.
 #[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(default)]
-struct Point {
-    verse: i64,
-    offset: i64,
+pub(super) struct Point {
+    pub verse: i64,
+    pub offset: i64,
 }
 
 /// From start up to, not including, end.
 #[derive(Serialize, Deserialize, Clone, Copy, Default)]
 #[serde(default)]
-struct Words {
-    start: Point,
-    end: Point,
+pub(super) struct Words {
+    pub start: Point,
+    pub end: Point,
 }
 
 impl Words {
-    fn is_empty(&self) -> bool {
+    pub(super) fn is_empty(&self) -> bool {
         self.start >= self.end
     }
 
-    fn overlaps(&self, o: &Words) -> bool {
+    pub(super) fn overlaps(&self, o: &Words) -> bool {
         self.start < o.end && o.start < self.end
     }
 
@@ -69,21 +69,21 @@ impl Words {
 /// The highlighted words of one verse.
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
-struct Part {
+pub(super) struct Part {
     verse: i64,
     text: String,
 }
 
 /// What a ranged Bible highlight keeps in locator_json.
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Serialize, Deserialize, Default, Clone)]
 #[serde(default)]
-struct VerseLocator {
-    range: Words,
-    module: String,
+pub(super) struct VerseLocator {
+    pub range: Words,
+    pub module: String,
     #[serde(skip_serializing_if = "String::is_empty")]
-    quote: String,
+    pub quote: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    parts: Vec<Part>,
+    pub parts: Vec<Part>,
 }
 
 /// The verses' words with their spacing tidied.
@@ -282,26 +282,26 @@ fn create_highlight(tx: &mut Tx, id: &str, anchor: &str, style: &str, created: i
 /// writes them.
 #[derive(Serialize, Deserialize, Default, Clone)]
 #[serde(default)]
-struct Anchor {
-    section: i64,
+pub(super) struct Anchor {
+    pub section: i64,
     #[serde(skip_serializing_if = "String::is_empty")]
-    cfi: String,
+    pub cfi: String,
     #[serde(skip_serializing_if = "is_zero")]
-    para: i64,
+    pub para: i64,
     #[serde(skip_serializing_if = "is_zero")]
-    offset: i64,
+    pub offset: i64,
     #[serde(skip_serializing_if = "is_zero")]
-    end_para: i64,
+    pub end_para: i64,
     #[serde(skip_serializing_if = "is_zero")]
-    end_offset: i64,
+    pub end_offset: i64,
     #[serde(skip_serializing_if = "is_zero")]
-    page: i64,
+    pub page: i64,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    rects: Vec<[f64; 4]>,
+    pub rects: Vec<[f64; 4]>,
     #[serde(skip_serializing_if = "String::is_empty")]
-    text: String,
+    pub text: String,
     #[serde(skip_serializing)]
-    ink: Option<Json>,
+    pub ink: Option<Json>,
 }
 
 fn is_zero(n: &i64) -> bool {

@@ -68,6 +68,9 @@ jobs:
         run: ./scripts/build-core.sh
       - run: go vet ./...
       - run: go test ./...
+      - name: Rust core tests
+        if: runner.os == 'Linux'
+        run: cargo test --release --manifest-path core/Cargo.toml
       - name: Build tools tests
         run: cd tools && go test ./...
       - name: Build CLI
