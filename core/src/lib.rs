@@ -11,4 +11,6 @@ mod index;
 #[cfg(not(target_os = "wasi"))]
 mod net;
 mod refs;
+#[cfg(not(target_os = "wasi"))]
+mod sources;
 mod verse;

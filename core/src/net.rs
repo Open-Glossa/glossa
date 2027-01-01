@@ -23,6 +23,8 @@ pub fn cancelled(cancel: &Cancel) -> bool {
 
 /// A reply with a 2xx status.
 pub struct Response<'a> {
+    #[allow(dead_code)] // asked for by other downloaders
+    pub status: u16,
     /// The size the server gave, if it gave one. For HEAD, the size a GET would have.
     pub content_length: Option<u64>,
     /// The body, which ends with an error once cancel is set.
@@ -142,6 +144,7 @@ pub fn send<'a>(
         cancel,
     };
     Ok(Response {
+        status: status.as_u16(),
         content_length,
         body,
     })

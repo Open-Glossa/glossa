@@ -22,3 +22,5 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 
 - Building needs Rust and a C compiler as well as Go.
 - Until the web version moves, a change to indexing or book search is made twice.
+- The free book sources (Project Gutenberg, CCEL) are in Rust too, with their web requests (`core/src/net.rs`).
+  The web version leaves them out, so there is no second copy: `js` and `goindex` builds answer that they are off.
