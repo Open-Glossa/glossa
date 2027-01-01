@@ -28,8 +28,8 @@ export default [
         await page.locator(".plan-start button[type=submit]").click();
         plan = await page.waitForFunction(async (name) => (JSON.parse(await window.go.main.App.Run("plan.list", "{}")) ?? []).find((p) => p.name.includes(name))?.id, FIRST, { timeout: 30000 }).then((h) => h.jsonValue());
 
-        await page.evaluate(() => { location.hash = "#reader"; });
-        await page.getByText("Today's reading").first().waitFor({ timeout: 15000 });
+        await t.showMode("Reader"); // the line of today's reading is part of Read mode, not Study
+        await page.locator(".today-strip:visible").first().waitFor({ timeout: 15000 });
 
         await t.openSermon();
         await page.getByRole("button", { name: /From the lectionary/ }).click();
