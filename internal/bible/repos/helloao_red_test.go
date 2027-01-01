@@ -24,7 +24,7 @@ func TestWordsOfJesusRunToTheClosingQuote(t *testing.T) {
 		{[]haoInline{{Text: "“You give them", WordsOfJesus: true}, {Text: " food.” They asked"}}, "[“You give them][ food.”] They asked"},
 		{[]haoInline{{Text: "“Go", WordsOfJesus: true}, {LineBreak: true}, {Text: " and see,"}, {Text: " now.” He said"}}, "[“Go][ and see,][ now.”] He said"},
 		{[]haoInline{{Text: "“Peace.”", WordsOfJesus: true}, {Text: " “Who?” they said."}}, "[“Peace.”] “Who?” they said."},
-		{[]haoInline{{Text: "“Truly", WordsOfJesus: true}, {Text: " I tell you,"}}, "[“Truly] I tell you,"},
+		{[]haoInline{{Text: "For God", WordsOfJesus: true}, {Text: " did not send him."}}, "[For God][ did not send him.]"},
 	} {
 		if got := red(c.in); got != c.want {
 			t.Errorf("got %q, want %q", got, c.want)

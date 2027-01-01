@@ -246,6 +246,9 @@ func (s *Service) installHelloAO(ctx context.Context, key string, it Item, o bib
 
 // The JSON of one translation's complete.json that Glossa uses.
 type haoComplete struct {
+	Translation struct {
+		ID string `json:"id"`
+	} `json:"translation"`
 	Books []struct {
 		ID       string `json:"id"`
 		Chapters []struct {
@@ -329,7 +332,7 @@ func helloaoToUSFM(path, dir string) ([]string, error) {
 		var w strings.Builder
 		fmt.Fprintf(&w, "\\id %s\n", strings.ToUpper(bk.ID))
 		for _, ch := range bk.Chapters {
-			if err := writeHaoChapter(&w, ch.Chapter.Number, ch.Chapter.Content, ch.Chapter.Footnotes); err != nil {
+			if err := writeHaoChapter(&w, ch.Chapter.Number, ch.Chapter.Content, ch.Chapter.Footnotes, strings.EqualFold(c.Translation.ID, "BSB")); err != nil {
 				return warnings, fmt.Errorf("%s %d: %w", bk.ID, ch.Chapter.Number, err)
 			}
 		}
@@ -356,63 +359,43 @@ func usfmText(s string) string {
 	return strings.Join(strings.Fields(strings.ReplaceAll(s, `\`, " ")), " ")
 }
 
-// finishRed carries the words of Jesus on to the closing quote mark. Some helloao texts (the BSB among them) stop
-// marking them partway through a sentence: "Come with Me privately to | a solitary place," so that only the first
-// words print in red. It does nothing unless the verse itself closes the quotation.
+// finishRed carries the words of Jesus on to where he stops speaking. helloao's BSB often stops marking them partway
+// through a sentence ("Come with Me privately to | a solitary place,"), so only the first words print in red. A red
+// piece that leaves a quotation or a sentence unfinished runs on to the closing quote mark, or to the end of the verse.
 func finishRed(items []haoInline) []haoInline {
 	var out []haoInline
-	open := 0 // quotations the last red piece left open
-	for i, it := range items {
+	depth := 0 // quotations to close before the speech ends; 0 when nothing is running on
+	for _, it := range items {
 		switch {
 		case it.WordsOfJesus:
-			open = max(0, strings.Count(it.Text, "“")-strings.Count(it.Text, "”"))
-		case open > 0 && it.Text != "" && closesQuote(items[i:], open):
-			end := -1
+			t := strings.TrimSpace(it.Text)
+			depth = max(0, strings.Count(t, "“")-strings.Count(t, "”"))
+			if depth == 0 && t != "" && !strings.HasSuffix(t, ".") && !strings.HasSuffix(t, "?") &&
+				!strings.HasSuffix(t, "!") && !strings.HasSuffix(t, "”") && !strings.HasSuffix(t, "’") {
+				depth = 1 // mid-discourse: the quotation opened in an earlier verse
+			}
+		case depth > 0 && it.Text != "":
+			it.WordsOfJesus = true
 			for j, r := range it.Text {
 				if r == '“' {
-					open++
+					depth++
 				} else if r == '”' {
-					if open--; open == 0 {
-						end = j + len("”")
+					if depth--; depth == 0 {
+						red := it
+						red.Text = it.Text[:j+len("”")]
+						out = append(out, red)
+						it.Text, it.Poem, it.WordsOfJesus = it.Text[j+len("”"):], 0, false
 						break
 					}
 				}
 			}
-			red := it
-			red.WordsOfJesus = true
-			if end >= 0 {
-				red.Text = it.Text[:end]
-				out = append(out, red)
-				it.Text, it.Poem = it.Text[end:], 0
-				break
-			}
-			it = red
 		}
 		out = append(out, it)
 	}
 	return out
 }
 
-// closesQuote says whether the unmarked text ahead closes the open quotations before any more red words begin.
-func closesQuote(items []haoInline, open int) bool {
-	for _, it := range items {
-		if it.WordsOfJesus {
-			return false
-		}
-		for _, r := range it.Text {
-			if r == '“' {
-				open++
-			} else if r == '”' {
-				if open--; open == 0 {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
-func writeHaoChapter(w *strings.Builder, number int, content []haoContent, notes []haoFootnote) error {
+func writeHaoChapter(w *strings.Builder, number int, content []haoContent, notes []haoFootnote, redRunsOn bool) error {
 	byID := map[int]haoFootnote{}
 	for _, n := range notes {
 		byID[n.NoteID] = n
@@ -440,7 +423,10 @@ func writeHaoChapter(w *strings.Builder, number int, content []haoContent, notes
 			return err
 		}
 		inPoem := false
-		for _, it := range finishRed(items) {
+		if redRunsOn {
+			items = finishRed(items)
+		}
+		for _, it := range items {
 			switch {
 			case it.NoteID != nil:
 				note(*it.NoteID)
