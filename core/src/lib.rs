@@ -14,6 +14,7 @@ mod js_ffi;
 mod refs;
 mod sealed;
 mod store;
+mod theme;
 mod verse;
 #[cfg(target_os = "wasi")]
 mod web;

@@ -14,6 +14,8 @@ import (
 	"sync"
 	"syscall/js"
 	"time"
+
+	"github.com/Perlsowisdom/glossa/internal/webcore"
 )
 
 type webEngine struct {
@@ -254,3 +256,11 @@ func (c webCall) Str(i int) string {
 }
 
 func (c webCall) JSON(i int) (json.RawMessage, error) { return c.arg(i, 0), nil }
+
+// coreThemeFilter asks the core to check a stylesheet (core/src/theme.rs). It runs in the core's own
+// instance: a stylesheet is read, never run.
+func coreThemeFilter(request []byte) string {
+	var m webcore.Memory
+	defer m.Free()
+	return webcore.Take(webcore.Call("gc_theme_filter", m.Bytes(request), len(request)))
+}

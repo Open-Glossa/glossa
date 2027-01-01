@@ -194,3 +194,11 @@ func (c rustCall) Str(i int) string {
 }
 
 func (c rustCall) JSON(i int) (json.RawMessage, error) { return c.arg(i, 0), nil }
+
+// coreThemeFilter asks the core to check a stylesheet (core/src/theme.rs).
+func coreThemeFilter(request []byte) string {
+	p, n := cText(string(request))
+	s := C.gc_theme_filter(p, n)
+	defer C.gc_free(s)
+	return C.GoString(s)
+}

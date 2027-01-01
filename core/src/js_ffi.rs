@@ -140,6 +140,20 @@ pub unsafe extern "C" fn gc_js_global(
     ran(|| unsafe { &*js }.global(text(name, len), index))
 }
 
+/// Checks a theme's stylesheet (theme.rs). The request and the reply, which gc_free frees, are JSON.
+///
+/// # Safety
+/// request is len bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gc_theme_filter(request: *const c_char, len: usize) -> *mut c_char {
+    let checked = catch_unwind(|| {
+        serde_json::from_str(text(request, len))
+            .ok()
+            .map(|r| serde_json::to_string(&crate::theme::filter(&r)).unwrap_or_default())
+    });
+    give(checked.ok().flatten().unwrap_or_default())
+}
+
 // The functions below are for the host function, with the call it was given.
 
 /// # Safety
