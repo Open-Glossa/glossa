@@ -1,0 +1,16 @@
+TOUR origin http://wails.localhost
+TOUR marker saved by the Wails app, theme "dark"
+TOUR 1-reader: window Rect { x: 7, y: 0, w: 1030, h: 781 }, work area Rect { x: 0, y: 0, w: 1024, h: 720 }, scale 1
+TOUR 2-search: window Rect { x: 7, y: 0, w: 1030, h: 781 }, work area Rect { x: 0, y: 0, w: 1024, h: 720 }, scale 1
+TOUR 3-library: window Rect { x: 7, y: 0, w: 1030, h: 781 }, work area Rect { x: 0, y: 0, w: 1024, h: 720 }, scale 1
+TOUR 4-settings: window Rect { x: 7, y: 0, w: 1030, h: 781 }, work area Rect { x: 0, y: 0, w: 1024, h: 720 }, scale 1
+TOUR full window: window Rect { x: 7, y: 0, w: 1030, h: 781 }, work area Rect { x: 0, y: 0, w: 1024, h: 720 }, scale 1
+TOUR menu: Print or save…Ctrl+P | Passage report | Settings…Ctrl+, | Help | Window and view▸
+TOUR view menu: Print or save…Ctrl+P | Passage report | Settings…Ctrl+, | Help | Window and view▸ | Dock to side▸ | Keep on top, off | Full screen, off | Rail expanded, with names, off | Hide the rail automatically, off
+TOUR dock menu: Print or save…Ctrl+P | Passage report | Settings…Ctrl+, | Help | Window and view▸ | Dock to side▸ | Left edge | Right edge | Keep on top, off | Full screen, off | Rail expanded, with names, off | Hide the rail automatically, off
+TOUR docked right
+TOUR 6-docked-right: window Rect { x: 664, y: 0, w: 360, h: 720 }, work area Rect { x: 0, y: 0, w: 1024, h: 720 }, scale 1
+TOUR 7-undocked: window Rect { x: 7, y: 0, w: 1030, h: 781 }, work area Rect { x: 0, y: 0, w: 1024, h: 720 }, scale 1
+TOUR no button Docs
+TOUR docs buttons: Previous chapter | Next chapter | Change Bible (BSB) | Interlinear | Find in this pane | Read aloud (Alt+R) | Contents | Pane menu | verse 1 | verse 2 | verse 3 | verse 4 | verse 5 | verse 6 | verse 7 | verse 8 | verse 9 | verse 10 | verse 11 | verse 12
+TOUR 8-spelling: window Rect { x: 7, y: 0, w: 1030, h: 781 }, work area Rect { x: 0, y: 0, w: 1024, h: 720 }, scale 1

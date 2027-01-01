@@ -1,0 +1,5 @@
+{
+  "version": "0.0.2",
+  "launched": true
+}
+installed program is the Rust window: True; installed version: 0.0.2
