@@ -9,7 +9,9 @@ export default [
     shot: "lectionary.png",
     async run(t) {
       const { page, app } = t;
-      await app.run("plugin.list"); // puts the plugins that ship with the app in place, on a library that has none yet
+      // Earlier checks take every plugin out, and a fresh library has none in place yet.
+      const { installed } = await app.run("plugin.list");
+      if (!installed.some((p) => p.id === "lectionaries")) await app.run("plugin.add_back", { id: "lectionaries" });
       await app.run("plugin.disable", { id: "lectionaries" });
       let plan;
       try {
