@@ -240,6 +240,16 @@ impl Licence {
         parts.join(", ")
     }
 
+    /// Whether this many pages may be taken out of a work of `total` pages.
+    pub(crate) fn may_export(&self, pages: i64, total: i64) -> Decision {
+        self.check(&Request {
+            action: "export".into(),
+            pages,
+            total_pages: total,
+            commercial: false,
+        })
+    }
+
     /// Whether the licence allows a request.
     fn check(&self, r: &Request) -> Decision {
         let mut d = Decision {
@@ -352,14 +362,14 @@ struct Request {
 }
 
 #[derive(Default, Serialize)]
-struct Decision {
-    allowed: bool,
+pub(crate) struct Decision {
+    pub(crate) allowed: bool,
     #[serde(skip_serializing_if = "none")]
-    max_pages: i64,
+    pub(crate) max_pages: i64,
     #[serde(skip_serializing_if = "String::is_empty")]
     attribution: String,
     #[serde(skip_serializing_if = "String::is_empty")]
-    reason: String,
+    pub(crate) reason: String,
     confirm: bool,
 }
 

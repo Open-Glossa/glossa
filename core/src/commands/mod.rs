@@ -6,6 +6,7 @@ mod highlights;
 mod library;
 mod lists;
 mod plan;
+mod reading;
 pub(crate) mod reference;
 mod tx;
 
@@ -96,6 +97,7 @@ pub fn params<T: DeserializeOwned>(p: Json) -> Res<T> {
 fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
     match name.split_once('.').map_or(name, |(area, _)| area) {
         "plan" => plan::run(tx, name, p),
+        "reading" => reading::run(tx, name, p),
         "list" => lists::run(tx, name, p),
         "highlight" | "ink" => highlights::run(tx, name, p),
         "library" | "collection" | "facet" => library::run(tx, name, p),

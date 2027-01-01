@@ -2,9 +2,7 @@ package reader
 
 import (
 	"context"
-	"database/sql"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -277,43 +275,17 @@ type SetPositionParams struct {
 	Para    int `json:"para,omitempty" desc:"Paragraph at the top of the view"`
 }
 
-func positionKey(itemID string) string { return "reader.position." + itemID }
-
 func (s *service) setPositionCmd(ctx context.Context, env *command.Env, p SetPositionParams) (Position, error) {
 	if p.Section < 1 || p.Para < 0 {
 		return Position{}, command.Errorf("bad_params", "section must be 1 or more")
 	}
-	if err := itemExists(ctx, env.Store, p.ItemID); err != nil {
-		return Position{}, err
-	}
-	pos := Position{FileID: p.FileID, Section: p.Section, Para: p.Para, UpdatedAt: now()}
-	raw, _ := json.Marshal(pos)
-	err := env.Store.Write(ctx, "book.set_position", func(tx *store.Tx) error {
-		key := store.Row{"key": positionKey(p.ItemID)}
-		if _, err := tx.Get("settings", key); errors.Is(err, store.ErrNotFound) {
-			return tx.Create("settings", store.Row{"key": positionKey(p.ItemID), "value_json": string(raw)})
-		} else if err != nil {
-			return err
-		}
-		return tx.Update("settings", key, store.Row{"value_json": string(raw)})
-	})
+	var pos Position
+	err := env.Store.WriteCommandAs(ctx, "book.set_position", "reading.set_position", p, &pos)
 	return pos, err
 }
 
 func loadPosition(ctx context.Context, st *store.Store, itemID string) (*Position, error) {
-	var raw string
-	err := st.QueryRow(ctx, `SELECT value_json FROM settings WHERE key = ?`, positionKey(itemID)).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var p Position
-	if json.Unmarshal([]byte(raw), &p) != nil {
-		return nil, nil
-	}
-	return &p, nil
+	return store.Read[*Position](ctx, st, "reading.position", map[string]any{"item_id": itemID})
 }
 
 func itemExists(ctx context.Context, st *store.Store, id string) error {

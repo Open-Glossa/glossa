@@ -2,7 +2,6 @@ package reader
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -10,7 +9,6 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/library"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 	"github.com/Perlsowisdom/glossa/internal/search"
-	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
 // Licence limits are in pages. Copied text is measured in page equivalents of charsPerPage
@@ -54,52 +52,20 @@ func (s *service) copyCmd(ctx context.Context, env *command.Env, p CopyParams) (
 		return CopyResult{}, err
 	}
 	lic := effectiveLicence(b.item)
-	day := s.today()
-	used, err := copiedOn(ctx, env.Store, b.item.ID, day)
-	if err != nil {
-		return CopyResult{}, err
-	}
-	n := utf8.RuneCountInString(p.Text)
-	res := CopyResult{Chars: n, CopiedToday: used, Attribution: lic.AttributionLine(), Confirm: !lic.Confirmed}
 	total := 0
 	if lic.Export != nil && lic.Export.Percent > 0 {
 		if total, err = s.bookPages(b); err != nil {
 			return CopyResult{}, err
 		}
 	}
-	once := lic.Check(licence.Request{Action: licence.Export, Pages: pages(n), TotalPages: total})
-	daily := lic.Check(licence.Request{Action: licence.Export, Pages: pages(used + n), TotalPages: total})
-	if daily.MaxPages > 0 {
-		res.DailyLimit = daily.MaxPages * charsPerPage
+	params := map[string]any{"item_id": b.item.ID, "text": p.Text, "day": s.today(), "preview": p.Preview,
+		"total_pages": total, "licence": lic}
+	if p.Credit {
+		params["credit"] = creditLine(b.item)
 	}
-	switch {
-	case !once.Allowed:
-		res.Reason = fmt.Sprintf("this selection is too long to copy: %s (about %d characters)", once.Reason, once.MaxPages*charsPerPage)
-		return res, nil
-	case !daily.Allowed:
-		res.Reason = fmt.Sprintf("the licence allows copying about %d characters of this book a day, and %d have been copied today",
-			res.DailyLimit, used)
-		return res, nil
-	}
-	if p.Preview {
-		res.Allowed = true
-		return res, nil
-	}
-	err = env.Store.Write(ctx, "book.copy", func(tx *store.Tx) error {
-		return tx.Create("copy_log", store.Row{"id": store.NewID(), "item_id": b.item.ID, "day": day,
-			"chars": int64(n), "created_at": now()})
-	})
-	if err != nil {
-		return CopyResult{}, err
-	}
-	res.Allowed, res.CopiedToday, res.Text = true, used+n, p.Text
-	if p.Credit && res.Attribution == "" {
-		res.Attribution = creditLine(b.item)
-	}
-	if res.Attribution != "" {
-		res.Text = strings.TrimRight(p.Text, "\r\n ") + "\n\n" + res.Attribution
-	}
-	return res, nil
+	var out CopyResult
+	err = env.Store.WriteCommandAs(ctx, "book.copy", "reading.copy", params, &out)
+	return out, err
 }
 
 // creditLine names a book by its authors and title.
@@ -118,12 +84,6 @@ func creditLine(it library.Item) string {
 
 // pages is the number of page equivalents n characters take.
 func pages(n int) int { return (n + charsPerPage - 1) / charsPerPage }
-
-func copiedOn(ctx context.Context, st *store.Store, itemID, day string) (int, error) {
-	var n int
-	err := st.QueryRow(ctx, `SELECT COALESCE(SUM(chars), 0) FROM copy_log WHERE item_id = ? AND day = ? AND action = 'export'`, itemID, day).Scan(&n)
-	return n, err
-}
 
 // bookPages is the book's length for percentage limits, cached per file version.
 func (s *service) bookPages(b book) (int, error) {
