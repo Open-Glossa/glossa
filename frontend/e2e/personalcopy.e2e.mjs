@@ -57,7 +57,7 @@ export default [
       const install = page.locator("dialog.plugin-install");
       await install.waitFor();
       const text = await install.innerText();
-      t.assert.ok(text.includes("Install File sender?") && /personal copy goes only after OpenGlossa asks/i.test(text), text);
+      t.assert.ok(text.includes("Install File sender?") && /asks you before it sends a personal copy/i.test(text), text);
       await install.getByRole("button", { name: "Install", exact: true }).click();
       await page.locator(`[data-plugin-row=${ID}]`).waitFor({ timeout: 15000 });
 
