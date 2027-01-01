@@ -4,7 +4,7 @@
 use std::io::{self, Read};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicI32, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, mpsc};
 use std::time::Duration;
 use ureq::tls::{Certificate, RootCerts, TlsConfig};
 use ureq::{Agent, Body, Proxy, http};
@@ -154,6 +154,48 @@ fn reason(e: &ureq::Error) -> &'static str {
     }
 }
 
+/// Makes one request, following redirects, and gives back the reply whatever its status.
+fn request(
+    method: &str,
+    url: &str,
+    headers: &[(&str, &str)],
+    timeout: Duration,
+) -> Result<http::Response<Body>, String> {
+    let failed = |e: ureq::Error| format!("{method} {url}: {}: {e}", reason(&e));
+    let agent = agent(url).map_err(|e| failed(e.into()))?;
+    let mut req = match method {
+        "GET" => agent.get(url),
+        "HEAD" => agent.head(url),
+        other => return Err(format!("unsupported request method {other}")),
+    };
+    for (name, value) in headers {
+        req = req.header(*name, *value);
+    }
+    req.config()
+        .timeout_global(Some(timeout))
+        .build()
+        .call()
+        .map_err(failed)
+}
+
+fn response(resp: http::Response<Body>, cancel: &Cancel) -> Response<'_> {
+    let status = resp.status();
+    let content_length = resp
+        .headers()
+        .get(http::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse().ok());
+    let body = Reader {
+        inner: resp.into_body().into_with_config().limit(u64::MAX).reader(),
+        cancel,
+    };
+    Response {
+        status: status.as_u16(),
+        content_length,
+        body,
+    }
+}
+
 /// Makes one GET or HEAD request, following redirects. Any status but 2xx is an error that names
 /// the host.
 pub fn send<'a>(
@@ -165,36 +207,53 @@ pub fn send<'a>(
     if cancelled(cancel) {
         return Err(CANCELLED.into());
     }
-    let failed = |e: ureq::Error| format!("{method} {url}: {}: {e}", reason(&e));
-    let agent = agent(url).map_err(|e| failed(e.into()))?;
-    let mut req = match method {
-        "GET" => agent.get(url),
-        "HEAD" => agent.head(url),
-        other => return Err(format!("unsupported request method {other}")),
-    };
-    for (name, value) in headers {
-        req = req.header(*name, *value);
-    }
-    let resp: http::Response<Body> = req.call().map_err(failed)?;
+    let resp = request(method, url, headers, TIMEOUT)?;
     let status = resp.status();
     if !status.is_success() {
         let host = host_of(url);
         return Err(format!("{host} answered {status} for {url}"));
     }
-    let content_length = resp
-        .headers()
-        .get(http::header::CONTENT_LENGTH)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.parse().ok());
-    let body = Reader {
-        inner: resp.into_body().into_with_config().limit(u64::MAX).reader(),
-        cancel,
-    };
-    Ok(Response {
-        status: status.as_u16(),
-        content_length,
-        body,
-    })
+    Ok(response(resp, cancel))
+}
+
+/// One GET for a caller that reads the status itself, with its own time limit for the request and
+/// its body. It stops as soon as cancel is set, even before the server has answered.
+pub fn fetch<'a>(
+    url: &str,
+    headers: &[(&str, &str)],
+    timeout: Duration,
+    cancel: &'a Cancel,
+) -> Result<Response<'a>, String> {
+    if cancelled(cancel) {
+        return Err(CANCELLED.into());
+    }
+    let owned_url = url.to_string();
+    let headers: Vec<(String, String)> = headers
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+    let (tx, rx) = mpsc::channel();
+    // On its own thread: nothing can interrupt the wait for a reply. A cancelled request ends by
+    // itself when its time is up.
+    std::thread::spawn(move || {
+        let headers: Vec<(&str, &str)> = headers
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
+        let _ = tx.send(request("GET", &owned_url, &headers, timeout));
+    });
+    loop {
+        match rx.recv_timeout(Duration::from_millis(20)) {
+            Ok(resp) => return Ok(response(resp?, cancel)),
+            Err(mpsc::RecvTimeoutError::Timeout) if cancelled(cancel) => {
+                return Err(CANCELLED.into());
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                return Err(format!("GET {url}: request failed"));
+            }
+        }
+    }
 }
 
 fn host_of(url: &str) -> String {

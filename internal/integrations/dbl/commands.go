@@ -1,17 +1,60 @@
+// Package dbl is the dbl.* commands, for the Digital Bible Library API 4.0, written from its public reference
+// (https://app.thedigitalbiblelibrary.org/static/docs/). What an individual can do is limited:
+//
+//   - Listing public and open-access entries needs no account.
+//   - Everything else (owned and publishable entries, entry details with licences, downloading a
+//     text bundle) needs an organisation's API token and secret, which only an organisation
+//     administrator can create, and a licence the organisation holds.
+//
+// The older email-and-key login is deprecated and is not supported: its key is equivalent to the
+// account password. See docs/integrations.md.
+// The client is in the Rust core (core/src/integrations/dbl.rs).
 package dbl
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"net/http"
-	"os"
 	"path/filepath"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/integrations/rustcore"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 )
+
+// DefaultBaseURL is the library's API.
+const DefaultBaseURL = "https://thedigitalbiblelibrary.org/api"
+
+// ListKind selects an entry list.
+type ListKind string
+
+const (
+	Public      ListKind = "public_entries_list"      // non-confidential entries, visible without an account
+	OpenAccess  ListKind = "open_access_entries_list" // entries licensed for unrestricted public access
+	Owned       ListKind = "owned_entries_list"       // entries owned by the credentials' organisation
+	Publishable ListKind = "publishable_entries_list" // entries the organisation is licensed to publish
+)
+
+// Credentials are an organisation's API token and secret key.
+type Credentials struct {
+	Token  string
+	Secret string
+}
+
+// Entry is one item in an entry list, using the fields the reference documents for lists.
+type Entry struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Type         string `json:"type,omitempty"`
+	LanguageName string `json:"language_name,omitempty"`
+	LanguageCode string `json:"language_code,omitempty"`
+	CountryName  string `json:"country_name,omitempty"`
+	RightsHolder string `json:"rights_holder,omitempty"`
+	Href         string `json:"href,omitempty"`
+	Latest       bool   `json:"latest"`
+	Obsolete     bool   `json:"obsolete"`
+	Confidential bool   `json:"confidential"`
+}
 
 const (
 	tokenName  = "dbl.token"
@@ -27,12 +70,12 @@ func WithBaseURL(u string) Option { return func(s *service) { s.baseURL = u } }
 type service struct {
 	secrets secrets.Store
 	baseURL string
-	http    *http.Client
+	core    *rustcore.Core
 }
 
 // Register adds the dbl.* commands.
 func Register(r *command.Registry, s secrets.Store, opts ...Option) {
-	svc := &service{secrets: s, baseURL: DefaultBaseURL}
+	svc := &service{secrets: s, baseURL: DefaultBaseURL, core: rustcore.New()}
 	for _, o := range opts {
 		o(svc)
 	}
@@ -55,25 +98,11 @@ func (s *service) creds() Credentials {
 	return Credentials{Token: tok, Secret: sec}
 }
 
-func (s *service) client() *Client {
-	c := New(s.creds())
-	c.BaseURL = s.baseURL
-	if s.http != nil {
-		c.HTTP = s.http
-	}
-	return c
-}
-
-func fail(err error) error {
-	switch {
-	case errors.Is(err, ErrNoCredentials):
-		return command.Errorf("unavailable", "%v", err)
-	case errors.Is(err, ErrNotFound):
-		return command.Errorf("not_found", "%v", err)
-	case errors.Is(err, ErrUnauthorized), errors.Is(err, ErrRateLimit):
-		return command.Errorf("unavailable", "%v", err)
-	}
-	return err
+// call runs one request in the Rust core, signed with the stored credentials if there are any.
+func (s *service) call(ctx context.Context, request map[string]any, out any) error {
+	c := s.creds()
+	return s.core.Call(ctx, map[string]any{"service": "dbl", "request": request,
+		"client": map[string]any{"base": s.baseURL, "token": c.Token, "secret": c.Secret}}, out)
 }
 
 type CredParams struct {
@@ -141,9 +170,10 @@ var kinds = map[string]ListKind{"": Public, "public": Public, "open_access": Ope
 
 func (s *service) entries(ctx context.Context, _ *command.Env, p EntriesParams) (EntriesResult, error) {
 	kind := kinds[p.List]
-	list, err := s.client().Entries(ctx, ListOptions{Kind: kind, Type: p.Type, Latest: p.Latest})
+	var list []Entry
+	err := s.call(ctx, map[string]any{"op": "entries", "kind": kind, "type": p.Type, "latest": p.Latest}, &list)
 	if err != nil {
-		return EntriesResult{}, fail(err)
+		return EntriesResult{}, err
 	}
 	res := EntriesResult{List: string(kind), Entries: make([]EntryItem, len(list))}
 	for i, e := range list {
@@ -175,15 +205,11 @@ type EntryResult struct {
 }
 
 func (s *service) entry(ctx context.Context, _ *command.Env, p EntryParams) (EntryResult, error) {
-	c := s.client()
-	if c.Creds == (Credentials{}) {
-		return EntryResult{}, fail(ErrNoCredentials)
+	var raw string
+	if err := s.call(ctx, map[string]any{"op": "entry", "id": p.ID}, &raw); err != nil {
+		return EntryResult{}, err
 	}
-	raw, err := c.EntryDetail(ctx, p.ID)
-	if err != nil {
-		return EntryResult{}, fail(err)
-	}
-	return EntryResult{ID: p.ID, Detail: raw}, nil
+	return EntryResult{ID: p.ID, Detail: json.RawMessage(raw)}, nil
 }
 
 type DownloadParams struct {
@@ -199,25 +225,14 @@ type DownloadResult struct {
 }
 
 func (s *service) download(ctx context.Context, _ *command.Env, p DownloadParams) (DownloadResult, error) {
-	c := s.client()
-	if c.Creds == (Credentials{}) {
-		return DownloadResult{}, fail(ErrNoCredentials)
-	}
 	dest, err := filepath.Abs(p.Dest)
 	if err != nil {
 		return DownloadResult{}, command.Errorf("bad_params", "%v", err)
 	}
-	f, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	var n int64
+	err = s.call(ctx, map[string]any{"op": "download", "entry": p.Entry, "licence": p.Licence, "dest": dest, "max": maxBundle}, &n)
 	if err != nil {
-		return DownloadResult{}, command.Errorf("bad_params", "cannot create %s: %v", dest, err)
-	}
-	n, err := c.Download(ctx, p.Entry, p.Licence, f, maxBundle)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		os.Remove(dest)
-		return DownloadResult{}, fail(err)
+		return DownloadResult{}, err
 	}
 	l, _ := licence.Defaults(licence.Unknown, "")
 	l.Commercial = false

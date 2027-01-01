@@ -1,3 +1,6 @@
+// Package apibible is the apibible.* commands, for API.Bible (https://docs.api.bible). Each user
+// supplies their own API key; Glossa ships none. The client is in the Rust core
+// (core/src/integrations/apibible.rs).
 package apibible
 
 import (
@@ -5,10 +8,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"net/http"
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/integrations/rustcore"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 	"github.com/Perlsowisdom/glossa/internal/verse"
@@ -20,6 +23,14 @@ const (
 	siteURL    = "https://api.bible"
 )
 
+// DefaultBaseURL and DefaultFUMSURL are API.Bible's API and usage reporting.
+const (
+	DefaultBaseURL = "https://rest.api.bible/v1"
+	DefaultFUMSURL = "https://fums.api.bible/f3"
+)
+
+const noKey = "no API.Bible key is set: add your key in Settings, or with the apibible.set_key command"
+
 // Option customises Register, mainly for tests.
 type Option func(*service)
 
@@ -30,14 +41,13 @@ type service struct {
 	secrets   secrets.Store
 	baseURL   string
 	fumsURL   string
-	http      *http.Client
-	cache     *Cache
+	core      *rustcore.Core // makes the requests and keeps the cache
 	sessionID string
 }
 
 // Register adds the apibible.* commands. The API key is read from the keychain on each call.
 func Register(r *command.Registry, s secrets.Store, opts ...Option) {
-	svc := &service{secrets: s, baseURL: DefaultBaseURL, fumsURL: DefaultFUMSURL, cache: NewCache(0), sessionID: randomID()}
+	svc := &service{secrets: s, baseURL: DefaultBaseURL, fumsURL: DefaultFUMSURL, core: rustcore.New(), sessionID: randomID()}
 	for _, o := range opts {
 		o(svc)
 	}
@@ -58,36 +68,31 @@ func randomID() string {
 	return hex.EncodeToString(b)
 }
 
-func (s *service) client(ctx context.Context) (*Client, error) {
+// client is the person's key and where to use it.
+type client map[string]any
+
+func (s *service) client() (client, error) {
 	key, err := s.secrets.Get(keyName)
 	if errors.Is(err, secrets.ErrNotFound) || (err == nil && key == "") {
-		return nil, command.Errorf("unavailable", "%v", ErrNoKey)
+		return nil, command.Errorf("unavailable", "%s", noKey)
 	}
 	if err != nil {
 		return nil, err
 	}
-	c := New(key, s.cache)
-	c.BaseURL, c.FUMSURL = s.baseURL, s.fumsURL
-	if s.http != nil {
-		c.HTTP = s.http
-	}
-	return c, nil
+	return client{"key": key, "base": s.baseURL, "fums": s.fumsURL}, nil
 }
 
-// fail turns API.Bible errors into command errors people and agents can act on.
-func fail(err error) error {
-	var ae *APIError
-	switch {
-	case errors.As(err, &ae) && errors.Is(err, ErrNotFound):
-		return command.Errorf("not_found", "%v", err)
-	case errors.As(err, &ae) && errors.Is(err, ErrBadRequest):
-		return command.Errorf("bad_params", "%v", err)
-	case errors.As(err, &ae):
-		return command.Errorf("unavailable", "%v", err)
-	case errors.Is(err, ErrOpenEnd):
-		return command.Errorf("bad_params", "%v", err)
-	}
-	return err
+// call runs one request in the Rust core (core/src/integrations/apibible.rs).
+func (s *service) call(ctx context.Context, c client, request map[string]any, out any) error {
+	return s.core.Call(ctx, map[string]any{"service": "apibible", "client": c, "request": request}, out)
+}
+
+// cache returns the number of cached replies, after dropping them all if clear is set.
+func (s *service) cache(clear bool) int {
+	var n int
+	// The web version has no cache, and says so with an error: there is nothing to count or drop.
+	_ = s.core.Call(context.Background(), map[string]any{"service": "apibible_cache", "clear": clear}, &n)
+	return n
 }
 
 // Licence ----------------------------------------------------------------------------------------
@@ -125,24 +130,15 @@ type Usage struct {
 	Error    string   `json:"error,omitempty"`
 }
 
-func tokens(metas []Meta) []string {
-	var out []string
-	for _, m := range metas {
-		if m.Token != "" {
-			out = append(out, m.Token)
-		}
-	}
-	return out
-}
-
 // report sends tokens to API.Bible. Failure is returned in the Usage, not as an error, so the text
 // still reaches the user; the caller sees reported=false.
-func (s *service) report(ctx context.Context, c *Client, metas []Meta) Usage {
-	u := Usage{Tokens: tokens(metas)}
-	if len(u.Tokens) == 0 {
-		return u
+func (s *service) report(ctx context.Context, c client, tokens []string) Usage {
+	if len(tokens) == 0 {
+		return Usage{}
 	}
-	if err := c.ReportFUMS(ctx, s.deviceID(), s.sessionID, u.Tokens); err != nil {
+	u := Usage{Tokens: tokens}
+	err := s.call(ctx, c, map[string]any{"op": "report", "device": s.deviceID(), "session": s.sessionID, "tokens": tokens}, nil)
+	if err != nil {
 		u.Error = err.Error()
 		return u
 	}
@@ -179,7 +175,7 @@ func (s *service) setKey(_ context.Context, _ *command.Env, p SetKeyParams) (Key
 	if err := s.secrets.Set(keyName, key); err != nil {
 		return KeyResult{}, command.Errorf("failed", "could not save to the system keychain: %v", err)
 	}
-	s.cache.Clear()
+	s.cache(true)
 	return KeyResult{Stored: true}, nil
 }
 
@@ -187,7 +183,7 @@ func (s *service) clearKey(_ context.Context, _ *command.Env, _ struct{}) (KeyRe
 	if err := s.secrets.Delete(keyName); err != nil {
 		return KeyResult{}, command.Errorf("failed", "could not update the system keychain: %v", err)
 	}
-	s.cache.Clear()
+	s.cache(true)
 	return KeyResult{}, nil
 }
 
@@ -204,10 +200,10 @@ type StatusResult struct {
 }
 
 func (s *service) status(ctx context.Context, _ *command.Env, p StatusParams) (StatusResult, error) {
-	res := StatusResult{CacheItems: s.cache.Len()}
-	c, err := s.client(ctx)
+	res := StatusResult{CacheItems: s.cache(false)}
+	c, err := s.client()
 	if err != nil {
-		res.Message = ErrNoKey.Error()
+		res.Message = noKey
 		return res, nil
 	}
 	res.KeySet = true
@@ -215,7 +211,7 @@ func (s *service) status(ctx context.Context, _ *command.Env, p StatusParams) (S
 		return res, nil
 	}
 	ok := true
-	if err := c.Verify(ctx); err != nil {
+	if err := s.call(ctx, c, map[string]any{"op": "verify"}, nil); err != nil {
 		ok = false
 		res.Message = err.Error()
 	}
@@ -241,20 +237,33 @@ type BibleInfo struct {
 }
 
 func (s *service) bibles(ctx context.Context, _ *command.Env, p BiblesParams) ([]BibleInfo, error) {
-	c, err := s.client(ctx)
+	c, err := s.client()
 	if err != nil {
 		return nil, err
 	}
-	list, err := c.Bibles(ctx, BibleFilter{Language: p.Language, Abbreviation: p.Abbreviation, Name: p.Name})
+	out := []BibleInfo{}
+	err = s.call(ctx, c, map[string]any{"op": "bibles", "language": p.Language, "abbreviation": p.Abbreviation, "name": p.Name}, &out)
 	if err != nil {
-		return nil, fail(err)
-	}
-	out := make([]BibleInfo, len(list))
-	for i, b := range list {
-		out[i] = BibleInfo{ID: b.ID, Abbreviation: b.Abbreviation, Name: b.Name, Language: b.Language.ID,
-			Description: b.Description, Copyright: b.Copyright}
+		return nil, err
 	}
 	return out, nil
+}
+
+// Book is one of a Bible's books.
+type Book struct {
+	ID           string `json:"id"`
+	Abbreviation string `json:"abbreviation"`
+	Name         string `json:"name"`
+	NameLong     string `json:"nameLong,omitempty"`
+}
+
+// Verse is one verse a search found.
+type Verse struct {
+	ID        string `json:"id"`
+	BookID    string `json:"bookId"`
+	ChapterID string `json:"chapterId"`
+	Text      string `json:"text"`
+	Reference string `json:"reference"`
 }
 
 type BibleParam struct {
@@ -262,12 +271,13 @@ type BibleParam struct {
 }
 
 func (s *service) books(ctx context.Context, _ *command.Env, p BibleParam) ([]Book, error) {
-	c, err := s.client(ctx)
+	c, err := s.client()
 	if err != nil {
 		return nil, err
 	}
-	b, err := c.Books(ctx, p.Bible)
-	return b, fail(err)
+	var out []Book
+	err = s.call(ctx, c, map[string]any{"op": "books", "bible": p.Bible}, &out)
+	return out, err
 }
 
 type PassageParams struct {
@@ -293,21 +303,24 @@ func (s *service) passage(ctx context.Context, _ *command.Env, p PassageParams) 
 	if err != nil {
 		return PassageResult{}, command.Errorf("bad_params", "%v", err)
 	}
-	c, err := s.client(ctx)
+	c, err := s.client()
 	if err != nil {
 		return PassageResult{}, err
 	}
-	psg, err := c.Passage(ctx, p.Bible, r, PassageOptions{ContentType: p.ContentType, IncludeNotes: p.IncludeNotes})
+	var got struct {
+		Content    string   `json:"content"`
+		VerseCount int      `json:"verse_count"`
+		Copyright  string   `json:"copyright"`
+		Tokens     []string `json:"tokens"`
+		Cached     bool     `json:"cached"`
+	}
+	err = s.call(ctx, c, map[string]any{"op": "passage", "bible": p.Bible, "range": map[string]any{"start": r.Start, "end": r.End},
+		"content_type": p.ContentType, "include_notes": p.IncludeNotes}, &got)
 	if err != nil {
-		return PassageResult{}, fail(err)
+		return PassageResult{}, err
 	}
-	if psg.Copyright == "" {
-		if b, err := c.Bible(ctx, p.Bible); err == nil {
-			psg.Copyright = b.Copyright
-		}
-	}
-	return PassageResult{Bible: p.Bible, Reference: psg.Reference, Content: psg.Content, VerseCount: psg.VerseCount,
-		Copyright: psg.Copyright, Terms: termsFor(psg.Copyright), Usage: s.report(ctx, c, psg.FUMS), Cached: psg.Cached}, nil
+	return PassageResult{Bible: p.Bible, Reference: r.String(), Content: got.Content, VerseCount: got.VerseCount,
+		Copyright: got.Copyright, Terms: termsFor(got.Copyright), Usage: s.report(ctx, c, got.Tokens), Cached: got.Cached}, nil
 }
 
 type SearchParams struct {
@@ -332,25 +345,21 @@ type SearchResponse struct {
 }
 
 func (s *service) search(ctx context.Context, _ *command.Env, p SearchParams) (SearchResponse, error) {
-	c, err := s.client(ctx)
+	c, err := s.client()
 	if err != nil {
 		return SearchResponse{}, err
 	}
-	res, err := c.Search(ctx, p.Bible, SearchOptions{Query: p.Query, Limit: p.Limit, Offset: p.Offset, Sort: p.Sort})
+	var got struct {
+		SearchResponse
+		Copyright string   `json:"copyright"`
+		Tokens    []string `json:"tokens"`
+	}
+	err = s.call(ctx, c, map[string]any{"op": "search", "bible": p.Bible, "query": p.Query, "limit": p.Limit,
+		"offset": p.Offset, "sort": p.Sort}, &got)
 	if err != nil {
-		return SearchResponse{}, fail(err)
+		return SearchResponse{}, err
 	}
-	copyright := ""
-	if b, err := c.Bible(ctx, p.Bible); err == nil {
-		copyright = b.Copyright
-	}
-	out := SearchResponse{Query: res.Query, Total: res.Total, VerseCount: res.VerseCount, Verses: res.Verses,
-		Terms: termsFor(copyright), Usage: s.report(ctx, c, res.FUMS)}
-	for _, ps := range res.Passages {
-		out.Passages = append(out.Passages, struct {
-			Reference string `json:"reference"`
-			Content   string `json:"content"`
-		}{ps.Reference, ps.Content})
-	}
+	out := got.SearchResponse
+	out.Query, out.Terms, out.Usage = p.Query, termsFor(got.Copyright), s.report(ctx, c, got.Tokens)
 	return out, nil
 }

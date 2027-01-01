@@ -34,6 +34,11 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   through JavaScript. The indexer and databases are not written twice: the Go indexer and the other SQLite drivers
   are gone. Plugins are the exception (below).
 
+- The system keychain, API.Bible and the Digital Bible Library are in Rust (`core/src/integrations`). Their
+  commands stay registered in Go (`internal/integrations`), which hands the core the saved key. Keychain entries are
+  read and written as go-keyring did, so saved keys and sign-ins stay. Android's key store is still reached through Go,
+  and the web version has none of these.
+
 ## Plugin engine (second stage)
 
 - Plugins run in QuickJS (MIT), through the `rquickjs` crate, in place of goja. Everything the `glossa` object does,
