@@ -1,7 +1,7 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
 use super::{
-    dict, entries, fathers, helloao, import, lexicon, module, study, sword, tables, write,
+    dict, entries, fathers, helloao, import, leaf, lexicon, module, study, sword, tables, write,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, to_value};
@@ -177,6 +177,8 @@ enum Request {
     },
     /// The Church Fathers commentary's table of translators, in the data.
     Translators,
+    /// Turns the .leaf documents in the data into commentaries and cross-reference sets.
+    LeafConvert,
     SwordCheck(sword::Module),
     SwordWalk(sword::Module),
     SwordDict(sword::DictModule),
@@ -307,6 +309,11 @@ fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
             value(to_value(fathers::label(&entry, keep.as_deref())))
         }
         Request::Translators => value(to_value(fathers::translators(data)?)),
+        Request::LeafConvert => {
+            let files: Vec<leaf::File> =
+                serde_json::from_slice(data).map_err(|e| format!("bible: {e}"))?;
+            value(to_value(leaf::convert(&files)?))
+        }
         Request::Entries { markup, entries } => {
             value(to_value(entries::verses(&markup, &entries)?))
         }

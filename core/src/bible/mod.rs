@@ -8,6 +8,7 @@ mod fathers;
 mod ffi;
 mod helloao;
 mod import;
+mod leaf;
 mod lexicon;
 mod module;
 mod morph;
