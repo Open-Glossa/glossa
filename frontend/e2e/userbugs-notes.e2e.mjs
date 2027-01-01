@@ -195,7 +195,7 @@ export default [
     },
   },
   {
-    row: "T70 R2: the note's title is bold on the path line, cut short with an ellipsis, whole on hover and while it is edited, and a click renames it",
+    row: "T70 R2: the note's title is bold on the path line, a long one shown whole over more lines, and a click renames it",
     shot: "t70-title.png",
     async run(t) {
       const { page, app } = t;
@@ -207,16 +207,13 @@ export default [
       const where = await page.locator(`${t.root} .crumb-path`).evaluate((e) => { const r = e.parentElement.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
       const tb = await box(title);
       t.assert.ok(tb.top < where.bottom && tb.bottom > where.top, "the title is on the same line as the path");
-      const headH = (await box(head)).h;
-      t.assert.ok(headH < 48, `the header is one line (it is ${headH}px tall: ${await head.evaluate((e) => [...e.children].map((c) => `${c.className} ${Math.round(c.getBoundingClientRect().height)}`).join(", "))})`);
       t.assert.equal(await title.evaluate((e) => e.parentElement.classList.contains("page-head")), true);
-      const style = await title.evaluate((e) => { const s = getComputedStyle(e); return { weight: Number(s.fontWeight), overflow: s.textOverflow, clipped: e.scrollWidth > e.clientWidth }; });
+      const style = await title.evaluate((e) => ({ weight: Number(getComputedStyle(e).fontWeight), clipped: e.scrollWidth > e.clientWidth }));
       t.assert.ok(style.weight >= 600, "bold");
-      t.assert.equal(style.overflow, "ellipsis");
-      t.assert.ok(style.clipped, "a long title is cut off");
+      t.assert.ok(!style.clipped, "a long title is not cut off");
       t.assert.equal(await title.getAttribute("title"), long, "the whole title shows on hover");
       await both(t, "header", async () => {});
-      // editing shows all of it, and typing renames
+      // typing renames it
       await title.click();
       t.assert.equal(await title.evaluate((e) => e.scrollWidth <= e.clientWidth), true, "all of it shows while editing");
       await page.keyboard.press("Control+a");
@@ -224,7 +221,7 @@ export default [
       await page.keyboard.press("Control+s");
       await page.waitForFunction((root) => document.querySelector(`${root} .save-state`)?.getAttribute("data-state") === "saved", t.root, { timeout: 10000 });
       t.assert.equal((await app.run("note.get", { id: n.id })).title, "Renamed on the path line");
-      // a short title is not cut
+      // and it still fits
       t.assert.equal(await title.evaluate((e) => e.scrollWidth <= e.clientWidth), true);
     },
   },
