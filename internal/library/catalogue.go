@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
-	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/licence"
@@ -75,29 +74,15 @@ func listItems(ctx context.Context, env *command.Env, p ItemsParams) (ItemsResul
 	if err := needStore(env); err != nil {
 		return ItemsResult{}, err
 	}
-	if p.Limit <= 0 {
-		p.Limit = 100
-	}
-	p.Limit = min(p.Limit, 1000)
-	where, args, err := itemsWhereIn(ctx, env.Store, p)
+	page, err := store.Read[itemsPage](ctx, env.Store, "library.page", p)
 	if err != nil {
 		return ItemsResult{}, err
 	}
-	res := ItemsResult{Items: []ItemSummary{}}
-	if err := env.Store.QueryRow(ctx, `SELECT COUNT(*) FROM items i LEFT JOIN licences l ON l.item_id = i.id `+where, args...).Scan(&res.Total); err != nil {
-		return res, err
-	}
-	rows, err := queryRows(ctx, env.Store, `SELECT i.id, i.kind, i.title, i.subtitle, i.year, i.language,
-		l.type AS licence, l.origin AS origin, l.share_allowed AS share, l.spdx_or_cc AS spdx, l.commercial_allowed AS commercial,
-		l.export_limit AS export_limit FROM items i
-		LEFT JOIN licences l ON l.item_id = i.id `+where+`
-		ORDER BY i.title COLLATE NOCASE, i.id LIMIT ? OFFSET ?`, append(args, p.Limit, p.Offset)...)
-	if err != nil {
-		return res, err
-	}
+	res := ItemsResult{Items: []ItemSummary{}, Total: page.Total}
+	rows := page.Rows
 	ids := make([]string, len(rows))
 	for i, r := range rows {
-		ids[i] = str(r["id"])
+		ids[i] = r.ID
 	}
 	authors, err := authorsOf(ctx, env.Store, ids)
 	if err != nil {
@@ -124,15 +109,15 @@ func listItems(ctx context.Context, env *command.Env, p ItemsParams) (ItemsResul
 		return res, err
 	}
 	for _, r := range rows {
-		id := str(r["id"])
-		it := ItemSummary{ID: id, Kind: str(r["kind"]), Title: str(r["title"]), Subtitle: str(r["subtitle"]),
-			Year: int(num(r["year"])), Language: str(r["language"]), Authors: authors[id], Status: states[id],
-			Licence: str(r["licence"]), LicenceOrigin: str(r["origin"])}
+		id := r.ID
+		it := ItemSummary{ID: id, Kind: r.Kind, Title: r.Title, Subtitle: r.Subtitle,
+			Year: r.Year, Language: r.Language, Authors: authors[id], Status: states[id],
+			Licence: r.Licence, LicenceOrigin: r.Origin}
 		if it.Authors == nil {
 			it.Authors = []string{}
 		}
-		l := licence.Licence{Type: licence.Type(it.Licence), SPDX: str(r["spdx"]), Share: num(r["share"]) == 1, Commercial: num(r["commercial"]) == 1}
-		if s := str(r["export_limit"]); s != "" {
+		l := licence.Licence{Type: licence.Type(it.Licence), SPDX: r.SPDX, Share: r.Share == 1, Commercial: r.Commercial == 1}
+		if s := r.ExportLimit; s != "" {
 			var lim licence.Limit
 			if json.Unmarshal([]byte(s), &lim) == nil {
 				l.Export = &lim
@@ -151,87 +136,24 @@ func listItems(ctx context.Context, env *command.Env, p ItemsParams) (ItemsResul
 	return res, nil
 }
 
-// itemsWhereIn is itemsWhere plus the collection filter, which needs the database.
-func itemsWhereIn(ctx context.Context, s *store.Store, p ItemsParams) (string, []any, error) {
-	conds, args := itemsConds(p)
-	if p.CollectionID != "" {
-		c, a, err := collectionConds(ctx, s, p.CollectionID)
-		if err != nil {
-			return "", nil, err
-		}
-		conds, args = append(conds, c...), append(args, a...)
-	}
-	return "WHERE " + strings.Join(conds, " AND "), args, nil
-}
-
-func itemsConds(p ItemsParams) ([]string, []any) {
-	conds := []string{"i.deleted_at IS NULL"}
-	var args []any
-	add := func(cond string, a ...any) {
-		conds = append(conds, cond)
-		args = append(args, a...)
-	}
-	if p.Kind != "" {
-		add("i.kind = ?", p.Kind)
-	}
-	if p.FolderID != "" {
-		add("EXISTS (SELECT 1 FROM files f WHERE f.item_id = i.id AND f.folder_id = ? AND f.deleted_at IS NULL)", p.FolderID)
-	}
-	if p.Author != "" {
-		add(`i.id IN (SELECT ip.item_id FROM item_people ip JOIN people pe ON pe.id = ip.person_id
-			WHERE pe.name LIKE ? ESCAPE '\')`, likeArg(p.Author))
-	}
-	if p.Text != "" {
-		add(`(i.title LIKE ? ESCAPE '\' OR i.subtitle LIKE ? ESCAPE '\')`, likeArg(p.Text), likeArg(p.Text))
-	}
-	switch {
-	case p.Facet != "" && p.Value != "":
-		add("EXISTS (SELECT 1 FROM item_facets x WHERE x.item_id = i.id AND x.facet = ? AND x.value = ?)", p.Facet, p.Value)
-	case p.Facet != "":
-		add("EXISTS (SELECT 1 FROM item_facets x WHERE x.item_id = i.id AND x.facet = ?)", p.Facet)
-	case p.Value != "":
-		add("EXISTS (SELECT 1 FROM item_facets x WHERE x.item_id = i.id AND x.value = ?)", p.Value)
-	}
-	if p.NeedsLicence {
-		add("i.id NOT IN (SELECT item_id FROM licences)")
-	}
-	if p.AddedSince > 0 {
-		add("i.created_at >= ?", p.AddedSince)
-	}
-	if p.LicenceType != "" {
-		// Match the four plain groups the interface shows: open licences that allow sharing count as
-		// Free to share, and an unknown licence counts as Personal copy.
-		switch p.LicenceType {
-		case "creative_commons":
-			add("i.id IN (SELECT item_id FROM licences WHERE type = 'creative_commons' OR (type = 'open_other' AND share_allowed = 1))")
-		case "personal_purchase":
-			add("i.id IN (SELECT item_id FROM licences WHERE type IN ('personal_purchase', 'unknown') OR (type = 'open_other' AND share_allowed = 0))")
-		default:
-			add("i.id IN (SELECT item_id FROM licences WHERE type = ?)", p.LicenceType)
-		}
-	}
-	if c, ok := kindConds[licence.Kind(p.LicenceKind)]; ok {
-		add(c)
-	}
-	facetFilter(p, add)
-	if p.authorAny {
-		add(`EXISTS (SELECT 1 FROM item_people ip WHERE ip.item_id = i.id AND ip.role = 'author')`)
-	}
-	if p.authorExact != "" {
-		add(`EXISTS (SELECT 1 FROM item_people ip JOIN people pe ON pe.id = ip.person_id
-			WHERE ip.item_id = i.id AND ip.role = 'author' AND pe.name = ?)`, p.authorExact)
-	}
-	if p.Language != "" {
-		lang := strings.TrimSuffix(strings.TrimPrefix(likeArg(p.Language), "%"), "%")
-		add(`(i.language = ? OR i.language LIKE ? ESCAPE '\')`, p.Language, lang+"-%")
-	}
-	if p.YearFrom > 0 {
-		add("i.year >= ?", p.YearFrom)
-	}
-	if p.YearTo > 0 {
-		add("i.year > 0 AND i.year <= ?", p.YearTo)
-	}
-	return conds, args
+// itemsPage is a page of books as the core picks them (core/src/commands/library/filter.rs), with the
+// licence columns still to be put in words.
+type itemsPage struct {
+	Total int `json:"total"`
+	Rows  []struct {
+		ID          string `json:"id"`
+		Kind        string `json:"kind"`
+		Title       string `json:"title"`
+		Subtitle    string `json:"subtitle"`
+		Year        int    `json:"year"`
+		Language    string `json:"language"`
+		Licence     string `json:"licence"`
+		Origin      string `json:"origin"`
+		Share       int    `json:"share"`
+		SPDX        string `json:"spdx"`
+		Commercial  int    `json:"commercial"`
+		ExportLimit string `json:"export_limit"`
+	} `json:"rows"`
 }
 
 func authorsOf(ctx context.Context, s *store.Store, ids []string) (map[string][]string, error) {
@@ -478,20 +400,3 @@ func queryRows(ctx context.Context, s *store.Store, q string, args ...any) ([]st
 	}
 	return out, rows.Err()
 }
-
-// kindConds match the four licence kinds in SQL, by the same rule as licence.Kind: a licence that
-// says too little is the narrower kind, and an item with no licence yet is a personal copy.
-var kindConds = func() map[licence.Kind]string {
-	const spdx = "UPPER(COALESCE(l.spdx_or_cc, ''))"
-	free := "l.type IN ('public_domain', 'own_work') OR (l.type = 'creative_commons' AND " + spdx + " LIKE 'CC0%')"
-	open := "(l.type = 'open_other' AND l.share_allowed = 1) OR (l.type = 'creative_commons' AND " + spdx +
-		" LIKE 'CC-BY%' AND " + spdx + " NOT LIKE '%-NC%' AND " + spdx + " NOT LIKE '%-ND%')"
-	in := func(cond string) string { return "i.id IN (SELECT l.item_id FROM licences l WHERE " + cond + ")" }
-	return map[licence.Kind]string{
-		licence.KindFree: in(free),
-		licence.KindOpen: in(open),
-		licence.KindRead: in("l.type = 'creative_commons' AND NOT (" + free + ") AND NOT (" + open + ")"),
-		licence.KindPersonal: "(i.id NOT IN (SELECT item_id FROM licences) OR " +
-			in("l.type IN ('personal_purchase', 'unknown') OR (l.type = 'open_other' AND l.share_allowed = 0)") + ")",
-	}
-}()

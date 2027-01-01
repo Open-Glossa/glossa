@@ -4,6 +4,7 @@
 //! {"err": ..., "code": ...}.
 
 mod highlights;
+mod library;
 mod lists;
 mod plan;
 mod reference;
@@ -11,8 +12,8 @@ mod tx;
 
 use crate::store::sql::Conn;
 use rusqlite::ffi::sqlite3;
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 use std::ffi::{CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -74,6 +75,17 @@ struct Request {
     context: Context,
 }
 
+/// JSON as it is stored, spelled as the Go app spelled it, so rewriting a value that has not
+/// changed does not make a history entry.
+pub fn stored<T: Serialize>(v: &T) -> Res<String> {
+    Ok(serde_json::to_string(v)?
+        .replace('<', "\\u003c")
+        .replace('>', "\\u003e")
+        .replace('&', "\\u0026")
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029"))
+}
+
 pub fn params<T: DeserializeOwned>(p: Json) -> Res<T> {
     serde_json::from_value(p).map_err(|e| bad_params(e.to_string()))
 }
@@ -83,6 +95,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "plan" => plan::run(tx, name, p),
         "list" => lists::run(tx, name, p),
         "highlight" | "ink" => highlights::run(tx, name, p),
+        "library" | "collection" => library::run(tx, name, p),
         _ => Err(format!("core: no command {name}").into()),
     }
 }

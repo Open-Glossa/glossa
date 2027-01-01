@@ -9,7 +9,7 @@
 
 use super::reference::{self, book, display, parts};
 use super::tx::{Tx, by_id, int, nullable, row, string, text};
-use super::{Res, bad_params, not_found, params};
+use super::{Res, bad_params, not_found, params, stored};
 use crate::store::{Row, Val};
 use crate::verse::{self, Range};
 use serde::{Deserialize, Serialize};
@@ -18,17 +18,6 @@ use std::collections::HashMap;
 
 const INK: &str = "ink";
 const MAX_QUOTE: usize = 20000;
-
-/// JSON as it is stored, spelled as the Go app spelled it, so rewriting a value that has not
-/// changed does not make a history entry.
-fn stored<T: Serialize>(v: &T) -> Res<String> {
-    Ok(serde_json::to_string(v)?
-        .replace('<', "\\u003c")
-        .replace('>', "\\u003e")
-        .replace('&', "\\u0026")
-        .replace('\u{2028}', "\\u2028")
-        .replace('\u{2029}', "\\u2029"))
-}
 
 // Bible ranges --------------------------------------------------------------------------------
 

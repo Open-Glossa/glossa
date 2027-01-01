@@ -664,22 +664,3 @@ func chosen(cur []current) (value, by, reason string) {
 	}
 	return "", "", ""
 }
-
-// facetFilter adds the type, tradition and set-by conditions of library.items.
-func facetFilter(p ItemsParams, add func(string, ...any)) {
-	for facet, v := range map[string]string{facetType: p.Type, facetTradition: p.Tradition} {
-		switch v {
-		case "":
-		case "none":
-			add("i.id NOT IN (SELECT x.item_id FROM item_facets x WHERE x.facet = '" + facet + "')")
-		default:
-			add("i.id IN (SELECT x.item_id FROM item_facets x WHERE x.facet = '"+facet+"' AND x.value = ?)", v)
-		}
-	}
-	switch p.SetBy {
-	case "auto":
-		add("EXISTS (SELECT 1 FROM item_facets x WHERE x.item_id = i.id AND x.facet IN ('type', 'tradition') AND x.origin <> 'user')")
-	case "user":
-		add("EXISTS (SELECT 1 FROM item_facets x WHERE x.item_id = i.id AND x.facet IN ('type', 'tradition') AND x.origin = 'user')")
-	}
-}
