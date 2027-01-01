@@ -22,19 +22,31 @@ const LIBRARY: &str = "library.db";
 #[serde(default)]
 struct State {
     /// Where the data is; empty means the default folder.
-    #[serde(deserialize_with = "or_default", skip_serializing_if = "String::is_empty")]
+    #[serde(
+        deserialize_with = "or_default",
+        skip_serializing_if = "String::is_empty"
+    )]
     dir: String,
     /// Where to move it at the next start.
-    #[serde(deserialize_with = "or_default", skip_serializing_if = "String::is_empty")]
+    #[serde(
+        deserialize_with = "or_default",
+        skip_serializing_if = "String::is_empty"
+    )]
     pending: String,
     /// The folder the last move left behind.
-    #[serde(deserialize_with = "or_default", skip_serializing_if = "String::is_empty")]
+    #[serde(
+        deserialize_with = "or_default",
+        skip_serializing_if = "String::is_empty"
+    )]
     old: String,
     /// What was copied out of old, so that deleting the old copy removes nothing else.
     #[serde(deserialize_with = "or_default", skip_serializing_if = "Vec::is_empty")]
     old_items: Vec<String>,
     /// Why the last move did not happen.
-    #[serde(deserialize_with = "or_default", skip_serializing_if = "String::is_empty")]
+    #[serde(
+        deserialize_with = "or_default",
+        skip_serializing_if = "String::is_empty"
+    )]
     error: String,
 }
 
@@ -106,7 +118,7 @@ fn missing(dir: &str) -> String {
 }
 
 /// filepath.Clean.
-fn clean(p: &Path) -> PathBuf {
+pub(super) fn clean(p: &Path) -> PathBuf {
     let mut out: Vec<Component> = Vec::new();
     for c in p.components() {
         match c {

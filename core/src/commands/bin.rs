@@ -39,7 +39,9 @@ fn with(c: &str, p: &str) -> String {
 /// Everything in the bin. Things inside a deleted folder are listed with the folder, not alone.
 fn union() -> String {
     let sub = with("s", "f");
-    let within = format!("(SELECT f.id UNION SELECT s.id FROM folders s WHERE s.parent_id = f.id AND {sub})");
+    let within = format!(
+        "(SELECT f.id UNION SELECT s.id FROM folders s WHERE s.parent_id = f.id AND {sub})"
+    );
     format!(
         "
 SELECT 'folder' AS kind, f.id AS id, f.name AS title, '' AS sort, f.deleted_at AS at,
@@ -123,7 +125,11 @@ fn deleted(tx: &mut Tx, kind: &str, id: &str) -> Res<Deletion> {
             "kind must be folder, note, document, list, plan, collection or book",
         ));
     };
-    let batch = if has_batch(kind) { "deletion_batch" } else { "NULL" };
+    let batch = if has_batch(kind) {
+        "deletion_batch"
+    } else {
+        "NULL"
+    };
     let found = tx.first(
         &format!("SELECT deleted_at AS at, {batch} AS batch FROM {table} WHERE id = ?"),
         &[text(id)],
@@ -214,9 +220,11 @@ fn list(tx: &mut Tx, p: Params) -> Res {
             let d = deleted(tx, &kind, &id)?;
             collections = collection_contents(tx, &id, &d)?.len();
         }
-        out.push(json!({"kind": kind, "id": id, "title": string(r, "title"), "sort": string(r, "sort"),
+        out.push(
+            json!({"kind": kind, "id": id, "title": string(r, "title"), "sort": string(r, "sort"),
             "deleted_at": int(r, "at"), "folders": int(r, "folders"), "notes": int(r, "notes"),
-            "documents": int(r, "documents"), "collections": collections}));
+            "documents": int(r, "documents"), "collections": collections}),
+        );
     }
     Ok(Json::Array(out))
 }
@@ -240,7 +248,10 @@ fn counted(c: Counts) -> Res {
 /// The places of the files of a book in the bin: its ignored_files rows, which keep the scan from
 /// adding them again.
 fn removed_book(tx: &mut Tx, id: &str) -> Res<Vec<Row>> {
-    let Some(item) = tx.first("SELECT deleted_at AS at FROM items WHERE id = ?", &[text(id)])?
+    let Some(item) = tx.first(
+        "SELECT deleted_at AS at FROM items WHERE id = ?",
+        &[text(id)],
+    )?
     else {
         return Err(not_found(format!("no book {id}")));
     };
@@ -404,7 +415,11 @@ fn past_anchors(tx: &mut Tx, table: &str, id: &str, found: &mut BTreeSet<String>
                 continue;
             };
             let anchor = serde_json::from_str::<Json>(&raw).ok().and_then(|v| {
-                let v = if create { v.get("anchor_id")?.clone() } else { v };
+                let v = if create {
+                    v.get("anchor_id")?.clone()
+                } else {
+                    v
+                };
                 let s = v.as_str()?;
                 (create || !s.is_empty()).then(|| s.to_string())
             });
@@ -522,7 +537,11 @@ fn purge(tx: &mut Tx, p: Params) -> Res {
             collections.reverse();
         }
         "list" => {
-            entries = ids(tx, "SELECT id FROM list_entries WHERE list_id = ?", &[text(&p.id)])?;
+            entries = ids(
+                tx,
+                "SELECT id FROM list_entries WHERE list_id = ?",
+                &[text(&p.id)],
+            )?;
             lists = one;
         }
         _ => {}
@@ -541,7 +560,11 @@ fn purge(tx: &mut Tx, p: Params) -> Res {
     let mut tags: HashMap<String, Vec<String>> = HashMap::new();
     let mut places = BTreeSet::new();
     for n in &notes {
-        let found = ids(tx, "SELECT tag FROM note_tags WHERE note_id = ?", &[text(n)])?;
+        let found = ids(
+            tx,
+            "SELECT tag FROM note_tags WHERE note_id = ?",
+            &[text(n)],
+        )?;
         tags.insert(n.clone(), found);
         past_anchors(tx, "notes", n, &mut places)?;
     }
@@ -576,7 +599,10 @@ fn purge(tx: &mut Tx, p: Params) -> Res {
     }
     for n in &notes {
         for tag in tags.get(n).into_iter().flatten() {
-            tx.purge("note_tags", &row([("note_id", text(n)), ("tag", text(tag))]))?;
+            tx.purge(
+                "note_tags",
+                &row([("note_id", text(n)), ("tag", text(tag))]),
+            )?;
         }
     }
     for (table, key) in &rows {

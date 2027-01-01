@@ -61,7 +61,8 @@ pub fn values(ids: &[String]) -> Vec<Val> {
     ids.iter().map(text).collect()
 }
 
-const SELECT: &str = "SELECT f.id, f.name, COALESCE(f.parent_id, '') AS parent, f.sort, f.created_at, f.updated_at,
+const SELECT: &str =
+    "SELECT f.id, f.name, COALESCE(f.parent_id, '') AS parent, f.sort, f.created_at, f.updated_at,
 	(SELECT COUNT(*) FROM notes n WHERE n.folder_id = f.id AND n.deleted_at IS NULL) AS notes,
 	(SELECT COUNT(*) FROM documents d WHERE d.folder_id = f.id AND d.deleted_at IS NULL) AS documents
 	FROM folders f";
@@ -183,7 +184,11 @@ fn delete(tx: &mut Tx, p: Params) -> Res {
         &[text(&p.id)],
     )?);
     let within = format!("deleted_at IS NULL AND folder_id IN ({})", marks(&all));
-    let notes = ids(tx, &format!("SELECT id FROM notes WHERE {within}"), &values(&all))?;
+    let notes = ids(
+        tx,
+        &format!("SELECT id FROM notes WHERE {within}"),
+        &values(&all),
+    )?;
     let documents = ids(
         tx,
         &format!("SELECT id FROM documents WHERE {within}"),
@@ -192,7 +197,11 @@ fn delete(tx: &mut Tx, p: Params) -> Res {
     // Everything that goes now goes with this one id (ADR 0015).
     let batch = tx.new_id()?;
     live(tx, &p.id)?;
-    for (table, gone) in [("folders", &all), ("notes", &notes), ("documents", &documents)] {
+    for (table, gone) in [
+        ("folders", &all),
+        ("notes", &notes),
+        ("documents", &documents),
+    ] {
         for id in gone {
             tx.update(table, &by_id(id), &row([("deletion_batch", text(&batch))]))?;
             tx.delete(table, &by_id(id))?;

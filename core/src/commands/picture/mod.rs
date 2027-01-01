@@ -8,6 +8,8 @@ mod sniff;
 mod svg;
 mod xml;
 
+pub use sniff::ext_for;
+
 use super::tx::{by_id, int, row, string, text};
 use super::{Error, Res, Tx, bad_params, not_found, params};
 use crate::store::{Val, base64};
@@ -46,7 +48,7 @@ fn oversize(n: u64) -> Error {
 /// that is not base64 is refused.
 fn decode(s: &str) -> Option<Vec<u8>> {
     let s: Vec<u8> = s.bytes().filter(|&b| b != b'\r' && b != b'\n').collect();
-    if s.len() % 4 != 0 {
+    if !s.len().is_multiple_of(4) {
         return None;
     }
     let mut out = Vec::with_capacity(s.len() / 4 * 3);
@@ -134,7 +136,10 @@ fn walk_png(d: &[u8]) -> Option<Vec<u8>> {
     let mut i = 8;
     while i + 12 <= d.len() {
         let n = u32::from_be_bytes([d[i], d[i + 1], d[i + 2], d[i + 3]]) as usize;
-        let end = i.checked_add(12)?.checked_add(n).filter(|&e| e <= d.len())?;
+        let end = i
+            .checked_add(12)?
+            .checked_add(n)
+            .filter(|&e| e <= d.len())?;
         if !matches!(&d[i + 4..i + 8], b"tEXt" | b"zTXt" | b"iTXt" | b"eXIf") {
             out.extend_from_slice(&d[i..end]);
         }
@@ -158,10 +163,8 @@ pub struct Ref {
 }
 
 static LINE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"^!\[((?:[^\]\\\n]|\\.)*)\]\(picture:([0-9a-f]{64})(?:\?w=([0-9]{1,4}))?\)$",
-    )
-    .expect("a fixed pattern")
+    Regex::new(r"^!\[((?:[^\]\\\n]|\\.)*)\]\(picture:([0-9a-f]{64})(?:\?w=([0-9]{1,4}))?\)$")
+        .expect("a fixed pattern")
 });
 
 fn unescape(s: &str) -> String {
@@ -449,14 +452,14 @@ pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
         "picture.collect" => json!(collect(tx)?),
         "picture.reconcile" => json!(reconcile(tx)?),
         "picture.parse_line" => json!(parse_line(&p.text)),
-            "picture.line" => json!(line(&p.picture)),
-            "picture.refs" => json!(refs(&p.text)),
-            "picture.placeholders" => json!(placeholders(&p.text)),
-            "picture.sanitise" => {
-                let (clean, w, h) = svg::sanitise(&given()?).map_err(bad_params)?;
-                json!({"data": base64(&clean), "width": w, "height": h})
-            }
-            "picture.strip_jpeg" => json!(base64(&strip_jpeg(&given()?))),
+        "picture.line" => json!(line(&p.picture)),
+        "picture.refs" => json!(refs(&p.text)),
+        "picture.placeholders" => json!(placeholders(&p.text)),
+        "picture.sanitise" => {
+            let (clean, w, h) = svg::sanitise(&given()?).map_err(bad_params)?;
+            json!({"data": base64(&clean), "width": w, "height": h})
+        }
+        "picture.strip_jpeg" => json!(base64(&strip_jpeg(&given()?))),
         _ => return Err(format!("core: no command {name}").into()),
     })
 }

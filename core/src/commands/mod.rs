@@ -2,6 +2,7 @@
 //! transaction and calls them by name through gc_command (core/src/command), which hands on here
 //! any it does not list itself.
 
+mod backup;
 mod bin;
 mod cloudfolder;
 mod datadir;
@@ -113,6 +114,8 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "meta" => crate::bookmeta::run(name, p),
         "disk" => crate::disk::run(name, p),
         "cloud" => cloudfolder::run(name, p),
+        "backup" => backup::run(tx, name, p),
+        _ if matches!(name, "export.data" | "import.data") => backup::run(tx, name, p),
         "folder" => folder::run(tx, name, p),
         "bin" => bin::run(tx, name, p),
         "picture" => picture::run(tx, name, p),

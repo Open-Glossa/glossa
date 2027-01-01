@@ -93,10 +93,13 @@ fn split(os: &str, p: &str) -> Vec<String> {
 
 fn under(have: &[String], want: &[String]) -> bool {
     have.len() >= want.len()
-        && want.iter().zip(have).all(|(w, h)| match w.strip_suffix('*') {
-            Some(start) => h.starts_with(start),
-            None => h == w,
-        })
+        && want
+            .iter()
+            .zip(have)
+            .all(|(w, h)| match w.strip_suffix('*') {
+                Some(start) => h.starts_with(start),
+                None => h == w,
+            })
 }
 
 /// Where Dropbox writes which folders it uses.
@@ -106,11 +109,17 @@ fn info_files(e: &Env) -> Vec<String> {
         for k in ["APPDATA", "LOCALAPPDATA"] {
             let d = e.var(k);
             if !d.is_empty() {
-                out.push(format!("{}/Dropbox/info.json", slashes(d).trim_end_matches('/')));
+                out.push(format!(
+                    "{}/Dropbox/info.json",
+                    slashes(d).trim_end_matches('/')
+                ));
             }
         }
     } else if !e.home.is_empty() {
-        out.push(format!("{}/.dropbox/info.json", e.home.trim_end_matches('/')));
+        out.push(format!(
+            "{}/.dropbox/info.json",
+            e.home.trim_end_matches('/')
+        ));
     }
     out
 }

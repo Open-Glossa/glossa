@@ -8,11 +8,34 @@ pub struct Type {
     pub ext: &'static str,
 }
 
-pub const PNG: Type = Type { mime: "image/png", ext: "png" };
-pub const JPEG: Type = Type { mime: "image/jpeg", ext: "jpg" };
-pub const GIF: Type = Type { mime: "image/gif", ext: "gif" };
-pub const WEBP: Type = Type { mime: "image/webp", ext: "webp" };
-pub const SVG: Type = Type { mime: "image/svg+xml", ext: "svg" };
+pub const PNG: Type = Type {
+    mime: "image/png",
+    ext: "png",
+};
+pub const JPEG: Type = Type {
+    mime: "image/jpeg",
+    ext: "jpg",
+};
+pub const GIF: Type = Type {
+    mime: "image/gif",
+    ext: "gif",
+};
+pub const WEBP: Type = Type {
+    mime: "image/webp",
+    ext: "webp",
+};
+pub const SVG: Type = Type {
+    mime: "image/svg+xml",
+    ext: "svg",
+};
+
+/// The file extension for a MIME type, or "" for one that is not accepted.
+pub fn ext_for(mime: &str) -> &'static str {
+    [PNG, JPEG, GIF, WEBP, SVG]
+        .iter()
+        .find(|t| t.mime == mime)
+        .map_or("", |t| t.ext)
+}
 
 /// The type and size, or None for a file that is not a picture that can be kept. An SVG is only
 /// recognised here (svg::sanitise reads it properly).

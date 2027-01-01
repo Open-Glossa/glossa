@@ -53,15 +53,12 @@ fn regex(pattern: &str) -> Regex {
 
 // The white space of the patterns is Go's \s: ASCII only.
 static URL: LazyLock<Regex> = LazyLock::new(|| regex(r"(?i)url\([\t\n\f\r ]*([^)]*)\)"));
-static RASTER: LazyLock<Regex> = LazyLock::new(|| {
-    regex(r"^data:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=\t\n\f\r ]+$")
-});
-static BAD_SCHEME: LazyLock<Regex> = LazyLock::new(|| {
-    regex(r"(?i)(?:javascript|vbscript|data|file|https?|ftp)[\t\n\f\r ]*:")
-});
-static BAD_STYLE: LazyLock<Regex> = LazyLock::new(|| {
-    regex(r"(?i)expression|behaviou?r|-moz-binding|@import|javascript|\\")
-});
+static RASTER: LazyLock<Regex> =
+    LazyLock::new(|| regex(r"^data:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=\t\n\f\r ]+$"));
+static BAD_SCHEME: LazyLock<Regex> =
+    LazyLock::new(|| regex(r"(?i)(?:javascript|vbscript|data|file|https?|ftp)[\t\n\f\r ]*:"));
+static BAD_STYLE: LazyLock<Regex> =
+    LazyLock::new(|| regex(r"(?i)expression|behaviou?r|-moz-binding|@import|javascript|\\"));
 
 /// xml.EscapeText.
 fn escape(out: &mut String, s: &str) {

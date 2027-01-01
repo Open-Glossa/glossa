@@ -62,7 +62,7 @@ fn in_table(table: &[(u32, u32, u32)], c: u32) -> bool {
     let i = table.partition_point(|&(_, last, _)| last < c);
     table
         .get(i)
-        .is_some_and(|&(first, _, step)| c >= first && (c - first) % step == 0)
+        .is_some_and(|&(first, _, step)| c >= first && (c - first).is_multiple_of(step))
 }
 
 fn is_name(s: &[u8]) -> bool {
