@@ -1,9 +1,10 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
-use super::{entries, import, module, sword, tables};
+use super::{entries, import, module, study, sword, tables};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, to_value};
 use std::borrow::Cow;
+use std::collections::HashSet;
 use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -93,6 +94,31 @@ enum Request {
     ModuleTextChars {
         handle: u64,
     },
+    /// The verses with a phrase of words, by dictionary form and grammar.
+    Grammar {
+        handle: u64,
+        words: Vec<study::Query>,
+        start: i64,
+        end: i64,
+        limit: usize,
+    },
+    /// Each verse's words with the dictionary word in each.
+    Lexemes {
+        handle: u64,
+        start: i64,
+        end: i64,
+    },
+    CountWords {
+        handle: u64,
+        books: Vec<i64>,
+        strongs: HashSet<String>,
+    },
+    Spread {
+        handle: u64,
+        strong: String,
+        start: i64,
+        end: i64,
+    },
     SwordCheck(sword::Module),
     SwordWalk(sword::Module),
     SwordDict(sword::DictModule),
@@ -159,6 +185,27 @@ fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
             handle, &number, start, end, limit,
         )?)),
         Request::ModuleTextChars { handle } => value(to_value(module::text_chars(handle)?)),
+        Request::Grammar {
+            handle,
+            words,
+            start,
+            end,
+            limit,
+        } => value(to_value(study::grammar(handle, &words, start, end, limit)?)),
+        Request::Lexemes { handle, start, end } => {
+            value(to_value(study::lexemes(handle, start, end)?))
+        }
+        Request::CountWords {
+            handle,
+            books,
+            strongs,
+        } => value(to_value(study::count(handle, &books, &strongs)?)),
+        Request::Spread {
+            handle,
+            strong,
+            start,
+            end,
+        } => value(to_value(study::spread(handle, &strong, start, end)?)),
         Request::Entries { markup, entries } => {
             value(to_value(entries::verses(&markup, &entries)?))
         }

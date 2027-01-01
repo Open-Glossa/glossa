@@ -14,7 +14,7 @@ const FORMAT: i64 = 1;
 /// Idle connections kept for a module, so that reads at the same time do not wait for each other.
 const IDLE: usize = 4;
 
-struct Module {
+pub(super) struct Module {
     path: PathBuf,
     idle: Mutex<Vec<Connection>>,
 }
@@ -46,7 +46,10 @@ impl Module {
     }
 
     /// Runs f on a connection, which goes back to the idle ones only if f succeeds.
-    fn with<T>(&self, f: impl FnOnce(&Connection) -> Result<T, String>) -> Result<T, String> {
+    pub(super) fn with<T>(
+        &self,
+        f: impl FnOnce(&Connection) -> Result<T, String>,
+    ) -> Result<T, String> {
         let idle = lock(&self.idle).pop();
         let c = match idle {
             Some(c) => c,
@@ -61,7 +64,7 @@ impl Module {
     }
 }
 
-fn get(handle: u64) -> Result<Arc<Module>, String> {
+pub(super) fn get(handle: u64) -> Result<Arc<Module>, String> {
     lock(&OPEN)
         .get(&handle)
         .cloned()

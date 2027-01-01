@@ -2,7 +2,7 @@ package bible
 
 import (
 	"context"
-	"math"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -27,60 +27,27 @@ const (
 	maxCompanions   = 12
 )
 
-// lexeme is the word itself within a tagged original word: a Hebrew word's prefixes and suffixes are set aside.
+// lexeme is the word itself within a tagged original word: a Hebrew word's prefixes and suffixes are set aside. The
+// Rust core reads it from the word (core/src/bible/study.rs).
 type lexeme struct {
-	strong, lemma, translit, gloss string
-	content                        bool // a noun, verb, adjective or adverb: a word that says something
-}
-
-// The verb "to be" comes back in nearly every passage and says nothing about its shape.
-var toBe = map[string]bool{"G1510": true, "H1961": true}
-
-func lexemeOf(w markupWord) lexeme {
-	strong := baseStrong(normStrong(firstField(w.attrs["s"])))
-	at := 0
-	for i, p := range strings.Split(w.attrs["p"], "/") {
-		if baseStrong(normStrong(p)) == strong {
-			at = i
-			break
-		}
-	}
-	part := func(s string) string {
-		ps := strings.Split(s, "/")
-		if at < len(ps) {
-			return strings.TrimSpace(ps[at])
-		}
-		return strings.TrimSpace(s)
-	}
-	l := lexeme{strong: strong, lemma: w.attrs["l"], translit: strings.ReplaceAll(part(w.attrs["t"]), ".", ""),
-		gloss: strings.Trim(part(w.attrs["g"]), " ,.;:!?·")}
-	if parts := parseMorph(w.attrs["m"]); len(parts) > 0 && strong != "" && !toBe[strong] {
-		switch parts[min(at, len(parts)-1)].pos {
-		case "noun", "verb", "adjective", "adverb":
-			l.content = true
-		}
-	}
-	return l
-}
-
-func firstField(s string) string {
-	if f := strings.Fields(s); len(f) > 0 {
-		return f[0]
-	}
-	return ""
+	Strong   string `json:"strong"`
+	Lemma    string `json:"lemma"`
+	Translit string `json:"translit"`
+	Gloss    string `json:"gloss"`
+	Content  bool   `json:"content"` // a noun, verb, adjective or adverb: a word that says something
 }
 
 // glosses keeps the English given to each word where it stands, to name it by the commonest.
 type glosses map[string]map[string]int
 
 func (g glosses) add(l lexeme) {
-	if l.gloss == "" || strings.ContainsAny(l.gloss, "<[") {
+	if l.Gloss == "" || strings.ContainsAny(l.Gloss, "<[") {
 		return
 	}
-	if g[l.strong] == nil {
-		g[l.strong] = map[string]int{}
+	if g[l.Strong] == nil {
+		g[l.Strong] = map[string]int{}
 	}
-	g[l.strong][strings.ToLower(l.gloss)]++
+	g[l.Strong][strings.ToLower(l.Gloss)]++
 }
 
 func (g glosses) best(strong string) string {
@@ -169,8 +136,17 @@ func (c cmds) repeats(ctx context.Context, _ *command.Env, p RepeatsParams) (Rep
 			return out, err
 		}
 		modules = append(modules, m)
-		vs, err := m.Read(ctx, m.ToModuleRange(ctx, r, system(p.Versification)))
-		if err != nil {
+		var vs []struct {
+			ID    verse.ID `json:"id"`
+			Text  string   `json:"text"`
+			Words []struct {
+				Text   string `json:"text"`
+				Gloss  string `json:"gloss"`
+				Lexeme lexeme `json:"lexeme"`
+			} `json:"words"`
+		}
+		scope := m.ToModuleRange(ctx, r, system(p.Versification))
+		if err := m.query(ctx, map[string]any{"op": "lexemes", "start": scope.Start, "end": scope.End}, &vs); err != nil {
 			return out, command.Errorf("failed", "%s: %v", id, err)
 		}
 		if len(out.Verses)+len(vs) > maxRepeatVerses {
@@ -180,17 +156,17 @@ func (c cmds) repeats(ctx context.Context, _ *command.Env, p RepeatsParams) (Rep
 			ref := m.FromModule(ctx, v.ID, system(p.Versification)).String()
 			pv := PassageVerse{Module: m.ID, ID: v.ID, Ref: ref, Text: v.Text, Words: []PassageWord{}}
 			books[v.ID.Book()] = true
-			for _, w := range wordsOf(v.Markup) {
-				l := lexemeOf(w)
-				pw := PassageWord{Text: w.text, Gloss: w.attrs["g"]}
-				if l.content {
-					pw.Strong, pw.Gloss = l.strong, l.gloss
+			for _, w := range v.Words {
+				l := w.Lexeme
+				pw := PassageWord{Text: w.Text, Gloss: w.Gloss}
+				if l.Content {
+					pw.Strong, pw.Gloss = l.Strong, l.Gloss
 					english.add(l)
-					rw := seen[l.strong]
+					rw := seen[l.Strong]
 					if rw == nil {
-						rw = &RepeatedWord{Strong: l.strong, Lemma: l.lemma, Translit: l.translit}
-						seen[l.strong] = rw
-						order = append(order, l.strong)
+						rw = &RepeatedWord{Strong: l.Strong, Lemma: l.Lemma, Translit: l.Translit}
+						seen[l.Strong] = rw
+						order = append(order, l.Strong)
 					}
 					rw.Count++
 					if len(rw.Refs) == 0 || rw.Refs[len(rw.Refs)-1] != ref {
@@ -202,18 +178,15 @@ func (c cmds) repeats(ctx context.Context, _ *command.Env, p RepeatsParams) (Rep
 			out.Verses = append(out.Verses, pv)
 		}
 	}
-	for _, m := range modules {
-		for b := range books {
-			start := verse.ID(b * 1_000_000)
-			err := m.eachVerse(ctx, verse.Range{Start: start, End: start + 999_999}, func(_ verse.ID, words []markupWord) {
-				for _, w := range words {
-					if rw := seen[lexemeOf(w).strong]; rw != nil {
-						rw.InBooks++
-					}
-				}
-			})
+	if len(order) > 0 {
+		for _, m := range modules {
+			var n map[string]int
+			err := m.query(ctx, map[string]any{"op": "count_words", "books": slices.Collect(maps.Keys(books)), "strongs": order}, &n)
 			if err != nil {
 				return out, command.Errorf("failed", "%s: %v", m.ID, err)
+			}
+			for s, c := range n {
+				seen[s].InBooks += c
 			}
 		}
 	}
@@ -252,25 +225,6 @@ func (c cmds) repeats(ctx context.Context, _ *command.Env, p RepeatsParams) (Rep
 
 const firstNewBook = 40
 
-// eachVerse calls f with the words of each verse in r.
-func (m *Module) eachVerse(ctx context.Context, r verse.Range, f func(verse.ID, []markupWord)) error {
-	rows, err := m.db.QueryContext(ctx, `SELECT id, markup FROM verses WHERE id <= ? AND end_id >= ? ORDER BY id`,
-		int64(r.End), int64(r.Start))
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id verse.ID
-		var markup string
-		if err := rows.Scan(&id, &markup); err != nil {
-			return err
-		}
-		f(id, wordsOf(markup))
-	}
-	return rows.Err()
-}
-
 type SpreadParams struct {
 	Strong string `json:"strong" required:"true" desc:"The word's Strong's number, e.g. G26 or H2617"`
 }
@@ -283,13 +237,12 @@ type SpreadCount struct {
 }
 
 type Companion struct {
-	Strong   string  `json:"strong"`
-	Lemma    string  `json:"lemma,omitempty"`
-	Translit string  `json:"translit,omitempty"`
-	Gloss    string  `json:"gloss,omitempty"`
-	Together int     `json:"together" desc:"Verses that have both words"`
-	Verses   int     `json:"verses" desc:"Verses that have this word at all"`
-	score    float64 // how far Together is above chance
+	Strong   string `json:"strong"`
+	Lemma    string `json:"lemma,omitempty"`
+	Translit string `json:"translit,omitempty"`
+	Gloss    string `json:"gloss,omitempty"`
+	Together int    `json:"together" desc:"Verses that have both words"`
+	Verses   int    `json:"verses" desc:"Verses that have this word at all"`
 }
 
 type SpreadResult struct {
@@ -338,53 +291,29 @@ func (c cmds) spread(ctx context.Context, _ *command.Env, p SpreadParams) (Sprea
 		return out, err
 	}
 	out.Module = m.ID
-	var counts, totals [67]int
 	first := 1
 	last := firstNewBook - 1
 	if testament == 1 {
 		first, last = firstNewBook, 66
 	}
-	verses := 0
-	in := map[string]int{}       // verses each content word is in
-	together := map[string]int{} // of those, the ones with the word asked for
-	info := map[string]lexeme{}
-	english := glosses{}
-	var here []lexeme
-	all := verse.Range{Start: verse.ID(first * 1_000_000), End: verse.ID(last*1_000_000 + 999_999)}
-	err = m.eachVerse(ctx, all, func(id verse.ID, words []markupWord) {
-		verses++
-		found := 0
-		here = here[:0]
-		for _, w := range words {
-			l := lexemeOf(w)
-			// A number can be a prefix's or an article's, so every part of the word is looked at.
-			if slices.Contains(originalKeys(w), strong) {
-				found++
-				if l.strong == strong {
-					out.Lemma = l.lemma
-				}
-			}
-			if l.content && l.strong != strong && !slices.ContainsFunc(here, func(x lexeme) bool { return x.strong == l.strong }) {
-				here = append(here, l)
-				english.add(l)
-			}
-		}
-		totals[id.Book()] += len(words)
-		counts[id.Book()] += found
-		out.Count += found
-		if found > 0 {
-			out.Verses++
-		}
-		for _, l := range here {
-			in[l.strong]++
-			info[l.strong] = l
-			if found > 0 {
-				together[l.strong]++
-			}
-		}
-	})
+	var found struct {
+		Lemma      string         `json:"lemma"`
+		Count      int            `json:"count"`
+		Verses     int            `json:"verses"`
+		Books      map[int][2]int `json:"books"` // times the word is used, and all the words
+		Companions []Companion    `json:"companions"`
+	}
+	err = m.query(ctx, map[string]any{"op": "spread", "strong": strong,
+		"start": first * 1_000_000, "end": last*1_000_000 + 999_999}, &found)
 	if err != nil {
 		return out, command.Errorf("failed", "%s: %v", m.ID, err)
+	}
+	out.Lemma, out.Count, out.Verses = found.Lemma, found.Count, found.Verses
+	var counts, totals [67]int
+	for n, c := range found.Books {
+		if n > 0 && n < len(counts) {
+			counts[n], totals[n] = c[0], c[1]
+		}
 	}
 	for n := first; n <= last; n++ {
 		if b, ok := verse.BookByNumber(n); ok && totals[n] > 0 {
@@ -401,29 +330,11 @@ func (c cmds) spread(ctx context.Context, _ *command.Env, p SpreadParams) (Sprea
 			out.Groups = append(out.Groups, sum)
 		}
 	}
-	for s, both := range together {
-		expected := float64(out.Verses) * float64(in[s]) / float64(verses)
-		if both < 2 || float64(both) <= expected {
-			continue
-		}
-		l := info[s]
-		out.Companions = append(out.Companions, Companion{Strong: s, Lemma: l.lemma, Translit: l.translit,
-			Together: both, Verses: in[s], score: float64(both)*math.Log(float64(both)/expected) - (float64(both) - expected)})
-	}
-	sort.Slice(out.Companions, func(i, j int) bool {
-		a, b := out.Companions[i], out.Companions[j]
-		if a.score != b.score {
-			return a.score > b.score
-		}
-		return a.Strong < b.Strong
-	})
-	if len(out.Companions) > maxCompanions {
-		out.Companions = out.Companions[:maxCompanions]
-	}
+	out.Companions = append(out.Companions, found.Companions...)
 	for i := range out.Companions {
 		x := &out.Companions[i]
-		if x.Gloss = c.lexiconGloss(ctx, x.Strong); x.Gloss == "" {
-			x.Gloss = english.best(x.Strong)
+		if g := c.lexiconGloss(ctx, x.Strong); g != "" {
+			x.Gloss = g
 		}
 	}
 	return out, nil
