@@ -103,14 +103,27 @@ export function libraryView() {
   }
 
   // add adds files and folders; a dropped mix goes through here too.
-  async function add(paths: string[]) {
+  // Notes in .leaf files are not books: they go where commentaries do.
+  async function add(all: string[]) {
+    const paths = all.filter((p) => !/\.leaf$/i.test(p));
+    const notes: string[] = [];
+    for (const path of all.filter((p) => !paths.includes(p))) {
+      const r = await addMsg.attempt(() => run<{ module: { id: string; name: string } }>("bible.install", { path }));
+      if (!r) return;
+      notes.push(r.module.name || r.module.id);
+    }
+    const added = notes.length ? `Installed ${notes.join(", ")}. It shows beside the passages it covers.` : "";
+    if (!paths.length) {
+      addMsg.ok(added);
+      return;
+    }
     addMsg.info(paths.length === 1 ? "Adding books… a large folder can take a while." : `Adding ${paths.length} items…`);
     const [r, cloud] = await Promise.all([
       addMsg.attempt(() => run<AddResult>("library.add", { paths })),
       Promise.all(paths.map(checkCloud)).then(cloudLines),
     ]);
     if (!r) return;
-    clear(addMsg.el, r.summary, cloud ? h("small", { class: "hint cloud-tip", "data-cloud-tip": "" }, " ", cloud) : null,
+    clear(addMsg.el, added && `${added} `, r.summary, cloud ? h("small", { class: "hint cloud-tip", "data-cloud-tip": "" }, " ", cloud) : null,
       r.added ? [" ", button("Review", () => items.review(r.since), { class: "link" })] : null,
       r.errors.length ? h("details", {}, h("summary", {}, "Why some files were not added"),
         h("ul", {}, r.errors.map((e) => h("li", {}, h("code", {}, e.rel_path), ` ${e.error}`)))) : null);

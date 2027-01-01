@@ -50,7 +50,7 @@ export default [
       await page.evaluate(() => { location.hash = "#settings/plugin-readwise"; });
       const c = card(page);
       await c.waitFor({ timeout: 15000 });
-      t.assert.ok((await c.innerText()).includes("Included"), "shipped with OpenGlossa");
+      t.assert.ok((await c.textContent()).includes("Included"), "shipped with OpenGlossa");
       await page.waitForTimeout(400);
       t.assert.equal(fake.requests().length, 0, "nothing is asked of Readwise while it is off");
 

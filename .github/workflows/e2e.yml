@@ -1,0 +1,83 @@
+name: App tests
+
+# The real desktop app, clicked and typed into, on GitHub's Windows machines (frontend/e2e/*.e2e.mjs,
+# docs/e2e-scope.md). No AI and nobody's PC is involved. The test library is downloaded from the
+# texts' own sources by frontend/e2e/seed.mjs.
+# By hand: the Actions tab, or gh workflow run e2e.yml --ref <branch>
+on:
+  workflow_call: # the Release workflow, which makes no release unless this passes
+    inputs:
+      ref:
+        description: "Commit to test"
+        required: false
+        type: string
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "app/**"
+      - "internal/**"
+      - "plugins/**"
+      - "frontend/**"
+      - "go.mod"
+      - ".github/workflows/e2e.yml"
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GLOSSA_E2E_SOURCE: ${{ github.workspace }}\..\glossa-test-library
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci --prefix plugins
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: pwsh
+      - name: Test library
+        run: node e2e/seed.mjs "$env:GLOSSA_E2E_SOURCE"
+        working-directory: frontend
+      - name: Build the Rust core
+        shell: bash
+        run: ./scripts/build-core.sh
+      - run: npm run e2e
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-test-screenshots
+          path: frontend/e2e/shots
+
+  # Updating from the last release must lose nothing (frontend/e2e/upgrade.mjs).
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node frontend/e2e/upgrade.mjs

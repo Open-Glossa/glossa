@@ -70,11 +70,17 @@ function comingSunday(): string {
   return addDays(today, (7 - new Date(`${today}T12:00:00Z`).getUTCDay()) % 7);
 }
 
+// The lectionary last followed or looked at, which the sermon writer starts on.
+const FOLLOWED = "glossa.lectionary";
+export const followLectionary = (key: string): void => localStorage.setItem(FOLLOWED, key);
+
 // readingsDialog picks a date and some of its readings. onAdd gets the chosen passages and the date.
 export function readingsDialog(o: { date: string; sources: Lectionaries["sources"]; onAdd(refs: Ref[], date: string): void }): void {
   const dlg = h("dialog", { class: "any-dialog lect-dialog", "aria-labelledby": "lect-title" }) as HTMLDialogElement;
   const date = dateField("lect-date", o.date || comingSunday());
   const source = h("select", { id: "lect-source" }, o.sources.map((s) => h("option", { value: s.key }, s.name))) as HTMLSelectElement;
+  const last = localStorage.getItem(FOLLOWED);
+  if (o.sources.some((s) => s.key === last)) source.value = last!;
   const list = h("div", { class: "lect-list", "aria-live": "polite" });
   let ticks: { box: HTMLInputElement; refs: Ref[] }[] = [];
   let asked = "";
@@ -112,7 +118,10 @@ export function readingsDialog(o: { date: string; sources: Lectionaries["sources
     add.disabled = !ticks.some((t) => !t.box.disabled);
   };
   date.el.addEventListener("input", () => void show());
-  source.addEventListener("change", () => void show());
+  source.addEventListener("change", () => {
+    followLectionary(source.value);
+    void show();
+  });
   dlg.addEventListener("close", () => {
     closePopover();
     dlg.remove();

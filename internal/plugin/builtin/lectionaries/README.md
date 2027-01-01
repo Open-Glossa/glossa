@@ -2,6 +2,7 @@
 
 Turn it on in Settings → Plugins. It comes with these:
 
+- the Sundays and holy days of the 2019 Book of Common Prayer
 - the Sunday readings and the daily lessons of the 1928 and 1979 Books of Common Prayer
 - the Sundays and great feasts of the 1962 Roman Missal
 - the Orthodox daily readings in Slavic use, on the new or the old calendar
@@ -47,6 +48,9 @@ and feasts. Matins Gospels and the Hours of the feasts are left out. The rules a
 most dates of 2023 to 2027; where they differ it is mostly which saint's readings are added, or a passage starting
 a verse apart. Old Testament references follow the Greek Bible, so a few land a little off in an English one. The old
 calendar dates are right from 1900 to 2099.
+
+The 2019 list is the Anglican Church in North America's Sunday, holy day and commemoration table. It does not
+include that book's daily office.
 
 ## A lectionary file
 

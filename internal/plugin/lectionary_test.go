@@ -57,11 +57,11 @@ func TestLectionariesPlugin(t *testing.T) {
 		Problems               []string
 	}
 	g.run("lectionary.sources", map[string]any{}, &sources)
-	if len(sources.Sources) != 8 || sources.Sources[7].Name != "Made up" || !sources.Plans || !sources.Reader || !sources.Sermons {
+	if len(sources.Sources) != 9 || sources.Sources[8].Name != "Made up" || !sources.Plans || !sources.Reader || !sources.Sermons {
 		t.Fatalf("%+v", sources)
 	}
-	sundays, offices := []string{sources.Sources[0].Key, sources.Sources[3].Key, sources.Sources[4].Key}, []string{sources.Sources[1].Key, sources.Sources[2].Key}
-	orthodox, oldCalendar, key := sources.Sources[5].Key, sources.Sources[6].Key, sources.Sources[7].Key
+	sundays, offices := []string{sources.Sources[0].Key, sources.Sources[1].Key, sources.Sources[4].Key, sources.Sources[5].Key}, []string{sources.Sources[2].Key, sources.Sources[3].Key}
+	orthodox, oldCalendar, key := sources.Sources[6].Key, sources.Sources[7].Key, sources.Sources[8].Key
 	type dayList struct {
 		Days []struct {
 			Date, Name string
