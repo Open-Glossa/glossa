@@ -1,20 +1,20 @@
 // Package plan makes and follows reading plans: ready-made ones built from simple rules, plans of
-// the user's own, and the day-by-day record of what has been read.
+// the user's own, and the day-by-day record of what has been read. The plans are made and read by
+// the Rust core (core/src/commands/plan.rs); this package describes the commands to the app.
 package plan
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"sort"
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/store"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
+
+const dateLayout = "2006-01-02"
 
 // Register adds the reading plan commands to r.
 func Register(r *command.Registry) { register(r, &service{reg: r, today: localToday}) }
@@ -40,13 +40,50 @@ type service struct {
 
 func localToday() string { return time.Now().Format(dateLayout) }
 
-func now() int64 { return time.Now().UnixMilli() }
-
 func needStore(env *command.Env) error {
 	if env.Store == nil {
 		return command.Errorf("unavailable", "no library is open")
 	}
 	return nil
+}
+
+// read and write run a command in the Rust core.
+func read[T any](ctx context.Context, env *command.Env, name string, params any) (T, error) {
+	if err := needStore(env); err != nil {
+		var none T
+		return none, err
+	}
+	return store.Read[T](ctx, env.Store, name, params)
+}
+
+func write[T any](ctx context.Context, env *command.Env, name string, params any) (T, error) {
+	if err := needStore(env); err != nil {
+		var none T
+		return none, err
+	}
+	return store.Write[T](ctx, env.Store, name, params)
+}
+
+// Reading is one thing to read on one day: a passage of the Bible or a section of a library book.
+type Reading struct {
+	Ref     string   `json:"ref" desc:"What to read, in words: \"Genesis 1-3\" or \"Grace, section 4\""`
+	OSIS    string   `json:"osis,omitempty" desc:"A Bible passage as a reference verse.parse and bible.read accept"`
+	Start   verse.ID `json:"start,omitempty" desc:"First verse of a Bible passage"`
+	End     verse.ID `json:"end,omitempty" desc:"Last verse of a Bible passage"`
+	ItemID  string   `json:"item_id,omitempty" desc:"The library book, for a book reading"`
+	Section int      `json:"section,omitempty" desc:"The section of that book"`
+	Title   string   `json:"title,omitempty" desc:"The book's title"`
+	Verses  int      `json:"verses,omitempty" desc:"How many verses the passage has"`
+}
+
+// Template is a ready-made plan. Each is built from a simple rule over the books of the Bible,
+// not copied from any published plan (docs/plans.md).
+type Template struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Days        int    `json:"days" desc:"How many reading days the plan has"`
+	Rule        string `json:"rule" desc:"How the readings are made"`
 }
 
 // Day is one day of a plan.
@@ -73,174 +110,39 @@ type Plan struct {
 	Finished  bool     `json:"finished"`
 }
 
-// livePlan refuses a plan that does not exist or is in the bin, before anything is written.
-func livePlan(ctx context.Context, env *command.Env, id string) error {
-	var gone sql.NullInt64
-	err := env.Store.QueryRow(ctx, `SELECT deleted_at FROM reading_plans WHERE id = ?`, id).Scan(&gone)
-	if errors.Is(err, sql.ErrNoRows) {
-		return command.Errorf("not_found", "no reading plan %s", id)
-	} else if err != nil {
-		return err
-	}
-	if gone.Valid {
-		return command.Errorf("not_found", "that reading plan is in the bin; restore it first")
-	}
-	return nil
+// BookPart is some sections of a library book.
+type BookPart struct {
+	ItemID string `json:"item_id" required:"true" desc:"The library book"`
+	From   int    `json:"from,omitempty" desc:"First section (default 1)"`
+	To     int    `json:"to,omitempty" desc:"Last section (default: the last one)"`
 }
 
-func (s *service) loadPlan(ctx context.Context, env *command.Env, id, today string) (Plan, error) {
-	ps, err := s.plans(ctx, env, id, today)
-	if err != nil {
-		return Plan{}, err
-	}
-	if len(ps) == 0 {
-		return Plan{}, command.Errorf("not_found", "no reading plan %s", id)
-	}
-	return ps[0], nil
+// ManualDay is one day of a plan written by hand.
+type ManualDay struct {
+	Date  string     `json:"date,omitempty" desc:"The day it is for, YYYY-MM-DD, for a plan on set dates such as a lectionary. Give it on every day or none"`
+	Refs  []string   `json:"refs,omitempty" desc:"Bible passages to read that day, e.g. [\"Rom 1-3\", \"Ps 23\"]"`
+	Books []BookPart `json:"books,omitempty" desc:"Sections of library books to read that day"`
 }
 
-// plans loads one plan (id given) or all of them, newest first.
-func (s *service) plans(ctx context.Context, env *command.Env, id, today string) ([]Plan, error) {
-	q := `SELECT p.id, p.name, COALESCE(p.template, ''), COALESCE(p.start_date, ''), p.weekdays,
-		(SELECT COUNT(*) FROM plan_schedule WHERE plan_id = p.id),
-		(SELECT COUNT(*) FROM plan_progress WHERE plan_id = p.id),
-		(SELECT COUNT(*) FROM plan_schedule s WHERE s.plan_id = p.id AND s.day_date < ?
-			AND NOT EXISTS (SELECT 1 FROM plan_progress g WHERE g.plan_id = s.plan_id AND g.day_no = s.day_no)),
-		COALESCE((SELECT MAX(s.day_date) FROM plan_schedule s WHERE s.plan_id = p.id
-			AND NOT EXISTS (SELECT 1 FROM plan_progress g WHERE g.plan_id = s.plan_id AND g.day_no = s.day_no)), '')
-		FROM reading_plans p WHERE p.deleted_at IS NULL`
-	args := []any{today}
-	if id != "" {
-		q += ` AND p.id = ?`
-		args = append(args, id)
-	}
-	rows, err := env.Store.Query(ctx, q+` ORDER BY p.created_at DESC, p.id DESC`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []Plan{}
-	for rows.Next() {
-		var p Plan
-		var mask int
-		var last string
-		if err := rows.Scan(&p.ID, &p.Name, &p.Template, &p.StartDate, &mask, &p.Days, &p.DaysDone, &p.Behind, &last); err != nil {
-			return nil, err
-		}
-		p.Weekdays = maskNames(mask)
-		p.DaysLeft = p.Days - p.DaysDone
-		p.Finished = p.DaysLeft == 0
-		p.Finish = finish(last, p.Behind, p.DaysLeft, mask, today)
-		out = append(out, p)
-	}
-	return out, rows.Err()
-}
-
-// finish is the scheduled date of the last unread day, or, for a plan that has fallen behind, the
-// date reading would end if the days left were read on the plan's weekdays starting today.
-func finish(last string, behind, left, mask int, today string) string {
-	if left == 0 {
-		return ""
-	}
-	if behind == 0 {
-		return last
-	}
-	t, err := parseDate(today)
-	if err != nil {
-		return last
-	}
-	d := nextDates(t, mask, left)
-	return d[len(d)-1]
+type CreateParams struct {
+	Template string      `json:"template,omitempty" desc:"A ready-made plan from plan.templates"`
+	Name     string      `json:"name,omitempty" desc:"The plan's name; defaults to the template's name"`
+	Start    string      `json:"start,omitempty" desc:"First day to read, YYYY-MM-DD; default today"`
+	Ranges   []string    `json:"ranges,omitempty" desc:"For your own plan: books or passages to read in order, e.g. [\"Mark\", \"Rom 1-8\", \"Gen-Deut\"]"`
+	Books    []BookPart  `json:"books,omitempty" desc:"For your own plan: sections of library books, read after the passages"`
+	Manual   []ManualDay `json:"manual,omitempty" desc:"Instead of ranges: list the days by hand, one entry per day"`
+	Days     int         `json:"days,omitempty" desc:"How many reading days to spread the readings over"`
+	End      string      `json:"end,omitempty" desc:"Or the last day, YYYY-MM-DD; the readings are spread over the reading days up to it"`
+	Weekdays []string    `json:"weekdays,omitempty" desc:"Days of the week to read on, e.g. [\"mon\",\"tue\",\"wed\",\"thu\",\"fri\"]; default every day"`
 }
 
 type ListParams struct {
 	Date string `json:"date,omitempty" desc:"Count as of this day instead of today, YYYY-MM-DD"`
 }
 
-func (s *service) list(ctx context.Context, env *command.Env, p ListParams) ([]Plan, error) {
-	if err := needStore(env); err != nil {
-		return nil, err
-	}
-	today, err := s.asOf(p.Date)
-	if err != nil {
-		return nil, err
-	}
-	return s.plans(ctx, env, "", today)
-}
-
-func (s *service) asOf(date string) (string, error) {
-	if date == "" {
-		return s.today(), nil
-	}
-	if _, err := parseDate(date); err != nil {
-		return "", err
-	}
-	return date, nil
-}
-
-// Days ------------------------------------------------------------------------------------------
-
-func (s *service) loadDays(ctx context.Context, env *command.Env, planID string) ([]Day, error) {
-	rows, err := env.Store.Query(ctx, `SELECT s.day_no, s.day_date, g.completed_at, d.verse_start, d.verse_end,
-		d.item_id, i.title, d.locator_json
-		FROM plan_schedule s
-		LEFT JOIN plan_progress g ON g.plan_id = s.plan_id AND g.day_no = s.day_no
-		LEFT JOIN plan_days d ON d.plan_id = s.plan_id AND d.day_no = s.day_no
-		LEFT JOIN items i ON i.id = d.item_id
-		WHERE s.plan_id = ? ORDER BY s.day_no, (d.item_id IS NOT NULL), d.verse_start`, planID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	days := []Day{}
-	for rows.Next() {
-		var no int
-		var date string
-		var done, vs, ve sql.NullInt64
-		var item, title, loc sql.NullString
-		if err := rows.Scan(&no, &date, &done, &vs, &ve, &item, &title, &loc); err != nil {
-			return nil, err
-		}
-		if len(days) == 0 || days[len(days)-1].Day != no {
-			days = append(days, Day{Day: no, Date: date, Done: done.Valid, CompletedAt: done.Int64, Readings: []Reading{}})
-		}
-		d := &days[len(days)-1]
-		switch {
-		case item.Valid:
-			var l struct {
-				Section int `json:"section"`
-			}
-			if json.Unmarshal([]byte(loc.String), &l) != nil || l.Section < 1 {
-				l.Section = 1
-			}
-			t := title.String
-			if t == "" {
-				t = "a book"
-			}
-			d.Readings = append(d.Readings, Reading{Ref: fmt.Sprintf("%s, section %d", t, l.Section),
-				ItemID: item.String, Section: l.Section, Title: title.String})
-		case vs.Valid && ve.Valid:
-			d.Readings = append(d.Readings, bibleReading(verse.ID(vs.Int64), verse.ID(ve.Int64)))
-		}
-	}
-	return days, rows.Err()
-}
-
 type PlanParams struct {
 	PlanID string `json:"plan_id" required:"true" desc:"The plan, from plan.list"`
 }
-
-func (s *service) daysCmd(ctx context.Context, env *command.Env, p PlanParams) ([]Day, error) {
-	if err := needStore(env); err != nil {
-		return nil, err
-	}
-	if _, err := s.loadPlan(ctx, env, p.PlanID, s.today()); err != nil {
-		return nil, err
-	}
-	return s.loadDays(ctx, env, p.PlanID)
-}
-
-// Today -----------------------------------------------------------------------------------------
 
 // Today is where one plan stands on a day.
 type Today struct {
@@ -257,141 +159,10 @@ type TodayParams struct {
 	Date   string `json:"date,omitempty" desc:"Show as of this day instead of today, YYYY-MM-DD"`
 }
 
-func (s *service) todayCmd(ctx context.Context, env *command.Env, p TodayParams) ([]Today, error) {
-	if err := needStore(env); err != nil {
-		return nil, err
-	}
-	date, err := s.asOf(p.Date)
-	if err != nil {
-		return nil, err
-	}
-	plans, err := s.plans(ctx, env, p.PlanID, date)
-	if err != nil {
-		return nil, err
-	}
-	if p.PlanID != "" && len(plans) == 0 {
-		return nil, command.Errorf("not_found", "no reading plan %s", p.PlanID)
-	}
-	out := []Today{}
-	for _, pl := range plans {
-		if p.PlanID == "" && pl.Finished {
-			continue
-		}
-		days, err := s.loadDays(ctx, env, pl.ID)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, whereItStands(pl, days, date))
-	}
-	return out, nil
-}
-
-func whereItStands(pl Plan, days []Day, date string) Today {
-	t := Today{Plan: pl, Date: date, Missed: []Day{}}
-	var next *Day
-	for i := range days {
-		d := &days[i]
-		switch {
-		case d.Date == date:
-			t.Today = d
-		case !d.Done && d.Date < date:
-			t.Missed = append(t.Missed, *d)
-		case !d.Done && d.Date > date && next == nil:
-			next = d
-		}
-	}
-	switch {
-	case pl.Finished:
-		t.Status = "finished"
-	case len(t.Missed) > 0:
-		t.Status = "behind"
-	case t.Today != nil && !t.Today.Done:
-		t.Status = "today"
-	case t.Today != nil:
-		t.Status = "done_for_today"
-	case pl.StartDate > date:
-		t.Status = "upcoming"
-	default:
-		t.Status = "rest"
-	}
-	if t.Today == nil || t.Today.Done {
-		t.Next = next
-	}
-	return t
-}
-
-// Marking ---------------------------------------------------------------------------------------
-
 type MarkParams struct {
 	PlanID string `json:"plan_id" required:"true" desc:"The plan, from plan.list"`
 	Days   []int  `json:"days,omitempty" desc:"Day numbers to mark; omit for today's reading, or the first day not yet read"`
 	Date   string `json:"date,omitempty" desc:"Treat this as today, YYYY-MM-DD"`
-}
-
-func (s *service) mark(ctx context.Context, env *command.Env, p MarkParams) (Plan, error) {
-	if err := needStore(env); err != nil {
-		return Plan{}, err
-	}
-	date, err := s.asOf(p.Date)
-	if err != nil {
-		return Plan{}, err
-	}
-	if err := livePlan(ctx, env, p.PlanID); err != nil {
-		return Plan{}, err
-	}
-	days, err := s.loadDays(ctx, env, p.PlanID)
-	if err != nil {
-		return Plan{}, err
-	}
-	if len(days) == 0 {
-		return Plan{}, command.Errorf("not_found", "no reading plan %s", p.PlanID)
-	}
-	nums := p.Days
-	if len(nums) == 0 {
-		n := defaultDay(days, date)
-		if n == 0 {
-			return Plan{}, command.Errorf("bad_params", "every day of this plan is already read")
-		}
-		nums = []int{n}
-	}
-	for _, n := range nums {
-		if n < 1 || n > len(days) {
-			return Plan{}, command.Errorf("bad_params", "this plan has days 1 to %d, not %d", len(days), n)
-		}
-	}
-	err = env.Store.Write(ctx, "plan.mark", func(tx *store.Tx) error {
-		for _, n := range nums {
-			key := store.Row{"plan_id": p.PlanID, "day_no": int64(n)}
-			if _, err := tx.Get("plan_progress", key); err == nil {
-				continue
-			}
-			if err := tx.Create("plan_progress", store.Row{"plan_id": p.PlanID, "day_no": int64(n), "completed_at": now()}); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return Plan{}, err
-	}
-	return s.loadPlan(ctx, env, p.PlanID, date)
-}
-
-// defaultDay is today's day if it is unread, otherwise the first unread day.
-func defaultDay(days []Day, date string) int {
-	first := 0
-	for _, d := range days {
-		if d.Done {
-			continue
-		}
-		if d.Date == date {
-			return d.Day
-		}
-		if first == 0 {
-			first = d.Day
-		}
-	}
-	return first
 }
 
 type UnmarkParams struct {
@@ -399,89 +170,116 @@ type UnmarkParams struct {
 	Day    int    `json:"day" required:"true" desc:"The day number to mark as not read"`
 }
 
-func (s *service) unmark(ctx context.Context, env *command.Env, p UnmarkParams) (Plan, error) {
-	if err := needStore(env); err != nil {
-		return Plan{}, err
-	}
-	if err := livePlan(ctx, env, p.PlanID); err != nil {
-		return Plan{}, err
-	}
-	err := env.Store.Write(ctx, "plan.unmark", func(tx *store.Tx) error {
-		key := store.Row{"plan_id": p.PlanID, "day_no": int64(p.Day)}
-		if _, err := tx.Get("plan_progress", key); err != nil {
-			return nil // already not read
-		}
-		return tx.Delete("plan_progress", key)
-	})
-	if err != nil {
-		return Plan{}, err
-	}
-	return s.loadPlan(ctx, env, p.PlanID, s.today())
-}
-
-// Rescheduling ----------------------------------------------------------------------------------
-
 type RescheduleParams struct {
 	PlanID string `json:"plan_id" required:"true" desc:"The plan, from plan.list"`
 	From   string `json:"from,omitempty" desc:"First day to read again, YYYY-MM-DD; default today"`
-}
-
-func (s *service) reschedule(ctx context.Context, env *command.Env, p RescheduleParams) (Plan, error) {
-	if err := needStore(env); err != nil {
-		return Plan{}, err
-	}
-	from, err := s.asOf(p.From)
-	if err != nil {
-		return Plan{}, err
-	}
-	start, _ := parseDate(from)
-	var mask int
-	var template string
-	if err := env.Store.QueryRow(ctx, `SELECT weekdays, COALESCE(template, '') FROM reading_plans WHERE id = ? AND deleted_at IS NULL`, p.PlanID).Scan(&mask, &template); err != nil {
-		return Plan{}, command.Errorf("not_found", "no reading plan %s", p.PlanID)
-	}
-	if template == datedTemplate {
-		return Plan{}, command.Errorf("bad_params", "this plan's readings belong to their dates, so it can't be rescheduled")
-	}
-	days, err := s.loadDays(ctx, env, p.PlanID)
-	if err != nil {
-		return Plan{}, err
-	}
-	var left []int
-	for _, d := range days {
-		if !d.Done {
-			left = append(left, d.Day)
-		}
-	}
-	sort.Ints(left)
-	dates := nextDates(start, mask, len(left))
-	err = env.Store.Write(ctx, "plan.reschedule", func(tx *store.Tx) error {
-		for i, n := range left {
-			key := store.Row{"plan_id": p.PlanID, "day_no": int64(n)}
-			if err := tx.Update("plan_schedule", key, store.Row{"day_date": dates[i]}); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return Plan{}, err
-	}
-	return s.loadPlan(ctx, env, p.PlanID, from)
 }
 
 type IDParams struct {
 	ID string `json:"id" required:"true" desc:"The plan, from plan.list"`
 }
 
-func (s *service) delete(ctx context.Context, env *command.Env, p IDParams) (struct{}, error) {
+func templatesCmd(context.Context, *command.Env, struct{}) ([]Template, error) {
+	return store.Pure[[]Template]("plan.templates")
+}
+
+func (s *service) create(ctx context.Context, env *command.Env, p CreateParams) (Plan, error) {
 	if err := needStore(env); err != nil {
-		return struct{}{}, err
+		return Plan{}, err
 	}
-	if err := livePlan(ctx, env, p.ID); err != nil {
-		return struct{}{}, err
+	if p.Template == "" {
+		if err := s.lastSections(ctx, env, &p); err != nil {
+			return Plan{}, err
+		}
 	}
-	return struct{}{}, env.Store.Write(ctx, "plan.delete", func(tx *store.Tx) error {
-		return tx.Delete("reading_plans", store.ByID(p.ID))
-	})
+	return write[Plan](ctx, env, "plan.create", struct {
+		CreateParams
+		Today string `json:"today"`
+	}{p, s.today()})
+}
+
+// lastSections gives every book part without a last section the book's own, which only the reader
+// knows until it moves to the core.
+func (s *service) lastSections(ctx context.Context, env *command.Env, p *CreateParams) error {
+	fill := func(parts []BookPart) error {
+		for i := range parts {
+			if parts[i].To != 0 {
+				continue
+			}
+			res, err := s.reg.Run(ctx, env, "book.open", json.RawMessage(fmt.Sprintf(`{"item_id":%q}`, parts[i].ItemID)))
+			if err != nil {
+				return err
+			}
+			b, err := json.Marshal(res)
+			if err != nil {
+				return err
+			}
+			var o struct {
+				Sections int `json:"sections"`
+			}
+			if err := json.Unmarshal(b, &o); err != nil {
+				return err
+			}
+			parts[i].To = o.Sections
+		}
+		return nil
+	}
+	if err := fill(p.Books); err != nil {
+		return err
+	}
+	for i := range p.Manual {
+		if err := fill(p.Manual[i].Books); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *service) list(ctx context.Context, env *command.Env, p ListParams) ([]Plan, error) {
+	return read[[]Plan](ctx, env, "plan.list", struct {
+		ListParams
+		Today string `json:"today"`
+	}{p, s.today()})
+}
+
+func (s *service) daysCmd(ctx context.Context, env *command.Env, p PlanParams) ([]Day, error) {
+	return read[[]Day](ctx, env, "plan.days", struct {
+		PlanParams
+		Today string `json:"today"`
+	}{p, s.today()})
+}
+
+func (s *service) todayCmd(ctx context.Context, env *command.Env, p TodayParams) ([]Today, error) {
+	return read[[]Today](ctx, env, "plan.today", struct {
+		TodayParams
+		Today string `json:"today"`
+	}{p, s.today()})
+}
+
+func (s *service) mark(ctx context.Context, env *command.Env, p MarkParams) (Plan, error) {
+	return write[Plan](ctx, env, "plan.mark", struct {
+		MarkParams
+		Today string `json:"today"`
+	}{p, s.today()})
+}
+
+func (s *service) unmark(ctx context.Context, env *command.Env, p UnmarkParams) (Plan, error) {
+	return write[Plan](ctx, env, "plan.unmark", struct {
+		UnmarkParams
+		Today string `json:"today"`
+	}{p, s.today()})
+}
+
+func (s *service) reschedule(ctx context.Context, env *command.Env, p RescheduleParams) (Plan, error) {
+	return write[Plan](ctx, env, "plan.reschedule", struct {
+		RescheduleParams
+		Today string `json:"today"`
+	}{p, s.today()})
+}
+
+func (s *service) delete(ctx context.Context, env *command.Env, p IDParams) (struct{}, error) {
+	return write[struct{}](ctx, env, "plan.delete", struct {
+		IDParams
+		Today string `json:"today"`
+	}{p, s.today()})
 }

@@ -265,6 +265,10 @@ func (r *Registry) Run(ctx context.Context, env *Env, id string, params json.Raw
 		if errors.As(err, &ce) {
 			return nil, ce
 		}
+		var core *store.CoreError
+		if errors.As(err, &core) {
+			return nil, Errorf(core.Code, "%s", core.Message)
+		}
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, Errorf("not_found", "%v", err)
 		}

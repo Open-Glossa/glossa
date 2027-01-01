@@ -13,6 +13,12 @@ const BATCH_BYTES: usize = 256 * 1024;
 
 pub struct Db(*mut sqlite3);
 
+impl Db {
+    pub(crate) fn handle(&self) -> *mut sqlite3 {
+        self.0
+    }
+}
+
 /// A prepared script: its first statement, kept, and the text after it.
 pub struct Stmt {
     db: *mut sqlite3,
