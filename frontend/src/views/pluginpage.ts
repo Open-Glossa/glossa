@@ -249,7 +249,7 @@ function fieldRow(id: string, f: CardField, note: Message, redraw: () => void): 
   const hint = f.help;
   switch (f.type) {
     case "checkbox":
-      return settingRow(f.label, hint, switchInput(f.value === true, (on) => void save(on), { "aria-label": f.label, "data-field": f.id }));
+      return settingRow(f.label, hint, switchInput(f.value === true || (f.value === undefined && f.default === "true"), (on) => void save(on), { "aria-label": f.label, "data-field": f.id }));
     case "select": {
       const sel = h("select", { "aria-label": f.label, "data-field": f.id }, [h("option", { value: "" }, "Choose…"), ...(f.options ?? []).map((o) => h("option", { value: o.value }, o.label))]) as HTMLSelectElement;
       sel.value = typeof f.value === "string" && f.value ? f.value : f.default ?? "";

@@ -35,7 +35,7 @@ const (
 )
 
 // BuiltInIDs are the ids of the plugins that ship with Glossa (ADR 0017). Only those plugins may use them.
-var BuiltInIDs = []string{"any", "readwise", "obsidian", "zotero", "calibre", "bookfusion", "sync", "foldersync", "googledrive", "audio"}
+var BuiltInIDs = []string{"any", "readwise", "obsidian", "zotero", "calibre", "bookfusion", "sync", "foldersync", "googledrive", "audio", "lectionaries"}
 
 // Menu is one entry a plugin adds to Glossa's menus.
 type Menu struct {
@@ -68,7 +68,7 @@ type Field struct {
 	Help    string   `json:"help,omitempty"`
 	Scope   string   `json:"scope,omitempty"` // device (the default) or library
 	Options []Option `json:"options,omitempty"`
-	Default string   `json:"default,omitempty"` // select: the option in force until the person chooses
+	Default string   `json:"default,omitempty"` // select: the option in force until the person chooses; checkbox: "true" when it starts on
 	Hidden  bool     `json:"hidden,omitempty"`  // kept for the plugin, not drawn
 }
 
@@ -200,6 +200,8 @@ const (
 	// PermHighlightsEdit lets a plugin change the colour and the note of the highlights in the person's books, and move one to the bin (where it
 	// can be brought back from the highlight's history). It cannot make, move or erase one for good: new highlights go through items.placeAnnotations.
 	PermHighlightsEdit = "highlights.edit"
+	// PermLectionary lets a plugin give the appointed readings shown in reading plans, the Bible and sermons (ADR 0039). It hands over references only.
+	PermLectionary = "lectionary"
 	// PermLoopbackAsk lets the person type the address of a program on this computer in the plugin's card
 	// (a "loopback" field). After that, and only for that one port, the plugin may talk to it.
 	PermLoopbackAsk = "net:loopback:ask"
@@ -218,7 +220,7 @@ type Perm struct {
 // ParsePerm reads one permission string. It does not say whether the permission is available yet.
 func ParsePerm(s string) (Perm, error) {
 	switch s {
-	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderRead, PermBooksAdd, PermBooksFile, PermTextRead, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermReading, PermHighlightsEdit, PermLoopbackAsk, PermAuthOAuth:
+	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderRead, PermBooksAdd, PermBooksFile, PermTextRead, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermReading, PermHighlightsEdit, PermLectionary, PermLoopbackAsk, PermAuthOAuth:
 		return Perm{Kind: s}, nil
 	}
 	// audio:<host> lets a plugin add recordings to the Bible audio player, streamed from that host (ADR 0034).
@@ -456,7 +458,7 @@ func (m Manifest) validatePermissions() []string {
 
 // syncRefused are the permissions a sync plugin may not have: it sees encrypted files and their names, never the
 // person's items, and it does not take part in the item sync.
-var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, "audio", PermFolder, PermFolderRead, PermBooksAdd, PermBooksFile, PermTextRead, PermReading, PermHighlightsEdit}
+var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, "audio", PermFolder, PermFolderRead, PermBooksAdd, PermBooksFile, PermTextRead, PermReading, PermHighlightsEdit, PermLectionary}
 
 // kindPermission says what is wrong with one permission for this kind of plugin.
 func (m Manifest) kindPermission(p Perm, s string) []string {
@@ -569,6 +571,9 @@ func (m Manifest) validateInterface() []string {
 		switch f.Type {
 		case "text", "checkbox":
 			needs(PermSettings, "is kept as a setting")
+			if f.Type == "checkbox" && f.Default != "" && f.Default != "true" {
+				bad("The default of the tick box %q can only be \"true\".", f.Label)
+			}
 		case "select":
 			needs(PermSettings, "is kept as a setting")
 			if len(f.Options) == 0 {

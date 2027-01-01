@@ -8,19 +8,23 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"unicode"
 
+	"github.com/Perlsowisdom/glossa/internal/leafengine"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
 // Interleaf ".leaf" files are plain text holding notes and cross-references tied to verses in the English numbering.
-// This reader is written from the published format specification, Part I (github.com/dpshde/interleaf, SPEC.md).
-// Notes are installed as a commentary and cross-references as a cross-reference set; highlights, reading logs,
-// chains, rules and drafts are counted and left out.
+// They are read by the format's own engine (see package leafengine), so OpenGlossa accepts and
+// refuses the same things Interleaf does. Notes are installed as a commentary and cross-references as a
+// cross-reference set; highlights, reading logs, chains, rules and drafts are counted and left out.
 
 const leafExt = ".leaf"
 
@@ -42,11 +46,7 @@ type leafFile struct {
 	left                                 map[string]int // what was not imported, by plain description
 }
 
-var (
-	leafMeta = regexp.MustCompile(`\s*\[((?:"[^"]*"|[^\[\]"])*)\]\s*$`)
-	leafLink = regexp.MustCompile(`\[\[([^\[\]]+)\]\]`)
-	leafHash = regexp.MustCompile(`\s#[^\s\[]+`)
-)
+var leafLink = regexp.MustCompile(`\[\[([^\[\]]+)\]\]`)
 
 const (
 	leftMarks  = "highlights"
@@ -131,31 +131,6 @@ func atoiStrict(s string) (int, error) {
 	return n, nil
 }
 
-// leafKeys splits the inside of a "[...]" group into its keys and values, keeping commas inside quotes.
-func leafKeys(s string) map[string]string {
-	out := map[string]string{}
-	quoted := false
-	for _, part := range strings.FieldsFunc(s, func(r rune) bool {
-		if r == '"' {
-			quoted = !quoted
-		}
-		return r == ',' && !quoted
-	}) {
-		k, v, _ := strings.Cut(strings.TrimSpace(part), " ")
-		out[strings.ToLower(k)] = strings.TrimSpace(v)
-	}
-	return out
-}
-
-// takeMeta removes the trailing "[...]" of a statement and returns it apart.
-func takeMeta(s string) (string, map[string]string) {
-	m := leafMeta.FindStringSubmatchIndex(s)
-	if m == nil || strings.HasSuffix(strings.TrimSpace(s), "]]") {
-		return s, map[string]string{}
-	}
-	return s[:m[0]], leafKeys(s[m[2]:m[3]])
-}
-
 // actorName turns "source:john-chrysostom" into "John Chrysostom" and human:"Ann Lee" into "Ann Lee".
 func actorName(actor string) string {
 	kind, id, ok := strings.Cut(actor, ":")
@@ -184,157 +159,110 @@ func machine(actor string) bool {
 	return strings.HasPrefix(actor, "ai:") || strings.HasPrefix(actor, "tool:")
 }
 
-func indentOf(s string) int { return len(s) - len(strings.TrimLeft(s, " \t")) }
-
 // parseLeaf reads one file. Statements it cannot use are counted, not refused, so that one bad line does not lose a
 // whole book; a file without the "by" header the format requires, or in another numbering, is refused.
-func parseLeaf(data string) (*leafFile, error) {
+func parseLeaf(engine *leafengine.Engine, data string) (*leafFile, error) {
+	data = strings.ReplaceAll(strings.TrimPrefix(data, "\ufeff"), "\r\n", "\n")
+	doc, err := engine.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("could not be read: %w", err)
+	}
 	f := &leafFile{left: map[string]int{}}
-	var headVia string
-	var at *verse.Range
-	block := "" // what an indented line belongs to when it is not under an @REF
-	lines := strings.Split(strings.ReplaceAll(strings.TrimPrefix(data, "\ufeff"), "\r\n", "\n"), "\n")
-	for i := 0; i < len(lines); i++ {
-		line := strings.TrimRight(lines[i], " \t")
-		text := strings.TrimSpace(line)
-		indent := indentOf(line)
+
+	badRef := false
+	for _, d := range doc.Diagnostics {
 		switch {
-		case text == "":
-			continue
-		case strings.HasPrefix(text, ":::"):
-			fence := text[:len(text)-len(strings.TrimLeft(text, ":"))]
-			for i++; i < len(lines) && strings.TrimSpace(lines[i]) != fence; i++ {
-			}
+		case d.Code == "E007":
+			return nil, errors.New(`uses another verse numbering; only "v11n eng" is part of the format`)
+		case d.Code == "W007":
 			f.left[leftDrafts]++
-			continue
-		case strings.HasPrefix(text, "#"):
-			for key, dst := range map[string]*string{"# Source:": &f.source, "# Upstream:": &f.upstream, "# License:": &f.licence} {
-				if v, ok := strings.CutPrefix(text, key); ok && *dst == "" {
-					*dst = strings.TrimSpace(v)
-				}
-			}
-			continue
+		case d.Severity != "error" || d.Code == "E001":
+		case d.Code == "E004":
+			f.left[leftRefs]++
+			badRef = true
+		case d.Code == "E010" && badRef: // the lines under a reference already counted
+		default:
+			f.left[leftOther]++
+			badRef = false
 		}
-		if indent == 0 {
-			at, block = nil, ""
-			word, rest, _ := strings.Cut(text, " ")
-			switch strings.ToLower(word) {
-			case "title":
-				f.title = strings.Trim(strings.TrimSpace(rest), `"`)
-			case "by", "via", "v11n":
-				rest, _, _ = strings.Cut(rest, " #")
-				rest = strings.TrimSpace(rest)
-				switch strings.ToLower(word) {
-				case "by":
-					f.by = rest
-				case "via":
-					headVia = rest
-				default:
-					if !strings.EqualFold(rest, "eng") {
-						return nil, fmt.Errorf("uses the %q verse numbering; only \"v11n eng\" is part of the format", rest)
-					}
-				}
-			case "date", "status", "translation":
-			case "chain":
-				f.left[leftChains]++
-				block = "chain"
-			case "rule":
-				f.left[leftRules]++
-				block = "rule"
-			default:
-				if ref, ok := strings.CutPrefix(word, "@"); ok {
-					// "@Rom 8:1" is the looser form, with a space in it.
-					if r, ok := parseLeafRef(strings.TrimSpace(ref + " " + leafHash.ReplaceAllString(" "+rest, ""))); ok {
-						at = &r
-						continue
-					}
-					f.left[leftRefs]++
-					block = "bad"
-					continue
-				}
-				f.left[leftOther]++
-				block = "bad"
+	}
+	h := doc.Header
+	if h.By == nil || *h.By == "" {
+		return nil, errors.New(`has no "by" line saying who wrote it`)
+	}
+	f.by = *h.By
+	if h.Title != nil {
+		f.title = *h.Title
+	}
+	// The engine drops comments, so the ones saying where a file came from are read here.
+	for _, line := range strings.Split(data, "\n") {
+		for key, dst := range map[string]*string{"# Source:": &f.source, "# Upstream:": &f.upstream, "# License:": &f.licence} {
+			if v, ok := strings.CutPrefix(strings.TrimSpace(line), key); ok && *dst == "" {
+				*dst = strings.TrimSpace(v)
 			}
-			continue
 		}
-		if at == nil {
-			if block == "" {
-				f.left[leftOther]++
+	}
+	f.left[leftChains] += len(doc.Chains)
+	f.left[leftRules] += len(doc.Rules)
+
+	// Each target of one "xref" line is an artifact of its own; put them back together.
+	lastLine := -1
+	for _, a := range doc.Artifacts {
+		if a.FromChain() {
+			continue // chains are counted above and left out
+		}
+		switch a.Kind {
+		case "mark":
+			f.left[leftMarks]++
+		case "read":
+			f.left[leftReads]++
+		case "note":
+			at, ok := parseLeafRef(a.Ref)
+			if !ok {
+				f.left[leftRefs]++
+				continue
 			}
-			continue
-		}
-		word, rest, _ := strings.Cut(text, " ")
-		word = strings.ToLower(word)
-		rest, meta := takeMeta(rest)
-		by, via := firstNonEmpty(meta["by"], f.by), firstNonEmpty(meta["via"], headVia)
-		proposed := (machine(by) || machine(via)) && meta["verified"] == ""
-		switch word {
-		case "note:", "note", "-":
 			var body []string
-			switch word {
-			case "note:":
-				if rest = strings.TrimSpace(leafHash.ReplaceAllString(" "+rest, "")); rest != "" {
-					body = append(body, rest)
-				}
-				for i+1 < len(lines) && (strings.TrimSpace(lines[i+1]) == "" || indentOf(lines[i+1]) > indent) {
-					i++
-					body = append(body, strings.TrimSpace(lines[i]))
-				}
-			case "note":
-				if end := strings.LastIndexByte(rest, '"'); strings.HasPrefix(rest, `"`) && end > 0 {
-					body = []string{rest[1:end]}
-				}
-			case "-":
-				body = []string{text}
+			for _, l := range strings.Split(a.Text, "\n") {
+				body = append(body, strings.TrimSpace(l))
 			}
 			paras := paragraphs(body)
 			if len(paras) == 0 {
 				continue
 			}
 			var said []string
-			if by != f.by {
-				said = append(said, actorName(by))
+			if a.Blame.By != f.by {
+				said = append(said, actorName(a.Blame.By))
 			}
-			if proposed {
-				who := by
-				if !machine(who) {
-					who = via
+			if a.Proposed() {
+				who := a.Blame.By
+				if !machine(who) && a.Blame.Via != nil {
+					who = *a.Blame.Via
 				}
 				said = append(said, "Not checked by a person (added by "+actorName(who)+")")
 			}
 			if len(said) > 0 {
 				paras = append([]string{strings.Join(said, ". ") + ":"}, paras...)
 			}
-			f.notes = append(f.notes, leafNote{at: *at, paras: paras})
+			f.notes = append(f.notes, leafNote{at: at, paras: paras})
 		case "xref":
-			arrow, targets, _ := strings.Cut(strings.TrimSpace(rest), " ")
-			if arrow != "->" && arrow != "<->" {
-				f.left[leftOther]++
-				continue
-			}
-			if proposed {
-				f.left[leftAIRefs]++
-				continue
-			}
-			x := leafXref{from: *at, both: arrow == "<->"}
-			for _, t := range strings.Split(leafHash.ReplaceAllString(targets, ""), ",") {
-				if r, ok := parseLeafRef(t); ok {
-					x.to = append(x.to, r)
-				} else if strings.TrimSpace(t) != "" {
-					f.left[leftRefs]++
+			if a.Proposed() {
+				if a.Line != lastLine {
+					f.left[leftAIRefs]++
 				}
+				lastLine = a.Line
+				continue
 			}
-			f.xrefs = append(f.xrefs, x)
-		case "mark":
-			f.left[leftMarks]++
-		case "read":
-			f.left[leftReads]++
+			from, ok1 := parseLeafRef(a.From)
+			to, ok2 := parseLeafRef(a.To)
+			if !ok1 || !ok2 {
+				f.left[leftRefs]++
+				continue
+			}
+			f.xrefs = append(f.xrefs, leafXref{from: from, to: []verse.Range{to}, both: a.Bidirectional})
 		default:
 			f.left[leftOther]++
 		}
-	}
-	if f.by == "" {
-		return nil, errors.New(`has no "by" line saying who wrote it`)
 	}
 	return f, nil
 }
@@ -474,19 +402,60 @@ type leafWork struct {
 	files                []*leafFile
 }
 
-// leafWorks groups files that have the same author and, apart from a book name at the end, the same title.
-func leafWorks(paths []string) ([]*leafWork, error) {
-	var out []*leafWork
-	byKey := map[string]*leafWork{}
-	for _, p := range paths {
-		data, err := os.ReadFile(p)
+// parseLeafFiles reads the files on several processor cores at once, one engine to each, because a phone takes a
+// quarter of a minute to read a large commentary on one. A browser gives the program one core.
+func parseLeafFiles(ctx context.Context, paths []string) ([]*leafFile, error) {
+	workers := min(len(paths), runtime.NumCPU(), 4) // each engine costs memory
+	if runtime.GOOS == "js" {
+		workers = 1
+	}
+	files, errs := make([]*leafFile, len(paths)), make([]error, len(paths))
+	var next atomic.Int64
+	var failed atomic.Bool
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Go(func() {
+			engine, err := leafengine.Open(ctx)
+			if err != nil {
+				if i := int(next.Add(1)) - 1; i < len(paths) {
+					errs[i] = fmt.Errorf("bible: the .leaf reader could not start: %w", err)
+				}
+				failed.Store(true)
+				return
+			}
+			defer engine.Close()
+			for i := int(next.Add(1)) - 1; i < len(paths) && !failed.Load() && ctx.Err() == nil; i = int(next.Add(1)) - 1 {
+				data, err := os.ReadFile(paths[i])
+				if err == nil {
+					if files[i], err = parseLeaf(engine, string(data)); err != nil {
+						err = fmt.Errorf("bible: %s %w", filepath.Base(paths[i]), err)
+					}
+				}
+				if errs[i] = err; err != nil {
+					failed.Store(true)
+				}
+			}
+		})
+	}
+	wg.Wait()
+	for _, err := range append(errs, ctx.Err()) {
 		if err != nil {
 			return nil, err
 		}
-		f, err := parseLeaf(string(data))
-		if err != nil {
-			return nil, fmt.Errorf("bible: %s %w", filepath.Base(p), err)
-		}
+	}
+	return files, nil
+}
+
+// leafWorks groups files that have the same author and, apart from a book name at the end, the same title.
+func leafWorks(ctx context.Context, paths []string) ([]*leafWork, error) {
+	files, err := parseLeafFiles(ctx, paths)
+	if err != nil {
+		return nil, err
+	}
+	var out []*leafWork
+	byKey := map[string]*leafWork{}
+	for n, p := range paths {
+		f := files[n]
 		full := firstNonEmpty(f.title, strings.TrimSuffix(filepath.Base(p), filepath.Ext(p)))
 		title := full
 		if i := strings.LastIndex(full, " — "); i > 0 {
@@ -576,7 +545,7 @@ func initials(name string) string {
 // installLeaf installs .leaf files: for each work, its notes as a commentary and its cross-references as a
 // cross-reference set. user is the licence the person gave, if any.
 func (c cmds) installLeaf(ctx context.Context, paths []string, p InstallParams, user *licence.Licence) (InstallResult, error) {
-	works, err := leafWorks(paths)
+	works, err := leafWorks(ctx, paths)
 	if err != nil {
 		return InstallResult{}, err
 	}

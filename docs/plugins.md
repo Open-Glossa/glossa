@@ -73,7 +73,7 @@ ones, and `LicenseRef-Proprietary` for a closed source plugin, which OpenGlossa 
 
 ## Plugins that ship with OpenGlossa
 
-Some plugins come inside OpenGlossa: Any, Readwise, Obsidian, Zotero, Calibre, BookFusion, Audio Bibles and Folder sync. Each is installed, turned off, the first
+Some plugins come inside OpenGlossa: Any, Readwise, Obsidian, Zotero, Calibre, BookFusion, Audio Bibles, Lectionaries and Folder sync. Each is installed, turned off, the first
 time a library is used on a device, with no download. The person turns it on in Settings → Plugins. Remove deletes its
 code, settings and key and, if the person agrees, keeps its links; a removed one stays removed and is offered under
 "Included with OpenGlossa", where Add back puts it back. Their source is TypeScript in `plugins/<id>/src` in the repository,
@@ -110,7 +110,7 @@ OpenGlossa opens and when a book's position or reading time changes, at most onc
 
 | Field | Rule |
 | --- | --- |
-| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with OpenGlossa (`any`, `readwise`, `obsidian`, `zotero`, `calibre`, `bookfusion`, `sync`, `foldersync`, `audio`). |
+| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with OpenGlossa (`any`, `readwise`, `obsidian`, `zotero`, `calibre`, `bookfusion`, `sync`, `foldersync`, `audio`, `lectionaries`). |
 | `name`, `author`, `description` | Plain words. No code or markup. |
 | `version` | A version number such as `1.2.0`. |
 | `licence` | An SPDX name such as `MIT` or `Apache-2.0`. The plugins that come with OpenGlossa are Apache-2.0, and a plugin that uses only the plugin interface may use any licence (see `LICENSE-EXCEPTION.md`). |
@@ -147,6 +147,7 @@ Each is enforced inside OpenGlossa. A call the plugin did not declare throws an 
 | `folder:sync` | **Only a `sync` plugin.** Make, replace and delete OpenGlossa's encrypted sync files in one folder the person picks: `glossa.syncFolder`. No `..`, no links followed, never outside that folder. A sync plugin may not ask for `folder`. |
 | `reading` | `glossa.reading`: where the person is in a book, moving it, and reading sessions; the `readingChanged` handler. Kept on this device. See "Reading position and time". |
 | `auth:oauth` | `glossa.auth` (sign in, sign out, status) to the one provider `oauth` declares, with only the scopes it lists, and `auth: true` on `net.fetch` and `net.download`. OpenGlossa keeps the tokens; the plugin never sees them. See "Signing in to an online account". |
+| `lectionary` | Give appointed readings for reading plans, the Bible and sermons, by answering the `lectionary` handler (ADR 0039). References only. |
 | `secret` | One slot in the computer's password store. |
 | `settings` | The plugin's own settings, as declared. |
 | `sync` | Sync when you press Sync now, and when OpenGlossa opens. |
@@ -174,6 +175,7 @@ The words the install screen shows for each permission above, and the same words
 - `folder:sync`: Add, replace and delete OpenGlossa's encrypted sync files in one folder you choose. It can't read what is in them.
 - `highlights.edit`: Edit your highlights and move them to the bin.
 - `auth:oauth`: Sign you in to one online account through your web browser. It never sees your password. Each scope it asks for follows as a line of its own (for Google Drive's `drive.file`: "Once you sign in to Google: see and change only the files in your Google Drive that it creates or that you pick for it."); a scope OpenGlossa has no words for is shown as it is.
+- `lectionary`: Show appointed readings in your reading plans, the Bible and your sermons.
 - `secret`: Save one key or password in your device's password store.
 - `settings`: Save its own settings.
 - `sync`: Sync when you press Sync now, and when OpenGlossa opens.
@@ -364,7 +366,7 @@ the window, so it follows the theme and works with touch.
   change it), and allows that one port. Clearing it closes the port again. A plugin that finds a program at a few
   usual addresses declares each as `net:loopback:<port>` and offers the field for any other.
 - **Dialogs**: `glossa.ui.dialog({ title, intro, fields, ok, cancel })` with fields `select`, `text`, `checkbox`,
-  `date` and `mapping` (rows of "outside field → OpenGlossa field"). A row can carry its own `options`, so each outside
+  `date` (typed, or picked from a drop-down calendar) and `mapping` (rows of "outside field → OpenGlossa field"). A row can carry its own `options`, so each outside
   field is offered only the OpenGlossa fields that fit it, and the field's `emptyLabel` words "match it to nothing". It resolves to the answers by field id, or `null`
   if the person closed it. Only while the person is using the plugin.
 - **Notices**: `glossa.ui.notice(text)`. Short, shown one at a time, never blocking.

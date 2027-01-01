@@ -56,6 +56,12 @@ try {
   }, note.id);
   assert.equal((await download).suggestedFilename(), "idea.docx");
 
+  // .leaf files are read by an engine the browser runs beside the Go core.
+  const [leafChooser] = await Promise.all([page.waitForEvent("filechooser"), page.evaluate(() => { window.picked = window.go.main.App.PickFiles("Add"); })]);
+  await leafChooser.setFiles({ name: "john.leaf", mimeType: "text/plain", buffer: Buffer.from("v11n eng\nby source:tester\ntitle \"Notes\"\n@JHN.3.16\n  note:\n    Loved.\n") });
+  const [leafPath] = await page.evaluate(() => window.picked);
+  assert.equal((await run("bible.install", { path: leafPath })).module.verse_count, 1);
+
   await page.reload();
   await ready();
   assert.deepEqual((await run("note.list")).map((n) => n.title), ["Idea"]);

@@ -1,0 +1,21 @@
+{
+  "id": "lectionaries",
+  "name": "Lectionaries",
+  "version": "0.1.0",
+  "author": "OpenGlossa",
+  "licence": "Apache-2.0",
+  "minGlossa": "0.15.0",
+  "apiVersion": 1,
+  "kind": "tool",
+  "main": "main.js",
+  "description": "Follow a Sunday or daily office lectionary as a reading plan, see its verses marked, and use it for sermons.",
+  "permissions": ["folder:read", "settings", "lectionary"],
+  "settings": {
+    "fields": [
+      { "id": "folder", "type": "folder", "label": "Folder of lectionary files", "scope": "device" },
+      { "id": "plans", "type": "checkbox", "label": "In reading plans", "help": "Start a reading plan that follows a lectionary.", "default": "true" },
+      { "id": "reader", "type": "checkbox", "label": "Mark readings in the Bible", "help": "Tint the verses your lectionary plans appoint, in Reader and Study.", "default": "true" },
+      { "id": "sermons", "type": "checkbox", "label": "In the sermon writer", "help": "Add a date's readings to a sermon.", "default": "true" }
+    ]
+  }
+}

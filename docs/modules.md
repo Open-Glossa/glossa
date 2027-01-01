@@ -107,8 +107,7 @@ USFM headings are placed before the next verse. Introduction and title material 
 
 ## Interleaf (.leaf) files
 
-`bible.install` also reads [Interleaf](https://github.com/dpshde/interleaf/blob/main/SPEC.md) files (`internal/bible/leaf.go`,
-written from Part I of that specification): one `.leaf` file, or a folder or `.zip` holding them. Notes are installed as a
+`bible.install` also reads [Interleaf](https://github.com/dpshde/interleaf/blob/main/SPEC.md) files: one `.leaf` file, or a folder or `.zip` holding them. Notes are installed as a
 `commentary` and `xref` statements as a `crossref` set, both in the `english` numbering.
 
 - Files with the same author and title, apart from a book name ending the title, are one work, so a commentary published one
@@ -122,6 +121,15 @@ written from Part I of that specification): one `.leaf` file, or a folder or `.z
 - The licence comes from the files' `# License:` comments (public domain, CC0 or Creative Commons 4.0), and is Personal copy
   otherwise.
 - Highlights, reading logs, chains, rules and drafts are not imported; the result's warnings count them.
+
+The files are read by Interleaf's own engine (`github.com/dpshde/interleaf/cli/leaf`), so a line Interleaf would reject, such
+as a `#tag` on an `@REF` line, is left out and counted. The engine is WebAssembly run inside the app.
+
+`internal/leafengine` runs the engine the module ships, rather than calling the module's own wrapper, so that its memory is
+given back when an install ends and the web version can have the browser run it. Files are read on up to four processor cores
+at once. A very large commentary (Matthew Henry, 34 MB) takes under a second on a desktop computer and about 1 second in the
+web version. Android has no WebAssembly compiler, so there it takes several seconds (about 5 measured on four desktop cores
+with the same interpreter; not measured on a phone). After a new version of the module, run `go generate ./internal/leafengine`.
 
 ## Commands
 

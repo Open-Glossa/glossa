@@ -5,11 +5,13 @@
 // points), for export. Outlines from before are added to the text as headings the first time a
 // sermon opens.
 
+import { calendarPopover } from "./datepicker";
+import { Lectionaries, lectionaries, readingsDialog } from "./lectionary";
 import { saveAsTemplate } from "./templates";
 import { Message, Ref, run } from "./api";
 import { button, clear, h } from "./dom";
 import {
-  actionsMenu, calendarPopover, docChip, pageHead, quotePopover, refPopover, saveIndicator, titleBox, verseRefPopover,
+  actionsMenu, docChip, pageHead, quotePopover, refPopover, saveIndicator, titleBox, verseRefPopover,
 } from "./docpage";
 import { preachedChip } from "./docwords";
 import type { RichEditor } from "./editor";
@@ -78,6 +80,8 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
   let saving: Promise<void> | null = null;
   let alive = true;
   let editingTheme = false;
+  let lect: Lectionaries | null = null;
+  void lectionaries().then((l) => { lect = l; if (alive && d && l.sermons && l.sources.length) renderProps(); });
 
 
   function renderCrumbs() {
@@ -98,6 +102,14 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
       onRemove: () => removePassage(i) }));
     chips.push(docChip({ kind: "add", label: passages.length ? "+" : "+ passage", title: passages.length ? "Add another passage" : "Choose the passage",
       onClick: (b) => editPassage(b, -1) }));
+    if (lect?.sermons && lect.sources.length) {
+      const sources = lect.sources;
+      chips.push(docChip({ kind: "add", label: "From the lectionary", title: "Add a date's appointed readings", onClick: () => readingsDialog({
+        date: doc.preached_on ?? "", sources, onAdd: (refs, date) => {
+          passages = [...passages, ...refs.filter((r) => !passages.some((p) => p.osis === r.osis))];
+          setFact(doc.preached_on ? {} : { preached_on: date });
+        } }) }));
+    }
     const passageChip = h("span", { class: "passage-chips" }, chips);
     const preached = docChip({ kind: doc.preached_on ? "plain" : "add", label: [icon("calendar"), preachedChip(doc.preached_on)], title: "When it was preached or taught",
       onClick: (b) => calendarPopover(b, { value: doc.preached_on ?? "", noneText: "Not preached yet", onPick: (iso) => setFact({ preached_on: iso }) }) });

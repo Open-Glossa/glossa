@@ -4,6 +4,7 @@
 // looked up on Alt+click (lookup.ts). Words look like plain text unless Settings → Reading →
 // "Show tagged words" is on.
 
+import { Appointed, appointed } from "../lectionary";
 import { onPhone } from "../phone";
 import { onSwipe } from "../touchgestures";
 import { Highlight, ListEntry, Message, Module, Ref, ReverseOriginal, ReverseResult, SavedList, run } from "../api";
@@ -127,6 +128,7 @@ export function bibleDoc(host: DocHost): DocView {
   const selected = new Set<number>();
   let shown: number[] = [];
   let highlights: Highlight[] = [];
+  let lect: Appointed[] = []; // the verses a followed lectionary appoints now
   const history: string[] = [];
   let seq = 0;
   let wanted: string | null = null;
@@ -1192,7 +1194,25 @@ export function bibleDoc(host: DocHost): DocView {
       }
       if (!vt.dataset.sbl) for (const s of p.segments) wrapWords(vt, s.start, s.end, hlClasses(s.hl.style), s.hl.id);
     }
+    paintLectionary(root);
     reachWords();
+  }
+
+  // paintLectionary tints the verses the lectionaries being followed appoint.
+  function paintLectionary(root: HTMLElement) {
+    for (const e of root.querySelectorAll<HTMLElement>(".lect")) {
+      e.classList.remove("lect");
+      e.removeAttribute("title");
+    }
+    if (!lect.length) return;
+    for (const vt of root.querySelectorAll<HTMLElement>("[data-tb]")) {
+      const id = Number(vt.dataset.tb);
+      const of = lect.find((a) => id >= a.start && id <= a.end);
+      if (!of) continue;
+      const host = vt.closest<HTMLElement>(".verse, td") ?? vt;
+      host.classList.add("lect");
+      host.title = `Appointed reading: ${of.plan}`;
+    }
   }
 
   // wrapWords draws characters start..end of a verse's text as a highlight.
@@ -1240,6 +1260,7 @@ export function bibleDoc(host: DocHost): DocView {
     const of = refs ?? (scrolling ? chunkList().map((e) => e.dataset.osis ?? "").filter(Boolean) : parsed ? [parsed.osis] : []);
     const lists = await Promise.all(of.map((ref) => run<Highlight[]>("highlight.list", { ref, on: "verses" }).catch(() => [] as Highlight[])));
     highlights = lists.flat().filter((x, i, all) => all.findIndex((y) => y.id === x.id) === i);
+    lect = await appointed();
     if (alive) paintMarks();
   }
 

@@ -10,12 +10,14 @@ import { button, clear, field, h, select } from "../dom";
 import { binned } from "../deletenotice";
 import { chip } from "../controls";
 import { todayBlock, openReading } from "../plancard";
+import { lectionaries, planDays } from "../lectionary";
 import {
   DayInfo, PlanInfo, TemplateInfo, TodayInfo, WEEKDAYS, finishText, friendlyDate, handDays, isoDate, progressText,
   readingText, splitList,
 } from "../planwords";
 
 const OWN = "own";
+const LECTIONARY = "lectionary:"; // the value of a lectionary in the list of plans
 
 interface BookPart {
   item_id: string;
@@ -30,6 +32,7 @@ export function plansView() {
   const startBox = h("div", {});
   let templates: TemplateInfo[] = [];
   let books: ItemSummary[] = [];
+  let readings: { key: string; name: string }[] = []; // the lectionaries a plan can follow
   let open: string | null = null; // the plan whose days are listed
 
   const newBtn = h("button", { type: "button", class: "primary new-btn" }, icon("plus"), h("span", {}, "New"));
@@ -51,7 +54,13 @@ export function plansView() {
 
   async function show() {
     if (templates.length === 0) templates = (await msg.attempt(() => run<TemplateInfo[]>("plan.templates"))) ?? [];
-    if (startBox.childElementCount === 0) renderStart();
+    const l = await lectionaries();
+    const offered = l.plans ? l.sources : [];
+    // The form is drawn again when the lectionaries on offer change, unless it is being filled in.
+    if (startBox.childElementCount === 0 || (startSection.hidden && JSON.stringify(offered) !== JSON.stringify(readings))) {
+      readings = offered;
+      renderStart();
+    }
     await refresh();
     // #plans/new, from Documents' New menu.
     if (location.hash === "#plans/new") {
@@ -90,7 +99,7 @@ export function plansView() {
       t ? todayBlock(t, { msg, changed: dayChanged, headline: false, quiet: true }) : null,
       h("div", { class: "row wrap" },
         button(open === p.id ? "Hide days" : "Show all days", () => toggleDays(p), { "aria-expanded": String(open === p.id) }),
-        p.behind === 0 && !p.finished ? button("Reschedule from today", () => reschedule(p), { title: "Spread the days not yet read over the coming days, starting today" }) : null,
+        p.behind === 0 && !p.finished && p.template !== "dated" ? button("Reschedule from today", () => reschedule(p), { title: "Spread the days not yet read over the coming days, starting today" }) : null,
         printExportButton(() => ({ title: p.name, sources: [{ kind: "plan", id: p.id }] })),
         h("span", { class: "spacer" }),
         button("Delete", () => remove(p), { class: "danger", "aria-label": `Delete ${p.name}` })),
@@ -141,7 +150,8 @@ export function plansView() {
   // Starting a plan ---------------------------------------------------------------------------------
 
   function renderStart() {
-    const choice = select([...templates.map((t): [string, string] => [t.id, `${t.name} (${t.days} days)`]), [OWN, "Your own plan…"]],
+    const choice = select([...templates.map((t): [string, string] => [t.id, `${t.name} (${t.days} days)`]), ...readings.map((r): [string, string] => [LECTIONARY + r.key, `Lectionary: ${r.name}`]),
+      [OWN, "Your own plan…"]],
       templates[0]?.id ?? OWN, { "aria-describedby": "plan-about" });
     const about = h("p", { class: "hint", id: "plan-about", "aria-live": "polite" });
     const start = h("input", { type: "date", value: isoDate(new Date()), required: true });
@@ -164,7 +174,10 @@ export function plansView() {
 
     function layout() {
       const t = templates.find((x) => x.id === choice.value);
-      about.textContent = t ? `${t.description} ${t.rule}` : "Choose books or passages, and how long you want to take.";
+      const follows = choice.value.startsWith(LECTIONARY);
+      about.textContent = follows ? "A year of its appointed readings, each on its own date."
+        : t ? `${t.description} ${t.rule}` : "Choose books or passages, and how long you want to take.";
+      more.hidden = follows; // the lectionary sets the days
       ownField.hidden = !mine();
       byHandField.hidden = !mine();
       bookBox.hidden = !mine();
@@ -214,12 +227,13 @@ export function plansView() {
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const picked = weekdays.filter((w) => w.el.querySelector("input")!.checked).map((w) => w.v);
+      const picked = choice.value.startsWith(LECTIONARY) ? WEEKDAYS.map(([v]) => v) : weekdays.filter((w) => w.el.querySelector("input")!.checked).map((w) => w.v);
       if (picked.length === 0) {
         msg.error(new Error("bad_params: choose at least one day of the week to read on"));
         return;
       }
       const p: Record<string, unknown> = { start: start.value };
+      let left = 0; // lectionary readings a plan cannot hold
       if (name.value.trim()) p.name = name.value.trim();
       if (picked.length < 7) p.weekdays = picked;
       if (days.value) p.days = Number(days.value);
@@ -234,12 +248,22 @@ export function plansView() {
           p.ranges = splitList(own.value);
           if (parts.length) p.books = parts.map(partParams);
         }
+      } else if (choice.value.startsWith(LECTIONARY)) {
+        const key = choice.value.slice(LECTIONARY.length);
+        const found = await msg.attempt(() => planDays(key, start.value));
+        if (!found) return;
+        const manual = found.days;
+        left = found.left;
+        if (!manual.length) return msg.info("That lectionary lists no readings for the year from that date.");
+        for (const k of Object.keys(p)) if (k !== "start" && k !== "name") delete p[k];
+        p.manual = manual;
+        p.name = p.name ?? readings.find((r) => r.key === key)?.name;
       } else {
         p.template = choice.value;
       }
       const made = await msg.attempt(() => run<PlanInfo>("plan.create", p));
       if (made) {
-        msg.ok(`Started ${made.name}: ${made.days} days, finishing ${friendlyDate(made.finish ?? "")}.`);
+        msg.ok(`Started ${made.name}: ${made.days} days, finishing ${friendlyDate(made.finish ?? "")}.${left ? " Readings from the Apocrypha are not in it: plans can't hold those yet." : ""}`);
         open = null;
         showForm(false);
         refresh();
