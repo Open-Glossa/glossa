@@ -8,6 +8,7 @@ mod exchange;
 mod highlights;
 mod library;
 mod lists;
+mod picture;
 mod plan;
 mod reading;
 pub(crate) mod reference;
@@ -110,6 +111,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "meta" => crate::bookmeta::run(name, p),
         "disk" => crate::disk::run(name, p),
         "cloud" => cloudfolder::run(name, p),
+        "picture" => picture::run(tx, name, p),
         "datadir" => datadir::run(name, p),
         _ => Err(format!("core: no command {name}").into()),
     }
