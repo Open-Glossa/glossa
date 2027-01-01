@@ -1,7 +1,7 @@
-// Command speakersgen writes internal/bible/speakers.tsv, who speaks in each verse, from Glyssen's
+// Command speakersgen writes core/src/bible/speakers.tsv, who speaks in each verse, from Glyssen's
 // CharacterVerse.txt (MIT). Run it from internal/bible:
 //
-//	go run ./speakersgen path/to/CharacterVerse.txt > speakers.tsv
+//	go run ./speakersgen path/to/CharacterVerse.txt > ../../core/src/bible/speakers.tsv
 package main
 
 import (

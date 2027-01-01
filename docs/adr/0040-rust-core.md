@@ -14,6 +14,19 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   the interface keeps calling the same commands.
 - First to move: reading EPUB, Word, HTML, Markdown and text files, the search index, and book search. PDF text
   is still read in Go, so that its paragraphs do not change.
+- Also moved: reading OSIS, USFM and USX Bibles and SWORD module files
+  (`core/src/bible`), then the conversion of verse and dictionary markup and of data tables (STEPBible,
+  MACULA, BSB, cross-references), then opening, reading and searching installed Bible modules, grammar search, word study and dictionary lookup, and reading the Hebrew and STEPBible lexicons.
+- Bible and dictionary downloads: only turning a Free Use Bible API download into USFM has moved. Still in Go,
+  and still to move: reading the catalogues and fetching the files (`internal/bible/repos`). The Rust web
+  client (`core/src/net.rs`) does not run in the web version, which downloads Bibles too. One way, not yet
+  tried: the Rust core says what to fetch and the browser fetches it.
+- Then writing module files, SWORD settings files, the Church Fathers excerpt headings, and turning `.leaf`
+  notes into modules (the format's own engine that reads them still runs from Go). Also who speaks where, and
+  the Gospel parallels, with their data.
+- Also still in Go for Bibles, and still to move: licences; the library of installed modules and the `bible.*`
+  commands, which go through the command registry the whole app shares. Cancelling a request no longer stops a Bible search that is already running; those searches
+  take milliseconds.
 - Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
   Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).
   Saving, history and sync can then move to Rust a part at a time.

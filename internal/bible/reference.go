@@ -309,8 +309,6 @@ type WordStudyResult struct {
 	Bibles      []WordStudyModule `json:"bibles"`
 }
 
-var wordRe = regexp.MustCompile(`(?s)<w s="([^"]*)"[^>]*>(.*?)</w>`)
-
 func (c cmds) wordStudy(ctx context.Context, _ *command.Env, p WordStudyParams) (WordStudyResult, error) {
 	n := normStrong(p.Strong)
 	if n == "" {
@@ -351,31 +349,18 @@ func (c cmds) wordStudy(ctx context.Context, _ *command.Env, p WordStudyParams) 
 
 func studyModule(ctx context.Context, m *Module, number string, r verse.Range, base verse.System, limit int) (WordStudyModule, error) {
 	ws := WordStudyModule{Module: m.ID, Name: m.Name, Renderings: []Rendering{}}
-	rows, err := m.db.QueryContext(ctx, `SELECT v.id, v.markup FROM strongs s JOIN verses v ON v.id = s.verse_id
-		WHERE (s.number = ? OR s.number >= ? AND s.number < ?) AND v.id <= ? AND v.end_id >= ? ORDER BY v.id`,
-		number, number+"A", number+"[", int64(r.End), int64(r.Start))
+	var verses []struct {
+		ID    verse.ID `json:"id"`
+		Texts []string `json:"texts"` // each tagged word, lower-cased
+	}
+	err := m.query(ctx, map[string]any{"op": "renderings", "number": number, "start": r.Start, "end": r.End}, &verses)
 	if err != nil {
 		return ws, err
 	}
-	defer rows.Close()
 	byText := map[string]*Rendering{}
-	last := verse.ID(-1)
-	for rows.Next() {
-		var id verse.ID
-		var markup string
-		if err := rows.Scan(&id, &markup); err != nil {
-			return ws, err
-		}
-		if id == last {
-			continue
-		}
-		last = id
+	for _, v := range verses {
 		ws.Verses++
-		for _, w := range wordRe.FindAllStringSubmatch(markup, -1) {
-			if !tagged(w[1], number) {
-				continue
-			}
-			text := strings.ToLower(strings.TrimSpace(unescape(stripTags(w[2]))))
+		for _, text := range v.Texts {
 			if text == "" {
 				text = "(untranslated)"
 			}
@@ -386,15 +371,12 @@ func studyModule(ctx context.Context, m *Module, number string, r verse.Range, b
 				byText[text] = rd
 			}
 			rd.Count++
-			if len(rd.Refs) < limit && (len(rd.IDs) == 0 || rd.IDs[len(rd.IDs)-1] != int(id)) {
-				e := m.FromModule(ctx, id, base)
+			if len(rd.Refs) < limit && (len(rd.IDs) == 0 || rd.IDs[len(rd.IDs)-1] != int(v.ID)) {
+				e := m.FromModule(ctx, v.ID, base)
 				rd.Refs = append(rd.Refs, e.String())
 				rd.IDs = append(rd.IDs, int(e))
 			}
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return ws, err
 	}
 	for _, rd := range byText {
 		ws.Renderings = append(ws.Renderings, *rd)
@@ -406,16 +388,6 @@ func studyModule(ctx context.Context, m *Module, number string, r verse.Range, b
 		return ws.Renderings[i].Text < ws.Renderings[j].Text
 	})
 	return ws, nil
-}
-
-// tagged reports whether a word's s attribute holds the number (or the number with a letter suffix).
-func tagged(attr, number string) bool {
-	for _, s := range strings.Fields(attr) {
-		if s == number || baseStrong(s) == number {
-			return true
-		}
-	}
-	return false
 }
 
 var unescape = strings.NewReplacer("&amp;", "&", "&lt;", "<", "&gt;", ">", "&quot;", `"`).Replace

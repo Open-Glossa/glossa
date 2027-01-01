@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/bible"
+	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 )
 
@@ -244,255 +244,30 @@ func (s *Service) installHelloAO(ctx context.Context, key string, it Item, o bib
 	return m, append(warnings, more...), err
 }
 
-// The JSON of one translation's complete.json that Glossa uses.
-type haoComplete struct {
-	Translation struct {
-		ID string `json:"id"`
-	} `json:"translation"`
-	Books []struct {
-		ID       string `json:"id"`
-		Chapters []struct {
-			Chapter struct {
-				Number    int           `json:"number"`
-				Content   []haoContent  `json:"content"`
-				Footnotes []haoFootnote `json:"footnotes"`
-			} `json:"chapter"`
-		} `json:"chapters"`
-	} `json:"books"`
-}
-
-type haoContent struct {
-	Type      string          `json:"type"`
-	Number    int             `json:"number"`
-	Paragraph string          `json:"paragraph"`
-	Content   json.RawMessage `json:"content"`
-}
-
-type haoFootnote struct {
-	NoteID int     `json:"noteId"`
-	Text   string  `json:"text"`
-	Caller *string `json:"caller"`
-}
-
-// haoInline is an item of a verse's or subtitle's content: a string, formatted text, a heading, a
-// line break or a footnote reference.
-type haoInline struct {
-	Text         string
-	Poem         int
-	WordsOfJesus bool
-	Heading      *string
-	LineBreak    bool
-	Paragraph    string
-	NoteID       *int
-}
-
-func (h *haoInline) UnmarshalJSON(b []byte) error {
-	if len(b) > 0 && b[0] == '"' {
-		return json.Unmarshal(b, &h.Text)
-	}
-	var o struct {
-		Text         string  `json:"text"`
-		Poem         int     `json:"poem"`
-		WordsOfJesus bool    `json:"wordsOfJesus"`
-		Heading      *string `json:"heading"`
-		LineBreak    bool    `json:"lineBreak"`
-		Paragraph    string  `json:"paragraph"`
-		NoteID       *int    `json:"noteId"`
-	}
-	if err := json.Unmarshal(b, &o); err != nil {
-		return err
-	}
-	*h = haoInline{o.Text, o.Poem, o.WordsOfJesus, o.Heading, o.LineBreak, o.Paragraph, o.NoteID}
-	return nil
-}
-
-// helloaoToUSFM writes one USFM file per book of the downloaded complete.json into dir. Footnotes
-// become \f notes, headings \s1 and \d, poetry \q, line breaks and paragraphs their markers, and
-// the words of Jesus \wj. Books Glossa has no place for are skipped with a warning.
+// helloaoToUSFM writes one USFM file per book of the downloaded complete.json into dir. The Rust
+// core converts it (core/src/bible/helloao.rs).
 func helloaoToUSFM(path, dir string) ([]string, error) {
-	f, err := os.Open(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-	var c haoComplete
-	if err := json.NewDecoder(f).Decode(&c); err != nil {
-		return nil, fmt.Errorf("the download is not a translation: %w", err)
+	var out struct {
+		Files []struct {
+			Name string `json:"name"`
+			Text string `json:"text"`
+		} `json:"files"`
+		Warnings []string `json:"warnings"`
+	}
+	if err := biblecore.CallData(map[string]any{"op": "helloao_usfm"}, data, &out); err != nil {
+		return nil, err
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	var warnings []string
-	wrote := 0
-	for i, bk := range c.Books {
-		if !bible.KnownUSFMBook(bk.ID) || !haoBookID.MatchString(bk.ID) {
-			warnings = append(warnings, fmt.Sprintf("book %q is not one OpenGlossa can place; skipped", bk.ID))
-			continue
-		}
-		var w strings.Builder
-		fmt.Fprintf(&w, "\\id %s\n", strings.ToUpper(bk.ID))
-		for _, ch := range bk.Chapters {
-			if err := writeHaoChapter(&w, ch.Chapter.Number, ch.Chapter.Content, ch.Chapter.Footnotes, strings.EqualFold(c.Translation.ID, "BSB")); err != nil {
-				return warnings, fmt.Errorf("%s %d: %w", bk.ID, ch.Chapter.Number, err)
-			}
-		}
-		name := filepath.Join(dir, fmt.Sprintf("%03d-%s.usfm", i+1, strings.ToUpper(bk.ID)))
-		if err := os.WriteFile(name, []byte(w.String()), 0o644); err != nil {
-			return warnings, err
-		}
-		wrote++
-	}
-	if wrote == 0 {
-		return warnings, errors.New("the download holds no books")
-	}
-	return warnings, nil
-}
-
-var (
-	haoLink   = regexp.MustCompile(`\|[1-3]?[A-Za-z]{2,3} [0-9][0-9:,.\-–]*`)
-	haoMarker = regexp.MustCompile(`^[a-z]+[0-9]?$`)
-	haoBookID = regexp.MustCompile(`^[A-Za-z0-9]{3}$`)
-)
-
-// usfmText makes text safe inside USFM: a backslash would start a marker.
-func usfmText(s string) string {
-	return strings.Join(strings.Fields(strings.ReplaceAll(s, `\`, " ")), " ")
-}
-
-// finishRed carries the words of Jesus on to where he stops speaking. helloao's BSB often stops marking them partway
-// through a sentence ("Come with Me privately to | a solitary place,"), so only the first words print in red. A red
-// piece that leaves a quotation or a sentence unfinished runs on to the closing quote mark, or to the end of the verse.
-func finishRed(items []haoInline) []haoInline {
-	var out []haoInline
-	depth := 0 // quotations to close before the speech ends; 0 when nothing is running on
-	for _, it := range items {
-		switch {
-		case it.WordsOfJesus:
-			t := strings.TrimSpace(it.Text)
-			depth = max(0, strings.Count(t, "“")-strings.Count(t, "”"))
-			if depth == 0 && t != "" && !strings.HasSuffix(t, ".") && !strings.HasSuffix(t, "?") &&
-				!strings.HasSuffix(t, "!") && !strings.HasSuffix(t, "”") && !strings.HasSuffix(t, "’") {
-				depth = 1 // mid-discourse: the quotation opened in an earlier verse
-			}
-		case depth > 0 && it.Text != "":
-			it.WordsOfJesus = true
-			for j, r := range it.Text {
-				if r == '“' {
-					depth++
-				} else if r == '”' {
-					if depth--; depth == 0 {
-						red := it
-						red.Text = it.Text[:j+len("”")]
-						out = append(out, red)
-						it.Text, it.Poem, it.WordsOfJesus = it.Text[j+len("”"):], 0, false
-						break
-					}
-				}
-			}
-		}
-		out = append(out, it)
-	}
-	return out
-}
-
-func writeHaoChapter(w *strings.Builder, number int, content []haoContent, notes []haoFootnote, redRunsOn bool) error {
-	byID := map[int]haoFootnote{}
-	for _, n := range notes {
-		byID[n.NoteID] = n
-	}
-	fmt.Fprintf(w, "\\c %d\n", number)
-
-	note := func(id int) {
-		n, ok := byID[id]
-		if !ok {
-			return
-		}
-		caller := "+"
-		switch {
-		case n.Caller == nil:
-			caller = "-"
-		case *n.Caller != "" && !strings.ContainsAny(*n.Caller, " \\\n"):
-			caller = *n.Caller
-		}
-		fmt.Fprintf(w, "\\f %s \\ft %s\\f*", caller, usfmText(haoLink.ReplaceAllString(n.Text, "")))
-	}
-	// inline writes a verse's or subtitle's pieces; poetry lines each start a \q paragraph.
-	inline := func(raw json.RawMessage) error {
-		var items []haoInline
-		if err := json.Unmarshal(raw, &items); err != nil {
-			return err
-		}
-		inPoem := false
-		if redRunsOn {
-			items = finishRed(items)
-		}
-		for _, it := range items {
-			switch {
-			case it.NoteID != nil:
-				note(*it.NoteID)
-			case it.Heading != nil:
-				fmt.Fprintf(w, "\n\\s1 %s\n\\p\n", usfmText(*it.Heading))
-				inPoem = false
-			case it.LineBreak:
-				m := "b"
-				if it.Paragraph != "" && haoMarker.MatchString(it.Paragraph) && bible.USFMParagraph(it.Paragraph) {
-					m = it.Paragraph
-				}
-				fmt.Fprintf(w, "\n\\%s\n", m)
-				inPoem = false
-			default:
-				t := usfmText(it.Text)
-				if t == "" {
-					continue
-				}
-				switch {
-				case it.Poem > 0:
-					fmt.Fprintf(w, "\n\\q%d\n", min(it.Poem, 4))
-					inPoem = true
-				case inPoem:
-					w.WriteString("\n\\m\n")
-					inPoem = false
-				}
-				if it.WordsOfJesus {
-					fmt.Fprintf(w, "\\wj %s\\wj*", t)
-				} else {
-					w.WriteString(t)
-				}
-				w.WriteString(" ")
-			}
-		}
-		return nil
-	}
-
-	for _, c := range content {
-		switch c.Type {
-		case "heading":
-			var parts []string
-			if err := json.Unmarshal(c.Content, &parts); err != nil {
-				return err
-			}
-			if t := usfmText(strings.Join(parts, " ")); t != "" {
-				fmt.Fprintf(w, "\\s1 %s\n", t)
-			}
-		case "line_break":
-			m := "b"
-			if c.Paragraph != "" && haoMarker.MatchString(c.Paragraph) && bible.USFMParagraph(c.Paragraph) {
-				m = c.Paragraph
-			}
-			fmt.Fprintf(w, "\\%s\n", m)
-		case "hebrew_subtitle":
-			w.WriteString("\\d ")
-			if err := inline(c.Content); err != nil {
-				return err
-			}
-			w.WriteString("\n")
-		case "verse":
-			fmt.Fprintf(w, "\\v %d ", c.Number)
-			if err := inline(c.Content); err != nil {
-				return err
-			}
-			w.WriteString("\n")
+	for _, f := range out.Files {
+		if err := os.WriteFile(filepath.Join(dir, filepath.Base(f.Name)), []byte(f.Text), 0o644); err != nil {
+			return out.Warnings, err
 		}
 	}
-	return nil
+	return out.Warnings, nil
 }

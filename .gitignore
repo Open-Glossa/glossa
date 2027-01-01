@@ -23,4 +23,5 @@
 /core/lib/
 /internal/search/glossacore_stamp.h
 /internal/sqldriver/glossacore_stamp.h
+/internal/bible/biblecore/glossacore_stamp.h
 /internal/sync/glossacore_stamp.h

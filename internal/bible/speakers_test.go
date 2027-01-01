@@ -1,6 +1,10 @@
 package bible
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Perlsowisdom/glossa/internal/verse"
+)
 
 func TestSearchBySpeaker(t *testing.T) {
 	e := setup(t)
@@ -29,7 +33,7 @@ func TestSearchBySpeaker(t *testing.T) {
 		t.Error("God speaks in Malachi 4")
 	}
 	for name, want := range map[string]string{"peter": "Peter (Simon)", "Solomon": "Solomon, king", "John": "John"} {
-		if s, err := lookupSpeaker(name); err != nil || s.name != want {
+		if s, err := lookupSpeaker(name); err != nil || s != want {
 			t.Errorf("%s = %v %v", name, s, err)
 		}
 	}
@@ -37,12 +41,10 @@ func TestSearchBySpeaker(t *testing.T) {
 		t.Errorf("two Pharaohs: %v", err)
 	}
 	// Paul's letters are his words; a letter that names no writer is nobody's.
-	d := speakersOnce()
-	paul, _ := lookupSpeaker("Paul")
-	if ok, _ := paul.says(d, 45_008_028, 45_008_028); !ok {
-		t.Error("Romans 8:28 is Paul's")
-	}
-	if ok, _ := paul.says(d, 58_011_001, 58_011_001); ok {
+	said, err := speakerSays("Paul", [][2]verse.ID{{45_008_028, 45_008_028}, {58_011_001, 58_011_001}})
+	if err != nil || !said[0][0] {
+		t.Errorf("Romans 8:28 is Paul's: %v %v", said, err)
+	} else if said[1][0] {
 		t.Error("Hebrews is not Paul's")
 	}
 }

@@ -120,3 +120,11 @@ func TestEnglishMapCoverage(t *testing.T) {
 		}
 	}
 }
+
+func mustID(b, c, v int) verse.ID {
+	id, err := verse.Make(b, c, v)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}

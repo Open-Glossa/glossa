@@ -2,7 +2,6 @@ package bible
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -169,24 +168,22 @@ func (l *Library) Install(ctx context.Context, o InstallOptions) (Meta, []string
 		defer os.RemoveAll(dir)
 		o.Path = contentDir(dir)
 	}
-	b := newBuilder()
-	hints, err := importPath(o.Path, o.Format, b)
+	d, err := importPath(o.Path, o.Format)
 	if err != nil {
 		return Meta{}, nil, err
 	}
-	return l.finish(ctx, o, hints, b)
+	return l.finish(ctx, o, d)
 }
 
 // finish turns what an importer collected into an installed module.
-func (l *Library) finish(ctx context.Context, o InstallOptions, hints Doc, b *builder) (Meta, []string, error) {
-	d := b.doc()
+func (l *Library) finish(ctx context.Context, o InstallOptions, d *Doc) (Meta, []string, error) {
 	if o.Kind == KindCommentary || o.Kind == KindCrossRef {
 		d.Verses = joinRepeats(d.Verses)
 	}
 	if len(d.Verses) == 0 {
 		return Meta{}, d.Warnings, fmt.Errorf("bible: no verses found in %s", o.Path)
 	}
-	m, err := o.meta(hints, d)
+	m, err := o.meta(d)
 	if err != nil {
 		return Meta{}, d.Warnings, err
 	}
@@ -220,18 +217,18 @@ func (l *Library) place(ctx context.Context, m Meta, verses []Verse, maps []Mapp
 	return write(ctx, l.path(m.ID), m, verses, maps)
 }
 
-func (o InstallOptions) meta(hints Doc, d *Doc) (Meta, error) {
+func (o InstallOptions) meta(d *Doc) (Meta, error) {
 	m := Meta{Kind: firstNonEmpty(o.Kind, KindBible), Name: o.Name, Abbreviation: o.Abbreviation, Language: o.Language,
 		Versification: strings.ToLower(o.Versification), Licence: o.Licence, Source: o.Source,
 		Version: o.Version, VerseCount: len(d.Verses), CreatedAt: now()}
 	if m.Name == "" {
-		m.Name = hints.Name
+		m.Name = d.Name
 	}
 	if m.Name == "" {
 		return m, errors.New("bible: the source has no title; give the module a name")
 	}
 	if m.Language == "" {
-		m.Language = hints.Language
+		m.Language = d.Language
 	}
 	if m.Language == "" {
 		m.Language = "und"
@@ -296,17 +293,17 @@ func booksOf(verses []Verse) []string {
 }
 
 // importPath reads a file or every source file in a folder.
-func importPath(path, format string, b *builder) (Doc, error) {
+func importPath(path, format string) (*Doc, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return Doc{}, err
+		return nil, err
 	}
 	files := []string{path}
 	if info.IsDir() {
 		files = nil
 		entries, err := os.ReadDir(path)
 		if err != nil {
-			return Doc{}, err
+			return nil, err
 		}
 		for _, e := range entries {
 			if !e.IsDir() && detect(e.Name(), nil) != "" {
@@ -314,43 +311,13 @@ func importPath(path, format string, b *builder) (Doc, error) {
 			}
 		}
 		if len(files) == 0 {
-			return Doc{}, fmt.Errorf("bible: no OSIS, USFM or USX files in %s", path)
+			return nil, fmt.Errorf("bible: no OSIS, USFM or USX files in %s", path)
 		}
 	}
-	var hints Doc
-	for _, f := range files {
-		h, err := importFile(f, format, b)
-		if err != nil {
-			return Doc{}, err
-		}
-		hints.Name = firstNonEmpty(hints.Name, h.Name)
-		hints.Language = firstNonEmpty(hints.Language, h.Language)
-	}
-	return hints, nil
+	return coreDoc(files, format)
 }
 
-func importFile(path, format string, b *builder) (Doc, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return Doc{}, err
-	}
-	data = bytes.TrimPrefix(data, []byte("ï»¿"))
-	if format == "" {
-		format = detect(path, data)
-	}
-	switch format {
-	case "osis":
-		return readOSIS(bytes.NewReader(data), b)
-	case "usx":
-		return Doc{}, readUSX(bytes.NewReader(data), b)
-	case "usfm":
-		readUSFM(string(data), b)
-		return Doc{}, nil
-	}
-	return Doc{}, fmt.Errorf("bible: cannot tell the format of %s", filepath.Base(path))
-}
-
-// detect guesses a file's format from its extension and, for XML, its root element.
+// detect guesses a file's format from its extension and, for XML, its root element, as coreDoc does.
 func detect(name string, data []byte) string {
 	switch strings.ToLower(filepath.Ext(name)) {
 	case ".usfm", ".sfm", ".ptx":
