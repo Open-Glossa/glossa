@@ -50,8 +50,9 @@ legal claims.
 ## Architecture
 
 - **Go core** in `internal/`: every feature is a registered command (`internal/command`).
-- **Rust core** in `core/`: book reading for the search index, the index and book search (ADR 0040). Desktop and
-  Android builds link it (`scripts/build-core.sh`); the web build uses the Go code in `internal/search`. A change to
+- **Rust core** in `core/`: book reading for the search index, the index and book search, and citation
+  formatting (ADR 0040). Desktop and
+  Android builds link it (`scripts/build-core.sh`); the web build uses the Go code in `internal/search` and `internal/csl`. A change to
   either must be made to both.
 - **Interfaces call commands**: the desktop app (`app/`, Wails), the CLI and MCP server (`cmd/glossa`).
   No feature may be reachable only from the interface, because scripts and AI agents use the same commands.

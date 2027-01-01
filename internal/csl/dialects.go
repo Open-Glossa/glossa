@@ -1,3 +1,5 @@
+//go:build js || goindex
+
 package csl
 
 // primaryDialects maps a bare language to the locale file used for it (data from the CSL locales

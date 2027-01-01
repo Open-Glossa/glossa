@@ -18,6 +18,9 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   so `index/*.db` is Rust's alone, and `library.db` will move all at once.
 - The web version keeps the Go code (build tag `goindex` selects it elsewhere). Both write index format 2.
 
+- Next: citation formatting (`internal/csl`), with the same split. The apps use the Rust engine in
+  `core/src/csl`, which sorts with ICU4X; the web version keeps the Go one.
+
 ## Consequences
 
 - Building needs Rust and a C compiler as well as Go.

@@ -1,3 +1,5 @@
+//go:build js || goindex
+
 package csl
 
 import (
@@ -5,52 +7,6 @@ import (
 	"strconv"
 	"strings"
 )
-
-// CiteItem is one cited source inside a cluster.
-type CiteItem struct {
-	ID             string
-	Locator, Label string // Label is a locator term: page, chapter, verse, section ...
-	Prefix, Suffix string
-	SuppressAuthor bool
-	AuthorOnly     bool
-	// Position forces a position (0 first, 1 subsequent, 2 ibid, 3 ibid-with-locator).
-	Position *int
-	NearNote *bool
-}
-
-// Cluster is one citation: the cites that appear together (in one footnote or one pair of
-// brackets).
-type Cluster struct {
-	ID    string
-	Items []CiteItem
-	// NoteIndex is the footnote number of a note style. Zero means the next number in order;
-	// clusters in one note share a number.
-	NoteIndex int
-}
-
-// Citation is a rendered cluster.
-type Citation struct {
-	ClusterID  string
-	NoteNumber int // zero for in-text styles
-	Output     Output
-	Positions  []string // first, subsequent, ibid, ibid-with-locator, one per cite
-}
-
-// Entry is one rendered bibliography entry.
-type Entry struct {
-	ID     string
-	Output Output
-}
-
-// Option adjusts a Processor.
-type Option func(*Processor)
-
-// WithLang sets the language for terms and dates, overriding the style's default locale.
-func WithLang(lang string) Option { return func(p *Processor) { p.lang = lang } }
-
-// WithItemPositions makes the processor skip position tracking: every cite is "first" unless it
-// says otherwise. The CSL test suite uses this for its CITATION-ITEMS fixtures.
-func WithoutPositionTracking() Option { return func(p *Processor) { p.noPositions = true } }
 
 // Processor renders citations and a bibliography for a style, locales and a set of items.
 type Processor struct {

@@ -1,3 +1,5 @@
+//go:build js || goindex
+
 package csl
 
 import (
@@ -122,9 +124,6 @@ func (s *Style) DefaultLocale() string {
 	}
 	return "en-US"
 }
-
-// IsNote reports whether this is a note style (citations become footnotes or endnotes).
-func (s *Style) IsNote() bool { return s.Class == "note" }
 
 // HasBibliography reports whether the style defines a bibliography.
 func (s *Style) HasBibliography() bool { return s.bibliography != nil && s.bibliography.layout != nil }

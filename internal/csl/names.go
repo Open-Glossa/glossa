@@ -1,3 +1,5 @@
+//go:build js || goindex
+
 package csl
 
 import (
@@ -731,8 +733,8 @@ func makePiece(w string, initialize, hadPeriod, hyphen bool) namePiece {
 // left to the sort key's own names-min settings.
 func (r *renderer) sortNames(list []Name) []*rich {
 	if k := r.keyEl; k != nil {
-		if min := atoiDefault(k.a("names-min"), 0); min > 0 && len(list) >= min {
-			list = list[:atoiDefault(k.a("names-use-first"), 1)]
+		if least := atoiDefault(k.a("names-min"), 0); least > 0 && len(list) >= least {
+			list = list[:min(max(atoiDefault(k.a("names-use-first"), 1), 0), len(list))]
 		}
 	}
 	var parts []string

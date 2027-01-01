@@ -1,3 +1,5 @@
+//go:build js || goindex
+
 package csl
 
 import (
@@ -72,23 +74,6 @@ func plainOf(ns []*rich) string {
 	}
 	return b.String()
 }
-
-// Run is a stretch of text with one set of styling, the form exporters map from.
-type Run struct {
-	Text                                           string
-	Italic, Bold, SmallCaps, Underline, Super, Sub bool
-	Display                                        string
-}
-
-// Output is rendered text in the three forms callers need.
-type Output struct {
-	Text string // plain text
-	HTML string
-	Runs []Run
-}
-
-// IsEmpty is true when nothing was rendered.
-func (o Output) IsEmpty() bool { return o.Text == "" }
 
 // quotes holds the terms used to quote text.
 type quotes struct{ open, close, openInner, closeInner string }

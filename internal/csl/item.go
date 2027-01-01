@@ -1,3 +1,5 @@
+//go:build js || goindex
+
 package csl
 
 import (
@@ -8,75 +10,7 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/Perlsowisdom/glossa/internal/connect/csljson"
 )
-
-// Name is one person or organisation.
-type Name struct {
-	Family, Given, Suffix         string
-	DroppingParticle, NonDropping string
-	CommaSuffix, StaticOrdering   bool
-	Literal                       string
-}
-
-// Date is a CSL date: parts, an optional end of a range, a season, "circa", or free text.
-type Date struct {
-	Y, M, D    int
-	EndY       int
-	EndM, EndD int
-	HasEnd     bool // a range; with EndY == 0 it is open-ended
-	Season     int  // 1..4
-	EndSeason  int
-	Circa      bool
-	Literal    string
-}
-
-// IsEmpty is true when the date says nothing.
-func (d *Date) IsEmpty() bool {
-	return d == nil || (d.Y == 0 && d.M == 0 && d.D == 0 && d.Season == 0 && d.Literal == "" && !d.HasEnd)
-}
-
-// Item is one source as the engine reads it: text and number variables, names and dates by their
-// CSL variable names.
-type Item struct {
-	ID    string
-	Type  string
-	Vars  map[string]string
-	Names map[string][]Name
-	Dates map[string]*Date
-}
-
-// NewItem makes an empty item.
-func NewItem(id, typ string) *Item {
-	return &Item{ID: id, Type: typ, Vars: map[string]string{}, Names: map[string][]Name{}, Dates: map[string]*Date{}}
-}
-
-// ItemFromCSLJSON converts the connections' item type to the engine's.
-func ItemFromCSLJSON(it csljson.Item) (*Item, error) {
-	b, err := json.Marshal(it)
-	if err != nil {
-		return nil, err
-	}
-	return ParseItem(b)
-}
-
-// ParseItems reads a CSL-JSON array of items.
-func ParseItems(b []byte) ([]*Item, error) {
-	var raws []json.RawMessage
-	if err := json.Unmarshal(b, &raws); err != nil {
-		return nil, fmt.Errorf("csl: items: %w", err)
-	}
-	var out []*Item
-	for _, r := range raws {
-		it, err := ParseItem(r)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, it)
-	}
-	return out, nil
-}
 
 var knownDates = map[string]bool{"issued": true, "accessed": true, "event-date": true, "original-date": true,
 	"submitted": true, "available-date": true, "container": true}

@@ -2,6 +2,9 @@
 // 1.0.2 specification (https://docs.citationstyles.org/en/stable/specification.html) alone; no
 // code from any other processor was read or used.
 //
+// The apps render with the Rust engine in core/src/csl, reached through engine_rust.go; the web
+// build renders with the Go one here.
+//
 // Use it like this:
 //
 //	style, _ := csl.LoadStyle(styleFile)
