@@ -1,8 +1,7 @@
 # Lectionaries
 
-Turn it on in Settings → Plugins. It comes with the Sunday Epistle and Gospel of the 1928 Book of Common Prayer and
-the daily office of the 1979 book. For any other
-lectionary, choose the folder that holds your lectionary files. Then:
+Turn it on in Settings → Plugins. It comes with the Sunday readings and the daily lessons of both the 1928 and 1979
+Books of Common Prayer. For any other lectionary, choose the folder that holds your lectionary files. Then:
 
 - **Reading plans**: New, and pick a lectionary. It becomes a plan with each day's readings on its date.
 - **Reader and Study**: the verses your lectionary plans appoint are tinted.
@@ -16,7 +15,17 @@ The readings are from [reubenlillie/daily-office](https://github.com/reubenlilli
 
 The 1928 list is the book's Epistle and Gospel for each Sunday and holy day, one year's cycle. Its references were
 worked out from the printed propers, whose text is the King James Version. A holy day that falls on a Sunday is
-listed beside the Sunday. It does not include the book's table of psalms and lessons for Morning and Evening Prayer.
+listed beside the Sunday.
+
+The 1928 psalms and lessons are the tables the book has carried since 1943, for Morning and Evening Prayer on every
+day, with the holy days and their eves listed beside the day. Sundays have several appointed choices, given as one
+reading with "or" between them; the first is the one attached. Left out: the table's footnotes on changing a holy
+day's lesson by season, the autumn Ember Days' optional lessons, and the occasional services. Psalm verses follow
+the Prayer Book's numbers, which can differ by a verse from a Bible's. Taken from
+[the tables at justus.anglican.org](https://justus.anglican.org/resources/bcp/1928/Lectionary_1945.pdf).
+
+The 1979 Sunday list is the book's own three-year table for Sundays and holy days. The Episcopal Church now reads
+the Revised Common Lectionary on Sundays.
 
 ## A lectionary file
 
@@ -43,5 +52,7 @@ A `.json` file in the folder:
   other days are in [src/calendar.ts](src/calendar.ts).
 - `bcp1928`, the Sundays and holy days of the 1928 book. Every entry is under `all`; the names are in
   [src/calendar1928.ts](src/calendar1928.ts).
+- `bcp1928-office`, the daily lessons of the 1928 book. Every entry is under `all`.
+- `bcp1979-sunday`, the Sundays and holy days of the 1979 book. Years are `A`, `B` and `C`.
 - `bcp1979`, the Episcopal Church's 1979 daily office. Years are `one` and `two`, and the days are named as in
   [src/calendar1979.ts](src/calendar1979.ts), such as `"lent-1-mon/1"`.

@@ -17,8 +17,9 @@ reuse.
   whose days are fixed to their dates, its verses are tinted in the Bible, and the sermon writer can add a
   date's readings. The plugin's settings switch each of the three off.
 - The built-in Lectionaries plugin reads JSON files from a folder the person picks. It also carries the lists that
-  are free to share, so that it is useful as soon as it is turned on: so far the Epistles and Gospels of the 1928
-  Book of Common Prayer, and the daily office of the 1979 book (from an MIT-licensed transcription, see THIRD-PARTY-NOTICES.md). Lists a publisher limits, such as
+  are free to share, so that it is useful as soon as it is turned on: the Sunday readings and the
+  daily lessons of the 1928 and 1979 Books of Common Prayer, both of which are in the public domain (the 1979 daily
+  office from an MIT-licensed transcription, see THIRD-PARTY-NOTICES.md). Lists a publisher limits, such as
   the 2019 book's, are not shipped.
 - Dates are chosen with the app's own date box, which plugins also get from a form's `date` field.
 
