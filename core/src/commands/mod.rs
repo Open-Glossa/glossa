@@ -106,6 +106,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "reader" => crate::reader::run(name, p),
         "licence" => crate::licence::run(name, p),
         "meta" => crate::bookmeta::run(name, p),
+        "disk" => crate::disk::run(name, p),
         _ => Err(format!("core: no command {name}").into()),
     }
 }

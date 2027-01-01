@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -28,35 +27,25 @@ const rootsKey = "library.search_roots"
 const seenEvery = 24 * 60 * 60 * 1000
 
 type marker struct {
-	Format int    `json:"glossa_library"`
-	ID     string `json:"id"`
-	Label  string `json:"label,omitempty"`
+	ID    string `json:"id"`
+	Label string `json:"label,omitempty"`
 }
 
+// The Rust core reads and writes marker files (core/src/disk.rs).
 func readMarker(dir string) (marker, error) {
-	b, err := os.ReadFile(filepath.Join(dir, MarkerName))
-	if os.IsNotExist(err) {
-		b, err = os.ReadFile(filepath.Join(dir, legacyMarkerName))
-	}
+	m, err := store.Pure[*marker]("disk.read_marker", map[string]any{"path": dir})
 	if err != nil {
 		return marker{}, err
 	}
-	var m marker
-	if err := json.Unmarshal(b, &m); err != nil || m.ID == "" {
-		return marker{}, fmt.Errorf("%s is not a library marker", filepath.Join(dir, MarkerName))
+	if m == nil {
+		return marker{}, fs.ErrNotExist
 	}
-	return m, nil
+	return *m, nil
 }
 
 func writeMarker(dir string, m marker) error {
-	m.Format = 1
-	b, _ := json.MarshalIndent(m, "", "  ")
-	return os.WriteFile(filepath.Join(dir, MarkerName), append(b, '\n'), 0o644)
-}
-
-func hasMarker(dir, id string) bool {
-	m, err := readMarker(dir)
-	return err == nil && m.ID == id
+	_, err := store.Pure[any]("disk.write_marker", map[string]any{"path": dir, "id": m.ID, "label": m.Label})
+	return err
 }
 
 // Folder is a library folder as shown to callers.
@@ -116,7 +105,7 @@ func liveFolder(ctx context.Context, s *store.Store, id string) (folderRow, erro
 	return rows[0], nil
 }
 
-// locator finds folders by their markers: at the last known path, at the same path on every mounted
+// locator finds folders by their markers, with the core: at the last known path, at the same path on every mounted
 // volume (a changed drive letter or mount point), then under the user's search roots.
 type locator struct {
 	roots []string
@@ -128,49 +117,34 @@ func newLocator(ctx context.Context, s *store.Store, deep bool) (*locator, error
 	return &locator{roots: roots, deep: deep}, err
 }
 
-// find returns the folder's current path, or "" if it is offline.
-func (l *locator) find(f folderRow) string {
-	if hasMarker(f.path, f.markerID) {
-		return f.path
+// Tests replace these; when nil, the core looks at the mounted volumes itself.
+var (
+	mountedRoots func() []string
+	volumeOf     = func(string) string { return "" }
+)
+
+// findAll returns each folder's current path, or "" for one that is offline.
+func (l *locator) findAll(folders []folderRow) []string {
+	wanted := make([]map[string]any, len(folders))
+	for i, f := range folders {
+		wanted[i] = map[string]any{"path": f.path, "marker_id": f.markerID, "volume": volumeOf(f.path)}
 	}
-	rel := strings.TrimLeft(strings.TrimPrefix(f.path, volumeOf(f.path)), `/\`)
-	for _, root := range mountedRoots() {
-		if p := filepath.Join(root, rel); hasMarker(p, f.markerID) {
-			return p
-		}
+	params := map[string]any{"folders": wanted}
+	if l.deep {
+		params["roots"] = l.roots
 	}
-	if !l.deep {
-		return ""
+	if mountedRoots != nil {
+		params["mounted"] = append([]string{}, mountedRoots()...)
 	}
-	for _, root := range l.roots {
-		if p := searchUnder(root, f.markerID, 2); p != "" {
-			return p
-		}
+	paths, err := store.Pure[[]string]("disk.find", params)
+	if err != nil || len(paths) != len(folders) {
+		return make([]string, len(folders))
 	}
-	return ""
+	return paths
 }
 
-// searchUnder looks for the marker in dir and its subfolders down to depth levels.
-func searchUnder(dir, id string, depth int) string {
-	if hasMarker(dir, id) {
-		return dir
-	}
-	if depth == 0 {
-		return ""
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return ""
-	}
-	for _, e := range entries {
-		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
-			if p := searchUnder(filepath.Join(dir, e.Name()), id, depth-1); p != "" {
-				return p
-			}
-		}
-	}
-	return ""
-}
+// find returns the folder's current path, or "" if it is offline.
+func (l *locator) find(f folderRow) string { return l.findAll([]folderRow{f})[0] }
 
 func absDir(path string) (string, error) {
 	if strings.TrimSpace(path) == "" {
@@ -243,8 +217,8 @@ func listFolders(ctx context.Context, env *command.Env, _ struct{}) ([]Folder, e
 		return nil, err
 	}
 	out := []Folder{}
-	for _, f := range rows {
-		out = append(out, f.folder(l.find(f)))
+	for i, path := range l.findAll(rows) {
+		out = append(out, rows[i].folder(path))
 	}
 	return out, nil
 }
@@ -350,8 +324,8 @@ func locate(ctx context.Context, env *command.Env, _ struct{}) ([]Folder, error)
 		return nil, err
 	}
 	out := []Folder{}
-	for _, f := range rows {
-		path := l.find(f)
+	for i, path := range l.findAll(rows) {
+		f := rows[i]
 		if path != "" {
 			if err := recordSighting(ctx, env.Store, "library.locate", f, path); err != nil {
 				return nil, err

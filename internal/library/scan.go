@@ -2,16 +2,9 @@ package library
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"errors"
-	"io"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 
 	"github.com/Perlsowisdom/glossa/internal/cloudfolder"
@@ -141,7 +134,10 @@ func (sc *scanner) run(dir string, since int64, verify bool) error {
 	if err != nil {
 		return err
 	}
-	disk := sc.walk(dir)
+	disk, err := sc.walk(dir)
+	if err != nil {
+		return err
+	}
 	var jobs []*job
 	seen := map[string]bool{}
 	for _, d := range disk {
@@ -204,49 +200,72 @@ func (sc *scanner) knownFiles() (map[string]*fileRow, error) {
 }
 
 // walk lists the book files under dir, skipping hidden files and folders.
-func (sc *scanner) walk(dir string) []diskFile {
-	var out []diskFile
-	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		rel, _ := filepath.Rel(dir, p)
-		rel = filepath.ToSlash(rel)
-		if err != nil {
-			sc.res.Errors = append(sc.res.Errors, FileError{RelPath: rel, Error: err.Error()})
-			return nil
-		}
-		if strings.HasPrefix(d.Name(), ".") && p != dir {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		format := formatOf(d.Name())
-		if d.IsDir() || format == "" || !d.Type().IsRegular() {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			sc.res.Errors = append(sc.res.Errors, FileError{RelPath: rel, Error: err.Error()})
-			return nil
-		}
-		out = append(out, diskFile{rel: rel, abs: p, format: format, size: info.Size(), mtime: info.ModTime().UnixMilli()})
-		return nil
-	})
-	return out
+func (sc *scanner) walk(dir string) ([]diskFile, error) {
+	got, err := store.Pure[struct {
+		Files []struct {
+			Rel    string `json:"rel"`
+			Abs    string `json:"abs"`
+			Format string `json:"format"`
+			Size   int64  `json:"size"`
+			Mtime  int64  `json:"mtime"`
+		} `json:"files"`
+		Errors []FileError `json:"errors"`
+	}]("disk.walk", map[string]any{"path": dir})
+	if err != nil {
+		return nil, err
+	}
+	sc.res.Errors = append(sc.res.Errors, got.Errors...)
+	out := make([]diskFile, len(got.Files))
+	for i, f := range got.Files {
+		out[i] = diskFile{rel: f.Rel, abs: f.Abs, format: f.Format, size: f.Size, mtime: f.Mtime}
+	}
+	return out, nil
 }
 
-// read hashes the batch's files in parallel and reads metadata from new ones.
+// read has the core hash the batch's files and read the details of new ones, several at a time. A PDF's details
+// are read here (ADR 0040).
 func read(batch []*job) {
-	sem := make(chan struct{}, runtime.NumCPU())
-	var wg sync.WaitGroup
+	type want struct {
+		Path    string `json:"path"`
+		Format  string `json:"format"`
+		Details bool   `json:"details"`
+	}
+	var wanted []want
+	var asked []*job
 	for _, j := range batch {
-		wg.Add(1)
-		sem <- struct{}{}
-		go func() {
-			defer func() { <-sem; wg.Done() }()
-			if j.sha, j.err = hashFile(j.disk.abs); j.err == nil && j.known == nil {
-				j.meta, _ = extract(j.disk.abs, j.disk.format) // unreadable metadata falls back to the file name
+		if j.err = placeholderCheck(j.disk.abs); j.err != nil { // only in the cloud: say so rather than start a download
+			continue
+		}
+		wanted = append(wanted, want{j.disk.abs, j.disk.format, j.known == nil && j.disk.format != "pdf"})
+		asked = append(asked, j)
+	}
+	got, err := store.Pure[[]struct {
+		SHA   string `json:"sha"`
+		Meta  Meta   `json:"meta"`
+		Error string `json:"error"`
+	}]("disk.read", map[string]any{"files": wanted})
+	if err == nil && len(got) != len(asked) {
+		err = errors.New("the files could not be read")
+	}
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, runtime.NumCPU())
+	for i, j := range asked {
+		switch {
+		case err != nil:
+			j.err = err
+		case got[i].Error != "":
+			j.err = errors.New(got[i].Error)
+		default:
+			j.sha, j.meta = got[i].SHA, got[i].Meta
+			if j.known == nil && j.disk.format == "pdf" {
+				wg.Add(1)
+				sem <- struct{}{}
+				go func() {
+					defer func() { <-sem; wg.Done() }()
+					j.meta, _ = extract(j.disk.abs, j.disk.format) // unreadable details fall back to the file name
+				}()
 			}
-		}()
+		}
 	}
 	wg.Wait()
 }
@@ -255,19 +274,10 @@ func read(batch []*job) {
 var placeholderCheck = cloudfolder.Check
 
 func hashFile(p string) (string, error) {
-	if err := placeholderCheck(p); err != nil { // only in the cloud: say so rather than start a download
+	if err := placeholderCheck(p); err != nil {
 		return "", err
 	}
-	f, err := os.Open(p)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return store.Pure[string]("disk.hash", map[string]any{"path": p})
 }
 
 // apply reads a batch of files and has the core record them.

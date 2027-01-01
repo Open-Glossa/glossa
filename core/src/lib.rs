@@ -9,6 +9,7 @@ mod books;
 mod command;
 mod commands;
 mod db;
+mod disk;
 mod extract;
 mod ffi;
 mod fuzzy;
