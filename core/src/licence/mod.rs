@@ -5,6 +5,8 @@
 mod ai;
 mod rights;
 
+pub use rights::{default, detect};
+
 use crate::commands::{Res, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};

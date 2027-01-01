@@ -75,10 +75,25 @@ struct Request {
     context: Context,
 }
 
+/// Writes whole numbers as Go does, 1 and not 1.0.
+struct AsGo;
+
+impl serde_json::ser::Formatter for AsGo {
+    fn write_f64<W: ?Sized + std::io::Write>(&mut self, w: &mut W, v: f64) -> std::io::Result<()> {
+        if v.fract() == 0.0 && v.abs() < 1e18 {
+            write!(w, "{v:.0}")
+        } else {
+            write!(w, "{v}")
+        }
+    }
+}
+
 /// JSON as it is stored, spelled as the Go app spelled it, so rewriting a value that has not
 /// changed does not make a history entry.
 pub fn stored<T: Serialize>(v: &T) -> Res<String> {
-    Ok(serde_json::to_string(v)?
+    let mut out = Vec::new();
+    v.serialize(&mut serde_json::Serializer::with_formatter(&mut out, AsGo))?;
+    Ok(String::from_utf8_lossy(&out)
         .replace('<', "\\u003c")
         .replace('>', "\\u003e")
         .replace('&', "\\u0026")
