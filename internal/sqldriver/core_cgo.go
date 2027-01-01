@@ -95,3 +95,9 @@ func coreRows(s stmtHandle) ([]byte, error) {
 	}
 	return unsafe.Slice((*byte)(p), int(n)), nil
 }
+
+func coreStore(db dbHandle, request []byte) string {
+	reply := C.gc_store(db, pointer(request), C.size_t(len(request)))
+	defer C.gc_free(reply)
+	return C.GoString(reply)
+}
