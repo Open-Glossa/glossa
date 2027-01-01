@@ -14,7 +14,9 @@ import * as fixtures from "./fixtures.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const git = (...a) => execFileSync("git", a, { cwd: repo, encoding: "utf8" }).trim();
-const tag = process.argv[2] ?? git("tag", "--list", "v*", "--sort=-v:refname").split("\n")[0];
+// Not a tag on this very commit: releasing must compare with the release before.
+const here = new Set(git("tag", "--points-at", "HEAD").split("\n"));
+const tag = process.argv[2] ?? git("tag", "--list", "v*", "--sort=-v:refname").split("\n").find((t) => !here.has(t));
 if (!tag) throw new Error("No release tag found (a shallow checkout needs fetch-depth: 0).");
 
 const work = mkdtempSync(join(tmpdir(), "glossa-upgrade-"));

@@ -5,6 +5,12 @@ name: App tests
 # texts' own sources by frontend/e2e/seed.mjs.
 # By hand: the Actions tab, or gh workflow run e2e.yml --ref <branch>
 on:
+  workflow_call: # the Release workflow, which makes no release unless this passes
+    inputs:
+      ref:
+        description: "Commit to test"
+        required: false
+        type: string
   workflow_dispatch:
   pull_request:
     paths:
@@ -16,7 +22,7 @@ on:
       - ".github/workflows/e2e.yml"
 
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -30,6 +36,8 @@ jobs:
       GLOSSA_E2E_SOURCE: ${{ github.workspace }}\..\glossa-test-library
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -62,6 +70,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
