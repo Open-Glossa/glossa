@@ -123,7 +123,7 @@ func NewRuntime(m Manifest, code string, svc *Services, lim Limits) (*Runtime, e
 	r := &Runtime{m: m, perms: perms, svc: svc, lim: lim, jobs: make(chan func(), 64),
 		quit: make(chan struct{}), done: make(chan struct{}), ctx: ctx, stop: cancel, names: map[string]bool{}, dlg: map[int]dialogWaiter{}, calls: map[int]func(bool, []byte){}}
 	r.installGlossa()
-	r.eng, err = newEngine(r.host, jsSpec{Consts: map[string]any{"version": svc.Version, "apiVersion": APIVersion, "pluginId": m.ID}, Funcs: r.glossaNames})
+	r.eng, err = newEngine(r.host, jsSpec{Consts: map[string]any{"version": svc.Version, "apiVersion": APIVersion, "pluginId": m.ID}, Funcs: r.glossaNames}, lim.Step)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -148,6 +148,10 @@ func NewRuntime(m Manifest, code string, svc *Services, lim Limits) (*Runtime, e
 
 // load runs on the plugin's goroutine.
 func (r *Runtime) load(code string) error {
+	// QuickJS reads the code as a C string.
+	if strings.IndexByte(code, 0) >= 0 {
+		return r.faultError(jsFault{Message: "SyntaxError: the code has a zero byte in it"})
+	}
 	return r.jsError(r.eng.load(r.m.ID+".js", code))
 }
 
@@ -245,6 +249,10 @@ func (r *Runtime) stoppedError() error {
 
 // jsError turns how running the plugin ended into an Error, stopping the plugin when it was interrupted.
 func (r *Runtime) jsError(ran jsRan) error {
+	if ran.Lost {
+		r.Stop("ran into a problem")
+		return r.stoppedError()
+	}
 	if ran.Interrupted {
 		if r.Stopped() == "" {
 			r.Stop("took too long")
@@ -331,8 +339,8 @@ func (r *Runtime) settle(promise int, v any, err error) {
 		raw, _ = json.Marshal(errorFault(err))
 	}
 	// What the plugin does with the answer may run too long; any other trouble is its own promise's.
-	if r.eng.settle(promise, ok, raw).Interrupted && r.Stopped() == "" {
-		r.Stop("took too long")
+	if ran := r.eng.settle(promise, ok, raw); ran.Interrupted || ran.Lost {
+		_ = r.jsError(ran)
 	}
 }
 
@@ -451,7 +459,7 @@ func (r *Runtime) run(inv *Invocation, name string, raws []json.RawMessage) {
 	case ran.NoHandler:
 		delete(r.calls, number)
 		finish(nil, &Error{Plugin: r.name(), Message: fmt.Sprintf("it has no %q to answer with.", name)})
-	case ran.Interrupted || ran.Fault != nil:
+	case ran.Interrupted || ran.Lost || ran.Fault != nil:
 		// It may have reported its end already, before it was stopped.
 		if _, open := r.calls[number]; open {
 			delete(r.calls, number)

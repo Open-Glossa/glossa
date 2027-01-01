@@ -1,4 +1,4 @@
-//go:build !js && !goindex
+//go:build !js
 
 package plugin
 
@@ -25,8 +25,8 @@ import (
 	"encoding/json"
 	"errors"
 	"runtime/cgo"
-	"strings"
 	"sync"
+	"time"
 	"unsafe"
 )
 
@@ -49,7 +49,8 @@ func cText(s string) (*C.char, C.size_t) {
 	return (*C.char)(unsafe.Pointer(unsafe.StringData(s))), C.size_t(len(s))
 }
 
-func newEngine(host jsHost, spec jsSpec) (jsEngine, error) {
+// newEngine makes a runtime. step is kept by the caller here, with interrupt.
+func newEngine(host jsHost, spec jsSpec, _ time.Duration) (jsEngine, error) {
 	raw, err := json.Marshal(spec)
 	if err != nil {
 		return nil, err
@@ -72,13 +73,13 @@ func glossaJSHost(data C.uintptr_t, function C.int, call *C.gc_js_call) {
 		switch p := recover().(type) {
 		case nil:
 		case *jsThrow:
-			kind := C.int(4)
+			kind := C.int(resultThrow)
 			if p.typeError {
-				kind = 5
+				kind = resultTypeError
 			}
 			answer(call, kind, 0, p.jsFault)
 		case rethrow:
-			C.gc_js_result(call, 6, 0, nil, 0)
+			C.gc_js_result(call, resultRethrow, 0, nil, 0)
 		default:
 			e.crashed = p
 			e.interrupt(true)
@@ -87,12 +88,12 @@ func glossaJSHost(data C.uintptr_t, function C.int, call *C.gc_js_call) {
 	switch v := e.host(int(function), rustCall{call}).(type) {
 	case nil:
 	case jsPromise:
-		C.gc_js_result(call, 2, C.uint32_t(v), nil, 0)
+		C.gc_js_result(call, resultPromise, C.uint32_t(v), nil, 0)
 	case jsRejected:
-		answer(call, 3, 0, jsFault(v))
+		answer(call, resultRejected, 0, jsFault(v))
 	default:
-		if !answer(call, 1, 0, v) {
-			answer(call, 4, 0, jsFault{Message: "That value cannot be used"})
+		if !answer(call, resultValue, 0, v) {
+			answer(call, resultThrow, 0, jsFault{Message: "That value cannot be used"})
 		}
 	}
 }
@@ -114,18 +115,10 @@ func (e *rustEngine) reply(s *C.char) jsRan {
 		e.crashed = nil
 		panic(p)
 	}
-	var out jsRan
-	if err := json.Unmarshal([]byte(C.GoString(s)), &out); err != nil {
-		out.Fault = &jsFault{Message: "the plugin engine gave no answer"}
-	}
-	return out
+	return readRan(C.GoString(s))
 }
 
 func (e *rustEngine) load(filename, code string) jsRan {
-	// QuickJS reads the code as a C string.
-	if strings.IndexByte(code, 0) >= 0 {
-		return jsRan{Fault: &jsFault{Message: "SyntaxError: the code has a zero byte in it"}}
-	}
 	f, fn := cText(filename)
 	c, cn := cText(code)
 	return e.reply(C.gc_js_load(e.js, f, fn, c, cn))
@@ -174,9 +167,6 @@ func (e *rustEngine) close() {
 		e.handle.Delete()
 	}
 }
-
-// rethrow is the panic for an argument whose conversion threw in the plugin.
-type rethrow struct{}
 
 type rustCall struct{ c *C.gc_js_call }
 

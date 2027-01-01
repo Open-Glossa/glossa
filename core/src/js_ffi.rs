@@ -46,6 +46,26 @@ pub unsafe extern "C" fn gc_js_new(
     }
 }
 
+// The web version's host function: an import, answered by the Go program through the page's worker
+// (frontend/src/web/core.ts), which cannot hand over a function pointer. The call is only ever a
+// pointer to it, so its layout does not matter.
+#[cfg(target_os = "wasi")]
+#[link(wasm_import_module = "glossa")]
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn js_host(data: usize, function: i32, call: *mut Call);
+}
+
+/// gc_js_new for the web version.
+///
+/// # Safety
+/// spec must be len bytes.
+#[cfg(target_os = "wasi")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gc_js_new_web(data: usize, spec: *const c_char, len: usize) -> *mut Js {
+    unsafe { gc_js_new(js_host, data, spec, len) }
+}
+
 /// # Safety
 /// js is from gc_js_new, not yet freed, and not running.
 #[unsafe(no_mangle)]
