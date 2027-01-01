@@ -1,4 +1,4 @@
-# ADR 0039: Plugins give the appointed readings; OpenGlossa bundles none
+# ADR 0039: Plugins give the appointed readings; only free lists come with them
 
 Status: accepted (2026-12-31)
 
@@ -16,8 +16,12 @@ reuse.
 - The app shows the readings where reading already happens: a lectionary can be started as a reading plan
   whose days are fixed to their dates, its verses are tinted in the Bible, and the sermon writer can add a
   date's readings. The plugin's settings switch each of the three off.
-- The built-in Lectionaries plugin reads JSON files from a folder the person picks. No readings ship with
-  OpenGlossa.
+- The built-in Lectionaries plugin reads JSON files from a folder the person picks. It also carries the lists that
+  are free to share, so that it is useful as soon as it is turned on: the Sunday readings and the
+  daily lessons of the 1928 and 1979 Books of Common Prayer, both of which are in the public domain (the 1979 daily
+  office from an MIT-licensed transcription), the Sundays of the 1962 Roman Missal and the Orthodox daily readings
+  (both from MIT-licensed projects); see THIRD-PARTY-NOTICES.md. Lists a publisher limits, such as
+  the 2019 book's and the Catholic lectionary in use since 1970, are not shipped.
 - Dates are chosen with the app's own date box, which plugins also get from a form's `date` field.
 
 ## Consequences
