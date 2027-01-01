@@ -2,11 +2,12 @@
 //! run off the interface's thread. Which requests are made, and when, is the caller's to decide
 //! (ADR 0009): nothing here sends anything by itself.
 use std::io::{self, Read};
+use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use ureq::tls::{Certificate, RootCerts, TlsConfig};
-use ureq::{Agent, Body, http};
+use ureq::{Agent, Body, Proxy, http};
 
 /// The longest one request, with its download, may take.
 const TIMEOUT: Duration = Duration::from_secs(10 * 60);
@@ -84,28 +85,73 @@ fn ring() -> rustls::crypto::CryptoProvider {
     rustls::crypto::ring::default_provider()
 }
 
-/// A request to this computer never goes through a proxy.
-fn local(url: &str) -> bool {
-    url.parse::<http::Uri>().ok().is_some_and(|u| {
-        u.host().is_some_and(|h| {
-            let h = h.trim_matches(['[', ']']);
-            h == "localhost"
-                || h.parse::<std::net::IpAddr>()
-                    .is_ok_and(|ip| ip.is_loopback())
-        })
-    })
+fn loopback(host: &str) -> bool {
+    let h = host.trim_matches(['[', ']']);
+    h == "localhost"
+        || h.parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
 }
 
-fn agent(url: &str) -> Agent {
-    let mut config = Agent::config_builder()
+/// Windows takes 2 s to refuse a connection to a closed port on this computer (a proxy that is not
+/// running, say). Go gives up at once there, and screens are written and tested for that, so look
+/// first.
+fn check_listening(host: &str, port: u16) -> io::Result<()> {
+    let addrs = (host.trim_matches(['[', ']']), port).to_socket_addrs()?;
+    let open = addrs
+        .into_iter()
+        .any(|a| TcpStream::connect_timeout(&a, Duration::from_millis(200)).is_ok());
+    if open {
+        Ok(())
+    } else {
+        Err(io::ErrorKind::ConnectionRefused.into())
+    }
+}
+
+/// The agent for one request. A request to this computer never goes through a proxy; any other uses
+/// the one the environment names (HTTPS_PROXY, NO_PROXY).
+fn agent(url: &str) -> io::Result<Agent> {
+    let uri = url.parse::<http::Uri>().ok();
+    let host = uri.as_ref().and_then(http::Uri::host).unwrap_or_default();
+    let proxy = if loopback(host) {
+        None
+    } else {
+        Proxy::try_from_env().filter(|p| !uri.as_ref().is_some_and(|u| p.is_no_proxy(u)))
+    };
+    match &proxy {
+        Some(p) if loopback(p.host()) => check_listening(p.host(), p.port())?,
+        None if loopback(host) => {
+            let port = uri.as_ref().and_then(http::Uri::port_u16).unwrap_or(80);
+            check_listening(host, port)?
+        }
+        _ => {}
+    }
+    Ok(Agent::config_builder()
         .tls_config(tls())
         .timeout_global(Some(TIMEOUT))
-        .http_status_as_error(false);
-    // Otherwise the proxy is the one the environment names (HTTPS_PROXY, NO_PROXY).
-    if local(url) {
-        config = config.proxy(None);
+        .http_status_as_error(false)
+        .proxy(proxy)
+        .build()
+        .into())
+}
+
+/// Why a request got no reply, in the words Go uses, which the interface knows and turns into a
+/// plain sentence (frontend/src/helpers.ts).
+fn reason(e: &ureq::Error) -> &'static str {
+    use io::ErrorKind as Kind;
+    match e {
+        ureq::Error::HostNotFound => "no such host",
+        ureq::Error::ConnectionFailed => "connection refused",
+        ureq::Error::Timeout(_) => "i/o timeout",
+        ureq::Error::Tls(_) | ureq::Error::Rustls(_) => "TLS handshake failed",
+        ureq::Error::Io(e) => match e.kind() {
+            Kind::ConnectionRefused => "connection refused",
+            Kind::ConnectionReset | Kind::ConnectionAborted => "connection reset",
+            Kind::NetworkUnreachable | Kind::HostUnreachable => "network is unreachable",
+            Kind::TimedOut => "i/o timeout",
+            _ => "request failed",
+        },
+        _ => "request failed",
     }
-    config.build().into()
 }
 
 /// Makes one GET or HEAD request, following redirects. Any status but 2xx is an error that names
@@ -119,7 +165,8 @@ pub fn send<'a>(
     if cancelled(cancel) {
         return Err(CANCELLED.into());
     }
-    let agent = agent(url);
+    let failed = |e: ureq::Error| format!("{method} {url}: {}: {e}", reason(&e));
+    let agent = agent(url).map_err(|e| failed(e.into()))?;
     let mut req = match method {
         "GET" => agent.get(url),
         "HEAD" => agent.head(url),
@@ -128,7 +175,7 @@ pub fn send<'a>(
     for (name, value) in headers {
         req = req.header(*name, *value);
     }
-    let resp: http::Response<Body> = req.call().map_err(|e| format!("{method} {url}: {e}"))?;
+    let resp: http::Response<Body> = req.call().map_err(failed)?;
     let status = resp.status();
     if !status.is_success() {
         let host = host_of(url);
@@ -157,4 +204,22 @@ fn host_of(url: &str) -> String {
         .and_then(|u| u.host().map(str::to_string))
         .unwrap_or_default();
     host.strip_prefix("www.").unwrap_or(&host).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The interface only says "could not reach the internet" for words it knows.
+    #[test]
+    fn a_closed_port_is_refused_in_known_words() {
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|l| l.local_addr())
+            .unwrap()
+            .port();
+        let never = Cancel::new(0);
+        let url = format!("http://127.0.0.1:{port}/");
+        let err = send("GET", &url, &[], &never).err().unwrap();
+        assert!(err.contains("connection refused"), "{err}");
+    }
 }
