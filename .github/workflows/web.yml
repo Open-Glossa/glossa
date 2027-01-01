@@ -26,6 +26,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --prefix frontend
+      - name: C compiler for the Rust core
+        run: sudo apt-get update && sudo apt-get install -y clang llvm wasi-libc libclang-rt-dev-wasm32
       - run: bash ./scripts/build-web.sh
       - uses: actions/upload-pages-artifact@v3
         with:

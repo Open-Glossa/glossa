@@ -1,31 +1,10 @@
-//go:build !js && !goindex
-
 package sqldriver
-
-/*
-#cgo linux,!android,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/linux_amd64
-#cgo linux,!android,arm64 LDFLAGS: -L${SRCDIR}/../../core/lib/linux_arm64
-#cgo android,arm64 LDFLAGS: -L${SRCDIR}/../../core/lib/android_arm64
-#cgo android,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/android_amd64
-#cgo darwin,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/darwin_amd64
-#cgo darwin,arm64 LDFLAGS: -L${SRCDIR}/../../core/lib/darwin_arm64
-#cgo windows,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/windows_amd64
-#cgo LDFLAGS: -lglossacore
-#cgo linux,!android LDFLAGS: -lm -ldl -lpthread
-#cgo android LDFLAGS: -lm -ldl
-#cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
-#include <stdlib.h>
-#include "glossadb.h"
-#include "glossacore_stamp.h" // written by scripts/build-core.sh
-*/
-import "C"
 
 import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -33,11 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unsafe"
 )
-
-// coreStamp puts the linked library's hash in this package, so a new library is a new build.
-var coreStamp = C.GC_STAMP
 
 func init() { sql.Register("sqlite", rustDriver{}) }
 
@@ -54,12 +29,9 @@ func (rustDriver) Open(name string) (driver.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	cpath := C.CString(path)
-	defer C.free(unsafe.Pointer(cpath))
-	var failed *C.char
-	db := C.gc_db_open(cpath, &failed)
-	if db == nil {
-		return nil, coreError(failed)
+	db, err := coreOpen(path)
+	if err != nil {
+		return nil, err
 	}
 	c := &conn{db: db, begin: "begin"}
 	if mode := q.Get("_txlock"); mode != "" {
@@ -85,29 +57,20 @@ func (rustDriver) Open(name string) (driver.Conn, error) {
 	return c, nil
 }
 
-// coreError takes the library's error message and frees it.
-func coreError(msg *C.char) error {
-	defer C.gc_free(msg)
-	return errors.New(C.GoString(msg))
-}
-
 type conn struct {
-	db    *C.gc_db
+	db    dbHandle
 	begin string
 }
 
 func (c *conn) Close() error {
-	C.gc_db_close(c.db)
-	c.db = nil
+	coreClose(c.db)
 	return nil
 }
 
 func (c *conn) prepare(query string) (*stmt, error) {
-	p := unsafe.StringData(query)
-	var failed *C.char
-	s := C.gc_db_prepare(c.db, (*C.uint8_t)(p), C.size_t(len(query)), &failed)
-	if s == nil {
-		return nil, coreError(failed)
+	s, err := corePrepare(c.db, query)
+	if err != nil {
+		return nil, err
 	}
 	return &stmt{c: c, s: s, text: query}, nil
 }
@@ -122,7 +85,7 @@ func (c *conn) interruptOnDone(ctx context.Context) func() {
 	}
 	ran := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {
-		C.gc_db_interrupt(c.db)
+		coreInterrupt(c.db)
 		close(ran)
 	})
 	return func() {
@@ -202,7 +165,7 @@ type tx struct{ c *conn }
 // Commit leaves no transaction open, even when it fails.
 func (t tx) Commit() error {
 	err := t.c.exec("commit")
-	if err != nil && C.gc_db_autocommit(t.c.db) == 0 {
+	if err != nil && !coreAutocommit(t.c.db) {
 		t.c.exec("rollback")
 	}
 	return err
@@ -212,7 +175,7 @@ func (t tx) Rollback() error { return t.c.exec("rollback") }
 
 type stmt struct {
 	c    *conn
-	s    *C.gc_stmt
+	s    stmtHandle
 	text string
 	busy bool // rows are being read from it
 }
@@ -230,9 +193,9 @@ func (s *stmt) spare() (use *stmt, done func(), err error) {
 }
 
 func (s *stmt) Close() error {
-	if s.s != nil {
-		C.gc_db_finalize(s.s)
-		s.s = nil
+	if s.s != noStmt {
+		coreFinalize(s.s)
+		s.s = noStmt
 	}
 	return nil
 }
@@ -288,8 +251,6 @@ func encode(args []driver.NamedValue) ([]byte, error) {
 	return b, nil
 }
 
-func pointer(b []byte) *C.uint8_t { return (*C.uint8_t)(unsafe.SliceData(b)) }
-
 func (s *stmt) exec(args []driver.NamedValue) (driver.Result, error) {
 	s, done, err := s.spare()
 	if err != nil {
@@ -300,11 +261,11 @@ func (s *stmt) exec(args []driver.NamedValue) (driver.Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	var rowid, changes C.int64_t
-	if failed := C.gc_db_exec(s.s, pointer(b), C.size_t(len(b)), &rowid, &changes); failed != nil {
-		return nil, coreError(failed)
+	rowid, changes, err := coreExec(s.s, b)
+	if err != nil {
+		return nil, err
 	}
-	return result{int64(rowid), int64(changes)}, nil
+	return result{rowid, changes}, nil
 }
 
 func (s *stmt) ExecContext(ctx context.Context, args []driver.NamedValue) (r driver.Result, err error) {
@@ -336,12 +297,10 @@ func (s *stmt) query(ctx context.Context, args []driver.NamedValue) (*rows, erro
 	}
 	r := &rows{s: s, ctx: ctx}
 	err = s.c.run(ctx, func() error {
-		var p *C.uint8_t
-		var n C.size_t
-		if failed := C.gc_db_query(s.s, pointer(b), C.size_t(len(b)), &p, &n); failed != nil {
-			return coreError(failed)
+		head, err := coreQuery(s.s, b)
+		if err != nil {
+			return err
 		}
-		head := unsafe.Slice((*byte)(p), int(n))
 		count := int(binary.LittleEndian.Uint32(head))
 		head = head[4:]
 		for range count {
@@ -354,7 +313,7 @@ func (s *stmt) query(ctx context.Context, args []driver.NamedValue) (*rows, erro
 		return r.fill()
 	})
 	if err != nil {
-		C.gc_db_reset(s.s)
+		coreReset(s.s)
 		done()
 		return nil, err
 	}
@@ -383,12 +342,10 @@ type rows struct {
 
 // fill reads the next rows.
 func (r *rows) fill() error {
-	var p *C.uint8_t
-	var n C.size_t
-	if failed := C.gc_db_rows(r.s.s, &p, &n); failed != nil {
-		return coreError(failed)
+	all, err := coreRows(r.s.s)
+	if err != nil {
+		return err
 	}
-	all := unsafe.Slice((*byte)(p), int(n))
 	r.left = int(binary.LittleEndian.Uint32(all))
 	r.buf = append(r.buf[:0], all[4:]...)
 	r.end = r.left == 0
@@ -398,11 +355,11 @@ func (r *rows) fill() error {
 func (r *rows) Columns() []string { return r.columns }
 
 func (r *rows) Close() error {
-	if r.s.s == nil {
+	if r.s.s == noStmt {
 		return nil
 	}
 	r.s.busy = false
-	C.gc_db_reset(r.s.s)
+	coreReset(r.s.s)
 	r.done()
 	if r.own {
 		return r.s.Close()

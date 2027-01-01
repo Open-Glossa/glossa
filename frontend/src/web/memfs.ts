@@ -199,6 +199,26 @@ export class MemFS {
     return length;
   }
 
+  closeSync(fd: number): void {
+    if (!this.open_.delete(fd)) fail("EBADF");
+  }
+
+  fstatSync(fd: number) {
+    const f = this.fd(fd);
+    return this.stats(f.node, f.path);
+  }
+
+  ftruncateSync(fd: number, size: number): void {
+    const f = this.fd(fd);
+    this.resize(f.path, f.node, size);
+  }
+
+  utimesSync(path: string, mtimeMs: number): void {
+    path = normalize(path);
+    this.node(path).meta.mtime = mtimeMs;
+    this.touch(path);
+  }
+
   mkdirSync(path: string, mode: number): void {
     path = normalize(path);
     if (this.nodes.has(path)) fail("EEXIST");
@@ -322,12 +342,7 @@ export class MemFS {
       truncate: (path: string, size: number, cb: Callback) => call(cb, () => this.truncateSync(path, size)),
       ftruncate: (fd: number, size: number, cb: Callback) => call(cb, () => this.resize(this.fd(fd).path, this.fd(fd).node, size)),
       fsync: (_fd: number, cb: Callback) => nothing(cb),
-      utimes: (path: string, _atime: number, mtime: number, cb: Callback) =>
-        call(cb, () => {
-          path = normalize(path);
-          this.node(path).meta.mtime = mtime * 1000;
-          this.touch(path);
-        }),
+      utimes: (path: string, _atime: number, mtime: number, cb: Callback) => call(cb, () => this.utimesSync(path, mtime * 1000)),
       chmod: (_path: string, _mode: number, cb: Callback) => nothing(cb),
       fchmod: (_fd: number, _mode: number, cb: Callback) => nothing(cb),
       chown: (_path: string, _uid: number, _gid: number, cb: Callback) => nothing(cb),

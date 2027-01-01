@@ -60,7 +60,13 @@ pub unsafe extern "C" fn gc_db_open(path: *const c_char, err: *mut *mut c_char) 
     let mut db = ptr::null_mut();
     let flags =
         SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_URI | SQLITE_OPEN_FULLMUTEX;
+    #[cfg(not(target_os = "wasi"))]
     let mut rc = unsafe { sqlite3_open_v2(path, &mut db, flags, ptr::null()) };
+    #[cfg(target_os = "wasi")]
+    let mut rc = match crate::webvfs::register() {
+        SQLITE_OK => unsafe { sqlite3_open_v2(path, &mut db, flags, crate::webvfs::NAME.as_ptr()) },
+        rc => rc,
+    };
     if rc == SQLITE_OK {
         // The bundled SQLite turns foreign keys on by default; a connection asks for them.
         rc = unsafe {

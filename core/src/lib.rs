@@ -11,3 +11,7 @@ mod fuzzy;
 mod index;
 mod refs;
 mod verse;
+#[cfg(target_os = "wasi")]
+mod web;
+#[cfg(target_os = "wasi")]
+mod webvfs;
