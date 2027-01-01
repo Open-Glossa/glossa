@@ -1,6 +1,7 @@
 // The web version's background half: it holds the person's files and runs the Go core (cmd/glossa-web) as
 // WebAssembly. The page sends it commands; it answers once what they changed has been saved.
 
+import { loadCore } from "./core";
 import { idbStore } from "./idb";
 import { MemFS, normalize } from "./memfs";
 import type { FromWorker, ToWorker } from "./protocol";
@@ -31,6 +32,7 @@ async function start(): Promise<void> {
     umask: () => 0, cwd: () => "/", chdir: () => {},
   };
   const base = new URL(import.meta.env.BASE_URL, self.location.href);
+  scope.glossaCore = await loadCore(fetch(new URL("../glossacore.wasm", base)), fs, (line) => console.log(line));
   await import(/* @vite-ignore */ new URL("../wasm_exec.js", base).href);
   const go = new scope.Go();
   go.env = { HOME: DATA, TMPDIR: TEMP };

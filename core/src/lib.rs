@@ -16,3 +16,7 @@ mod js;
 mod js_ffi;
 mod refs;
 mod verse;
+#[cfg(target_os = "wasi")]
+mod web;
+#[cfg(target_os = "wasi")]
+mod webvfs;

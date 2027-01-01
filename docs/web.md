@@ -1,11 +1,12 @@
 # The web version
 
-OpenGlossa can be opened in a web browser, with nothing to install and no account. It is a set of static files: the Go
-core compiled to WebAssembly, and the desktop's interface. There is no OpenGlossa server. Notes, highlights, Bibles and
+OpenGlossa can be opened in a web browser, with nothing to install and no account. It is a set of static files: the core
+compiled to WebAssembly (a Go program and the Rust library it calls), and the desktop's interface. There is no OpenGlossa server. Notes, highlights, Bibles and
 books are kept in the browser of the device they were made on, and nowhere else.
 
 ## Build and try
 
+    sudo apt install clang llvm wasi-libc libclang-rt-dev-wasm32   # once, for the Rust core (Ubuntu); also Go and Rust
     npm ci --prefix frontend
     bash ./scripts/build-web.sh
     node frontend/e2e/web.mjs        # checks it in Chrome
@@ -23,8 +24,8 @@ the repository's Settings, Pages, with "GitHub Actions" as the source.
 - `cmd/glossa-web` starts the same core the phone app uses (`mobile`) inside a web worker.
 - `frontend/src/web/memfs.ts` is the core's file system. It holds the files in memory and saves what changed to
   IndexedDB in one transaction after each command, and every second while other work goes on.
-- `internal/sqldriver` gives the core SQLite: modernc.org/sqlite does not build for WebAssembly, so the web build
-  uses ncruces/go-sqlite3 with the `sqlite3_dotlk` build tag.
+- The Rust core (`core/`) is a second module, `glossacore.wasm`, which the Go program calls for its databases and
+  search (`internal/webcore`). `frontend/src/web/wasi.ts` gives it the same files.
 - `frontend/src/web.ts` gives the page the bindings the desktop app has.
 
 Only one tab can have OpenGlossa open, because two would save over each other.
