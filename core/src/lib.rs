@@ -14,8 +14,12 @@ mod index;
 mod js;
 #[cfg(not(target_os = "wasi"))]
 mod js_ffi;
+#[cfg(not(target_os = "wasi"))]
+mod net;
 mod refs;
 mod sealed;
+#[cfg(not(target_os = "wasi"))]
+mod sources;
 mod store;
 mod verse;
 #[cfg(target_os = "wasi")]

@@ -11,9 +11,10 @@ package plugin
 #cgo darwin,arm64 LDFLAGS: -L${SRCDIR}/../../core/lib/darwin_arm64
 #cgo windows,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/windows_amd64
 #cgo LDFLAGS: -lglossacore
+#cgo darwin LDFLAGS: -framework Security -framework CoreFoundation
 #cgo linux,!android LDFLAGS: -lm -ldl -lpthread
 #cgo android LDFLAGS: -lm -ldl
-#cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
+#cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization -lbcrypt
 #include "engine.h"
 #include "../search/glossacore_stamp.h" // written by scripts/build-core.sh
 

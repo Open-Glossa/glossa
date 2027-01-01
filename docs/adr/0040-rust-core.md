@@ -34,3 +34,6 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 - Building needs Rust and a C compiler as well as Go.
 - The web version downloads one more file, and building it needs clang and the WASI C library.
 - A change to how the plugin engine behaves is made twice until the web version moves.
+- The free book sources (Project Gutenberg, CCEL) are in Rust too, with their web requests (`core/src/net.rs`).
+  The web version leaves them out, because a web page may not read those sites: `core/` is built for it without
+  them, and the Go commands answer that they are off.
