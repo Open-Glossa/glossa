@@ -62,7 +62,10 @@ func (s *Store) Restore(ctx context.Context, command, objectType string, key Row
 	if err != nil {
 		return err
 	}
-	target, found := replay(history, changeID)
+	target, found, err := s.replay(ctx, history, changeID)
+	if err != nil {
+		return err
+	}
 	if !found {
 		return fmt.Errorf("change %s of %s %v: %w", changeID, objectType, key, ErrNotFound)
 	}
@@ -96,34 +99,17 @@ func (s *Store) Restore(ctx context.Context, command, objectType string, key Row
 
 // replay applies history up to and including changeID and returns the resulting row, or nil if
 // the object did not exist at that point.
-func replay(history []Change, changeID string) (Row, bool) {
-	var row Row
-	for _, c := range history {
-		switch c.Op {
-		case "create":
-			row, _ = c.After.(Row)
-			row = copyRow(row)
-		case "update":
-			if row != nil {
-				row[c.Field] = c.After
-			}
-		case "delete":
-			row = nil
-		}
-		if c.ID == changeID {
-			return row, true
-		}
+func (s *Store) replay(ctx context.Context, history []Change, changeID string) (Row, bool, error) {
+	var got struct {
+		Found bool           `json:"found"`
+		Row   map[string]any `json:"row"`
 	}
-	return nil, false
-}
-
-func copyRow(r Row) Row {
-	if r == nil {
-		return nil
+	if err := s.pure(ctx, map[string]any{"op": "replay", "changes": history, "change": changeID}, &got); err != nil {
+		return nil, false, err
 	}
-	out := make(Row, len(r))
-	for k, v := range r {
-		out[k] = v
+	if !got.Found || got.Row == nil {
+		return nil, got.Found, nil
 	}
-	return out
+	row, err := fromWire(got.Row)
+	return row, true, err
 }

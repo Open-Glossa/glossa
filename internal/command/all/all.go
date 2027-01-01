@@ -17,6 +17,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
 	"github.com/Perlsowisdom/glossa/internal/connect"
+	"github.com/Perlsowisdom/glossa/internal/corecmd"
 	"github.com/Perlsowisdom/glossa/internal/csl"
 	"github.com/Perlsowisdom/glossa/internal/datadir"
 	"github.com/Perlsowisdom/glossa/internal/document"
@@ -63,6 +64,7 @@ func RegistryWithPlugins(dataDir string, s secrets.Store) (*command.Registry, *p
 func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.Manager, *localapi.Service) {
 	r := command.NewRegistry()
 	core.Register(r)
+	corecmd.Register(r, dataDir)
 	library.Register(r)
 	library.RegisterCovers(r, dataDir)
 	cloudfolder.Register(r)

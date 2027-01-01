@@ -84,6 +84,14 @@ func newFake(t *testing.T) *fake {
 	return f
 }
 
+// requests copies what the server saw. The requests are made in Rust, which the race detector does
+// not follow, so reading needs the lock.
+func (f *fake) requests() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.hits...)
+}
+
 func (f *fake) count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -141,50 +149,6 @@ func (h *harness) must(id string, params, out any) {
 func (h *harness) on() {
 	h.t.Helper()
 	h.must("gutenberg.settings", map[string]any{"enable": true}, nil)
-}
-
-func TestParseCatalogue(t *testing.T) {
-	got, err := parseCatalogue(bytes.NewReader(gz(t, catalogueCSV)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 4 {
-		t.Fatalf("works: %+v", got)
-	}
-	w := got[0]
-	if w.ID != "45001" || w.Title != "Institutes of the Christian Religion, Volume 1" || w.Author != "Jean Calvin" || w.Language != "en" {
-		t.Fatalf("first: %+v", w)
-	}
-	if got[1].Author != "John Bunyan" || got[2].Language != "de" || got[2].Author != "Karl Barth" {
-		t.Fatalf("authors and languages: %+v", got)
-	}
-	if got[3].Author != "Matthew Henry; Thomas Scott" {
-		t.Fatalf("two authors: %+v", got[3])
-	}
-	for _, w := range got {
-		if strings.Contains(w.Title, "audio") || w.ID == "abc" || w.Title == "" {
-			t.Fatalf("should be left out: %+v", w)
-		}
-	}
-	if _, err := parseCatalogue(strings.NewReader("not gzip")); err == nil {
-		t.Fatal("not gzip accepted")
-	}
-	if _, err := parseCatalogue(bytes.NewReader(gz(t, "A,B\n1,2\n"))); err == nil {
-		t.Fatal("a file without the columns accepted")
-	}
-}
-
-func TestCleanAuthor(t *testing.T) {
-	for in, want := range map[string]string{
-		"Calvin, Jean, 1509-1564":  "Jean Calvin",
-		"Anonymous":                "Anonymous",
-		"Plato, 427? BCE-347? BCE": "Plato",
-		"Henry, Matthew, 1662-1714; Scott, Thomas, 1747-1821": "Matthew Henry; Thomas Scott",
-	} {
-		if got := cleanAuthor(in); got != want {
-			t.Errorf("cleanAuthor(%q) = %q, want %q", in, got, want)
-		}
-	}
 }
 
 // Nothing is sent while the switch is off.
@@ -254,7 +218,7 @@ func TestPreviewThenGetAddsTheBook(t *testing.T) {
 	if g.Size == 0 || g.Format != "EPUB" || g.Credit != Credit || g.Licence != "Public domain (US)" || g.Added {
 		t.Fatalf("preview: %+v", g)
 	}
-	for _, p := range h.f.hits {
+	for _, p := range h.f.requests() {
 		if strings.HasSuffix(p, ".epub") && !strings.HasPrefix(p, "HEAD") {
 			t.Fatalf("preview downloaded the book: %v", h.f.hits)
 		}

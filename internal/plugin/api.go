@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	"github.com/dop251/goja"
 )
 
 // Services is what a plugin's glossa object reaches. Anything left nil is unavailable to the plugin.
@@ -63,83 +61,77 @@ func (s *Services) logf(level, plugin, format string, a ...any) {
 	s.Log(level, plugin, msg)
 }
 
-// installGlossa builds the frozen glossa object and the few globals a plugin gets. It runs on the plugin's
-// goroutine. The glossa object holds one function for every capability; the ones a plugin did not declare
-// throw "This plugin didn't ask for ...", and api_test checks that glossa.d.ts lists exactly these.
-func (r *Runtime) installGlossa() {
-	vm := r.vm
-	g := vm.NewObject()
-	_ = g.Set("version", r.svc.Version)
-	_ = g.Set("apiVersion", APIVersion)
-	_ = g.Set("pluginId", r.m.ID)
-	_ = g.Set("register", func(call goja.FunctionCall) goja.Value {
-		o := call.Argument(0).ToObject(vm)
-		if r.handlers != nil {
-			panic(vm.NewTypeError("glossa.register can only be called once"))
-		}
-		r.handlers = o
+// hostFunc is one function of the glossa object.
+type hostFunc func(call jsCall) jsValue
+
+// define adds a function to the glossa object: "name", "part.name", or "console.name".
+func (r *Runtime) define(name string, fn hostFunc) {
+	r.glossaNames = append(r.glossaNames, name)
+	r.funcs = append(r.funcs, fn)
+}
+
+// host is what the engine calls: a function of the glossa object, or one of the engine's own reports.
+func (r *Runtime) host(function int, c jsCall) jsValue {
+	switch function {
+	case fnRegister:
+		names, _ := hostArg[[]string](c, 0)
 		r.mu.Lock()
-		for _, k := range o.Keys() {
-			if _, ok := goja.AssertFunction(o.Get(k)); ok {
-				r.names[k] = true
-			}
+		for _, n := range names {
+			r.names[n] = true
 		}
 		r.mu.Unlock()
-		return goja.Undefined()
-	})
-	_ = g.Set("log", func(call goja.FunctionCall) goja.Value {
-		r.svc.logf("info", r.m.ID, "%s", joinArgs(call))
-		return goja.Undefined()
-	})
+		return nil
+	case fnDone:
+		number, _ := hostArg[int](c, 0)
+		if done := r.calls[number]; done != nil {
+			delete(r.calls, number)
+			done(c.Bool(1), []byte(c.Str(2)))
+		}
+		return nil
+	}
+	if r.Stopped() != "" {
+		panic(&jsThrow{jsFault: jsFault{Message: "This plugin was stopped."}})
+	}
+	return r.funcs[function](c)
+}
 
-	ui := vm.NewObject()
-	_ = ui.Set("notice", r.uiNotice)
-	_ = ui.Set("dialog", r.uiDialog)
-	_ = ui.Set("open", r.uiOpen)
-	_ = ui.Set("stateChanged", func(goja.FunctionCall) goja.Value {
+// installGlossa builds the list of the glossa object's functions and console's. The engine makes the frozen
+// objects from it (with glossa.register, version, apiVersion and pluginId). The glossa object holds one function
+// for every capability; the ones a plugin did not declare throw "This plugin didn't ask for ...", and api_test
+// checks that glossa.d.ts lists exactly these.
+func (r *Runtime) installGlossa() {
+	r.define("log", func(call jsCall) jsValue {
+		r.svc.logf("info", r.m.ID, "%s", joinArgs(call))
+		return nil
+	})
+	r.define("ui.notice", r.uiNotice)
+	r.define("ui.dialog", r.uiDialog)
+	r.define("ui.open", r.uiOpen)
+	r.define("ui.stateChanged", func(jsCall) jsValue {
 		if r.svc.Changed != nil {
 			r.svc.Changed(r.m.ID)
 		}
-		return goja.Undefined()
+		return nil
 	})
-	_ = g.Set("ui", ui)
 
-	r.installServices(g)
-	r.installAuth(g)
+	r.installServices()
+	r.installAuth()
 
-	console := vm.NewObject()
 	for _, level := range []string{"log", "info", "warn", "error", "debug"} {
 		lv := level
-		_ = console.Set(lv, func(call goja.FunctionCall) goja.Value {
+		r.define("console."+lv, func(call jsCall) jsValue {
 			r.svc.logf(lv, r.m.ID, "%s", joinArgs(call))
-			return goja.Undefined()
+			return nil
 		})
 	}
-	_ = vm.GlobalObject().Set("console", console)
-	_ = vm.GlobalObject().Set("glossa", g)
-	freeze(vm, g)
-	freeze(vm, console)
 }
 
-func joinArgs(call goja.FunctionCall) string {
-	parts := make([]string, len(call.Arguments))
-	for i, a := range call.Arguments {
-		parts[i] = a.String()
+func joinArgs(call jsCall) string {
+	parts := make([]string, call.Len())
+	for i := range parts {
+		parts[i] = call.Str(i)
 	}
 	return oneLine(strings.Join(parts, " "), 2000)
-}
-
-// freeze makes an object, and the objects it holds, read-only.
-func freeze(vm *goja.Runtime, o *goja.Object) {
-	for _, k := range o.Keys() {
-		if c, ok := o.Get(k).(*goja.Object); ok {
-			if _, isFn := goja.AssertFunction(c); !isFn {
-				freeze(vm, c)
-			}
-		}
-	}
-	f, _ := goja.AssertFunction(vm.Get("Object").ToObject(vm).Get("freeze"))
-	_, _ = f(goja.Undefined(), o)
 }
 
 // TrialLoad loads a plugin's code in a runtime with no permissions, to see that it starts. Its calls to

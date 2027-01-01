@@ -405,3 +405,28 @@ func (r *rows) Next(dest []driver.Value) error {
 	}
 	return nil
 }
+
+// Store runs one request of the library's saving and merging code (core/src/store) on the
+// connection under c, so that it is part of c's transaction. The reply is JSON.
+func Store(c *sql.Conn, request []byte) (reply string, err error) {
+	err = c.Raw(func(dc any) error {
+		reply = coreStore(dc.(*conn).db, request)
+		return nil
+	})
+	return reply, err
+}
+
+// Commands lists the commands written in Rust (core/src/command), as JSON.
+func Commands() string { return coreCommands() }
+
+// Command runs one of them, on the connection under c if c is not nil. The reply is JSON.
+func Command(c *sql.Conn, request []byte) (reply string, err error) {
+	if c == nil {
+		return coreCommand(noDB, request), nil
+	}
+	err = c.Raw(func(dc any) error {
+		reply = coreCommand(dc.(*conn).db, request)
+		return nil
+	})
+	return reply, err
+}

@@ -9,8 +9,6 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/dop251/goja"
-
 	"github.com/Perlsowisdom/glossa/internal/cloudfolder"
 	"github.com/Perlsowisdom/glossa/internal/safefolder"
 )
@@ -122,7 +120,7 @@ func (r *Runtime) Take(h Bytes) ([]byte, error) {
 // ReleaseHeld lets go of everything held. A caller that makes calls one at a time does it after each.
 func (r *Runtime) ReleaseHeld() { r.held.clear() }
 
-func (r *Runtime) argBytes(call goja.FunctionCall, i int) []byte {
+func (r *Runtime) argBytes(call jsCall, i int) []byte {
 	return r.heldBytes(r.argMap(call, i))
 }
 
@@ -187,19 +185,17 @@ func syncError(err error) error {
 	return err
 }
 
-func (r *Runtime) installSyncFolder(g *goja.Object) {
-	vm := r.vm
-	o := vm.NewObject()
-	set := func(name string, fn func(call goja.FunctionCall) goja.Value) { _ = o.Set(name, fn) }
-	set("info", func(call goja.FunctionCall) goja.Value {
+func (r *Runtime) installSyncFolder() {
+	set := func(name string, fn hostFunc) { r.define("syncFolder."+name, fn) }
+	set("info", func(call jsCall) jsValue {
 		r.need(PermFolderSync)
 		return r.async(func(ctx context.Context) (any, error) { return r.folderInfo(ctx) })
 	})
-	set("list", func(call goja.FunctionCall) goja.Value {
+	set("list", func(call jsCall) jsValue {
 		r.need(PermFolderSync)
 		dir := ""
-		if v := call.Argument(0); !goja.IsUndefined(v) && !goja.IsNull(v) {
-			dir = v.String()
+		if !call.Nullish(0) {
+			dir = call.Str(0)
 		}
 		return r.async(func(ctx context.Context) (any, error) {
 			root, err := r.syncRoot(ctx)
@@ -217,7 +213,7 @@ func (r *Runtime) installSyncFolder(g *goja.Object) {
 			return out, nil
 		})
 	})
-	set("read", func(call goja.FunctionCall) goja.Value {
+	set("read", func(call jsCall) jsValue {
 		r.need(PermFolderSync)
 		name := r.argString(call, 0, "The file name")
 		return r.async(func(ctx context.Context) (any, error) {
@@ -235,7 +231,7 @@ func (r *Runtime) installSyncFolder(g *goja.Object) {
 			return r.Hold(b)
 		})
 	})
-	set("create", func(call goja.FunctionCall) goja.Value {
+	set("create", func(call jsCall) jsValue {
 		r.need(PermFolderSync)
 		name, data := r.argString(call, 0, "The file name"), r.argBytes(call, 1)
 		return r.async(func(ctx context.Context) (any, error) {
@@ -246,7 +242,7 @@ func (r *Runtime) installSyncFolder(g *goja.Object) {
 			return nil, syncError(root.Create(name, data))
 		})
 	})
-	set("replace", func(call goja.FunctionCall) goja.Value {
+	set("replace", func(call jsCall) jsValue {
 		r.need(PermFolderSync)
 		from, to := r.argString(call, 0, "The file to rename"), r.argString(call, 1, "The new name")
 		return r.async(func(ctx context.Context) (any, error) {
@@ -257,7 +253,7 @@ func (r *Runtime) installSyncFolder(g *goja.Object) {
 			return nil, syncError(root.Replace(from, to))
 		})
 	})
-	set("remove", func(call goja.FunctionCall) goja.Value {
+	set("remove", func(call jsCall) jsValue {
 		r.need(PermFolderSync)
 		name := r.argString(call, 0, "The file name")
 		return r.async(func(ctx context.Context) (any, error) {
@@ -268,7 +264,7 @@ func (r *Runtime) installSyncFolder(g *goja.Object) {
 			return nil, syncError(root.Remove(name))
 		})
 	})
-	set("removeAll", func(call goja.FunctionCall) goja.Value {
+	set("removeAll", func(call jsCall) jsValue {
 		r.need(PermFolderSync)
 		dir := r.argString(call, 0, "The folder")
 		return r.async(func(ctx context.Context) (any, error) {
@@ -279,34 +275,14 @@ func (r *Runtime) installSyncFolder(g *goja.Object) {
 			return nil, syncError(root.RemoveAll(dir))
 		})
 	})
-	_ = g.Set("syncFolder", o)
 }
 
-// errorValue turns an error into the JavaScript error a rejected promise carries, with its code when it has one.
-func (r *Runtime) errorValue(err error) *goja.Object {
-	o := r.vm.NewGoError(errors.New(capital(err.Error())))
+// errorFault is the JavaScript error a rejected promise carries, with its code when it has one.
+func errorFault(err error) jsFault {
+	f := jsFault{Message: capital(err.Error())}
 	var ce *codedError
 	if errors.As(err, &ce) {
-		_ = o.Set("code", ce.code)
-		if ce.plain {
-			_ = o.Set("plain", true)
-		}
+		f.Code, f.Plain = ce.code, ce.plain
 	}
-	return o
-}
-
-// errCode reads the `code` a thrown error carries.
-func errCode(v goja.Value) string {
-	o, ok := v.(*goja.Object)
-	if !ok {
-		return ""
-	}
-	c := o.Get("code")
-	if c == nil || goja.IsUndefined(c) || goja.IsNull(c) {
-		return ""
-	}
-	if _, isStr := c.Export().(string); !isStr {
-		return ""
-	}
-	return c.String()
+	return f
 }

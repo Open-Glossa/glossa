@@ -10,8 +10,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/dop251/goja"
-
 	"github.com/Perlsowisdom/glossa/internal/safefolder"
 )
 
@@ -50,7 +48,7 @@ func (e *Error) Error() string {
 // errTooLong is what interrupts a plugin that runs too long.
 var errTooLong = errors.New("took too long")
 
-// Runtime is one plugin's goja runtime. It runs on its own goroutine, takes work from a job queue, and
+// Runtime is one plugin's JavaScript runtime. It runs on its own goroutine, takes work from a job queue, and
 // reaches the outside only through the glossa object (api.go).
 type Runtime struct {
 	m     Manifest
@@ -58,7 +56,7 @@ type Runtime struct {
 	svc   *Services
 	lim   Limits
 
-	vm   *goja.Runtime
+	eng  jsEngine
 	jobs chan func()
 	quit chan struct{}
 	done chan struct{}
@@ -70,12 +68,14 @@ type Runtime struct {
 	stopOnce   sync.Once
 	stoppedMsg atomic.Pointer[string]
 
+	// Set before the plugin's goroutine starts.
+	funcs       []hostFunc // the glossa object's functions, by number
+	glossaNames []string   // and their names
+
 	// Set on the plugin's goroutine.
-	handlers *goja.Object
-	parse    goja.Callable
-	json     goja.Callable
-	drain    goja.Callable
-	then     goja.Callable
+	calls    map[int]func(ok bool, outcome []byte) // handler calls that have not ended
+	callID   int
+	promises int
 	netc     *netClient
 	authc    *authClient       // the sign-in (glossa.auth), made when first used
 	held     held              // data held for a sync plugin's calls (apis_syncfolder.go)
@@ -95,8 +95,8 @@ type Runtime struct {
 }
 
 type dialogWaiter struct {
-	resolve, reject func(any) error
-	inv             *Invocation // the call that asked: the answer continues it
+	promise int
+	inv     *Invocation // the call that asked: the answer continues it
 }
 
 // NewRuntime loads a plugin's code and returns it ready to be called. A plugin that does not load, or
@@ -120,8 +120,14 @@ func NewRuntime(m Manifest, code string, svc *Services, lim Limits) (*Runtime, e
 		svc.Items, svc.Links = nil, nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Runtime{m: m, perms: perms, svc: svc, lim: lim, vm: goja.New(), jobs: make(chan func(), 64),
-		quit: make(chan struct{}), done: make(chan struct{}), ctx: ctx, stop: cancel, names: map[string]bool{}, dlg: map[int]dialogWaiter{}}
+	r := &Runtime{m: m, perms: perms, svc: svc, lim: lim, jobs: make(chan func(), 64),
+		quit: make(chan struct{}), done: make(chan struct{}), ctx: ctx, stop: cancel, names: map[string]bool{}, dlg: map[int]dialogWaiter{}, calls: map[int]func(bool, []byte){}}
+	r.installGlossa()
+	r.eng, err = newEngine(r.host, jsSpec{Consts: map[string]any{"version": svc.Version, "apiVersion": APIVersion, "pluginId": m.ID}, Funcs: r.glossaNames})
+	if err != nil {
+		cancel()
+		return nil, err
+	}
 	go r.loop()
 	loaded := make(chan error, 1)
 	if !r.post(func() { loaded <- r.load(code) }) {
@@ -142,37 +148,12 @@ func NewRuntime(m Manifest, code string, svc *Services, lim Limits) (*Runtime, e
 
 // load runs on the plugin's goroutine.
 func (r *Runtime) load(code string) error {
-	vm := r.vm
-	vm.SetMaxCallStackSize(512)
-	if err := r.helpers(); err != nil {
-		return err
-	}
-	r.installGlossa()
-	_, err := vm.RunScript(r.m.ID+".js", code)
-	return r.jsError(err)
-}
-
-// helpers sets up the few JavaScript functions the host uses to speak to the plugin.
-func (r *Runtime) helpers() error {
-	v, err := r.vm.RunString(`(function () {
-  return {
-    parse: function (s) { return JSON.parse(s); },
-    json: function (v) { var s = JSON.stringify(v); return s === undefined ? "null" : s; },
-    drain: function () {},
-    then: function (p, ok, fail) { Promise.resolve(p).then(ok, fail); }
-  };
-})()`)
-	if err != nil {
-		return err
-	}
-	o := v.ToObject(r.vm)
-	get := func(n string) goja.Callable { f, _ := goja.AssertFunction(o.Get(n)); return f }
-	r.parse, r.json, r.drain, r.then = get("parse"), get("json"), get("drain"), get("then")
-	return nil
+	return r.jsError(r.eng.load(r.m.ID+".js", code))
 }
 
 func (r *Runtime) loop() {
 	defer close(r.done)
+	defer r.eng.close()
 	for {
 		select {
 		case job := <-r.jobs:
@@ -186,10 +167,10 @@ func (r *Runtime) loop() {
 // exec runs one job under the time limit. A panic in Glossa's own code for the plugin stops the plugin; it
 // never reaches the rest of Glossa.
 func (r *Runtime) exec(job func()) {
-	timer := time.AfterFunc(r.lim.Step, func() { r.vm.Interrupt(errTooLong) })
+	timer := time.AfterFunc(r.lim.Step, func() { r.eng.interrupt(true) })
 	defer func() {
 		timer.Stop()
-		r.vm.ClearInterrupt()
+		r.eng.interrupt(false)
 		if p := recover(); p != nil {
 			r.svc.logf("error", r.m.ID, "internal error: %v", p)
 			r.Stop("ran into a problem")
@@ -218,7 +199,7 @@ func (r *Runtime) Stop(reason string) {
 	r.stopOnce.Do(func() {
 		r.stoppedMsg.Store(&reason)
 		r.stop()
-		r.vm.Interrupt(errors.New(reason))
+		r.eng.interrupt(true)
 		close(r.quit)
 	})
 }
@@ -262,32 +243,24 @@ func (r *Runtime) stoppedError() error {
 	return &Error{Plugin: r.name(), Message: "Stopped: " + why, Stopped: true}
 }
 
-// jsError turns what goja returned into an Error, stopping the plugin when it was interrupted. The stack
-// is kept for the log only.
-func (r *Runtime) jsError(err error) error {
-	if err == nil {
-		return nil
-	}
-	var ie *goja.InterruptedError
-	if errors.As(err, &ie) {
+// jsError turns how running the plugin ended into an Error, stopping the plugin when it was interrupted.
+func (r *Runtime) jsError(ran jsRan) error {
+	if ran.Interrupted {
 		if r.Stopped() == "" {
 			r.Stop("took too long")
 		}
 		return r.stoppedError()
 	}
-	var ex *goja.Exception
-	if errors.As(err, &ex) {
-		msg := ex.Value().String()
-		if o, ok := ex.Value().(*goja.Object); ok {
-			if m := o.Get("message"); m != nil && !goja.IsUndefined(m) {
-				msg = m.String()
-			}
-		}
-		stack := ex.String()
-		r.svc.logf("error", r.m.ID, "%s", stack)
-		return &Error{Plugin: r.name(), Message: oneLine(msg, 200), Stack: stack, Plain: isPlain(ex.Value()), Code: errCode(ex.Value())}
+	if ran.Fault != nil {
+		return r.faultError(*ran.Fault)
 	}
-	return &Error{Plugin: r.name(), Message: oneLine(err.Error(), 200)}
+	return nil
+}
+
+// faultError words a thrown error or a rejected promise's reason. The stack is kept for the log only.
+func (r *Runtime) faultError(f jsFault) error {
+	r.svc.logf("error", r.m.ID, "%s", firstNonEmpty(f.Stack, f.Message))
+	return &Error{Plugin: r.name(), Message: oneLine(f.Message, 200), Stack: f.Stack, Plain: f.Plain, Code: f.Code}
 }
 
 func oneLine(s string, max int) string {
@@ -305,63 +278,62 @@ func (r *Runtime) Has(name string) bool {
 	return r.names[name]
 }
 
-// toJS turns JSON text into a JavaScript value. It runs on the plugin's goroutine.
-func (r *Runtime) toJS(raw json.RawMessage) (goja.Value, error) {
-	if len(raw) == 0 {
-		return goja.Undefined(), nil
-	}
-	return r.parse(goja.Undefined(), r.vm.ToValue(string(raw)))
-}
-
-// toJSON turns a JavaScript value into JSON text. It runs on the plugin's goroutine.
-func (r *Runtime) toJSON(v goja.Value) (json.RawMessage, error) {
-	s, err := r.json(goja.Undefined(), v)
-	if err != nil {
-		return nil, err
-	}
-	return json.RawMessage(s.String()), nil
-}
-
-// goValue turns any Go value into a JavaScript one through JSON, so a plugin never holds a Go object.
-func (r *Runtime) goValue(v any) (goja.Value, error) {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return nil, err
-	}
-	return r.toJS(raw)
-}
-
 // async starts work off the plugin's goroutine and returns a promise that settles on it. Work that waits
 // (the network, files, the library) goes through here. At most MaxPending are waiting at once; past that
 // the plugin is stopped.
-func (r *Runtime) async(work func(ctx context.Context) (any, error)) goja.Value {
-	promise, resolve, reject := r.vm.NewPromise()
+func (r *Runtime) async(work func(ctx context.Context) (any, error)) jsValue {
 	owner := r.active
 	if int(r.pending.Add(1)) > r.lim.MaxPending {
 		r.pending.Add(-1)
 		r.Stop("used too many waiting calls")
-		_ = reject(r.vm.NewGoError(errors.New("too many calls are waiting")))
-		return r.vm.ToValue(promise)
+		return jsRejected{Message: "too many calls are waiting"}
 	}
+	promise := r.newPromise()
 	r.wg.Add(1)
 	go func() {
 		defer r.wg.Done()
-		v, err := work(r.ctx)
+		v, err := catching(func() (any, error) { return work(r.ctx) })
 		r.post(func() {
 			r.pending.Add(-1)
-			r.as(owner, func() {
-				if err != nil {
-					_ = reject(r.errorValue(err))
-				} else if jv, jerr := r.goValue(v); jerr != nil {
-					_ = reject(r.vm.NewGoError(jerr))
-				} else {
-					_ = resolve(jv)
-				}
-				_, _ = r.drain(goja.Undefined())
-			})
+			r.as(owner, func() { r.settle(int(promise), v, err) })
 		})
 	}()
-	return r.vm.ToValue(promise)
+	return promise
+}
+
+// catching runs work off the plugin's goroutine, where what would throw in the plugin is an error.
+func catching(work func() (any, error)) (v any, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			t, ok := p.(*jsThrow)
+			if !ok {
+				panic(p)
+			}
+			err = errors.New(t.Message)
+		}
+	}()
+	return work()
+}
+
+func (r *Runtime) newPromise() jsPromise {
+	r.promises++
+	return jsPromise(r.promises)
+}
+
+// settle settles a promise with v, or with err. It runs on the plugin's goroutine.
+func (r *Runtime) settle(promise int, v any, err error) {
+	var raw []byte
+	if err == nil {
+		raw, err = json.Marshal(v)
+	}
+	ok := err == nil
+	if !ok {
+		raw, _ = json.Marshal(errorFault(err))
+	}
+	// What the plugin does with the answer may run too long; any other trouble is its own promise's.
+	if r.eng.settle(promise, ok, raw).Interrupted && r.Stopped() == "" {
+		r.Stop("took too long")
+	}
 }
 
 // as runs fn (and the promise callbacks it triggers) on behalf of inv. It runs on the plugin's goroutine.
@@ -454,77 +426,40 @@ func (r *Runtime) run(inv *Invocation, name string, raws []json.RawMessage) {
 		inv.release()
 		inv.events <- Event{Kind: "done", Result: out, Err: err}
 	}
-	var h goja.Callable
-	if r.handlers != nil {
-		h, _ = goja.AssertFunction(r.handlers.Get(name))
-	}
-	if h == nil {
-		finish(nil, &Error{Plugin: r.name(), Message: fmt.Sprintf("it has no %q to answer with.", name)})
-		return
-	}
-	args := make([]goja.Value, len(raws))
-	for i, raw := range raws {
-		a, err := r.toJS(raw)
-		if err != nil {
-			finish(nil, r.jsError(err))
+	r.callID++
+	number := r.callID
+	r.calls[number] = func(ok bool, outcome []byte) {
+		if ok {
+			finish(outcome, nil)
 			return
 		}
-		args[i] = a
+		var f jsFault
+		_ = json.Unmarshal(outcome, &f)
+		finish(nil, r.faultError(f))
+	}
+	args, err := json.Marshal(raws)
+	if err != nil {
+		delete(r.calls, number)
+		finish(nil, err)
+		return
 	}
 	// Everything the handler starts, and what continues it later, belongs to this call.
 	r.active = inv
 	defer func() { r.active = nil }()
-	v, err := h(r.handlers, args...)
-	if err != nil {
-		finish(nil, r.jsError(err))
-		return
-	}
-	ok := r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		out, err := r.toJSON(call.Argument(0))
-		finish(out, err)
-		return goja.Undefined()
-	})
-	fail := r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		finish(nil, r.reasonError(call.Argument(0)))
-		return goja.Undefined()
-	})
-	if _, err := r.then(goja.Undefined(), v, ok, fail); err != nil {
-		finish(nil, r.jsError(err))
-	}
-}
-
-// reasonError words a rejected promise's reason.
-func (r *Runtime) reasonError(v goja.Value) error {
-	msg := v.String()
-	stack := ""
-	if o, ok := v.(*goja.Object); ok {
-		if m := o.Get("message"); m != nil && !goja.IsUndefined(m) {
-			msg = m.String()
-		}
-		if s := o.Get("stack"); s != nil && !goja.IsUndefined(s) {
-			stack = s.String()
+	ran := r.eng.call(name, args, number)
+	switch {
+	case ran.NoHandler:
+		delete(r.calls, number)
+		finish(nil, &Error{Plugin: r.name(), Message: fmt.Sprintf("it has no %q to answer with.", name)})
+	case ran.Interrupted || ran.Fault != nil:
+		// It may have reported its end already, before it was stopped.
+		if _, open := r.calls[number]; open {
+			delete(r.calls, number)
+			finish(nil, r.jsError(ran))
+		} else {
+			_ = r.jsError(ran)
 		}
 	}
-	r.svc.logf("error", r.m.ID, "%s", firstNonEmpty(stack, msg))
-	return &Error{Plugin: r.name(), Message: oneLine(msg, 200), Stack: stack, Plain: isPlain(v), Code: errCode(v)}
-}
-
-// isPlain says whether a thrown error carries plain = true: the plugin worded its message for the person, so
-// Glossa shows it without "ran into a problem".
-func isPlain(v goja.Value) bool {
-	o, ok := v.(*goja.Object)
-	if !ok {
-		return false
-	}
-	p := o.Get("plain")
-	return p != nil && !goja.IsUndefined(p) && p.ToBoolean()
-}
-
-func firstNonEmpty(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 // Next waits for the next event of the call. A call that shows nothing and does not finish within
@@ -572,4 +507,11 @@ func (r *Runtime) Call(ctx context.Context, name string, arg any) (json.RawMessa
 			return ev.Result, ev.Err
 		}
 	}
+}
+
+func firstNonEmpty(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
