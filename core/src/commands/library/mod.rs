@@ -3,6 +3,7 @@
 
 mod classify;
 mod collections;
+mod covers;
 mod duplicates;
 mod edit;
 mod facets;
@@ -80,6 +81,9 @@ pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
         | "library.drop_folder"
         | "library.put_search_roots"
         | "library.attach_file" => scan::run(tx, name, p),
+        "library.cover_of" | "library.cover_file" | "library.prune_covers" => {
+            covers::run(tx, name, p)
+        }
         "library.item" => item::item(tx, p),
         "library.items" => item::items(tx, p),
         "library.update_item" => edit::update_item(tx, super::params(p)?),

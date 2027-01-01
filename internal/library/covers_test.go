@@ -12,7 +12,19 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Perlsowisdom/glossa/internal/store"
 )
+
+// coverOf is the cover of one file, as library.cover gets it once it has found the file.
+func coverOf(itemID, file, format, sha string, h int) CoverResult {
+	out, err := store.Pure[CoverResult]("library.cover_file", map[string]any{
+		"item_id": itemID, "file": file, "format": format, "sha": sha, "height": h, "dir": coverDir})
+	if err != nil {
+		panic(err)
+	}
+	return out
+}
 
 func testImage(t *testing.T, w, h int, asPNG bool) []byte {
 	t.Helper()
@@ -139,9 +151,12 @@ func TestCoverNoneIsCachedAndNewFileReplaces(t *testing.T) {
 }
 
 func TestCoverRefusesHugeImage(t *testing.T) {
+	useCoverDir(t)
+	dir := t.TempDir()
 	var b bytes.Buffer
 	png.Encode(&b, image.NewGray(image.Rect(0, 0, 7000, 7000)))
-	if thumbnail(b.Bytes(), 300) != nil {
+	writeFile(t, filepath.Join(dir, "cover.png"), b.String())
+	if !coverOf("h1", filepath.Join(dir, "a.txt"), "txt", "cccccccccccc", 300).None {
 		t.Fatal("a 49 megapixel image should be refused")
 	}
 }

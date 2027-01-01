@@ -38,12 +38,22 @@ pub(crate) fn zip_check(path: &str) -> Result<(), String> {
 
 /// The start of an entry of a zip file, at most 4 MiB.
 pub(crate) fn zip_entry(path: &str, name: &str) -> Result<Vec<u8>, String> {
+    read_entry(path, name, 4 << 20)
+}
+
+/// An entry of a zip file of no more than `limit` bytes, or nothing.
+pub(crate) fn zip_bytes(path: &str, name: &str, limit: u64) -> Option<Vec<u8>> {
+    let bytes = read_entry(path, name, limit + 1).ok()?;
+    (bytes.len() as u64 <= limit).then_some(bytes)
+}
+
+fn read_entry(path: &str, name: &str, limit: u64) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let mut zip = archive(path)?;
     let found = zip.by_name(name).map_err(|_| format!("{name} not found"))?;
     let mut out = Vec::new();
     found
-        .take(4 << 20)
+        .take(limit)
         .read_to_end(&mut out)
         .map_err(|e| e.to_string())?;
     Ok(out)
