@@ -2,11 +2,7 @@ package reader
 
 import (
 	"context"
-	"encoding/base64"
-	"errors"
 	"fmt"
-	"io"
-	"os"
 
 	"github.com/ledongthuc/pdf"
 
@@ -69,16 +65,8 @@ func (s *service) openCmd(ctx context.Context, env *command.Env, p BookParams) (
 		}
 	default:
 		out.Sections = 1
-		secs, err := search.ReadSections(b.file.Path, b.file.Format)
-		if err != nil {
-			return Book{}, unreadable(err)
-		}
-		for _, sec := range secs {
-			for i, bl := range sec.Blocks {
-				if bl.Heading {
-					out.TOC = append(out.TOC, TOCEntry{Title: bl.Text, Section: 1, Anchor: fmt.Sprintf("bp-%d", i+1), Level: 1})
-				}
-			}
+		if out.TOC, err = store.Pure[[]TOCEntry]("reader.headings", map[string]any{"path": b.file.Path, "format": b.file.Format}); err != nil {
+			return Book{}, err
 		}
 	}
 	if out.TOC == nil {
@@ -117,7 +105,7 @@ func (s *service) sectionCmd(ctx context.Context, env *command.Env, p SectionPar
 	if b.file.Format == "pdf" {
 		return pdfSection(b.file.Path, p.Section)
 	}
-	r, err := render(b.file.Path, b.file.Format, p.Section, renderOptions{})
+	r, err := render(b.file.Path, b.file.Format, p.Section)
 	if err != nil {
 		return Section{}, err
 	}
@@ -183,8 +171,6 @@ type FileChunk struct {
 	EOF    bool   `json:"eof" desc:"This chunk ends the file"`
 }
 
-const maxChunk = 4 << 20
-
 func (s *service) fileCmd(ctx context.Context, env *command.Env, p FileParams) (FileChunk, error) {
 	b, err := s.open(ctx, env, p.ItemID, p.FileID)
 	if err != nil {
@@ -193,27 +179,7 @@ func (s *service) fileCmd(ctx context.Context, env *command.Env, p FileParams) (
 	if b.file.Format != "pdf" {
 		return FileChunk{}, command.Errorf("bad_params", "book.file serves PDF files; use book.section for %s", b.file.Format)
 	}
-	if p.Length <= 0 || p.Length > maxChunk {
-		p.Length = maxChunk
-	}
-	f, err := os.Open(b.file.Path)
-	if err != nil {
-		return FileChunk{}, unreadable(err)
-	}
-	defer f.Close()
-	st, err := f.Stat()
-	if err != nil {
-		return FileChunk{}, err
-	}
-	if p.Offset < 0 || p.Offset > st.Size() {
-		return FileChunk{}, command.Errorf("bad_params", "offset %d is outside the file (%d bytes)", p.Offset, st.Size())
-	}
-	buf := make([]byte, min(int64(p.Length), st.Size()-p.Offset))
-	if _, err := f.ReadAt(buf, p.Offset); err != nil && !errors.Is(err, io.EOF) {
-		return FileChunk{}, err
-	}
-	return FileChunk{Size: st.Size(), Offset: p.Offset, Data: base64.StdEncoding.EncodeToString(buf),
-		EOF: p.Offset+int64(len(buf)) >= st.Size()}, nil
+	return store.Pure[FileChunk]("reader.file", map[string]any{"path": b.file.Path, "offset": p.Offset, "length": p.Length})
 }
 
 type LocateParams struct {
@@ -237,22 +203,13 @@ func (s *service) locateCmd(ctx context.Context, env *command.Env, p LocateParam
 	out := Location{FileID: b.file.ID, Section: 1, Para: l.Para}
 	switch b.file.Format {
 	case "epub":
-		e, err := openEPUB(b.file.Path, false)
+		at, err := store.Pure[struct {
+			Section int `json:"section"`
+		}]("reader.locate", map[string]any{"path": b.file.Path, "section": l.Spine, "href": l.Href})
 		if err != nil {
 			return Location{}, err
 		}
-		out.Section = l.Spine
-		if l.Href != "" && (out.Section < 1 || out.Section > len(e.Spine) || e.Spine[out.Section-1].Href != l.Href) {
-			out.Section = 0
-			for i, it := range e.Spine {
-				if it.Href == l.Href {
-					out.Section = i + 1
-				}
-			}
-		}
-		if out.Section < 1 || out.Section > len(e.Spine) {
-			return Location{}, command.Errorf("not_found", "the locator names no chapter of this book")
-		}
+		out.Section = at.Section
 	case "pdf":
 		n, err := pdfPages(b.file.Path)
 		if err != nil {

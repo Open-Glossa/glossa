@@ -3,8 +3,6 @@ package reader
 // The files of books are read by the Rust core (core/src/reader): this is what it answers.
 
 import (
-	"fmt"
-
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -49,7 +47,6 @@ type rendered struct {
 	Heading string         `json:"heading"`
 	Marks   []verseMark    `json:"marks"`
 	IDs     map[string]int `json:"ids"`
-	Runs    []textRun      `json:"runs"`     // only when asked for
 	Texts   []string       `json:"texts"`    // the text of each numbered paragraph
 	Href    string         `json:"href"`     // EPUB: the chapter's path as the package lists it
 	CFI     string         `json:"cfi"`      // EPUB: the chapter's own CFI
@@ -57,20 +54,7 @@ type rendered struct {
 	NoText  bool           `json:"no_text"`  // an EPUB spine entry that is not a text
 }
 
-// renderOptions asks for the places of text in the element tree, or leaves out the bytes of images.
-type renderOptions struct{ runs, noData bool }
-
 // render sanitises one section of a reflowable book.
-func render(file, format string, section int, o renderOptions) (rendered, error) {
-	return store.Pure[rendered]("reader.section", map[string]any{"path": file, "format": format, "section": section,
-		"runs": o.runs, "no_data": o.noData})
-}
-
-// text is render for a section that must have text.
-func text(file, format string, section int, o renderOptions) (rendered, error) {
-	r, err := render(file, format, section, o)
-	if err == nil && r.NoText {
-		err = fmt.Errorf("section %d has no text", section)
-	}
-	return r, err
+func render(file, format string, section int) (rendered, error) {
+	return store.Pure[rendered]("reader.section", map[string]any{"path": file, "format": format, "section": section})
 }

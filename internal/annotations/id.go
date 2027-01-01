@@ -1,5 +1,5 @@
-// Package annotations keeps the two parts of the Readium Annotations format that Go still needs: reading an EPUB
-// CFI, for a saved place, and the id a highlight has in a file. The format itself is core/src/annotations.
+// Package annotations keeps what Go still needs of the Readium Annotations format: the id a highlight has in a
+// file. The format itself is core/src/annotations.
 package annotations
 
 import (

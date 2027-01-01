@@ -273,63 +273,6 @@ fn file_name(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
-// A place in a chapter, between the reader's paragraphs, CFIs and the body text -------------------
-
-/// An end position at the very end of a run belongs to that run.
-fn within(at: i64, from: usize, len: usize, end: bool) -> bool {
-    let (from, to) = (from as i64, (from + len) as i64);
-    if end {
-        at > from && at <= to
-    } else {
-        at >= from && at < to
-    }
-}
-
-impl SectionText {
-    fn cfi_at(&self, para: i64, off: i64, end: bool) -> Option<ann::Point> {
-        let r = self
-            .runs
-            .iter()
-            .find(|r| r.para == para && within(off, r.off, r.len, end))?;
-        Some(ann::Point {
-            steps: r
-                .path
-                .iter()
-                .map(|n| ann::Step {
-                    n: *n,
-                    id: String::new(),
-                })
-                .collect(),
-            offset: r.chunk + off as usize - r.off,
-        })
-    }
-
-    fn position_of(&self, point: &ann::Point, end: bool) -> Option<(i64, i64)> {
-        let offset = point.offset as i64;
-        let r = self.runs.iter().find(|r| {
-            r.path.iter().eq(point.steps.iter().map(|s| &s.n))
-                && within(offset, r.chunk, r.len, end)
-        })?;
-        Some((r.para, r.off as i64 + offset - r.chunk as i64))
-    }
-
-    fn raw_at(&self, para: i64, off: i64, end: bool) -> Option<i64> {
-        let r = self
-            .runs
-            .iter()
-            .find(|r| r.para == para && r.raw >= 0 && within(off, r.off, r.len, end))?;
-        Some(r.raw + off - r.off as i64)
-    }
-
-    fn para_of_raw(&self, raw: i64, end: bool) -> Option<(i64, i64)> {
-        let r = self
-            .runs
-            .iter()
-            .find(|r| r.raw >= 0 && within(raw, r.raw as usize, r.len, end))?;
-        Some((r.para, r.off as i64 + raw - r.raw))
-    }
-}
-
 /// The words a book anchor covers, as (paragraph, offset) pairs. None for PDF boxes and for an
 /// anchor without an end.
 fn span(a: &Anchor) -> Option<((i64, i64), (i64, i64))> {

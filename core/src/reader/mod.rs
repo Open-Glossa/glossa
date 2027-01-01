@@ -59,10 +59,12 @@ fn read_entry(path: &str, name: &str, limit: u64) -> Result<Vec<u8>, String> {
         .map_err(|e| e.to_string())?;
     Ok(out)
 }
+use crate::annotations::{Point, Step, parse_cfi};
 use epub::{Chapter, Epub};
 use sanitize::{Document, Rendered, sanitize};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 /// The most of a recording one read gives.
@@ -95,6 +97,13 @@ struct Params {
     /// A recording inside the book, and where in it to start.
     name: String,
     offset: i64,
+    /// The most bytes of a file to read.
+    length: i64,
+    /// A place in an EPUB as another app gives it: the chapter from 0, and a CFI.
+    spine: Option<i64>,
+    cfi: String,
+    /// A chapter's path, from a search locator whose section is `section`.
+    href: String,
 }
 
 /// A file that cannot be read.
@@ -229,6 +238,187 @@ pub(crate) fn spine(path: &str) -> Result<Vec<(String, String)>, Error> {
     Ok(e.spine.into_iter().map(|s| (s.href, s.path)).collect())
 }
 
+/// An end position at the very end of a run belongs to that run.
+fn within(at: i64, from: usize, len: usize, end: bool) -> bool {
+    let (from, to) = (from as i64, (from + len) as i64);
+    if end {
+        at > from && at <= to
+    } else {
+        at >= from && at < to
+    }
+}
+
+/// Between the reader's paragraph positions, CFIs and the chapter's body text.
+impl SectionText {
+    pub(crate) fn cfi_at(&self, para: i64, off: i64, end: bool) -> Option<Point> {
+        let r = self
+            .runs
+            .iter()
+            .find(|r| r.para == para && within(off, r.off, r.len, end))?;
+        Some(Point {
+            steps: r
+                .path
+                .iter()
+                .map(|n| Step {
+                    n: *n,
+                    id: String::new(),
+                })
+                .collect(),
+            offset: r.chunk + off as usize - r.off,
+        })
+    }
+
+    pub(crate) fn position_of(&self, point: &Point, end: bool) -> Option<(i64, i64)> {
+        let offset = point.offset as i64;
+        let r = self.runs.iter().find(|r| {
+            r.path.iter().eq(point.steps.iter().map(|s| &s.n))
+                && within(offset, r.chunk, r.len, end)
+        })?;
+        Some((r.para, r.off as i64 + offset - r.chunk as i64))
+    }
+
+    pub(crate) fn raw_at(&self, para: i64, off: i64, end: bool) -> Option<i64> {
+        let r = self
+            .runs
+            .iter()
+            .find(|r| r.para == para && r.raw >= 0 && within(off, r.off, r.len, end))?;
+        Some(r.raw + off - r.off as i64)
+    }
+
+    pub(crate) fn para_of_raw(&self, raw: i64, end: bool) -> Option<(i64, i64)> {
+        let r = self
+            .runs
+            .iter()
+            .find(|r| r.raw >= 0 && within(raw, r.raw as usize, r.len, end))?;
+        Some((r.para, r.off as i64 + raw - r.raw))
+    }
+}
+
+/// The CFI of the top of a paragraph: the chapter's own part, then the steps down to its first
+/// text. Without a paragraph, or when the chapter cannot be read, the chapter's CFI alone.
+fn epub_place(p: &Params) -> Res {
+    let e = open(p)?;
+    let i = spine_index(&e, p.section)?;
+    let chapter = e.cfi(i + 1);
+    let mut base = chapter.strip_suffix(')').unwrap_or(&chapter).to_string();
+    let point = (p.para >= 1)
+        .then(|| section_text(&p.path, "epub", p.section))
+        .flatten()
+        .and_then(|t| t.cfi_at(p.para, 0, false));
+    if let Some(point) = point {
+        for s in point.steps {
+            base += &format!("/{}", s.n);
+        }
+        base += &format!(":{}", point.offset);
+    }
+    base.push(')');
+    Ok(json!({"cfi": base}))
+}
+
+/// The section and paragraph a chapter number and a CFI name. A CFI that does not fit the
+/// chapter still gives the chapter.
+fn epub_target(p: &Params) -> Res {
+    let mut cfi = None;
+    if !p.cfi.is_empty() {
+        match parse_cfi(&p.cfi) {
+            Ok(r) => cfi = Some(r),
+            Err(e) if p.spine.is_none() => {
+                let message = format!("that is not a place in an EPUB: {e}");
+                return Err(fail("bad_params", message));
+            }
+            Err(_) => {}
+        }
+    }
+    let section = match (p.spine, &cfi) {
+        (Some(spine), _) => spine.saturating_add(1),
+        (None, Some(r)) if r.spine > 0 => r.spine as i64,
+        _ => {
+            let message = "give the chapter (spine) or a CFI that names it";
+            return Err(fail("bad_params", message.into()));
+        }
+    };
+    let chapters = open(p)?.spine.len() as i64;
+    if section < 1 || section > chapters {
+        let first = section.saturating_sub(1);
+        let message = format!("the book has no chapter {first} (the first is 0)");
+        return Err(fail("not_found", message));
+    }
+    let para = cfi
+        .filter(|r| r.spine == 0 || r.spine as i64 == section)
+        .and_then(|r| section_text(&p.path, "epub", section)?.position_of(&r.start, false))
+        .map_or(0, |(para, _)| para);
+    Ok(json!({"section": section, "para": para}))
+}
+
+/// The EPUB chapter a search locator names: its place in the reading order, checked against its
+/// path.
+fn locate(p: &Params) -> Res {
+    let e = open(p)?;
+    let count = e.spine.len() as i64;
+    let mut section = p.section;
+    if !p.href.is_empty()
+        && (section < 1 || section > count || e.spine[section as usize - 1].href != p.href)
+    {
+        section = e
+            .spine
+            .iter()
+            .rposition(|s| s.href == p.href)
+            .map_or(0, |i| i as i64 + 1);
+    }
+    if section < 1 || section > count {
+        let message = "the locator names no chapter of this book";
+        return Err(fail("not_found", message.into()));
+    }
+    Ok(json!({"section": section}))
+}
+
+/// Part of a file's bytes, for the interface's PDF renderer.
+fn file_chunk(p: &Params) -> Res {
+    let mut f = std::fs::File::open(&p.path).map_err(unreadable)?;
+    let size = f.metadata().map_err(unreadable)?.len();
+    let offset = u64::try_from(p.offset)
+        .ok()
+        .filter(|o| *o <= size)
+        .ok_or_else(|| {
+            let message = format!("offset {} is outside the file ({size} bytes)", p.offset);
+            fail("bad_params", message)
+        })?;
+    let length = u64::try_from(p.length)
+        .ok()
+        .filter(|n| (1..=MAX_CHUNK).contains(n))
+        .unwrap_or(MAX_CHUNK);
+    let mut data = Vec::new();
+    f.seek(SeekFrom::Start(offset)).map_err(unreadable)?;
+    f.take(length).read_to_end(&mut data).map_err(unreadable)?;
+    let eof = offset + data.len() as u64 >= size;
+    Ok(json!({"size": size, "offset": offset, "data": crate::store::base64(&data), "eof": eof}))
+}
+
+/// A one-section document's headings, as its table of contents.
+fn headings(p: &Params) -> Res {
+    let sections = extract::sections(Path::new(&p.path), &p.format).map_err(unreadable)?;
+    let out: Vec<Json> = sections
+        .iter()
+        .flat_map(|s| s.blocks.iter().enumerate())
+        .filter(|(_, b)| b.heading)
+        .map(|(i, b)| {
+            json!({"title": b.text, "section": 1, "anchor": format!("bp-{}", i + 1), "level": 1})
+        })
+        .collect();
+    Ok(json!(out))
+}
+
+/// The characters of text in a book, for a licence that limits by percentage.
+fn length(p: &Params) -> Res {
+    let sections = extract::sections(Path::new(&p.path), &p.format).map_err(unreadable)?;
+    let chars: usize = sections
+        .iter()
+        .flat_map(|s| &s.blocks)
+        .map(|b| b.text.chars().count())
+        .sum();
+    Ok(json!({"chars": chars}))
+}
+
 fn narration(p: &Params) -> Res {
     let mut e = open(p)?;
     let i = spine_index(&e, p.section)?;
@@ -358,6 +548,12 @@ pub fn run(name: &str, p: Json) -> Res {
         "reader.section" => section(&p),
         "reader.narration" => narration(&p),
         "reader.audio" => audio(&p),
+        "reader.epub_place" => epub_place(&p),
+        "reader.epub_target" => epub_target(&p),
+        "reader.locate" => locate(&p),
+        "reader.file" => file_chunk(&p),
+        "reader.headings" => headings(&p),
+        "reader.length" => length(&p),
         "reader.refs" => references(&p),
         _ => Err(format!("core: no command {name}").into()),
     }

@@ -1,6 +1,6 @@
 //! What reading a book records: the place reached, and what was copied against the licence's limit.
 
-use super::tx::{Tx, int, row, text};
+use super::tx::{Tx, int, row, string, text};
 use super::{Res, not_found, params, stored};
 use crate::licence::Licence;
 use crate::store::Val;
@@ -42,7 +42,7 @@ fn position(tx: &mut Tx, p: Item) -> Res {
     let Some(r) = tx.first(sql, &[text(position_key(&p.item_id))])? else {
         return Ok(Json::Null);
     };
-    let saved = super::tx::string(&r, "value_json");
+    let saved = string(&r, "value_json");
     Ok(serde_json::from_str::<Position>(&saved).map_or(Json::Null, |p| json!(p)))
 }
 
@@ -166,11 +166,114 @@ fn copy(tx: &mut Tx, p: Copy) -> Res {
     Ok(json!(out))
 }
 
+// Reading sessions: kept on this device only, so they are neither logged nor synced ------------
+
+/// The longest time between two beats that still counts as one stretch of reading. The interface
+/// beats every 15 s, so a longer silence means the person stopped.
+const BEAT_GAP_MS: i64 = 45_000;
+/// The most one list of sessions holds.
+const MAX_SESSIONS: i64 = 5000;
+
+#[derive(Serialize, Default)]
+struct Session {
+    id: String,
+    item_id: String,
+    started_at: i64,
+    ended_at: i64,
+    seconds: i64,
+}
+
+fn session(r: &crate::store::Row) -> Session {
+    Session {
+        id: string(r, "id"),
+        item_id: string(r, "item_id"),
+        started_at: int(r, "started_at"),
+        ended_at: int(r, "ended_at"),
+        seconds: int(r, "seconds"),
+    }
+}
+
+#[derive(Deserialize)]
+struct Beat {
+    item_id: String,
+    /// The time the session is counted at.
+    ms: i64,
+}
+
+/// Counts the time since the last beat when it is short enough, and otherwise starts a new
+/// session. Time only goes forward: a beat with the clock set back changes nothing.
+fn beat(tx: &mut Tx, p: Beat) -> Res {
+    let sql = "SELECT 1 AS n FROM items WHERE id = ? AND deleted_at IS NULL";
+    if tx.first(sql, &[text(&p.item_id)])?.is_none() {
+        return Err(not_found(format!("no item {}", p.item_id)));
+    }
+    let last = tx.first(
+        "SELECT id, item_id, started_at, ended_at, seconds FROM reading_sessions
+        WHERE item_id = ? ORDER BY ended_at DESC, started_at DESC LIMIT 1",
+        &[text(&p.item_id)],
+    )?;
+    let t = p.ms;
+    let s = match last.as_ref().map(session) {
+        Some(last) if t < last.ended_at => return Ok(json!(last)),
+        Some(mut last) if t - last.ended_at <= BEAT_GAP_MS => {
+            last.ended_at = t;
+            last.seconds = (t - last.started_at) / 1000;
+            last
+        }
+        // A lone beat that nothing followed: its row is used again.
+        Some(mut last) if last.seconds == 0 => {
+            (last.started_at, last.ended_at) = (t, t);
+            last
+        }
+        _ => Session {
+            id: tx.new_id()?,
+            item_id: p.item_id,
+            started_at: t,
+            ended_at: t,
+            seconds: 0,
+        },
+    };
+    tx.query(
+        "INSERT INTO reading_sessions (id, item_id, started_at, ended_at, seconds)
+        VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at,
+        ended_at = excluded.ended_at, seconds = excluded.seconds",
+        &[
+            text(&s.id),
+            text(&s.item_id),
+            Val::Int(s.started_at),
+            Val::Int(s.ended_at),
+            Val::Int(s.seconds),
+        ],
+    )?;
+    Ok(json!(s))
+}
+
+#[derive(Deserialize)]
+#[serde(default)]
+#[derive(Default)]
+struct Sessions {
+    since: i64,
+    limit: i64,
+}
+
+/// The sessions that ended at or after since and have counted time, oldest first.
+fn sessions(tx: &Tx, p: Sessions) -> Res {
+    let limit = if p.limit < 1 { 1000 } else { p.limit };
+    let rows = tx.query(
+        "SELECT id, item_id, started_at, ended_at, seconds FROM reading_sessions
+        WHERE ended_at >= ? AND seconds > 0 ORDER BY ended_at, id LIMIT ?",
+        &[Val::Int(p.since.max(0)), Val::Int(limit.min(MAX_SESSIONS))],
+    )?;
+    Ok(json!(rows.iter().map(session).collect::<Vec<_>>()))
+}
+
 pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
     match name {
         "reading.position" => position(tx, params(p)?),
         "reading.set_position" => set_position(tx, params(p)?),
         "reading.copy" => copy(tx, params(p)?),
+        "reading.beat" => beat(tx, params(p)?),
+        "reading.sessions" => sessions(tx, params(p)?),
         _ => Err(format!("core: no command {name}").into()),
     }
 }

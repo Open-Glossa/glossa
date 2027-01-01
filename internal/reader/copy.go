@@ -3,12 +3,11 @@ package reader
 import (
 	"context"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/library"
 	"github.com/Perlsowisdom/glossa/internal/licence"
-	"github.com/Perlsowisdom/glossa/internal/search"
+	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
 // Licence limits are in pages. Copied text is measured in page equivalents of charsPerPage
@@ -95,15 +94,13 @@ func (s *service) bookPages(b book) (int, error) {
 	n, ok := s.length[key]
 	s.mu.Unlock()
 	if !ok {
-		secs, err := search.ReadSections(b.file.Path, b.file.Format)
+		got, err := store.Pure[struct {
+			Chars int `json:"chars"`
+		}]("reader.length", map[string]any{"path": b.file.Path, "format": b.file.Format})
 		if err != nil {
-			return 0, unreadable(err)
+			return 0, err
 		}
-		for _, sec := range secs {
-			for _, bl := range sec.Blocks {
-				n += utf8.RuneCountInString(bl.Text)
-			}
-		}
+		n = got.Chars
 		s.mu.Lock()
 		if len(s.length) > 256 {
 			clear(s.length)
