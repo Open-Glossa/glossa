@@ -16,6 +16,7 @@ mod netrules;
 mod plugin_check;
 mod refs;
 mod sealed;
+mod signin;
 mod store;
 mod theme;
 mod unzip;

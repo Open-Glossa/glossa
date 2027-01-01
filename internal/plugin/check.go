@@ -40,16 +40,33 @@ type coreRequest struct {
 	Status     int               `json:"status"`
 	RetryAfter *string           `json:"retryAfter"`
 	Body       string            `json:"body"`
+
+	// Sign-in (core/src/signin.rs).
+	Declared   []string `json:"declared"`
+	Asked      any      `json:"asked"`
+	CodeError  string   `json:"codeError"`
+	Code       string   `json:"code"`
+	OK         bool     `json:"ok"`
+	TokenError string   `json:"tokenError"`
+	Access     string   `json:"access"`
+	TokenType  string   `json:"tokenType"`
+	ExpiresIn  int64    `json:"expiresIn"`
+	ExpiresAt  int64    `json:"expiresAt"`
+	Now        int64    `json:"now"`
+	Stale      bool     `json:"stale"`
+	Same       bool     `json:"same"`
+	CanRefresh bool     `json:"canRefresh"`
 }
 
 type coreReply struct {
-	Problems []string `json:"problems"`
-	Error    string   `json:"error"`
-	Kind     string   `json:"kind"`
-	Host     string   `json:"host"`
-	Number   int      `json:"port"`
-	Wait     *uint64  `json:"wait"`
-	Lines    []string `json:"lines"`
+	Problems   []string `json:"problems"`
+	Error      string   `json:"error"`
+	Kind       string   `json:"kind"`
+	Host       string   `json:"host"`
+	Number     int      `json:"port"`
+	Wait       *uint64  `json:"wait"`
+	LifetimeMs int64    `json:"lifetimeMs"`
+	Lines      []string `json:"lines"`
 	// SyncRefused says a sync plugin may not have this permission.
 	SyncRefused bool `json:"syncRefused"`
 	// Failed says the core could not answer, so nothing may be taken as fine.

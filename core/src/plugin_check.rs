@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::manifest::{
     Dialog, Manifest, OAuth, Perm, SYNC_REFUSED, StoreEntry, nullable, quote, words,
 };
-use crate::netrules;
+use crate::{netrules, signin};
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -91,6 +91,38 @@ pub enum Request {
         retry_after: Option<String>,
         body: String,
     },
+    /// The scopes one sign-in asks for.
+    Scopes {
+        #[serde(deserialize_with = "nullable")]
+        declared: Vec<String>,
+        asked: Option<Vec<Option<String>>>,
+    },
+    SignedAddress {
+        scheme: String,
+        host: String,
+        #[serde(deserialize_with = "nullable")]
+        hosts: Vec<String>,
+    },
+    /// What the browser came back with.
+    Callback {
+        code_error: String,
+        code: String,
+    },
+    TokenReply {
+        ok: bool,
+        status: i64,
+        token_error: String,
+        access: String,
+        token_type: String,
+        expires_in: i64,
+    },
+    Bearer {
+        expires_at: i64,
+        now: i64,
+        stale: bool,
+        same: bool,
+        can_refresh: bool,
+    },
     DescribeSignIn {
         oauth: Box<OAuth>,
     },
@@ -120,6 +152,9 @@ pub struct Reply {
     /// The seconds a service asks to be left alone.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wait: Option<u64>,
+    /// How long an access token lasts.
+    #[serde(rename = "lifetimeMs", skip_serializing_if = "Option::is_none")]
+    pub lifetime_ms: Option<i64>,
 }
 
 pub fn check(request: &Request) -> Reply {
@@ -208,6 +243,47 @@ pub fn check(request: &Request) -> Reply {
             body,
         } => {
             reply.wait = netrules::limit_reply(*status, retry_after.as_deref(), body);
+        }
+        Request::Scopes { declared, asked } => match signin::scopes(declared, asked.as_deref()) {
+            Ok(scopes) => reply.lines = scopes,
+            Err(e) => reply.error = e,
+        },
+        Request::SignedAddress {
+            scheme,
+            host,
+            hosts,
+        } => {
+            reply.error = signin::signed_address(scheme, host, hosts)
+                .err()
+                .unwrap_or_default();
+        }
+        Request::Callback { code_error, code } => {
+            reply.error = signin::callback(code_error, code).err().unwrap_or_default()
+        }
+        Request::TokenReply {
+            ok,
+            status,
+            token_error,
+            access,
+            token_type,
+            expires_in,
+        } => match signin::token_reply(*ok, *status, token_error, access, token_type) {
+            Ok(()) => reply.lifetime_ms = Some(signin::lifetime_ms(*expires_in)),
+            Err(signin::Refused::Spent) => reply.kind = "spent".into(),
+            Err(signin::Refused::No(code)) => {
+                reply.kind = "refused".into();
+                reply.error = code;
+            }
+            Err(signin::Refused::Unreadable) => reply.kind = "unreadable".into(),
+        },
+        Request::Bearer {
+            expires_at,
+            now,
+            stale,
+            same,
+            can_refresh,
+        } => {
+            reply.kind = signin::bearer(*expires_at, *now, *stale, *same, *can_refresh).into();
         }
         Request::DescribeSignIn { oauth } => reply.lines = oauth.describe(),
     }
