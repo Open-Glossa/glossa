@@ -1,3 +1,5 @@
+//go:build js || goindex
+
 package search
 
 import (
@@ -6,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -122,15 +123,6 @@ func tryOpen(path, folderID string) (*index, error) {
 	return ix, nil
 }
 
-func removeIndexFiles(path string) error {
-	for _, f := range []string{path, path + "-wal", path + "-shm"} {
-		if err := os.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-	}
-	return nil
-}
-
 func (ix *index) init() error {
 	var v int
 	if err := ix.db.QueryRow("PRAGMA user_version").Scan(&v); err != nil {
@@ -162,13 +154,6 @@ func (ix *index) init() error {
 
 func (ix *index) close() error { return errors.Join(ix.rd.Close(), ix.db.Close()) }
 
-// indexedFile is an indexed row.
-type indexedFile struct {
-	sha  string
-	size int64
-	err  string
-}
-
 func (ix *index) indexed(ctx context.Context) (map[string]indexedFile, error) {
 	rows, err := ix.rd.QueryContext(ctx, `SELECT file_id, sha256, size_bytes, COALESCE(error, '') FROM indexed`)
 	if err != nil {
@@ -189,7 +174,8 @@ func (ix *index) indexed(ctx context.Context) (map[string]indexedFile, error) {
 
 // put replaces a file's passages and references in one transaction, so a book becomes searchable
 // whole or not at all.
-func (ix *index) put(ctx context.Context, f libFile, ps []passage, readErr error) error {
+func (ix *index) put(ctx context.Context, f libFile, b book, readErr error) error {
+	ps := b.(goBook)
 	tx, err := ix.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -342,3 +328,44 @@ func (ix *index) setState(ctx context.Context, kv map[string]string) error {
 	}
 	return tx.Commit()
 }
+
+func (ix *index) passageCount(ctx context.Context) (n int, err error) {
+	err = ix.rd.QueryRowContext(ctx, `SELECT COALESCE(SUM(passages), 0) FROM indexed`).Scan(&n)
+	return n, err
+}
+
+// checkpoint gives the write-ahead log's space back after a run; it can reach tens of megabytes.
+func (ix *index) checkpoint(ctx context.Context) {
+	ix.db.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
+}
+
+func openFolderIndex(path, folderID string) (folderIndex, error) {
+	ix, err := openIndex(path, folderID)
+	if err != nil {
+		return nil, err
+	}
+	return ix, nil
+}
+
+// goBook is a file's passages, waiting to be written.
+type goBook []passage
+
+func (goBook) discard() {}
+
+// readBook extracts a file's passages. A file the extractors cannot cope with is an error, not a
+// crash.
+func readBook(path, format string) (b book, err error) {
+	defer func() {
+		if x := recover(); x != nil {
+			b, err = goBook(nil), fmt.Errorf("cannot read %s: %v", filepath.Base(path), x)
+		}
+	}()
+	sections, err := extractFile(path, format)
+	if err != nil {
+		return goBook(nil), err
+	}
+	return goBook(chunk(sections)), nil
+}
+
+// sectionsOf reads a file's text as indexing does.
+func sectionsOf(path, format string) ([]section, error) { return extractFile(path, format) }

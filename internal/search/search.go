@@ -43,13 +43,13 @@ type service struct {
 	onFile  func(folderID string) // called after each file is indexed; tests use it
 
 	mu      sync.Mutex
-	indexes map[string]*index
+	indexes map[string]folderIndex
 	jobs    map[string]*job // by folder ID
 }
 
 func newService(r *command.Registry, dataDir string) *service {
 	return &service{reg: r, dir: filepath.Join(dataDir, "index"), workers: min(4, runtime.NumCPU()),
-		indexes: map[string]*index{}, jobs: map[string]*job{}}
+		indexes: map[string]folderIndex{}, jobs: map[string]*job{}}
 }
 
 var validFolderID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -58,7 +58,7 @@ func (s *service) path(folderID string) string { return filepath.Join(s.dir, fol
 
 // index returns the folder's open index, creating the file if create is set. It returns nil, nil
 // when the folder has no index and create is not set.
-func (s *service) index(folderID string, create bool) (*index, error) {
+func (s *service) index(folderID string, create bool) (folderIndex, error) {
 	if !validFolderID.MatchString(folderID) {
 		return nil, fmt.Errorf("bad folder ID %q", folderID)
 	}
@@ -71,7 +71,7 @@ func (s *service) index(folderID string, create bool) (*index, error) {
 	if _, err := os.Stat(p); errors.Is(err, fs.ErrNotExist) && !create {
 		return nil, nil
 	}
-	ix, err := openIndex(p, folderID)
+	ix, err := openFolderIndex(p, folderID)
 	if err != nil {
 		return nil, err
 	}

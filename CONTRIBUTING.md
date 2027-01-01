@@ -22,10 +22,11 @@ Fork the repository on GitHub, clone your fork, then run these from its top fold
 npm ci --prefix plugins
 npm ci --prefix frontend
 npm run build --prefix frontend
+bash scripts/build-core.sh
 go test ./...
 ```
 
-Build the interface before the Go commands, because the desktop app embeds it. To build the app itself, see [building.md](docs/building.md).
+Build the interface and the Rust core before the Go commands, because the app embeds one and links the other. [building.md](docs/building.md) lists the tools they need. To build the app itself, see [building.md](docs/building.md).
 
 ### Make your change
 

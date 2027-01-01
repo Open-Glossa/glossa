@@ -29,7 +29,7 @@ func ReadSections(path, format string) (out []Section, err error) {
 			out, err = nil, fmt.Errorf("cannot read %s: %v", path, x)
 		}
 	}()
-	secs, err := extractFile(path, format)
+	secs, err := sectionsOf(path, format)
 	if err != nil {
 		return nil, err
 	}

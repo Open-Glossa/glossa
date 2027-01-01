@@ -17,3 +17,7 @@
 /frontend/dist/*
 !/frontend/dist/.gitkeep
 /build/web/
+
+# The Rust core (core/)
+/core/target/
+/core/lib/

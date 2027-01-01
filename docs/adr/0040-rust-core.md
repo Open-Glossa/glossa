@@ -1,0 +1,24 @@
+# ADR 0040: Move the core to Rust in stages
+
+Status: accepted (2027-01-01)
+
+## Context
+
+OpenGlossa is young and will run on phones. A trial ported indexing and search to Rust and ran both on 10,000
+books: building the index took 243 s against 861 s in Go, search was usually faster, and the Windows program
+was smaller. Both gave the same results. Rewriting everything at once would stall other work.
+
+## Decision
+
+- The core moves to Rust one part at a time. The Go app calls the Rust library in `core/` through cgo, and
+  the interface keeps calling the same commands.
+- First to move: reading EPUB, Word, HTML, Markdown and text files, the search index, and book search. PDF text
+  is still read in Go, so that its paragraphs do not change.
+- Each database file belongs to one language. Two SQLite libraries in one process lose each other's file locks,
+  so `index/*.db` is Rust's alone, and `library.db` will move all at once.
+- The web version keeps the Go code (build tag `goindex` selects it elsewhere). Both write index format 2.
+
+## Consequences
+
+- Building needs Rust and a C compiler as well as Go.
+- Until the web version moves, a change to indexing or book search is made twice.

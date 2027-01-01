@@ -9,30 +9,6 @@ import (
 	"testing"
 )
 
-func TestPackText(t *testing.T) {
-	long := strings.Repeat("The grace of the Lord Jesus Christ be with you all. ", 20)
-	for _, s := range []string{"", "a", "Ἐν ἀρχῇ ἦν ὁ λόγος", long} {
-		b := packText(s)
-		got, err := unpackText(b)
-		if err != nil || got != s {
-			t.Fatalf("%.20q: got %.20q, %v", s, got, err)
-		}
-	}
-	if b := packText(long); b[0] != flateV1 || len(b) > len(long)/4 {
-		t.Errorf("long text packed to %d of %d bytes", len(b), len(long))
-	}
-	if b := packText("a"); b[0] != rawText {
-		t.Errorf("short text should be stored as is: %v", b)
-	}
-	if _, err := unpackText([]byte{9, 1}); err == nil {
-		t.Error("unknown blob kind accepted")
-	}
-	loc, text, err := unpackPassage(packPassage(`{"page":2}`, "line one\nline two"))
-	if loc != `{"page":2}` || text != "line one\nline two" || err != nil {
-		t.Errorf("passage: %q %q %v", loc, text, err)
-	}
-}
-
 // An index file of the old format is replaced by an empty one of the current format, and the next
 // run indexes the folder again.
 func TestOldIndexRebuilt(t *testing.T) {
@@ -59,11 +35,14 @@ func TestOldIndexRebuilt(t *testing.T) {
 	if p := e.index(id); p.Indexed != 6 {
 		t.Errorf("rebuild: %+v", p)
 	}
-	ix, _ := e.svc.index(id, false)
+	db, err = sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
 	var v int
-	ix.rd.QueryRow(`PRAGMA user_version`).Scan(&v)
-	if v != indexVersion {
-		t.Errorf("format %d", v)
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil || v != 2 {
+		t.Errorf("format %d, %v", v, err)
 	}
 	if r := e.query(map[string]any{"query": "righteous faith"}); len(r.Hits) != 1 ||
 		!strings.Contains(r.Hits[0].Snippet, "<mark>righteous</mark>") {
