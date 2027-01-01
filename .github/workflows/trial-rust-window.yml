@@ -1,0 +1,56 @@
+# A trial (trial/rust-window), not part of CI. Runs only on the trial's own branch.
+name: Trial Rust window
+
+on:
+  push:
+    branches: [rust-window]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-rust-window
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix frontend && npm run build --prefix frontend
+      - run: choco install nsis -y --no-progress
+      - shell: pwsh
+        run: ./trial/rust-window/ci/windows.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trial-windows
+          path: trial-out
+          retention-days: 14
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix frontend && npm run build --prefix frontend
+      - run: bash trial/rust-window/ci/macos.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trial-macos
+          path: trial-out
+          retention-days: 14

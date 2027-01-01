@@ -1,0 +1,17 @@
+--- a/app/main.go
++++ b/app/main.go
+@@ -111,6 +111,18 @@
+ 	runtime.OnFileDrop(ctx, func(_, _ int, paths []string) { runtime.EventsEmit(ctx, "files:dropped", paths) })
++	// Trial only (trial/rust-window): save interface settings the way a person's use would, then quit.
++	if js := os.Getenv("GLOSSA_TRIAL_SEED"); js != "" {
++		go func() {
++			time.Sleep(6 * time.Second)
++			runtime.WindowExecJS(ctx, js)
++			time.Sleep(8 * time.Second)
++			runtime.Quit(ctx)
++		}()
++	}
+ 	if a.shot != "" {
+ 		takeScreenshot(ctx, a.shot)
+ 	}
+ }
