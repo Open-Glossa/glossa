@@ -356,6 +356,62 @@ func usfmText(s string) string {
 	return strings.Join(strings.Fields(strings.ReplaceAll(s, `\`, " ")), " ")
 }
 
+// finishRed carries the words of Jesus on to the closing quote mark. Some helloao texts (the BSB among them) stop
+// marking them partway through a sentence: "Come with Me privately to | a solitary place," so that only the first
+// words print in red. It does nothing unless the verse itself closes the quotation.
+func finishRed(items []haoInline) []haoInline {
+	var out []haoInline
+	open := 0 // quotations the last red piece left open
+	for i, it := range items {
+		switch {
+		case it.WordsOfJesus:
+			open = max(0, strings.Count(it.Text, "“")-strings.Count(it.Text, "”"))
+		case open > 0 && it.Text != "" && closesQuote(items[i:], open):
+			end := -1
+			for j, r := range it.Text {
+				if r == '“' {
+					open++
+				} else if r == '”' {
+					if open--; open == 0 {
+						end = j + len("”")
+						break
+					}
+				}
+			}
+			red := it
+			red.WordsOfJesus = true
+			if end >= 0 {
+				red.Text = it.Text[:end]
+				out = append(out, red)
+				it.Text, it.Poem = it.Text[end:], 0
+				break
+			}
+			it = red
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// closesQuote says whether the unmarked text ahead closes the open quotations before any more red words begin.
+func closesQuote(items []haoInline, open int) bool {
+	for _, it := range items {
+		if it.WordsOfJesus {
+			return false
+		}
+		for _, r := range it.Text {
+			if r == '“' {
+				open++
+			} else if r == '”' {
+				if open--; open == 0 {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func writeHaoChapter(w *strings.Builder, number int, content []haoContent, notes []haoFootnote) error {
 	byID := map[int]haoFootnote{}
 	for _, n := range notes {
@@ -384,7 +440,7 @@ func writeHaoChapter(w *strings.Builder, number int, content []haoContent, notes
 			return err
 		}
 		inPoem := false
-		for _, it := range items {
+		for _, it := range finishRed(items) {
 			switch {
 			case it.NoteID != nil:
 				note(*it.NoteID)
