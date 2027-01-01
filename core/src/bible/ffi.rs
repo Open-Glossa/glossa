@@ -178,8 +178,10 @@ enum Request {
     },
     /// The Church Fathers commentary's table of translators, in the data.
     Translators,
-    /// Turns the .leaf documents in the data into commentaries and cross-reference sets.
-    LeafConvert,
+    /// Reads .leaf files into commentaries and cross-reference sets.
+    LeafConvert {
+        files: Vec<String>,
+    },
     /// The accounts the Gospels share that are told in these verses.
     GospelParallels {
         start: i64,
@@ -331,11 +333,7 @@ fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
             value(to_value(fathers::label(&entry, keep.as_deref())))
         }
         Request::Translators => value(to_value(fathers::translators(data)?)),
-        Request::LeafConvert => {
-            let files: Vec<leaf::File> =
-                serde_json::from_slice(data).map_err(|e| format!("bible: {e}"))?;
-            value(to_value(leaf::convert(&files)?))
-        }
+        Request::LeafConvert { files } => value(to_value(leaf::convert(&files)?)),
         Request::GospelParallels { start, end } => value(to_value(gospels::parallels(start, end))),
         Request::Speakers { q, start, end } => value(to_value(speakers::list(&q, start, end))),
         Request::Speaker { name } => value(to_value(speakers::lookup(&name)?)),

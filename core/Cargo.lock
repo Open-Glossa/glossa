@@ -468,6 +468,7 @@ dependencies = [
  "html5gum",
  "icu_collator",
  "image",
+ "interleaf-core",
  "percent-encoding",
  "quick-xml",
  "regex",
@@ -720,6 +721,12 @@ checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
 dependencies = [
  "hybrid-array",
 ]
+
+[[package]]
+name = "interleaf-core"
+version = "0.20.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e664e6ac9a29274fcd83b3f5817fe1ed45b0abc8525ea278b1ffc33b79cc985"
 
 [[package]]
 name = "itertools"

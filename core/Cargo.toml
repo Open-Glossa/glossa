@@ -23,6 +23,8 @@ percent-encoding = "2"
 unicode-normalization = "0.1"
 csv = "1.4.0"
 bzip2 = "0.6"
+# Interleaf's reader of .leaf files. Pinned, so that what a file means changes only when we choose.
+interleaf-core = "=0.20.3"
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc"] }
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 # Citations: sorting in Unicode order (Unicode-3.0) and Unicode character classes.
