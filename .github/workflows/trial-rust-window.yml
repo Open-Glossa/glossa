@@ -6,7 +6,7 @@ on:
     branches: [rust-window]
 
 permissions:
-  contents: read
+  contents: write # the results are kept on the trial branch
 
 concurrency:
   group: trial-rust-window
@@ -34,6 +34,19 @@ jobs:
           name: trial-windows
           path: trial-out
           retention-days: 14
+      - name: Keep the results on the branch
+        if: always()
+        shell: bash
+        run: |
+          [ -d trial-out ] || exit 0
+          git checkout -q -- . && git clean -qfd internal build app
+          mkdir -p trial/rust-window/results/windows
+          cp trial-out/* trial/rust-window/results/windows/ || exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add trial/rust-window/results
+          git commit -qm "Trial results from windows"
+          for i in 1 2 3; do git pull -q --rebase origin rust-window && git push -q origin HEAD:rust-window && break; sleep 10; done
 
   macos:
     runs-on: macos-latest
@@ -54,3 +67,16 @@ jobs:
           name: trial-macos
           path: trial-out
           retention-days: 14
+      - name: Keep the results on the branch
+        if: always()
+        shell: bash
+        run: |
+          [ -d trial-out ] || exit 0
+          git checkout -q -- . && git clean -qfd internal build app
+          mkdir -p trial/rust-window/results/macos
+          cp trial-out/* trial/rust-window/results/macos/ || exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add trial/rust-window/results
+          git commit -qm "Trial results from macos"
+          for i in 1 2 3; do git pull -q --rebase origin rust-window && git push -q origin HEAD:rust-window && break; sleep 10; done

@@ -26,7 +26,11 @@ impl Dock {
             let max = win.is_maximized().map_err(e)?;
             if max {
                 win.unmaximize().map_err(e)?;
+                // macOS animates this, and a size set meanwhile is lost.
+                #[cfg(target_os = "macos")]
+                std::thread::sleep(std::time::Duration::from_millis(600));
             }
+            println!("TOUR dock: window was maximised: {max}");
             *st = Some((side.into(), platform::bounds(win)?, max));
         }
         let w = ((DOCK_WIDTH * scale + 0.5) as i32).min(area.w);

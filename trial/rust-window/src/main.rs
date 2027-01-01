@@ -40,7 +40,7 @@ fn open_url(url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn dock(win: WebviewWindow, d: State<'_, dock::Dock>, side: String) -> Result<(), String> {
+async fn dock(win: WebviewWindow, d: State<'_, dock::Dock>, side: String) -> Result<(), String> {
     d.dock(&win, &side)
 }
 #[tauri::command]

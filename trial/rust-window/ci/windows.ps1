@@ -13,7 +13,7 @@ $env:GLOSSA_UPDATE_KEY = (Get-Content -Raw "$env:RUNNER_TEMP\key.txt").Trim()
 
 Write-Host '== Today''s app, as its setup =='
 git apply --recount trial/rust-window/seed.patch; Check 'seed patch'
-./scripts/package-nsis.ps1 -Version 0.0.1 -SkipWebView2
+./scripts/package-nsis.ps1 -Version 0.0.1
 $old = "$root\build\bin\OpenGlossa-0.0.1-windows-x64-setup.exe"
 go build -ldflags "-X github.com/Perlsowisdom/glossa/internal/command/core.Version=0.0.1" -o build/bin/glossa-cli.exe ./cmd/glossa; Check 'cli'
 
@@ -33,7 +33,8 @@ node frontend/e2e/seed.mjs "$env:RUNNER_TEMP\lib"; Check 'seed library'
 $env:GLOSSA_LIBRARY = "$env:RUNNER_TEMP\lib\library.db"
 
 Write-Host '== Install today''s app and use it =='
-Start-Process $old -ArgumentList '/S' -Wait
+$s = Start-Process $old -ArgumentList '/S' -PassThru
+if (-not $s.WaitForExit(240000)) { $s.Kill(); throw 'today''s setup did not finish' }
 $dir = "$env:LOCALAPPDATA\Programs\Glossa"
 $env:GLOSSA_TRIAL_SEED = 'localStorage.setItem("glossa.theme", JSON.stringify("dark")); localStorage.setItem("glossa.ink.pen", JSON.stringify({colour:"#c0392b",width:3,tool:"pen"})); localStorage.setItem("glossa.trial.marker", "saved by the Wails app");'
 $p = Start-Process "$dir\Glossa.exe" -PassThru
@@ -46,7 +47,7 @@ Copy-Item "$rel\glossa-bridge.exe" $dir
 $new = "$root\build\bin\OpenGlossa-0.0.2-windows-x64-setup.exe"
 $nsis = (Get-Command makensis -ErrorAction SilentlyContinue).Source
 if (-not $nsis) { $nsis = 'C:\Program Files (x86)\NSIS\makensis.exe' }
-& $nsis /DVERSION=0.0.2 /DVERSION_NUM=0.0.2.0 "/DEXE=$rel\Glossa.exe" "/DOUTFILE=$new" "$root\build\windows\installer\glossa.nsi" | Out-Null; Check 'makensis'
+& $nsis /DVERSION=0.0.2 /DVERSION_NUM=0.0.2.0 "/DEXE=$rel\Glossa.exe" "/DOUTFILE=$new" "/DWEBVIEW2=$root\build\bin\MicrosoftEdgeWebview2Setup.exe" "$root\build\windows\installer\glossa.nsi" | Out-Null; Check 'makensis'
 ./scripts/release-files.ps1 -Version 0.0.2 -Setup $new
 $m = Get-Content -Raw build/release/latest.json | ConvertFrom-Json
 $m.url = "http://127.0.0.1:8765/$(Split-Path $new -Leaf)"
