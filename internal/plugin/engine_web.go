@@ -264,3 +264,10 @@ func coreThemeFilter(request []byte) string {
 	defer m.Free()
 	return webcore.Take(webcore.Call("gc_theme_filter", m.Bytes(request), len(request)))
 }
+
+// corePluginCheck asks the core to check what a plugin declares or asks to show (core/src/manifest.rs).
+func corePluginCheck(request []byte) string {
+	var m webcore.Memory
+	defer m.Free()
+	return webcore.Take(webcore.Call("gc_plugin_check", m.Bytes(request), len(request)))
+}

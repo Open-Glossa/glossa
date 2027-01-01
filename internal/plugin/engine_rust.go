@@ -202,3 +202,11 @@ func coreThemeFilter(request []byte) string {
 	defer C.gc_free(s)
 	return C.GoString(s)
 }
+
+// corePluginCheck asks the core to check what a plugin declares or asks to show (core/src/manifest.rs).
+func corePluginCheck(request []byte) string {
+	p, n := cText(string(request))
+	s := C.gc_plugin_check(p, n)
+	defer C.gc_free(s)
+	return C.GoString(s)
+}

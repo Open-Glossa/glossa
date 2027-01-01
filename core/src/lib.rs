@@ -11,6 +11,7 @@ mod fuzzy;
 mod index;
 mod js;
 mod js_ffi;
+mod manifest;
 mod refs;
 mod sealed;
 mod store;

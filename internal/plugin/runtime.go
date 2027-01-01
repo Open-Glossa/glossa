@@ -114,8 +114,10 @@ func NewRuntime(m Manifest, code string, svc *Services, lim Limits) (*Runtime, e
 	}
 	if m.Kind == KindSync {
 		// A sync plugin sees encrypted files and their names, never the person's items, whatever its files say.
-		for _, k := range syncRefused {
-			delete(perms.kinds, k)
+		for k := range perms.kinds {
+			if coreCheck(coreRequest{Op: "perm", Perm: k}).SyncRefused {
+				delete(perms.kinds, k)
+			}
 		}
 		svc.Items, svc.Links = nil, nil
 	}
