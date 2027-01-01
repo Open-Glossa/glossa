@@ -28,11 +28,16 @@ func (s *Store) ReadCommand(ctx context.Context, name string, params, out any) e
 // WriteCommand runs a command of the Rust core in one transaction. Every change it makes is logged
 // under its name, as Write's are.
 func (s *Store) WriteCommand(ctx context.Context, name string, params, out any) error {
+	return s.WriteCommandAs(ctx, name, name, params, out)
+}
+
+// WriteCommandAs runs a command that is one step of another, logging its changes under logged.
+func (s *Store) WriteCommandAs(ctx context.Context, logged, name string, params, out any) error {
 	tx, err := s.begin(ctx)
 	if err != nil {
 		return err
 	}
-	if err := s.command(ctx, tx.conn, name, name+SourceSuffix(ctx), params, out); err != nil {
+	if err := s.command(ctx, tx.conn, name, logged+SourceSuffix(ctx), params, out); err != nil {
 		tx.Rollback()
 		return err
 	}

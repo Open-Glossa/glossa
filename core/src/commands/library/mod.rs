@@ -1,9 +1,11 @@
 //! The catalogue: which books a filter picks, collections and duplicate copies (the collection.*
 //! commands and parts of library.*). Finding and reading files is still in the Go app.
 
+mod classify;
 mod collections;
 mod duplicates;
 mod edit;
+mod facets;
 mod filter;
 
 use super::tx::{Tx, text};
@@ -70,6 +72,7 @@ pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
         "library.update_item" => edit::update_item(tx, super::params(p)?),
         "library.remove_items" => edit::remove_items(tx, super::params(p)?),
         "library.duplicates" => duplicates::duplicates(tx, super::params(p)?),
+        _ if name.starts_with("facet.") => facets::run(tx, name, p),
         _ => collections::run(tx, name, p),
     }
 }

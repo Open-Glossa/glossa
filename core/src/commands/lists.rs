@@ -75,7 +75,16 @@ fn entries(tx: &Tx, condition: &str, args: &[Val]) -> Res<Vec<Map<String, Json>>
         let mut e = Map::new();
         e.insert("id".into(), string(&r, "id").into());
         e.insert("position".into(), int(&r, "position").into());
-        for c in ["word", "strong", "lemma", "language", "note", "attribution", "item_id", "title"] {
+        for c in [
+            "word",
+            "strong",
+            "lemma",
+            "language",
+            "note",
+            "attribution",
+            "item_id",
+            "title",
+        ] {
             e.insert(c.into(), string(&r, c).into());
         }
         if let (Val::Int(start), Val::Int(end)) = (r.value("verse_start"), r.value("verse_end")) {
@@ -84,7 +93,10 @@ fn entries(tx: &Tx, condition: &str, args: &[Val]) -> Res<Vec<Map<String, Json>>
             if end != start {
                 refs = format!("{refs}-{}", osis(end));
             }
-            e.insert("ref".into(), json!({"start": start, "end": end, "display": shown, "osis": refs}));
+            e.insert(
+                "ref".into(),
+                json!({"start": start, "end": end, "display": shown, "osis": refs}),
+            );
         }
         if let Val::Text(locator) = r.value("locator_json")
             && let Ok(Json::Object(locator)) = serde_json::from_str(&locator)
@@ -124,7 +136,10 @@ struct Add {
 }
 
 fn kind(tx: &Tx, id: &str) -> Res<String> {
-    let found = tx.first("SELECT kind FROM lists WHERE id = ? AND deleted_at IS NULL", &[text(id)])?;
+    let found = tx.first(
+        "SELECT kind FROM lists WHERE id = ? AND deleted_at IS NULL",
+        &[text(id)],
+    )?;
     found
         .map(|r| string(&r, "kind"))
         .ok_or_else(|| not_found(format!("no list {id}")))
@@ -139,8 +154,14 @@ fn locator(p: &Add) -> Res<String> {
             "list.add: this is a list of excerpts; give item_id, locator and text",
         ));
     };
-    if !given.get("section").and_then(Json::as_f64).is_some_and(|n| n >= 1.0) {
-        return Err(bad_params("list.add: the locator needs a section of 1 or more"));
+    if !given
+        .get("section")
+        .and_then(Json::as_f64)
+        .is_some_and(|n| n >= 1.0)
+    {
+        return Err(bad_params(
+            "list.add: the locator needs a section of 1 or more",
+        ));
     }
     let mut locator = given.clone();
     locator.insert("text".into(), excerpt.into());
@@ -189,14 +210,19 @@ fn add(tx: &mut Tx, p: Add) -> Res {
             let word = [p.word.trim(), p.lemma.trim(), strong.as_str()]
                 .into_iter()
                 .find(|w| !w.is_empty())
-                .ok_or_else(|| bad_params("list.add: this is a list of words; give word or strong"))?
+                .ok_or_else(|| {
+                    bad_params("list.add: this is a list of words; give word or strong")
+                })?
                 .to_string();
             entry.set("word", text(&word));
             entry.set("strong", nullable(&strong));
             entry.set("lemma", nullable(p.lemma.trim()));
             entry.set("language", nullable(p.language.trim()));
             duplicate = Some(if strong.is_empty() {
-                (" AND e.strong IS NULL AND LOWER(e.word) = ?", vec![text(word.to_lowercase())])
+                (
+                    " AND e.strong IS NULL AND LOWER(e.word) = ?",
+                    vec![text(word.to_lowercase())],
+                )
             } else {
                 (" AND e.strong = ?", vec![text(strong)])
             });
@@ -263,7 +289,11 @@ fn reorder(tx: &mut Tx, list: &str, ids: &[String]) -> Res {
             continue;
         }
         moved = true;
-        tx.update("list_entries", &by_id(id), &row([("position", Val::Int(position))]))?;
+        tx.update(
+            "list_entries",
+            &by_id(id),
+            &row([("position", Val::Int(position))]),
+        )?;
     }
     if moved {
         touch(tx, &current)?;
@@ -283,7 +313,9 @@ pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
             let p: Create = params(p)?;
             let name = clean_name(&p.name)?;
             if !matches!(p.kind.as_str(), "verses" | "words" | "excerpts") {
-                return Err(bad_params("list.create: kind must be verses, words or excerpts"));
+                return Err(bad_params(
+                    "list.create: kind must be verses, words or excerpts",
+                ));
             }
             let id = tx.new_id()?;
             let now = Val::Int(tx.ctx.now);

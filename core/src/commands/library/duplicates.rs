@@ -227,7 +227,11 @@ pub fn duplicates(tx: &mut Tx, p: Params) -> Res {
         .into_iter()
         .map(|ids| ("same_file", ids))
         .collect();
-    all.extend(same_book(tx, &used)?.into_iter().map(|ids| ("same_book", ids)));
+    all.extend(
+        same_book(tx, &used)?
+            .into_iter()
+            .map(|ids| ("same_book", ids)),
+    );
     if !p.folder_id.is_empty() {
         let sql = "SELECT DISTINCT item_id FROM files WHERE folder_id = ? AND deleted_at IS NULL";
         let there: HashSet<String> = strings(tx, sql, "item_id", &[text(&p.folder_id)])?
@@ -250,9 +254,7 @@ pub fn duplicates(tx: &mut Tx, p: Params) -> Res {
                 .iter()
                 .map(|id| details.get(id).cloned().unwrap_or_default())
                 .collect();
-            books.sort_by(|a, b| {
-                (b.used(), a.added_at, &a.id).cmp(&(a.used(), b.added_at, &b.id))
-            });
+            books.sort_by(|a, b| (b.used(), a.added_at, &a.id).cmp(&(a.used(), b.added_at, &b.id)));
             json!({"reason": reason, "books": books})
         })
         .collect();

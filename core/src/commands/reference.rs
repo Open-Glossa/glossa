@@ -109,7 +109,9 @@ fn numbers(b: &Book, nums: &str) -> Result<Range, String> {
 fn one_osis(s: &str) -> Result<i64, String> {
     let bad = || format!("verse: bad OSIS reference {s:?}");
     let p: Vec<&str> = s.split('.').collect();
-    let [name, c, v] = p[..] else { return Err(bad()) };
+    let [name, c, v] = p[..] else {
+        return Err(bad());
+    };
     let b = verse::lookup(name).ok_or_else(|| format!("verse: unknown book {name:?}"))?;
     let c = c.parse().map_err(|_| bad())?;
     let v = v.parse().map_err(|_| bad())?;

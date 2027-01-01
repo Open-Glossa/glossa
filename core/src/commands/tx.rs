@@ -85,10 +85,7 @@ impl Tx {
         if let Some(t) = self.tables.get(name) {
             return Ok(t.clone());
         }
-        let rows = self.query(
-            "SELECT name, pk FROM pragma_table_info(?)",
-            &[text(name)],
-        )?;
+        let rows = self.query("SELECT name, pk FROM pragma_table_info(?)", &[text(name)])?;
         let mut columns = Vec::new();
         let mut keys = Vec::new();
         for r in &rows {
@@ -112,10 +109,17 @@ impl Tx {
     }
 
     /// Runs one request of core/src/store. Missing rows are None.
-    fn store(&mut self, op: &str, name: &str, mut request: Json, stamps: usize) -> Res<Option<Json>> {
+    fn store(
+        &mut self,
+        op: &str,
+        name: &str,
+        mut request: Json,
+        stamps: usize,
+    ) -> Res<Option<Json>> {
         let table = self.table(name)?;
         request["op"] = op.into();
-        request["table"] = json!({"name": name, "columns": table.columns, "pk": table.pk, "soft": table.soft});
+        request["table"] =
+            json!({"name": name, "columns": table.columns, "pk": table.pk, "soft": table.soft});
         if stamps > 0 {
             let mut list = Vec::with_capacity(stamps);
             for _ in 0..stamps {

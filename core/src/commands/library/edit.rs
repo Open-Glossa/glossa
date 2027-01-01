@@ -80,9 +80,8 @@ fn people_ids(tx: &mut Tx, people: &[Person]) -> Res<Vec<String>> {
     let mut known = HashMap::new();
     for batch in names.chunks(BATCH) {
         let (marks, args) = marks(batch);
-        let sql = format!(
-            "SELECT name, MIN(id) AS id FROM people WHERE name IN ({marks}) GROUP BY name"
-        );
+        let sql =
+            format!("SELECT name, MIN(id) AS id FROM people WHERE name IN ({marks}) GROUP BY name");
         for r in tx.query(&sql, &args)? {
             known.insert(string(&r, "name"), string(&r, "id"));
         }

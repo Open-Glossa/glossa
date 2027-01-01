@@ -41,9 +41,13 @@ impl Date {
         let bad = || bad_params(format!("{s:?} is not a date; use YYYY-MM-DD"));
         let b = s.as_bytes();
         let shaped = b.len() == 10
-            && b.iter()
-                .enumerate()
-                .all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() });
+            && b.iter().enumerate().all(|(i, c)| {
+                if i == 4 || i == 7 {
+                    *c == b'-'
+                } else {
+                    c.is_ascii_digit()
+                }
+            });
         if !shaped {
             return Err(bad());
         }
@@ -129,7 +133,9 @@ fn count_dates(from: Date, end: Date, mask: i64) -> Res<i64> {
         return Err(bad_params("the end date is before the start date"));
     }
     if end.0 - from.0 > MAX_DAYS {
-        return Err(bad_params(format!("a plan can run for at most {MAX_DAYS} days")));
+        return Err(bad_params(format!(
+            "a plan can run for at most {MAX_DAYS} days"
+        )));
     }
     let n = (from.0..=end.0).filter(|&d| Date(d).read_on(mask)).count() as i64;
     if n == 0 {
@@ -492,10 +498,14 @@ fn book_units(tx: &Tx, books: &[BookPart]) -> Res<Vec<Unit>> {
             .ok_or_else(|| not_found(format!("no library book {}", part.item_id)))?;
         let (from, to) = (part.from.max(1), part.to);
         if to < from {
-            return Err(bad_params(format!("{title:?} has no sections {from} to {to}")));
+            return Err(bad_params(format!(
+                "{title:?} has no sections {from} to {to}"
+            )));
         }
         if to - from >= 100_000 {
-            return Err(bad_params(format!("a plan can run for at most {MAX_DAYS} days")));
+            return Err(bad_params(format!(
+                "a plan can run for at most {MAX_DAYS} days"
+            )));
         }
         out.extend((from..=to).map(|section| {
             Unit::Book(BookSection {
@@ -520,14 +530,18 @@ fn spread(units: &[Unit], def: i64, p: &Create, from: Date, mask: i64) -> Res<Ve
         _ => {}
     }
     if n > MAX_DAYS {
-        return Err(bad_params(format!("a plan can run for at most {MAX_DAYS} days")));
+        return Err(bad_params(format!(
+            "a plan can run for at most {MAX_DAYS} days"
+        )));
     }
     Ok(split(units, n)?.into_iter().map(readings).collect())
 }
 
 fn manual_days(tx: &Tx, list: &[ManualDay]) -> Res<Vec<Vec<Reading>>> {
     if list.len() as i64 > MAX_DAYS {
-        return Err(bad_params(format!("a plan can run for at most {MAX_DAYS} days")));
+        return Err(bad_params(format!(
+            "a plan can run for at most {MAX_DAYS} days"
+        )));
     }
     let mut days = Vec::with_capacity(list.len());
     for (i, day) in list.iter().enumerate() {
@@ -557,12 +571,15 @@ fn build(tx: &Tx, p: &Create, from: Date, mask: i64) -> Res<(Vec<Vec<Reading>>, 
                 "a ready-made plan cannot be mixed with readings of your own",
             ));
         }
-        let t = TEMPLATES.iter().find(|t| t.id == p.template).ok_or_else(|| {
-            bad_params(format!(
-                "no ready-made plan {:?}; plan.templates lists them",
-                p.template
-            ))
-        })?;
+        let t = TEMPLATES
+            .iter()
+            .find(|t| t.id == p.template)
+            .ok_or_else(|| {
+                bad_params(format!(
+                    "no ready-made plan {:?}; plan.templates lists them",
+                    p.template
+                ))
+            })?;
         let mut units = Vec::new();
         for &(a, z) in t.books {
             units.extend(range_units(verse_id(a, 1, 1), last_verse(z)?)?);
@@ -603,7 +620,9 @@ fn set_dates(list: &[ManualDay]) -> Res<Option<Vec<String>>> {
             || out.len() != i
             || out.last().is_some_and(|last| day.date < *last)
         {
-            return Err(bad_params("give every day a date, in order, or none of them"));
+            return Err(bad_params(
+                "give every day a date, in order, or none of them",
+            ));
         }
         out.push(day.date.clone());
     }
@@ -660,7 +679,10 @@ fn create(tx: &mut Tx, p: Create) -> Res {
                 // A book reading has no verses; its position in the day keeps the key unique.
                 reading.set("verse_start", Val::Int(j as i64 + 1));
                 reading.set("item_id", text(&r.item_id));
-                reading.set("locator_json", text(format!("{{\"section\":{}}}", r.section)));
+                reading.set(
+                    "locator_json",
+                    text(format!("{{\"section\":{}}}", r.section)),
+                );
             }
             tx.create("plan_days", &reading)?;
         }
@@ -830,17 +852,24 @@ fn where_it_stands(plan: Plan, days: &[Day], date: &str) -> Res {
         "rest"
     };
     let next = next.filter(|_| today.is_none_or(|d| d.done));
-    Ok(json!({"plan": plan.json()?, "date": date, "status": status, "today": today,
-        "next": next, "missed": missed}))
+    Ok(
+        json!({"plan": plan.json()?, "date": date, "status": status, "today": today,
+        "next": next, "missed": missed}),
+    )
 }
 
 /// Refuses a plan that does not exist or is in the bin, before anything is written.
 fn live_plan(tx: &Tx, id: &str) -> Res<()> {
     let found = tx
-        .first("SELECT deleted_at FROM reading_plans WHERE id = ?", &[text(id)])?
+        .first(
+            "SELECT deleted_at FROM reading_plans WHERE id = ?",
+            &[text(id)],
+        )?
         .ok_or_else(|| not_found(format!("no reading plan {id}")))?;
     if found.value("deleted_at") != Val::Null {
-        return Err(not_found("that reading plan is in the bin; restore it first"));
+        return Err(not_found(
+            "that reading plan is in the bin; restore it first",
+        ));
     }
     Ok(())
 }
@@ -1015,6 +1044,9 @@ mod tests {
         let day = Date::parse("2028-02-28").unwrap();
         // A Monday, through a leap day.
         assert!(day.read_on(1));
-        assert_eq!(next_dates(day, 127, 3), ["2028-02-28", "2028-02-29", "2028-03-01"]);
+        assert_eq!(
+            next_dates(day, 127, 3),
+            ["2028-02-28", "2028-02-29", "2028-03-01"]
+        );
     }
 }

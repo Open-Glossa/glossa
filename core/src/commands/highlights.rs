@@ -51,9 +51,18 @@ impl Words {
         if !self.overlaps(cut) {
             return vec![*self];
         }
-        let left = Words { start: self.start, end: cut.start };
-        let right = Words { start: cut.end, end: self.end };
-        [left, right].into_iter().filter(|w| !w.is_empty()).collect()
+        let left = Words {
+            start: self.start,
+            end: cut.start,
+        };
+        let right = Words {
+            start: cut.end,
+            end: self.end,
+        };
+        [left, right]
+            .into_iter()
+            .filter(|w| !w.is_empty())
+            .collect()
     }
 }
 
@@ -148,7 +157,9 @@ impl RangeParams {
             loc.quote = join_parts(given);
         }
         if loc.quote.len() > MAX_QUOTE {
-            return Err(bad_params(format!("{command}: the quoted words are too long")));
+            return Err(bad_params(format!(
+                "{command}: the quoted words are too long"
+            )));
         }
         Ok(loc)
     }
@@ -361,7 +372,9 @@ fn split_book(tx: &mut Tx, item: &str, section: i64, s: Span) -> Res<()> {
         let Ok(loc) = serde_json::from_str::<Anchor>(&string(&r, "locator_json")) else {
             continue;
         };
-        let Some(span) = loc.span().filter(|sp| loc.section == section && sp.0 < s.1 && s.0 < sp.1)
+        let Some(span) = loc
+            .span()
+            .filter(|sp| loc.section == section && sp.0 < s.1 && s.0 < sp.1)
         else {
             continue;
         };
@@ -379,7 +392,11 @@ fn split_book(tx: &mut Tx, item: &str, section: i64, s: Span) -> Res<()> {
             loc.text = words;
             let raw = stored(&loc)?;
             if kept == 0 {
-                tx.update("anchors", &by_id(&x.anchor), &row([("locator_json", text(raw))]))?;
+                tx.update(
+                    "anchors",
+                    &by_id(&x.anchor),
+                    &row([("locator_json", text(raw))]),
+                )?;
             } else {
                 let anchor = tx.new_id()?;
                 let new = row([
@@ -743,7 +760,11 @@ fn update(tx: &mut Tx, p: Change) -> Res {
         tx.update("anchors", &by_id(&anchor), &fields)?;
     }
     if !p.style.is_empty() && p.style != style {
-        tx.update("highlights", &by_id(&p.id), &row([("style", text(&p.style))]))?;
+        tx.update(
+            "highlights",
+            &by_id(&p.id),
+            &row([("style", text(&p.style))]),
+        )?;
     }
     one(tx, &p.id)
 }
@@ -819,7 +840,8 @@ fn check_ink(aspect: f64, strokes: &[Stroke]) -> Res<()> {
             k.c.as_str(),
             "ink" | "yellow" | "green" | "blue" | "pink" | "purple"
         );
-        if !kind || !colour || !(1..=3).contains(&k.w) || points.is_empty() || points.len() > 20000 {
+        if !kind || !colour || !(1..=3).contains(&k.w) || points.is_empty() || points.len() > 20000
+        {
             return bad(format!(
                 "stroke {} is not a pen or highlighter line with a colour, a width of 1 to 3 and points",
                 i + 1
@@ -867,7 +889,11 @@ fn ink_set(tx: &mut Tx, p: Page) -> Res {
     item_exists(tx, &p.item_id)?;
     let locator = text(&p.locator_json);
     if let Some((id, anchor, _)) = ink_row(tx, &p.item_id, p.page)? {
-        tx.update("anchors", &by_id(&anchor), &row([("locator_json", locator)]))?;
+        tx.update(
+            "anchors",
+            &by_id(&anchor),
+            &row([("locator_json", locator)]),
+        )?;
         return Ok(id.into());
     }
     if strokes.is_empty() {

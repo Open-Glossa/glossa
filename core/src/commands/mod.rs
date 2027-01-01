@@ -95,7 +95,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "plan" => plan::run(tx, name, p),
         "list" => lists::run(tx, name, p),
         "highlight" | "ink" => highlights::run(tx, name, p),
-        "library" | "collection" => library::run(tx, name, p),
+        "library" | "collection" | "facet" => library::run(tx, name, p),
         _ => Err(format!("core: no command {name}").into()),
     }
 }

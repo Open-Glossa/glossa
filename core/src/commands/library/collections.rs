@@ -2,6 +2,7 @@
 //! book details and have no rows; the user's own collections are rows in collections, either
 //! hand-picked (their books are in collection_items) or by rule (rule_json, see docs/collections.md).
 
+use super::classify::BOOK_TYPES;
 use super::filter::{Conditions, Filter, conditions};
 use super::{BATCH, authors_of, existing_items, marks, strings};
 use crate::commands::tx::{Tx, by_id, int, nullable, row, string, text};
@@ -13,24 +14,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 const RULE_VERSION: i64 = 1;
 const ALL: &str = "b:all";
-
-/// The types a book can have, as the app lists them (internal/library/classify.go).
-const BOOK_TYPES: &[&str] = &[
-    "Bible",
-    "Commentary (Old Testament)",
-    "Commentary (New Testament)",
-    "Commentary (whole Bible)",
-    "Dictionary or encyclopedia",
-    "Lexicon or grammar",
-    "Theology",
-    "Church history",
-    "Devotional",
-    "Sermons",
-    "Biography",
-    "Monograph (other)",
-    "Fiction",
-    "Other",
-];
 
 const LICENCE_TYPES: &[&str] = &[
     "public_domain",
@@ -95,36 +78,35 @@ impl Rule {
             &self.licence_kind,
         ];
         let known = |v: &String, list: &[&str]| v.is_empty() || list.contains(&v.as_str());
-        let problem = if given.iter().all(|s| s.is_empty()) && self.year_from == 0 && self.year_to == 0
-        {
-            "a rule needs at least one condition".to_string()
-        } else if self.book_type != "none" && !known(&self.book_type, BOOK_TYPES) {
-            format!(
-                "{:?} is not a type; the types are {}",
-                self.book_type,
-                BOOK_TYPES.join(", ")
-            )
-        } else if !known(&self.licence, LICENCE_TYPES) {
-            format!("{:?} is not a licence type", self.licence)
-        } else if !known(&self.licence_kind, LICENCE_KINDS) {
-            format!(
-                "{:?} is not a licence kind; the kinds are free, open, read and personal",
-                self.licence_kind
-            )
-        } else if self.year_from < 0
-            || self.year_to < 0
-            || (self.year_to > 0 && self.year_from > self.year_to)
-        {
-            "the first year must not be after the last".to_string()
-        } else {
-            return Ok(());
-        };
+        let problem =
+            if given.iter().all(|s| s.is_empty()) && self.year_from == 0 && self.year_to == 0 {
+                "a rule needs at least one condition".to_string()
+            } else if self.book_type != "none" && !known(&self.book_type, BOOK_TYPES) {
+                format!(
+                    "{:?} is not a type; the types are {}",
+                    self.book_type,
+                    BOOK_TYPES.join(", ")
+                )
+            } else if !known(&self.licence, LICENCE_TYPES) {
+                format!("{:?} is not a licence type", self.licence)
+            } else if !known(&self.licence_kind, LICENCE_KINDS) {
+                format!(
+                    "{:?} is not a licence kind; the kinds are free, open, read and personal",
+                    self.licence_kind
+                )
+            } else if self.year_from < 0
+                || self.year_to < 0
+                || (self.year_to > 0 && self.year_from > self.year_to)
+            {
+                "the first year must not be after the last".to_string()
+            } else {
+                return Ok(());
+            };
         Err(bad_params(problem))
     }
 
     fn parse(raw: &str) -> Res<Rule> {
-        let r: Rule =
-            serde_json::from_str(raw).map_err(|e| format!("collection rule: {e}"))?;
+        let r: Rule = serde_json::from_str(raw).map_err(|e| format!("collection rule: {e}"))?;
         if r.version > RULE_VERSION {
             return Err(format!(
                 "collection rule version {} is newer than this app understands",
@@ -170,7 +152,9 @@ fn count(tx: &Tx, sql: &str, args: &[Val]) -> Res<i64> {
 }
 
 fn by_name(a: &str, b: &str) -> std::cmp::Ordering {
-    a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b))
+    a.to_lowercase()
+        .cmp(&b.to_lowercase())
+        .then_with(|| a.cmp(b))
 }
 
 /// Leaves out the deleted books. With none it adds nothing, which keeps counts on the index alone.
@@ -246,9 +230,10 @@ fn year_group(tx: &Tx) -> Res<Node> {
         century.0 += n;
         let d = y / 10 * 10;
         let id = format!("b:year:d{d}");
-        let decade = century.1.entry(id.clone()).or_insert_with(|| {
-            Node::builtin(id, format!("{d}s"), 0, &format!("b:year:c{c}"))
-        });
+        let decade = century
+            .1
+            .entry(id.clone())
+            .or_insert_with(|| Node::builtin(id, format!("{d}s"), 0, &format!("b:year:c{c}")));
         decade.count += n;
     }
     for (c, (n, decades)) in centuries {
@@ -304,9 +289,17 @@ fn builtin_tree(tx: &Tx, authors: bool) -> Res<Vec<Node>> {
         "SELECT COUNT(*) AS n FROM items WHERE deleted_at IS NULL",
         &[],
     )?;
-    let dead = strings(tx, "SELECT id FROM items WHERE deleted_at IS NOT NULL", "id", &[])?;
+    let dead = strings(
+        tx,
+        "SELECT id FROM items WHERE deleted_at IS NOT NULL",
+        "id",
+        &[],
+    )?;
     let gone = if dead.is_empty() {
-        Gone { sql: "", args: Vec::new() }
+        Gone {
+            sql: "",
+            args: Vec::new(),
+        }
     } else {
         Gone {
             sql: " AND item_id NOT IN (SELECT value FROM json_each(?))",
@@ -382,14 +375,18 @@ fn collection(r: &Row) -> Collection {
 }
 
 fn all(tx: &Tx) -> Res<Vec<Collection>> {
-    let sql = format!("{SELECT} WHERE deleted_at IS NULL ORDER BY position, name COLLATE NOCASE, id");
+    let sql =
+        format!("{SELECT} WHERE deleted_at IS NULL ORDER BY position, name COLLATE NOCASE, id");
     Ok(tx.query(&sql, &[])?.iter().map(collection).collect())
 }
 
 fn get(tx: &Tx, id: &str) -> Res<Collection> {
-    tx.first(&format!("{SELECT} WHERE id = ? AND deleted_at IS NULL"), &[text(id)])?
-        .map(|r| collection(&r))
-        .ok_or_else(|| not_found(format!("no collection {id}")))
+    tx.first(
+        &format!("{SELECT} WHERE id = ? AND deleted_at IS NULL"),
+        &[text(id)],
+    )?
+    .map(|r| collection(&r))
+    .ok_or_else(|| not_found(format!("no collection {id}")))
 }
 
 /// The conditions that pick a collection's books: a built-in grouping, a hand-picked collection or
@@ -463,7 +460,11 @@ fn user_tree(tx: &Tx) -> Res<Vec<Node>> {
             top.push(c.id.as_str());
         }
     }
-    fn take(id: &str, nodes: &mut HashMap<String, Node>, children: &HashMap<&str, Vec<&str>>) -> Option<Node> {
+    fn take(
+        id: &str,
+        nodes: &mut HashMap<String, Node>,
+        children: &HashMap<&str, Vec<&str>>,
+    ) -> Option<Node> {
         let mut node = nodes.remove(id)?;
         for child in children.get(id).into_iter().flatten() {
             node.children.extend(take(child, nodes, children));
@@ -567,7 +568,9 @@ fn create(tx: &mut Tx, p: Create) -> Res {
     }
     let items = p.item_ids.as_deref().unwrap_or_default();
     if p.rule.is_some() && !items.is_empty() {
-        return Err(bad_params("a collection is either hand-picked or by rule, not both"));
+        return Err(bad_params(
+            "a collection is either hand-picked or by rule, not both",
+        ));
     }
     if !p.parent_id.is_empty() {
         get(tx, &p.parent_id)?;
@@ -652,7 +655,11 @@ fn move_among(tx: &mut Tx, c: &Collection, direction: &str) -> Res<()> {
     for (i, o) in siblings.iter().enumerate() {
         let position = i as i64 + 1;
         if o.position != position {
-            tx.update("collections", &by_id(&o.id), &row([("position", Val::Int(position))]))?;
+            tx.update(
+                "collections",
+                &by_id(&o.id),
+                &row([("position", Val::Int(position))]),
+            )?;
         }
     }
     Ok(())
@@ -708,7 +715,11 @@ fn delete(tx: &mut Tx, id: &str) -> Res {
     // Everything that goes now goes with this one id (ADR 0015).
     let batch = tx.new_id()?;
     for id in &doomed {
-        tx.update("collections", &by_id(id), &row([("deletion_batch", text(&batch))]))?;
+        tx.update(
+            "collections",
+            &by_id(id),
+            &row([("deletion_batch", text(&batch))]),
+        )?;
         tx.delete("collections", &by_id(id))?;
     }
     Ok(json!({"deleted": doomed.len()}))
