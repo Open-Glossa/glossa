@@ -230,6 +230,19 @@ The text is read on this computer when you attach it and kept in memory until yo
 a request to the provider you chose (or, for Claude Code and Codex, to their provider), and the privacy panel before your
 first message lists what is attached.
 
+### Signing in with a button: ChatGPT and OpenRouter
+
+Both are off until you press Sign in. Your browser does the signing in, and OpenGlossa never sees your password. It finishes on a listener on this computer only.
+
+| When | What is sent |
+| --- | --- |
+| **Sign in to ChatGPT** | Your browser opens `auth.openai.com`. OpenGlossa tells it its name and a random ID for this computer, then trades the reply for a sign-in at `auth.openai.com`, and reads OpenAI's public keys to check it |
+| Using ChatGPT as the assistant | The same things as for any provider above, to `api.openai.com/v1/responses` and `/models`, counted against your ChatGPT plan. OpenGlossa asks OpenAI not to store it |
+| **Sign out** | Asks `auth.openai.com` to end the sign-in, and removes it from your keychain |
+| **Sign in with OpenRouter** | Your browser opens `openrouter.ai`; OpenGlossa trades the reply for a key at `openrouter.ai/api/v1/auth/keys` and keeps it like a pasted key |
+
+The keychain keeps the ChatGPT renewal token, OpenGlossa's ID there and the account's email address. The access token stays in memory.
+
 ### Claude Code and Codex (T36b)
 
 Choosing **Claude Code** or **Codex** uses the command-line tool already on this computer (`claude`,
@@ -242,7 +255,7 @@ quoting limits apply.
 | When | What happens |
 | --- | --- |
 | The Model page opens, or you ask `assistant.cli.detect` | Looks for `claude` and `codex` on PATH and runs each with `--version`. No network from OpenGlossa |
-| You choose Claude or ChatGPT under Your subscriptions, or press Refresh, Sign in or Sign out (`assistant.cli.status`, `.sign_in`, `.sign_out`) | Runs `claude auth ...` or `codex login ...` on this computer. The tool signs in and opens your browser itself; OpenGlossa makes no network call of its own and never reads or keeps the tool's sign-in. The account name is shown on the page only |
+| You choose Claude or Codex under Your subscriptions, or press Refresh, Sign in or Sign out (`assistant.cli.status`, `.sign_in`, `.sign_out`) | Runs `claude auth ...` or `codex login ...` on this computer. The tool signs in and opens your browser itself; OpenGlossa makes no network call of its own and never reads or keeps the tool's sign-in. The account name is shown on the page only |
 | You press Test connection | Nothing is run or sent; it reports the version found |
 | You send a question | Runs the tool with no window, in an empty temporary folder, with the question, OpenGlossa's instructions and the chat so far on its standard input, and a config naming OpenGlossa's own `mcp-assistant` mode. That mode offers only the assistant's tools (the read-only ones, and the two that help write a plugin or theme), each result passing the licence gate; the tool's own file, shell and web tools are switched off. Pressing Stop ends the tool and everything it started |
 
