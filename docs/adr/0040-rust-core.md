@@ -38,6 +38,10 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   read and written as go-keyring did, so saved keys and sign-ins stay. Android's key store is still reached through Go,
   and the web version has none of these.
 
+- Citing is in Rust (`core/src/csl/cite`): the citation syntax in Markdown, SBL passages, the CSL-JSON of library books
+  and typed entries, and the rendering of a document's citations. `internal/cite` still registers the commands and finds
+  the sources, which are in the library, the Bibles and the plugins, and downloads styles.
+
 ## Plugin engine (second stage)
 
 - Plugins run in QuickJS (MIT), through the `rquickjs` crate, in place of goja. Everything the `glossa` object does,

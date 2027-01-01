@@ -51,20 +51,24 @@ enum Request {
     },
     Citations(Document),
     Bibliography(Document),
+    /// What internal/cite asks for (super::cite).
+    Cite {
+        cite: Box<super::cite::Request>,
+    },
 }
 
 /// Everything a processor is made from.
 #[derive(Deserialize)]
 #[serde(default)]
 #[derive(Default)]
-struct Document {
+pub(super) struct Document {
     style: String,
     /// The independent style a dependent one follows.
     parent: Option<String>,
     locales: Vec<String>,
     lang: String,
     no_positions: bool,
-    items: Vec<Item>,
+    pub(super) items: Vec<Item>,
     register: Option<Vec<String>>,
     clusters: Option<Vec<Cluster>>,
     /// Limit the bibliography to these items.
@@ -72,7 +76,7 @@ struct Document {
 }
 
 impl Document {
-    fn processor(self) -> Result<(Processor, Option<Vec<String>>), String> {
+    pub(super) fn processor(self) -> Result<(Processor, Option<Vec<String>>), String> {
         let mut style = STYLES.get(&self.style, Style::load)?;
         if let Some(parent) = &self.parent {
             let parent = STYLES.get(parent, Style::load)?;
@@ -109,6 +113,7 @@ fn run(request: &str) -> Result<Value, String> {
             }))
         }
         Request::Locale { xml } => Ok(json!({"Lang": Locale::load(&xml)?.lang})),
+        Request::Cite { cite } => super::cite::run(*cite),
         Request::Item { item } => value(serde_json::to_value(parse_item(&item)?)),
         Request::Citations(d) => value(serde_json::to_value(d.processor()?.0.citations())),
         Request::Bibliography(d) => {

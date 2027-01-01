@@ -6,6 +6,7 @@
 //! Clusters are given in document order. A note style gives each cluster a note number and the
 //! processor works out first, subsequent, ibid, ibid-with-locator and near-note positions.
 mod chars;
+mod cite;
 mod dates;
 mod disambig;
 mod eval;
