@@ -210,3 +210,18 @@ func corePluginCheck(request []byte) string {
 	defer C.gc_free(s)
 	return C.GoString(s)
 }
+
+// corePluginUnzip asks the core to unpack a plugin's zip (core/src/unzip.rs).
+func corePluginUnzip(zip []byte) []byte {
+	var p *C.uint8_t
+	if len(zip) > 0 {
+		p = (*C.uint8_t)(unsafe.Pointer(&zip[0]))
+	}
+	var n C.size_t
+	out := C.gc_plugin_unzip(p, C.size_t(len(zip)), &n)
+	if out == nil {
+		return nil
+	}
+	defer C.gc_sealed_free(out, n)
+	return C.GoBytes(unsafe.Pointer(out), C.int(n))
+}

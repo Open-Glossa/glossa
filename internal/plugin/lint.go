@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -169,4 +170,10 @@ func blankTextAndComments(s string) string {
 
 // SafeEntryName checks a file name from outside (a zip entry, a draft): a plain relative path inside the
 // plugin folder with no "..", drive, backslash or stream name. It returns the cleaned name.
-func SafeEntryName(name string) (string, error) { return safeEntry(name) }
+func SafeEntryName(name string) (string, error) {
+	r := coreCheck(coreRequest{Op: "entryName", Name: name})
+	if len(r.Lines) == 0 {
+		return "", errors.New(r.problem())
+	}
+	return r.Lines[0], nil
+}

@@ -37,6 +37,8 @@ const MAX_COMMANDS: usize = 20;
 const MAX_COMMAND_ARGS: usize = 12;
 const MAX_COMMAND_DESCRIPTION: usize = 300;
 const MAX_OAUTH_SCOPES: usize = 20;
+/// The most one plugin's download may be.
+const MAX_STORE_ZIP_BYTES: i64 = 20 << 20;
 
 /// The permissions that are one word, with what the install screen says about each.
 const PLAIN_PERMS: &[(&str, &str)] = &[
@@ -137,6 +139,7 @@ static HOST: LazyLock<Regex> =
     LazyLock::new(|| regex(r"^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$"));
 static FIELD_ID: LazyLock<Regex> = LazyLock::new(|| regex(r"^[a-z][a-zA-Z0-9]*$"));
 static COMMAND_ID: LazyLock<Regex> = LazyLock::new(|| regex(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$"));
+static SHA256: LazyLock<Regex> = LazyLock::new(|| regex(r"^[0-9a-f]{64}$"));
 /// Printable ASCII without space, quote or backslash.
 static SCOPE: LazyLock<Regex> = LazyLock::new(|| regex(r"^[\x21\x23-\x5b\x5d-\x7e]{1,200}$"));
 /// What the interface's own tests keep out of OpenGlossa's words; plugin words get the same check.
@@ -310,6 +313,23 @@ struct MapRow {
     options: Vec<Choice>,
 }
 
+/// One plugin or theme the store's list names.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct StoreEntry {
+    id: String,
+    name: String,
+    kind: String,
+    version: String,
+    author: String,
+    licence: String,
+    #[serde(deserialize_with = "nullable")]
+    permissions: Vec<String>,
+    sha256: String,
+    size: i64,
+    min_glossa: String,
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Request {
@@ -331,6 +351,20 @@ pub enum Request {
     },
     Perm {
         perm: String,
+    },
+    /// A file name from outside.
+    EntryName {
+        name: String,
+    },
+    /// url_ok says whether the store's network rules let the download address through.
+    StoreEntry {
+        entry: Box<StoreEntry>,
+        url_ok: bool,
+    },
+    /// Whether a downloaded plugin is the one the list promised.
+    StoreMatch {
+        entry: Box<StoreEntry>,
+        manifest: Box<Manifest>,
     },
     DescribeSignIn {
         oauth: Box<OAuth>,
@@ -389,13 +423,23 @@ pub fn check(request: &Request) -> Reply {
                 reply.lines = vec![format!("Something OpenGlossa doesn't know ({perm}).")];
             }
         },
+        Request::EntryName { name } => match crate::unzip::safe_name(name) {
+            Some(clean) => reply.lines = vec![clean],
+            None => reply.error = format!("the file name {} is not allowed", quote(name)),
+        },
+        Request::StoreEntry { entry, url_ok } => {
+            reply.error = entry.problem(*url_ok).unwrap_or_default()
+        }
+        Request::StoreMatch { entry, manifest } => {
+            reply.error = entry.differs(manifest).unwrap_or_default()
+        }
         Request::DescribeSignIn { oauth } => reply.lines = oauth.describe(),
     }
     reply
 }
 
 /// s in double quotes, escaped the way Go's %q does it.
-fn quote(s: &str) -> String {
+pub(crate) fn quote(s: &str) -> String {
     let mut out = String::from("\"");
     for c in s.chars() {
         match c {
@@ -1188,6 +1232,75 @@ impl OAuth {
                 format!("Once you sign in to {provider}: {words}")
             })
             .collect()
+    }
+}
+
+impl StoreEntry {
+    /// What is wrong with an entry, so that it cannot be listed.
+    fn problem(&self, url_ok: bool) -> Option<String> {
+        let why = if !ID.is_match(&self.id) || self.id.len() > 40 {
+            "its id is not allowed".into()
+        } else if BUILT_IN_IDS.contains(&self.id.as_str()) {
+            "its id belongs to a plugin that comes with OpenGlossa".into()
+        } else if self.name.trim().is_empty() || self.name.len() > 40 {
+            "it has no usable name".into()
+        } else if !matches!(self.kind.as_str(), "connection" | "tool" | "sync" | "theme") {
+            format!("its kind {} is not one OpenGlossa knows", quote(&self.kind))
+        } else if !SEMVER.is_match(&self.version) {
+            format!(
+                "its version {} is not a version number",
+                quote(&self.version)
+            )
+        } else if !SEMVER.is_match(&self.min_glossa) {
+            format!(
+                "its minimum OpenGlossa version {} is not a version number",
+                quote(&self.min_glossa)
+            )
+        } else if self.author.trim().is_empty() {
+            "it has no author".into()
+        } else if !SPDX.is_match(&self.licence) {
+            "its licence is not an SPDX name".into()
+        } else if !SHA256.is_match(&self.sha256) {
+            "its SHA-256 is not valid".into()
+        } else if self.size < 1 || self.size > MAX_STORE_ZIP_BYTES {
+            "its size is not valid".into()
+        } else if self.kind == "theme" && !self.permissions.is_empty() {
+            "a theme asks for nothing, but this one lists permissions".into()
+        } else if !url_ok {
+            "its download address is not one the store uses".into()
+        } else {
+            return self.permissions.iter().find_map(|p| Perm::parse(p).err());
+        };
+        Some(why)
+    }
+
+    /// How the unpacked plugin differs from what the list promised: its id, kind, version and permissions.
+    fn differs(&self, m: &Manifest) -> Option<String> {
+        let sorted = |list: &[String]| {
+            let mut list = list.to_vec();
+            list.sort();
+            list
+        };
+        if m.id != self.id {
+            Some(format!(
+                "the download is a different plugin from the one listed ({}, not {})",
+                m.id, self.id
+            ))
+        } else if m.kind != self.kind {
+            Some(format!(
+                "the download is a different kind from the one listed ({}, not {})",
+                m.kind, self.kind
+            ))
+        } else if m.version != self.version {
+            Some(format!(
+                "the download is version {}, not the version {} that is listed",
+                m.version, self.version
+            ))
+        } else if sorted(&m.permissions) != sorted(&self.permissions) {
+            Some("the download asks for different permissions from the ones listed".into())
+        } else {
+            None
+        }
     }
 }
 

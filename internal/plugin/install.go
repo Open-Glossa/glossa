@@ -1,13 +1,13 @@
 package plugin
 
 import (
-	"archive/zip"
+	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 )
@@ -21,7 +21,7 @@ const (
 
 var errTooBig = errors.New("it holds too much (more than 200 files or 20 MB)")
 
-// copyOut keeps count of what has been written, so a zip that lies about its sizes cannot fill the disk.
+// budget keeps count of what is copied from a folder.
 type budget struct{ files, bytes int64 }
 
 func (b *budget) file(size int64) error {
@@ -33,128 +33,78 @@ func (b *budget) file(size int64) error {
 	return nil
 }
 
-// safeEntry checks one name from a zip: a relative path inside the folder, with no "..", drive, backslash or
-// stream name.
-func safeEntry(name string) (string, error) {
-	if name == "" || strings.ContainsAny(name, "\\:\x00") || strings.HasPrefix(name, "/") {
-		return "", fmt.Errorf("the file name %q is not allowed", name)
-	}
-	clean := path.Clean(name)
-	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
-		return "", fmt.Errorf("the file name %q is not allowed", name)
-	}
-	return clean, nil
-}
+// maxZipBytes is the most of a zip file that is read: what it may hold, and room for the zip's own records.
+const maxZipBytes = 2 * MaxTotalBytes
 
-// UnzipSafely unpacks a plugin zip into dest. It refuses paths outside dest, links, repeated names, and
-// archives with too many files or too much data (counting what is really written, not what the headers say).
-// A zip whose only content is one folder is unpacked from inside that folder.
+// UnzipSafely unpacks a plugin zip into dest. The Rust core (core/src/unzip.rs) reads the zip and refuses paths
+// outside dest, links, repeated names, and archives with too many files or too much data.
 func UnzipSafely(zipPath, dest string) error {
-	zr, err := zip.OpenReader(zipPath)
+	unreadable := errors.New("that is not a zip file OpenGlossa can read")
+	f, err := os.Open(zipPath)
 	if err != nil {
-		return errors.New("that is not a zip file OpenGlossa can read")
+		return unreadable
 	}
-	defer zr.Close()
-	if len(zr.File) > MaxFiles*2 {
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxZipBytes+1))
+	if err != nil {
+		return unreadable
+	}
+	if len(data) > maxZipBytes {
 		return errTooBig
 	}
-	prefix := commonFolder(zr.File)
-	seen := map[string]bool{}
-	var b budget
-	for _, f := range zr.File {
-		name, err := safeEntry(f.Name)
-		if err != nil {
-			return err
-		}
-		if f.Mode()&(fs.ModeSymlink|fs.ModeIrregular|fs.ModeDevice|fs.ModeNamedPipe|fs.ModeSocket) != 0 {
-			return fmt.Errorf("the zip holds a link or special file (%s), which is not allowed", name)
-		}
-		name = strings.TrimPrefix(name, prefix)
-		if name == "" {
-			continue
-		}
-		key := strings.ToLower(name)
-		if seen[key] {
-			return fmt.Errorf("the zip holds %s twice", name)
-		}
-		seen[key] = true
-		target := filepath.Join(dest, filepath.FromSlash(name))
-		if f.FileInfo().IsDir() {
+	var head struct {
+		Error string `json:"error"`
+		Files []struct {
+			Name string `json:"name"`
+			Dir  bool   `json:"dir"`
+			Size int    `json:"size"`
+		} `json:"files"`
+	}
+	reply := corePluginUnzip(data)
+	if len(reply) < 4 {
+		return unreadable
+	}
+	n := int(binary.LittleEndian.Uint32(reply))
+	if n > len(reply)-4 || json.Unmarshal(reply[4:4+n], &head) != nil {
+		return unreadable
+	}
+	if head.Error != "" {
+		return errors.New(head.Error)
+	}
+	rest := reply[4+n:]
+	for _, entry := range head.Files {
+		target := filepath.Join(dest, filepath.FromSlash(entry.Name))
+		if entry.Dir {
 			if err := os.MkdirAll(target, 0o755); err != nil {
 				return err
 			}
 			continue
 		}
-		if err := b.file(int64(f.UncompressedSize64)); err != nil {
-			return err
+		if entry.Size > len(rest) {
+			return unreadable
 		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
-		if err := extractOne(f, target, &b); err != nil {
+		if err := writeNew(target, rest[:entry.Size]); err != nil {
 			return err
 		}
+		rest = rest[entry.Size:]
 	}
 	return nil
 }
 
-func extractOne(f *zip.File, target string, b *budget) error {
-	rc, err := f.Open()
-	if err != nil {
-		return err
-	}
-	defer rc.Close()
+// writeNew makes a file that was not there.
+func writeNew(target string, data []byte) error {
 	out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err
 	}
-	n, err := io.Copy(out, io.LimitReader(rc, MaxFileBytes+1))
-	cerr := out.Close()
-	if err != nil {
-		return err
+	_, err = out.Write(data)
+	if cerr := out.Close(); err == nil {
+		err = cerr
 	}
-	if cerr != nil {
-		return cerr
-	}
-	if n > MaxFileBytes {
-		return errTooBig
-	}
-	b.bytes += n - int64(f.UncompressedSize64) // the real size replaces what the header said
-	if b.bytes > MaxTotalBytes {
-		return errTooBig
-	}
-	return nil
-}
-
-// commonFolder is "dir/" when every entry is inside one folder that holds plugin.json, else "".
-func commonFolder(files []*zip.File) string {
-	prefix := ""
-	hasManifest := false
-	for _, f := range files {
-		name := strings.TrimPrefix(path.Clean(strings.ReplaceAll(f.Name, "\\", "/")), "/")
-		if name == "plugin.json" {
-			return ""
-		}
-		first, rest, ok := strings.Cut(name, "/")
-		if !ok && f.FileInfo().IsDir() {
-			first, rest, ok = name, "", true
-		}
-		if !ok {
-			return ""
-		}
-		if prefix == "" {
-			prefix = first + "/"
-		} else if prefix != first+"/" {
-			return ""
-		}
-		if rest == "plugin.json" {
-			hasManifest = true
-		}
-	}
-	if hasManifest {
-		return prefix
-	}
-	return ""
+	return err
 }
 
 // CopyFolder copies a plugin folder into dest, with the same limits as a zip, and refuses links.

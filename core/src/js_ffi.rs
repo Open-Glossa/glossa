@@ -169,6 +169,27 @@ pub unsafe extern "C" fn gc_plugin_check(request: *const c_char, len: usize) -> 
     give(checked.ok().flatten().unwrap_or_default())
 }
 
+/// Unpacks a plugin's zip (unzip.rs). The reply is *n bytes, which gc_sealed_free frees; null if it could not.
+///
+/// # Safety
+/// zip is len bytes and n points to a writable size.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gc_plugin_unzip(zip: *const u8, len: usize, n: *mut usize) -> *mut u8 {
+    let zip = if len == 0 {
+        &[][..]
+    } else {
+        unsafe { std::slice::from_raw_parts(zip, len) }
+    };
+    match catch_unwind(|| crate::unzip::unpack(zip)) {
+        Ok(reply) => {
+            let reply = reply.into_boxed_slice();
+            unsafe { *n = reply.len() };
+            Box::into_raw(reply).cast()
+        }
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
 // The functions below are for the host function, with the call it was given.
 
 /// # Safety

@@ -20,6 +20,8 @@ char *gc_js_global(const gc_js *js, const char *name, size_t len, int function);
 
 char *gc_theme_filter(const char *request, size_t len);
 char *gc_plugin_check(const char *request, size_t len);
+uint8_t *gc_plugin_unzip(const uint8_t *zip, size_t len, size_t *n);
+void gc_sealed_free(uint8_t *p, size_t n);
 
 size_t gc_js_argc(const gc_js_call *call);
 int gc_js_arg_type(const gc_js_call *call, size_t i);

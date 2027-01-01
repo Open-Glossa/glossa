@@ -16,6 +16,7 @@ mod refs;
 mod sealed;
 mod store;
 mod theme;
+mod unzip;
 mod verse;
 #[cfg(target_os = "wasi")]
 mod web;

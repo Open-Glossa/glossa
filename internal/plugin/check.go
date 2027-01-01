@@ -18,6 +18,9 @@ type coreRequest struct {
 	What   string      `json:"what"`
 	Text   string      `json:"text"`
 	Max    int         `json:"max"`
+	Name   string      `json:"name"`
+	Entry  *StoreEntry `json:"entry,omitempty"`
+	URLOk  bool        `json:"urlOk"`
 }
 
 type coreReply struct {
