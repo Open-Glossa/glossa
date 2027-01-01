@@ -41,7 +41,7 @@ async function normal(t) {
 async function openFromHelp(t) {
   const { page } = t.app;
   await page.getByRole("button", { name: "Help", exact: true }).click();
-  await page.getByRole("button", { name: "Report a problem…" }).click();
+  await page.locator(".pop-body.help").getByRole("button", { name: "Report a problem" }).click();
   await dialog(t).waitFor();
   await t.app.page.waitForFunction(() => document.querySelector("#problem-text")?.value.includes("## Recent log"));
 }

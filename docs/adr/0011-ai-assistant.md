@@ -143,3 +143,9 @@ Empty means "from the kind" (ADR 0028): Free to use, Open with credit and Free t
 **The person's control.** The details show one line ("AI: may be sent", "AI: only to a model on this computer", "AI: never sent") with the quoted words. The person can always make the rule stricter. They can make it looser for their own work, or by confirming "I have permission from the rights holder"; the confirmation is recorded with its date in `ai_confirmed`.
 
 **What the model is told.** The instructions say that quoted text is under the licences of the works and must not be reproduced beyond what was sent.
+
+## Addendum: signing in with a button
+
+Status: Accepted 1 January 2027. The user approved "Sign in with ChatGPT" and an OpenRouter sign-in, so nobody has to copy a key.
+
+OpenRouter's PKCE sign-in needs no registration and returns an ordinary key. ChatGPT uses OpenAI's route for open-source apps that run on the person's computer (developers.openai.com/siwc/token-sharing-open-source, a preview): the app registers itself at first sign-in, has no secret, and calls the Responses API with `store: false`. Codex stays for people who use it. There is no such button for Claude: Anthropic does not allow other apps to offer its subscription sign-in.

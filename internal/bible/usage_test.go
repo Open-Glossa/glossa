@@ -84,3 +84,28 @@ func TestCountingAsksForATextWithGrammar(t *testing.T) {
 		t.Errorf("a search by number still reads the tagged Bible: %+v, %v", r, err)
 	}
 }
+
+// A Bible tagged with numbers only (the King James) names its repeated words from the lexicon.
+func TestLexiconNamesAWord(t *testing.T) {
+	lib := NewLibrary(t.TempDir())
+	t.Cleanup(lib.Close)
+	ctx := context.Background()
+	heads, err := ReadSTEPLexicon(strings.NewReader(tbesgSample), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lib.InstallHeadwords(ctx, InstallOptions{ID: "tbesg", Name: "Greek lexicon", Kind: KindLexicon}, heads); err != nil {
+		t.Fatal(err)
+	}
+	c := cmds{lib}
+	var known string
+	for _, h := range []string{"G0026", "G26", "G2316", "G3056"} {
+		if w := c.lexiconWord(ctx, h); w.Lemma != "" && w.Gloss != "" {
+			known = w.Lemma
+			break
+		}
+	}
+	if known == "" || c.lexiconWord(ctx, "G9999").Lemma != "" {
+		t.Errorf("lemma = %q", known)
+	}
+}
