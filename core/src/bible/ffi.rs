@@ -5,20 +5,32 @@ use super::{
     sword, tables, write,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json, to_value};
+use serde_json::json;
 use std::borrow::Cow;
 use std::collections::HashSet;
 use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-fn reply<T: Serialize>(f: impl FnOnce() -> Result<T, String>) -> *mut c_char {
-    let v = match catch_unwind(AssertUnwindSafe(f)) {
-        Ok(Ok(v)) => json!({"ok": v}),
-        Ok(Err(e)) => json!({"err": e}),
-        Err(_) => json!({"err": "reading the Bible stopped unexpectedly"}),
+/// The reply to one request. f gives its result as JSON text: a value tree of a whole Bible, or of the words behind one, takes
+/// several times the memory, more than a phone has.
+fn reply(f: impl FnOnce() -> Result<String, String>) -> *mut c_char {
+    let mut out = match catch_unwind(AssertUnwindSafe(f)) {
+        Ok(Ok(v)) => {
+            let mut out = v;
+            out.insert_str(0, "{\"ok\":");
+            out.push('}');
+            out
+        }
+        Ok(Err(e)) => json!({"err": e}).to_string(),
+        Err(_) => json!({"err": "reading the Bible stopped unexpectedly"}).to_string(),
     };
+    out.shrink_to_fit();
     // JSON escapes NUL, so this cannot fail.
-    CString::new(v.to_string()).unwrap_or_default().into_raw()
+    CString::new(out).unwrap_or_default().into_raw()
+}
+
+fn value<T: Serialize>(v: T) -> Result<String, String> {
+    serde_json::to_string(&v).map_err(|e| e.to_string())
 }
 
 /// One request, named by its "op".
@@ -221,153 +233,135 @@ fn split<'a>(data: &'a [u8], sizes: &[usize]) -> Result<Vec<Cow<'a, str>>, Strin
         .collect()
 }
 
-fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
-    let value = |r: Result<Value, serde_json::Error>| r.map_err(|e| e.to_string());
+fn run(request: &[u8], data: &[u8]) -> Result<String, String> {
     match serde_json::from_slice(request).map_err(|e| e.to_string())? {
-        Request::Import { files, format } => value(to_value(import::files(&files, &format)?)),
-        Request::ModuleOpen { path } => value(to_value(module::open(path)?)),
+        Request::Import { files, format } => value(import::files(&files, &format)?),
+        Request::ModuleOpen { path } => value(module::open(path)?),
         Request::ModuleClose { handle } => {
             module::close(handle);
-            Ok(Value::Null)
+            value(())
         }
-        Request::ModuleRead { handle, start, end } => {
-            value(to_value(module::read(handle, start, end)?))
-        }
+        Request::ModuleRead { handle, start, end } => value(module::read(handle, start, end)?),
         Request::ModuleMap {
             handle,
             ids,
             other,
             versification,
             from_other,
-        } => value(to_value(module::map(
+        } => value(module::map(
             handle,
             &ids,
             &other,
             &versification,
             from_other,
-        )?)),
-        Request::ModuleMatch { handle, q, mode } => {
-            value(to_value(module::matching(handle, &q, &mode)?))
-        }
+        )?),
+        Request::ModuleMatch { handle, q, mode } => value(module::matching(handle, &q, &mode)?),
         Request::ModuleSearch {
             handle,
             query,
             start,
             end,
             limit,
-        } => value(to_value(module::search(handle, &query, start, end, limit)?)),
+        } => value(module::search(handle, &query, start, end, limit)?),
         Request::ModuleSearchStrong {
             handle,
             number,
             start,
             end,
             limit,
-        } => value(to_value(module::search_strong(
-            handle, &number, start, end, limit,
-        )?)),
-        Request::ModuleTextChars { handle } => value(to_value(module::text_chars(handle)?)),
+        } => value(module::search_strong(handle, &number, start, end, limit)?),
+        Request::ModuleTextChars { handle } => value(module::text_chars(handle)?),
         Request::Grammar {
             handle,
             words,
             start,
             end,
             limit,
-        } => value(to_value(study::grammar(handle, &words, start, end, limit)?)),
-        Request::Lexemes { handle, start, end } => {
-            value(to_value(study::lexemes(handle, start, end)?))
-        }
+        } => value(study::grammar(handle, &words, start, end, limit)?),
+        Request::Lexemes { handle, start, end } => value(study::lexemes(handle, start, end)?),
         Request::CountWords {
             handle,
             books,
             strongs,
-        } => value(to_value(study::count(handle, &books, &strongs)?)),
+        } => value(study::count(handle, &books, &strongs)?),
         Request::Spread {
             handle,
             strong,
             start,
             end,
-        } => value(to_value(study::spread(handle, &strong, start, end)?)),
-        Request::Words { verses } => value(to_value(study::words(&verses))),
+        } => value(study::spread(handle, &strong, start, end)?),
+        Request::Words { verses } => value(study::words(&verses)),
         Request::StrongCounts { handle, start, end } => {
-            value(to_value(study::strong_counts(handle, start, end)?))
+            value(study::strong_counts(handle, start, end)?)
         }
         Request::Renderings {
             handle,
             number,
             start,
             end,
-        } => value(to_value(study::renderings(handle, &number, start, end)?)),
+        } => value(study::renderings(handle, &number, start, end)?),
         Request::Lookup {
             handle,
             strong,
             word,
             prefix,
             limit,
-        } => value(to_value(dict::lookup(
-            handle, &strong, &word, prefix, limit,
-        )?)),
+        } => value(dict::lookup(handle, &strong, &word, prefix, limit)?),
         Request::LookupEnglish {
             handle,
             english,
             limit,
-        } => value(to_value(dict::english(handle, &english, limit)?)),
-        Request::ByTranslit { handle, word } => value(to_value(dict::by_translit(handle, &word)?)),
-        Request::HelloaoUsfm => value(to_value(helloao::convert(data)?)),
+        } => value(dict::english(handle, &english, limit)?),
+        Request::ByTranslit { handle, word } => value(dict::by_translit(handle, &word)?),
+        Request::HelloaoUsfm => value(helloao::convert(data)?),
         Request::Bdb { sizes } => match &split(data, &sizes)?[..] {
-            [index, text] => value(to_value(lexicon::bdb(index, text)?)),
+            [index, text] => value(lexicon::bdb(index, text)?),
             _ => Err("bible: the lexicon is two files".into()),
         },
-        Request::StepLexicon { meanings } => value(to_value(lexicon::step(
-            &String::from_utf8_lossy(data),
-            meanings,
-        ))),
+        Request::StepLexicon { meanings } => {
+            value(lexicon::step(&String::from_utf8_lossy(data), meanings))
+        }
         Request::ModuleWrite { path } => {
             let part = serde_json::from_slice(data).map_err(|e| format!("bible: {e}"))?;
             write::write(&path, &part)?;
-            Ok(Value::Null)
+            value(())
         }
-        Request::SwordConf => value(to_value(sword::parse_conf(&String::from_utf8_lossy(data))?)),
-        Request::Excerpts { entry, keep } => {
-            value(to_value(fathers::label(&entry, keep.as_deref())))
-        }
-        Request::Translators => value(to_value(fathers::translators(data)?)),
+        Request::SwordConf => value(sword::parse_conf(&String::from_utf8_lossy(data))?),
+        Request::Excerpts { entry, keep } => value(fathers::label(&entry, keep.as_deref())),
+        Request::Translators => value(fathers::translators(data)?),
         Request::LeafConvert => {
             let files: Vec<leaf::File> =
                 serde_json::from_slice(data).map_err(|e| format!("bible: {e}"))?;
-            value(to_value(leaf::convert(&files)?))
+            value(leaf::convert(&files)?)
         }
-        Request::GospelParallels { start, end } => value(to_value(gospels::parallels(start, end))),
-        Request::Speakers { q, start, end } => value(to_value(speakers::list(&q, start, end))),
-        Request::Speaker { name } => value(to_value(speakers::lookup(&name)?)),
-        Request::SpeakerSays { name, spans } => value(to_value(speakers::says(&name, &spans))),
-        Request::Entries { markup, entries } => {
-            value(to_value(entries::verses(&markup, &entries)?))
-        }
+        Request::GospelParallels { start, end } => value(gospels::parallels(start, end)),
+        Request::Speakers { q, start, end } => value(speakers::list(&q, start, end)),
+        Request::Speaker { name } => value(speakers::lookup(&name)?),
+        Request::SpeakerSays { name, spans } => value(speakers::says(&name, &spans)),
+        Request::Entries { markup, entries } => value(entries::verses(&markup, &entries)?),
         Request::Definitions {
             source_type,
             entries,
-        } => value(to_value(entries::definitions(&source_type, &entries))),
+        } => value(entries::definitions(&source_type, &entries)),
         Request::Step { sizes } => {
             let files = split(data, &sizes)?;
             let files: Vec<&str> = files.iter().map(Cow::as_ref).collect();
-            value(to_value(tables::step(&files)))
+            value(tables::step(&files))
         }
         Request::Macula { sizes, hebrew } => {
             let files = split(data, &sizes)?;
             let files: Vec<&str> = files.iter().map(Cow::as_ref).collect();
-            value(to_value(tables::macula(&files, hebrew)))
+            value(tables::macula(&files, hebrew))
         }
-        Request::Bsb => value(to_value(tables::bsb(&String::from_utf8_lossy(data)))),
-        Request::CrossReferences { per_verse } => value(to_value(tables::cross_references(
+        Request::Bsb => value(tables::bsb(&String::from_utf8_lossy(data))),
+        Request::CrossReferences { per_verse } => value(tables::cross_references(
             &String::from_utf8_lossy(data),
             per_verse,
-        ))),
-        Request::SwordCheck(m) => value(to_value(sword::check(&m)?)),
-        Request::SwordWalk(m) => value(to_value(sword::walk(&m)?)),
-        Request::SwordDict(m) => value(to_value(sword::walk_dict(&m)?)),
-        Request::SwordEnglishMap { versification } => {
-            value(to_value(sword::english_map(&versification)?))
-        }
+        )),
+        Request::SwordCheck(m) => value(sword::check(&m)?),
+        Request::SwordWalk(m) => value(sword::walk(&m)?),
+        Request::SwordDict(m) => value(sword::walk_dict(&m)?),
+        Request::SwordEnglishMap { versification } => value(sword::english_map(&versification)?),
     }
 }
 

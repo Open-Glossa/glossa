@@ -15,6 +15,7 @@ package biblecore
 #cgo android LDFLAGS: -lm -ldl
 #cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
 #include <stdlib.h>
+#include <string.h>
 #include "glossacore.h"
 #include "glossacore_stamp.h" // written by scripts/build-core.sh
 */
@@ -25,11 +26,11 @@ import "unsafe"
 // coreStamp puts the linked library's hash in this package, so a new library is a new build.
 var coreStamp = C.GC_STAMP
 
-func call(request string, data []byte) string {
+func call(request string, data []byte) []byte {
 	c := C.CString(request)
 	defer C.free(unsafe.Pointer(c))
 	// Rust only reads data, and only during the call.
 	r := C.gc_bible(c, (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(data))), C.size_t(len(data)))
 	defer C.gc_free(r)
-	return C.GoString(r)
+	return C.GoBytes(unsafe.Pointer(r), C.int(C.strlen(r)))
 }

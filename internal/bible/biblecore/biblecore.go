@@ -15,15 +15,16 @@ func CallData(request any, data []byte, out any) error {
 	if err != nil {
 		return err
 	}
-	var reply struct {
-		OK  json.RawMessage `json:"ok"`
-		Err string          `json:"err"`
-	}
-	if err := json.Unmarshal([]byte(call(string(req), data)), &reply); err != nil {
+	// The reply is decoded straight into out: a whole Bible held again on the way is more memory than a phone has.
+	reply := struct {
+		OK  any    `json:"ok"`
+		Err string `json:"err"`
+	}{OK: out}
+	if err := json.Unmarshal(call(string(req), data), &reply); err != nil {
 		return err
 	}
 	if reply.Err != "" {
 		return errors.New(reply.Err)
 	}
-	return json.Unmarshal(reply.OK, out)
+	return nil
 }
