@@ -17,4 +17,5 @@ mod sword;
 mod tables;
 mod usfm;
 mod usx;
+mod write;
 mod xml;

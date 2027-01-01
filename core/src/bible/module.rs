@@ -1,6 +1,7 @@
 //! Reading and searching an installed module, one SQLite file per Bible (docs/modules.md). A module
 //! is opened once and named by a handle after that; its connections only read.
 use super::numbering;
+use super::write::FORMAT;
 use crate::fuzzy;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Params, Row, params};
 use serde::Serialize;
@@ -9,8 +10,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 
-/// The module schema version, stored in PRAGMA user_version.
-const FORMAT: i64 = 1;
 /// Idle connections kept for a module, so that reads at the same time do not wait for each other.
 const IDLE: usize = 4;
 

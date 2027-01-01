@@ -9,7 +9,7 @@ use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
-use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
+use unicode_normalization::UnicodeNormalization;
 
 /// A <w> element read from a verse's markup.
 struct Word {
@@ -75,12 +75,15 @@ fn base(s: &str) -> String {
     norm_strong(s).map_or(String::new(), |n| base_strong(&n).to_string())
 }
 
+static MARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\p{Mn}$").unwrap());
+
 /// A lookup key: lower case, without accents or vowel points.
 pub(super) fn fold(s: &str) -> String {
     s.trim()
         .to_lowercase()
         .nfd()
-        .filter(|c| !is_combining_mark(*c))
+        // Only non-spacing marks, as the Go side folds the words it searches for.
+        .filter(|c| !MARK.is_match(c.encode_utf8(&mut [0; 4])))
         .nfc()
         .collect()
 }

@@ -1,6 +1,6 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
-use super::{dict, entries, helloao, import, lexicon, module, study, sword, tables};
+use super::{dict, entries, helloao, import, lexicon, module, study, sword, tables, write};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, to_value};
 use std::borrow::Cow;
@@ -161,6 +161,11 @@ enum Request {
     StepLexicon {
         meanings: bool,
     },
+    /// Fills a new module file.
+    ModuleWrite {
+        path: String,
+        module: Box<write::Module>,
+    },
     SwordCheck(sword::Module),
     SwordWalk(sword::Module),
     SwordDict(sword::DictModule),
@@ -282,6 +287,10 @@ fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
             &String::from_utf8_lossy(data),
             meanings,
         ))),
+        Request::ModuleWrite { path, module } => {
+            write::write(&path, &module)?;
+            Ok(Value::Null)
+        }
         Request::Entries { markup, entries } => {
             value(to_value(entries::verses(&markup, &entries)?))
         }

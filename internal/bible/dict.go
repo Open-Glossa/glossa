@@ -2,7 +2,6 @@ package bible
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -53,24 +52,6 @@ func fold(s string) string {
 		return strings.ToLower(strings.TrimSpace(s))
 	}
 	return out
-}
-
-func insertHeadwords(ctx context.Context, tx *sql.Tx, heads []Headword) error {
-	if len(heads) == 0 {
-		return nil
-	}
-	st, err := tx.PrepareContext(ctx, `INSERT INTO entries VALUES (?,?,?,?,?,?,?,?,?,?)`)
-	if err != nil {
-		return err
-	}
-	defer st.Close()
-	for _, h := range heads {
-		if _, err := st.ExecContext(ctx, h.Key, fold(h.Key), h.Strong, h.Lemma, fold(h.Lemma), h.Translit,
-			h.Morph, h.Gloss, h.Text, h.Markup); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // InstallHeadwords makes a dictionary or lexicon module from its entries.

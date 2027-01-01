@@ -3,11 +3,12 @@ use super::module;
 use super::study::fold;
 use regex::Regex;
 use rusqlite::{Connection, OptionalExtension, Params, Row, params};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
 /// One dictionary or lexicon entry.
-#[derive(Serialize, Default)]
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct Headword {
     pub(super) key: String,
     pub(super) strong: String,

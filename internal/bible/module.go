@@ -22,59 +22,6 @@ import (
 // FormatVersion is the module schema version, stored in PRAGMA user_version.
 const FormatVersion = 1
 
-const schema = `
-CREATE TABLE module (
-    id            TEXT NOT NULL,
-    kind          TEXT NOT NULL,
-    name          TEXT NOT NULL,
-    abbreviation  TEXT NOT NULL,
-    language      TEXT NOT NULL,
-    versification TEXT NOT NULL,
-    licence       TEXT NOT NULL,
-    source        TEXT NOT NULL,
-    version       TEXT NOT NULL,
-    books         TEXT NOT NULL,
-    verse_count   INTEGER NOT NULL,
-    created_at    INTEGER NOT NULL
-);
-CREATE TABLE verses (
-    id     INTEGER PRIMARY KEY,
-    end_id INTEGER NOT NULL,
-    text   TEXT NOT NULL,
-    markup TEXT NOT NULL
-);
-CREATE INDEX verses_end ON verses(end_id);
-CREATE TABLE strongs (
-    number   TEXT NOT NULL,
-    verse_id INTEGER NOT NULL,
-    PRIMARY KEY (number, verse_id)
-) WITHOUT ROWID;
-CREATE TABLE versification_map (
-    system    TEXT NOT NULL,
-    module_id INTEGER NOT NULL,
-    system_id INTEGER NOT NULL,
-    PRIMARY KEY (system, module_id)
-) WITHOUT ROWID;
-CREATE INDEX versification_map_system ON versification_map(system, system_id);
-CREATE TABLE entries (
-    key        TEXT NOT NULL,
-    fold       TEXT NOT NULL,
-    strong     TEXT NOT NULL,
-    lemma      TEXT NOT NULL,
-    lemma_fold TEXT NOT NULL,
-    translit   TEXT NOT NULL,
-    morph      TEXT NOT NULL,
-    gloss      TEXT NOT NULL,
-    text       TEXT NOT NULL,
-    markup     TEXT NOT NULL
-);
-CREATE INDEX entries_fold ON entries(fold);
-CREATE INDEX entries_strong ON entries(strong);
-CREATE INDEX entries_lemma ON entries(lemma_fold);
-CREATE VIRTUAL TABLE verses_fts USING fts5(text, content='verses', content_rowid='id',
-    tokenize='unicode61 remove_diacritics 2');
-`
-
 // Meta describes a module.
 type Meta struct {
 	ID            string          `json:"id"`
@@ -128,109 +75,44 @@ func interlinearState(m Meta) string {
 
 // Mapping is one row of a full versification table: this module's verse is the system's verse.
 type Mapping struct {
-	System   verse.System
-	Module   verse.ID
-	SystemID verse.ID
+	System   verse.System `json:"system"`
+	Module   verse.ID     `json:"module"`
+	SystemID verse.ID     `json:"system_id"`
 }
 
-// write creates a module file at path from imported verses. It writes to a temporary file first.
+// write creates a module file at path from imported verses and headwords. The Rust core fills a
+// temporary file first (core/src/bible/write.rs).
 func write(ctx context.Context, path string, m Meta, verses []Verse, maps []Mapping, heads ...Headword) error {
-	tmp := path + ".tmp"
-	os.Remove(tmp)
-	db, err := sql.Open("sqlite", tmp)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	lic, err := json.Marshal(m.Licence)
 	if err != nil {
 		return err
 	}
-	db.SetMaxOpenConns(1)
-	err = fill(ctx, db, m, verses, maps, heads)
-	if cerr := db.Close(); err == nil {
-		err = cerr
+	type row struct {
+		Verse
+		Strongs []string `json:"strongs"`
+	}
+	rows := make([]row, len(verses))
+	for i, v := range verses {
+		rows[i] = row{v, v.Strongs}
+	}
+	tmp := path + ".tmp"
+	os.Remove(tmp)
+	err = biblecore.Call(map[string]any{"op": "module_write", "path": tmp, "module": map[string]any{"meta": map[string]any{
+		"id": m.ID, "kind": m.Kind, "name": m.Name, "abbreviation": m.Abbreviation, "language": m.Language,
+		"versification": m.Versification, "licence": string(lic), "source": m.Source, "version": m.Version,
+		"books": strings.Join(m.Books, " "), "verse_count": m.VerseCount, "created_at": m.CreatedAt,
+	}, "verses": rows, "maps": maps, "headwords": heads}}, new(any))
+	if err == nil {
+		err = ctx.Err()
 	}
 	if err != nil {
 		os.Remove(tmp)
 		return err
 	}
 	return os.Rename(tmp, path)
-}
-
-func fill(ctx context.Context, db *sql.DB, m Meta, verses []Verse, maps []Mapping, heads []Headword) error {
-	if _, err := db.ExecContext(ctx, schema); err != nil {
-		return err
-	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := insertMeta(ctx, tx, m); err != nil {
-		return err
-	}
-	if err := insertVerses(ctx, tx, verses); err != nil {
-		return err
-	}
-	if err := insertMaps(ctx, tx, maps); err != nil {
-		return err
-	}
-	if err := insertHeadwords(ctx, tx, heads); err != nil {
-		return err
-	}
-	stmts := []string{
-		`INSERT INTO verses_fts(rowid, text) SELECT id, text FROM verses`,
-		`INSERT INTO verses_fts(verses_fts) VALUES('optimize')`,
-		fmt.Sprintf(`PRAGMA user_version = %d`, FormatVersion),
-	}
-	for _, q := range stmts {
-		if _, err := tx.ExecContext(ctx, q); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
-}
-
-func insertMeta(ctx context.Context, tx *sql.Tx, m Meta) error {
-	lic, err := json.Marshal(m.Licence)
-	if err != nil {
-		return err
-	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO module VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, m.ID, m.Kind, m.Name,
-		m.Abbreviation, m.Language, m.Versification, string(lic), m.Source, m.Version,
-		strings.Join(m.Books, " "), m.VerseCount, m.CreatedAt)
-	return err
-}
-
-func insertVerses(ctx context.Context, tx *sql.Tx, verses []Verse) error {
-	vs, err := tx.PrepareContext(ctx, `INSERT INTO verses VALUES (?,?,?,?)`)
-	if err != nil {
-		return err
-	}
-	defer vs.Close()
-	ss, err := tx.PrepareContext(ctx, `INSERT OR IGNORE INTO strongs VALUES (?,?)`)
-	if err != nil {
-		return err
-	}
-	defer ss.Close()
-	for _, v := range verses {
-		if _, err := vs.ExecContext(ctx, int64(v.ID), int64(v.End), v.Text, v.Markup); err != nil {
-			return err
-		}
-		for _, n := range v.Strongs {
-			if _, err := ss.ExecContext(ctx, n, int64(v.ID)); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func insertMaps(ctx context.Context, tx *sql.Tx, maps []Mapping) error {
-	for _, m := range maps {
-		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO versification_map VALUES (?,?,?)`,
-			string(m.System), int64(m.Module), int64(m.SystemID))
-		if err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // Module is an open module file. The Rust core reads and searches it (core/src/bible/module.rs);
