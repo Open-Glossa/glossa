@@ -1,4 +1,5 @@
-// The church calendar of the Book of Common Prayer (1928), for the days that have their own Epistle and Gospel.
+// The church calendar of the Book of Common Prayer (1928): the days that have their own Epistle and Gospel, and
+// the weeks and dates of the daily psalms and lessons.
 
 import { Day, day, easter, parse, format, weekday, adventSunday } from "./calendar";
 
@@ -66,4 +67,56 @@ export function keys1928(t: Day): string[] {
   while (weekday(thursday) !== 4) thursday++;
   if (t === thursday + 21) keys.push("thanksgiving-day");
   return keys;
+}
+
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+// The week of the daily lessons that a Sunday begins. A Sunday from December 25 to January 1, or on the
+// Epiphany, may begin none.
+function week(s: Day): string {
+  const y = year(s), e = easter(y), advent = adventSunday(y);
+  if (s > day(y, 12, 25)) return "christmas-1";
+  if (s === day(y, 12, 25)) return "";
+  if (s >= advent) return `advent-${Math.floor((s - advent) / 7) + 1}`;
+  if (s <= day(y, 1, 6)) return s > day(y, 1, 1) && s < day(y, 1, 6) ? "christmas-2" : "";
+  if (s < e - 63) return `epiphany-${Math.floor((s - day(y, 1, 7)) / 7) + 1}`;
+  if (s === e - 63) return "septuagesima";
+  if (s === e - 56) return "sexagesima";
+  if (s === e - 49) return "quinquagesima";
+  if (s < e) return `lent-${7 - (e - s) / 7}`;
+  if (s === e) return "easter";
+  if (s <= e + 35) return `after-easter-${(s - e) / 7}`;
+  if (s === e + 42) return "after-ascension";
+  if (s === e + 49) return "whitsunday";
+  if (s === e + 56) return "trinity";
+  // The last three Sundays before Advent have their own lessons, however many weeks after Trinity it is.
+  if (advent - s <= 21) return `before-advent-${(advent - s) / 7}`;
+  return `trinity-${(s - (e + 56)) / 7}`;
+}
+
+const date = (key: string): string | undefined => FEASTS.find(([, k]) => k === key)?.[0];
+
+// officeKeys1928 names the entries of the daily lessons that a date has: those of its week or its date, those
+// of a holy day, and the evening before a holy day.
+export function officeKeys1928(t: Day): string[] {
+  const y = year(t), md = format(t).slice(5), sunday = t - weekday(t), out: string[] = [];
+  const both = (key: string) => out.push(`${key}-morning`, `${key}-evening`);
+  // From Christmas Eve to the First Sunday after the Epiphany many days are listed by date.
+  const fixed = md === "12-24" || (md >= "12-25" && md <= "12-28") || md === "01-01" || md === "01-06";
+  const between = weekday(t) !== 0 &&
+    (md >= "12-29" || md <= "01-05" || (md <= "01-12" && sunday <= day(year(sunday), 1, 6)));
+  if (fixed || between) both(md);
+  if (weekday(t) === 0 || !(fixed || between)) {
+    const w = week(sunday);
+    if (w) both(`${w}-${WEEKDAYS[weekday(t)]}`);
+  }
+  // These days have their own table. Christmas and the others above are listed by date.
+  const feast = feastDates(y).get(t);
+  if (feast) both(`holy-${date(feast)}`);
+  let thursday = day(y, 11, 1);
+  while (weekday(thursday) !== 4) thursday++;
+  if (t === thursday + 21) both("holy-thanksgiving");
+  const next = feastDates(year(t + 1)).get(t + 1);
+  if (next && date(next)) out.push(`eve-${date(next)}`);
+  return out;
 }
