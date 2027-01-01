@@ -15,3 +15,7 @@ mod refs;
 #[cfg(not(target_os = "wasi"))]
 mod sources;
 mod verse;
+#[cfg(target_os = "wasi")]
+mod web;
+#[cfg(target_os = "wasi")]
+mod webvfs;

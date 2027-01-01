@@ -1,4 +1,4 @@
-//go:build !js && !goindex
+//go:build !js
 
 package booksource
 

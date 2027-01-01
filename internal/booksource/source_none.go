@@ -1,4 +1,4 @@
-//go:build js || goindex
+//go:build js
 
 package booksource
 
@@ -9,7 +9,7 @@ import (
 )
 
 // Source stands in where there is no Rust core for the sources: the web version, which leaves free
-// books out because a web page may not read these sites (docs/web.md), and goindex builds.
+// books out because a web page may not read these sites (docs/web.md).
 type Source struct{}
 
 func Open(_, _ string) *Source { return &Source{} }

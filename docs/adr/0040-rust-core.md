@@ -17,11 +17,13 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 - Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
   Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).
   Saving, history and sync can then move to Rust a part at a time.
-- The web version keeps the Go code (build tag `goindex` selects it elsewhere). Both write index format 2.
+- The web version runs the same Rust library, compiled to WebAssembly beside the Go program, which calls it
+  through JavaScript. No part is written twice. The Go indexer and the other SQLite drivers are gone.
 
 ## Consequences
 
 - Building needs Rust and a C compiler as well as Go.
-- Until the web version moves, a change to indexing or book search is made twice.
+- The web version downloads one more file, and building it needs clang and the WASI C library.
 - The free book sources (Project Gutenberg, CCEL) are in Rust too, with their web requests (`core/src/net.rs`).
-  The web version leaves them out, so there is no second copy: `js` and `goindex` builds answer that they are off.
+  The web version leaves them out, because a web page may not read those sites: `core/` is built for it without
+  them, and the Go commands answer that they are off.
