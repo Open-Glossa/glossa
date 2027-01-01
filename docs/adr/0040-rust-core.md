@@ -18,7 +18,16 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   so `index/*.db` is Rust's alone, and `library.db` will move all at once.
 - The web version keeps the Go code (build tag `goindex` selects it elsewhere). Both write index format 2.
 
+## Plugin engine (second stage)
+
+- Plugins run in QuickJS (MIT), through the `rquickjs` crate, in place of goja. Everything the `glossa` object does,
+  and every permission check, stays in Go: the Rust engine calls back for it, because `library.db` is still Go's.
+- QuickJS, not a JavaScript engine written in Rust, because it supports more of the language and is faster than
+  they are. Plugins now also have limits on stack (512 KB) and memory (512 MB).
+- The web version keeps goja, behind the same interface (`internal/plugin/engine.go`).
+
 ## Consequences
 
 - Building needs Rust and a C compiler as well as Go.
 - Until the web version moves, a change to indexing or book search is made twice.
+- A change to how the plugin engine behaves is made twice until the web version moves.

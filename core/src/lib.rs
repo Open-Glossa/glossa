@@ -8,5 +8,7 @@ mod extract;
 mod ffi;
 mod fuzzy;
 mod index;
+mod js;
+mod js_ffi;
 mod refs;
 mod verse;

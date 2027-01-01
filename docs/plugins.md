@@ -203,7 +203,7 @@ The address must be https on a host named in an `audio:` permission. To ask your
 
 ## The JavaScript level
 
-The code runs in [goja](https://github.com/dop251/goja), a JavaScript engine written in Go, inside OpenGlossa, the same on every system.
+The code runs in [QuickJS](https://github.com/quickjs-ng/quickjs), a small JavaScript engine, inside OpenGlossa, the same on Windows, macOS, Linux and phones. The web version runs it in [goja](https://github.com/dop251/goja) for now.
 
 - **Language: ES2020 and most of ES2022**, including `async`/`await`, classes with private fields, optional
   chaining, spread, `Promise.all`/`allSettled`, `String.prototype.replaceAll` and `Array.prototype.at`. Write

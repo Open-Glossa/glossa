@@ -14,8 +14,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/dop251/goja"
-
 	"github.com/Perlsowisdom/glossa/internal/cloudfolder"
 	"github.com/Perlsowisdom/glossa/internal/connect/syncutil"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
@@ -51,11 +49,11 @@ func (r *Runtime) need(perms ...string) {
 			return
 		}
 	}
-	panic(r.vm.NewGoError(fmt.Errorf("This plugin didn't ask for %s.", permWords[perms[0]])))
+	panic(&jsThrow{jsFault: jsFault{Message: fmt.Sprintf("This plugin didn't ask for %s.", permWords[perms[0]])}})
 }
 
 func (r *Runtime) throw(format string, a ...any) {
-	panic(r.vm.NewGoError(errors.New(capital(fmt.Sprintf(format, a...)))))
+	panic(&jsThrow{jsFault: jsFault{Message: capital(fmt.Sprintf(format, a...))}})
 }
 
 func capital(s string) string {
@@ -67,21 +65,19 @@ func capital(s string) string {
 }
 
 // argString reads a string argument.
-func (r *Runtime) argString(call goja.FunctionCall, i int, what string) string {
-	v := call.Argument(i)
-	if goja.IsUndefined(v) || goja.IsNull(v) {
+func (r *Runtime) argString(call jsCall, i int, what string) string {
+	if call.Nullish(i) {
 		r.throw("%s is missing", what)
 	}
-	return v.String()
+	return call.Str(i)
 }
 
 // argMap reads an object argument as plain Go values (an absent one is empty).
-func (r *Runtime) argMap(call goja.FunctionCall, i int) map[string]any {
-	v := call.Argument(i)
-	if goja.IsUndefined(v) || goja.IsNull(v) {
+func (r *Runtime) argMap(call jsCall, i int) map[string]any {
+	if call.Nullish(i) {
 		return map[string]any{}
 	}
-	raw, err := r.toJSON(v)
+	raw, err := call.JSON(i)
 	if err != nil {
 		r.throw("that value cannot be used")
 	}
@@ -92,12 +88,11 @@ func (r *Runtime) argMap(call goja.FunctionCall, i int) map[string]any {
 	return m
 }
 
-func (r *Runtime) argAny(call goja.FunctionCall, i int) any {
-	v := call.Argument(i)
-	if goja.IsUndefined(v) {
+func (r *Runtime) argAny(call jsCall, i int) any {
+	if call.Undefined(i) {
 		return nil
 	}
-	raw, err := r.toJSON(v)
+	raw, err := call.JSON(i)
 	if err != nil {
 		r.throw("that value cannot be used")
 	}
@@ -106,67 +101,61 @@ func (r *Runtime) argAny(call goja.FunctionCall, i int) any {
 	return out
 }
 
-func (r *Runtime) installServices(g *goja.Object) {
-	vm := r.vm
-	set := func(parent *goja.Object, name string, fn func(call goja.FunctionCall) goja.Value) {
-		_ = parent.Set(name, fn)
-	}
+func (r *Runtime) installServices() {
+	set := func(part, name string, fn hostFunc) { r.define(part+"."+name, fn) }
 
-	items := vm.NewObject()
-	set(items, "list", func(call goja.FunctionCall) goja.Value {
+	set("items", "list", func(call jsCall) jsValue {
 		r.need(PermItemsRead, PermItemsWrite)
 		kind, opts := r.argString(call, 0, "The kind"), r.argMap(call, 1)
 		return r.async(func(ctx context.Context) (any, error) { return r.itemsList(ctx, kind, opts) })
 	})
-	set(items, "books", func(call goja.FunctionCall) goja.Value {
+	set("items", "books", func(call jsCall) jsValue {
 		r.need(PermItemsRead, PermItemsWrite)
 		opts := r.argMap(call, 0)
 		return r.async(func(ctx context.Context) (any, error) { return r.booksList(ctx, opts) })
 	})
-	set(items, "get", func(call goja.FunctionCall) goja.Value {
+	set("items", "get", func(call jsCall) jsValue {
 		r.need(PermItemsRead, PermItemsWrite)
 		kind, id := r.argString(call, 0, "The kind"), r.argString(call, 1, "The id")
 		return r.async(func(ctx context.Context) (any, error) { return r.itemsGet(ctx, kind, id) })
 	})
-	set(items, "create", func(call goja.FunctionCall) goja.Value {
+	set("items", "create", func(call jsCall) jsValue {
 		r.need(PermItemsWrite)
 		kind, fields := r.argString(call, 0, "The kind"), r.argMap(call, 1)
 		return r.async(func(ctx context.Context) (any, error) { return r.itemsCreate(ctx, kind, fields) })
 	})
-	set(items, "update", func(call goja.FunctionCall) goja.Value {
+	set("items", "update", func(call jsCall) jsValue {
 		r.need(PermItemsWrite)
 		kind, id, fields := r.argString(call, 0, "The kind"), r.argString(call, 1, "The id"), r.argMap(call, 2)
 		return r.async(func(ctx context.Context) (any, error) { return r.itemsUpdate(ctx, kind, id, fields) })
 	})
-	set(items, "annotations", func(call goja.FunctionCall) goja.Value {
+	set("items", "annotations", func(call jsCall) jsValue {
 		r.need(PermItemsRead, PermItemsWrite)
 		opts := r.argMap(call, 0)
 		return r.async(func(ctx context.Context) (any, error) { return r.itemsAnnotations(ctx, opts) })
 	})
-	set(items, "placeAnnotations", func(call goja.FunctionCall) goja.Value {
+	set("items", "placeAnnotations", func(call jsCall) jsValue {
 		r.need(PermItemsWrite)
 		data, opts := r.argAny(call, 0), r.argMap(call, 1)
 		return r.async(func(ctx context.Context) (any, error) { return r.itemsPlaceAnnotations(ctx, data, opts) })
 	})
-	set(items, "changeHighlight", func(call goja.FunctionCall) goja.Value {
+	set("items", "changeHighlight", func(call jsCall) jsValue {
 		r.need(PermHighlightsEdit)
 		id, fields := r.argString(call, 0, "The highlight id"), r.argMap(call, 1)
 		return r.async(func(ctx context.Context) (any, error) { return r.itemsChangeHighlight(ctx, id, fields) })
 	})
-	set(items, "binHighlight", func(call goja.FunctionCall) goja.Value {
+	set("items", "binHighlight", func(call jsCall) jsValue {
 		r.need(PermHighlightsEdit)
 		id := r.argString(call, 0, "The highlight id")
 		return r.async(func(ctx context.Context) (any, error) { return r.itemsBinHighlight(ctx, id) })
 	})
-	set(items, "passages", func(call goja.FunctionCall) goja.Value {
+	set("items", "passages", func(call jsCall) jsValue {
 		r.need(PermItemsRead, PermItemsWrite)
 		list := r.argAny(call, 0)
 		return r.async(func(ctx context.Context) (any, error) { return itemsPassages(list) })
 	})
-	_ = g.Set("items", items)
 
-	links := vm.NewObject()
-	set(links, "get", func(call goja.FunctionCall) goja.Value {
+	set("links", "get", func(call jsCall) jsValue {
 		r.need(PermLinks)
 		kind, id := r.linkKind(r.argString(call, 0, "The kind")), r.argString(call, 1, "The item id")
 		return r.async(func(ctx context.Context) (any, error) {
@@ -177,11 +166,11 @@ func (r *Runtime) installServices(g *goja.Object) {
 			return l, nil
 		})
 	})
-	set(links, "list", func(call goja.FunctionCall) goja.Value {
+	set("links", "list", func(call jsCall) jsValue {
 		r.need(PermLinks)
 		kind := ""
-		if v := call.Argument(0); !goja.IsUndefined(v) && !goja.IsNull(v) {
-			kind = r.linkKind(v.String())
+		if !call.Nullish(0) {
+			kind = r.linkKind(call.Str(0))
 		}
 		prefix := str(r.argMap(call, 1)["prefix"])
 		return r.async(func(ctx context.Context) (any, error) {
@@ -191,7 +180,7 @@ func (r *Runtime) installServices(g *goja.Object) {
 			return r.linkStore().List(ctx, r.m.Links, r.m.ID, kind)
 		})
 	})
-	set(links, "batch", func(call goja.FunctionCall) goja.Value {
+	set("links", "batch", func(call jsCall) jsValue {
 		r.need(PermLinks)
 		in := r.argMap(call, 0)
 		var setL []Link
@@ -224,7 +213,7 @@ func (r *Runtime) installServices(g *goja.Object) {
 			return nil, r.linkStore().Batch(ctx, r.m.Links, r.m.ID, setL, rem)
 		})
 	})
-	set(links, "set", func(call goja.FunctionCall) goja.Value {
+	set("links", "set", func(call jsCall) jsValue {
 		r.need(PermLinks)
 		kind, id, in := r.linkKind(r.argString(call, 0, "The kind")), r.argString(call, 1, "The item id"), r.argMap(call, 2)
 		l := Link{Kind: kind, ItemID: id, OutsideID: str(in["outsideId"]), Fingerprint: str(in["fingerprint"])}
@@ -240,35 +229,31 @@ func (r *Runtime) installServices(g *goja.Object) {
 		}
 		return r.async(func(ctx context.Context) (any, error) { return nil, r.linkStore().Set(ctx, r.m.Links, r.m.ID, l) })
 	})
-	set(links, "remove", func(call goja.FunctionCall) goja.Value {
+	set("links", "remove", func(call jsCall) jsValue {
 		r.need(PermLinks)
 		kind, id := r.linkKind(r.argString(call, 0, "The kind")), r.argString(call, 1, "The item id")
 		return r.async(func(ctx context.Context) (any, error) {
 			return nil, r.linkStore().Remove(ctx, r.m.Links, r.m.ID, kind, id)
 		})
 	})
-	_ = g.Set("links", links)
 
-	reading := vm.NewObject()
-	set(reading, "position", func(call goja.FunctionCall) goja.Value {
+	set("reading", "position", func(call jsCall) jsValue {
 		r.need(PermReading)
 		id := r.argString(call, 0, "The book id")
 		return r.async(func(ctx context.Context) (any, error) { return r.readingPosition(ctx, id) })
 	})
-	set(reading, "setPosition", func(call goja.FunctionCall) goja.Value {
+	set("reading", "setPosition", func(call jsCall) jsValue {
 		r.need(PermReading)
 		id, place, asked := r.argString(call, 0, "The book id"), r.argMap(call, 1), time.Now().UnixMilli()
 		return r.async(func(ctx context.Context) (any, error) { return r.readingSetPosition(ctx, id, place, asked) })
 	})
-	set(reading, "sessions", func(call goja.FunctionCall) goja.Value {
+	set("reading", "sessions", func(call jsCall) jsValue {
 		r.need(PermReading)
 		opts := r.argMap(call, 0)
 		return r.async(func(ctx context.Context) (any, error) { return r.readingSessions(ctx, opts) })
 	})
-	_ = g.Set("reading", reading)
 
-	netObj := vm.NewObject()
-	set(netObj, "fetch", func(call goja.FunctionCall) goja.Value {
+	set("net", "fetch", func(call jsCall) jsValue {
 		if len(r.perms.Hosts) == 0 && len(r.perms.Ports) == 0 && !r.perms.Has(PermLoopbackAsk) {
 			r.throw("This plugin didn't ask to talk to anything outside OpenGlossa.")
 		}
@@ -293,7 +278,7 @@ func (r *Runtime) installServices(g *goja.Object) {
 		}
 		return r.async(func(ctx context.Context) (any, error) { return c.fetch(ctx, u, in) })
 	})
-	set(netObj, "download", func(call goja.FunctionCall) goja.Value {
+	set("net", "download", func(call jsCall) jsValue {
 		if len(r.perms.Hosts) == 0 && len(r.perms.Ports) == 0 && !r.perms.Has(PermLoopbackAsk) {
 			r.throw("This plugin didn't ask to talk to anything outside OpenGlossa.")
 		}
@@ -331,10 +316,8 @@ func (r *Runtime) installServices(g *goja.Object) {
 			return out, nil
 		})
 	})
-	_ = g.Set("net", netObj)
 
-	books := vm.NewObject()
-	set(books, "add", func(call goja.FunctionCall) goja.Value {
+	set("books", "add", func(call jsCall) jsValue {
 		r.need(PermBooksAdd)
 		in := r.argMap(call, 0)
 		handle := str(obj(in["file"])["handle"])
@@ -344,61 +327,55 @@ func (r *Runtime) installServices(g *goja.Object) {
 			return r.booksAdd(ctx, in, file)
 		})
 	})
-	set(books, "file", func(call goja.FunctionCall) goja.Value {
+	set("books", "file", func(call jsCall) jsValue {
 		r.need(PermBooksFile)
 		id := r.argString(call, 0, "The book id")
 		inv := r.person() // the call the person started, or nil: a personal copy is asked about only while the person is using the plugin
 		return r.async(func(ctx context.Context) (any, error) { return r.booksFile(ctx, inv, id) })
 	})
-	_ = g.Set("books", books)
 
-	text := vm.NewObject()
-	set(text, "passage", func(call goja.FunctionCall) goja.Value {
+	set("text", "passage", func(call jsCall) jsValue {
 		r.need(PermTextRead)
 		ref, opts := r.argString(call, 0, "The reference"), r.argMap(call, 1)
 		return r.async(func(ctx context.Context) (any, error) { return r.textPassage(ctx, ref, str(opts["bible"])) })
 	})
-	set(text, "book", func(call goja.FunctionCall) goja.Value {
+	set("text", "book", func(call jsCall) jsValue {
 		r.need(PermTextRead)
 		id, opts := r.argString(call, 0, "The book id"), r.argMap(call, 1)
 		return r.async(func(ctx context.Context) (any, error) { return r.textBook(ctx, id, opts) })
 	})
-	_ = g.Set("text", text)
 
-	folder := vm.NewObject()
-	set(folder, "info", func(call goja.FunctionCall) goja.Value {
+	set("folder", "info", func(call jsCall) jsValue {
 		r.need(PermFolder, PermFolderRead)
 		return r.async(func(ctx context.Context) (any, error) { return r.folderInfo(ctx) })
 	})
-	set(folder, "list", func(call goja.FunctionCall) goja.Value {
+	set("folder", "list", func(call jsCall) jsValue {
 		r.need(PermFolder, PermFolderRead)
 		rel := ""
-		if v := call.Argument(0); !goja.IsUndefined(v) {
-			rel = v.String()
+		if !call.Undefined(0) {
+			rel = call.Str(0)
 		}
 		return r.async(func(ctx context.Context) (any, error) { return r.folderList(ctx, rel) })
 	})
-	set(folder, "read", func(call goja.FunctionCall) goja.Value {
+	set("folder", "read", func(call jsCall) jsValue {
 		r.need(PermFolder, PermFolderRead)
 		rel := r.argString(call, 0, "The path")
 		return r.async(func(ctx context.Context) (any, error) { return r.folderRead(ctx, rel) })
 	})
-	set(folder, "readBytes", func(call goja.FunctionCall) goja.Value {
+	set("folder", "readBytes", func(call jsCall) jsValue {
 		r.need(PermFolder, PermFolderRead)
 		rel := r.argString(call, 0, "The path")
 		return r.async(func(ctx context.Context) (any, error) { return r.folderReadBytes(ctx, rel) })
 	})
-	set(folder, "write", func(call goja.FunctionCall) goja.Value {
+	set("folder", "write", func(call jsCall) jsValue {
 		r.need(PermFolder)
 		rel, text := r.argString(call, 0, "The path"), r.argString(call, 1, "The text")
 		return r.async(func(ctx context.Context) (any, error) { return nil, r.folderWrite(ctx, rel, text) })
 	})
-	_ = g.Set("folder", folder)
 
-	r.installSyncFolder(g)
+	r.installSyncFolder()
 
-	secret := vm.NewObject()
-	set(secret, "get", func(call goja.FunctionCall) goja.Value {
+	set("secret", "get", func(call jsCall) jsValue {
 		r.need(PermSecret)
 		return r.async(func(ctx context.Context) (any, error) {
 			v, err := r.secretStore().Get(SecretName(r.m.ID))
@@ -408,7 +385,7 @@ func (r *Runtime) installServices(g *goja.Object) {
 			return v, err
 		})
 	})
-	set(secret, "set", func(call goja.FunctionCall) goja.Value {
+	set("secret", "set", func(call jsCall) jsValue {
 		r.need(PermSecret)
 		v := r.argString(call, 0, "The value")
 		if strings.TrimSpace(v) == "" || len(v) > 4096 {
@@ -416,14 +393,12 @@ func (r *Runtime) installServices(g *goja.Object) {
 		}
 		return r.async(func(ctx context.Context) (any, error) { return nil, r.secretStore().Set(SecretName(r.m.ID), v) })
 	})
-	set(secret, "clear", func(call goja.FunctionCall) goja.Value {
+	set("secret", "clear", func(call jsCall) jsValue {
 		r.need(PermSecret)
 		return r.async(func(ctx context.Context) (any, error) { return nil, r.secretStore().Delete(SecretName(r.m.ID)) })
 	})
-	_ = g.Set("secret", secret)
 
-	settings := vm.NewObject()
-	set(settings, "get", func(call goja.FunctionCall) goja.Value {
+	set("settings", "get", func(call jsCall) jsValue {
 		r.need(PermSettings)
 		key := r.argString(call, 0, "The setting")
 		f := r.settingField(key)
@@ -435,7 +410,7 @@ func (r *Runtime) installServices(g *goja.Object) {
 			return rawValue(vals[key]), nil
 		})
 	})
-	set(settings, "all", func(call goja.FunctionCall) goja.Value {
+	set("settings", "all", func(call jsCall) jsValue {
 		r.need(PermSettings)
 		return r.async(func(ctx context.Context) (any, error) {
 			out := map[string]any{}
@@ -449,7 +424,7 @@ func (r *Runtime) installServices(g *goja.Object) {
 			return out, nil
 		})
 	})
-	set(settings, "set", func(call goja.FunctionCall) goja.Value {
+	set("settings", "set", func(call jsCall) jsValue {
 		r.need(PermSettings)
 		key := r.argString(call, 0, "The setting")
 		f := r.settingField(key)
@@ -473,36 +448,25 @@ func (r *Runtime) installServices(g *goja.Object) {
 			return nil, r.svc.Settings.Save(ctx, r.m.ID, f.scope(), vals)
 		})
 	})
-	_ = g.Set("settings", settings)
 
-	sync := vm.NewObject()
-	set(sync, "hash", func(call goja.FunctionCall) goja.Value {
+	set("sync", "hash", func(call jsCall) jsValue {
 		r.need(PermSync)
-		parts := make([]string, len(call.Arguments))
-		for i, a := range call.Arguments {
-			parts[i] = a.String()
+		parts := make([]string, call.Len())
+		for i := range parts {
+			parts[i] = call.Str(i)
 		}
-		return vm.ToValue(syncutil.Hash(parts...))
+		return syncutil.Hash(parts...)
 	})
-	set(sync, "decide", func(call goja.FunctionCall) goja.Value {
+	set("sync", "decide", func(call jsCall) jsValue {
 		r.need(PermSync)
-		a := syncutil.Decide(call.Argument(0).String(), call.Argument(1).String(), call.Argument(2).String(), call.Argument(3).String(), call.Argument(4).ToBoolean())
-		return vm.ToValue([]string{"nothing", "keepOther", "keepOwn", "ask"}[a])
+		a := syncutil.Decide(call.Str(0), call.Str(1), call.Str(2), call.Str(3), call.Bool(4))
+		return []string{"nothing", "keepOther", "keepOwn", "ask"}[a]
 	})
-	set(sync, "excerpt", func(call goja.FunctionCall) goja.Value {
+	set("sync", "excerpt", func(call jsCall) jsValue {
 		r.need(PermSync)
-		x, y := syncutil.FromDifference(call.Argument(0).String(), call.Argument(1).String())
-		return r.mustValue(map[string]string{"glossa": syncutil.Excerpt(x, 300), "theirs": syncutil.Excerpt(y, 300)})
+		x, y := syncutil.FromDifference(call.Str(0), call.Str(1))
+		return map[string]string{"glossa": syncutil.Excerpt(x, 300), "theirs": syncutil.Excerpt(y, 300)}
 	})
-	_ = g.Set("sync", sync)
-}
-
-func (r *Runtime) mustValue(v any) goja.Value {
-	jv, err := r.goValue(v)
-	if err != nil {
-		r.throw("that value cannot be used")
-	}
-	return jv
 }
 
 var errNoSecret = errors.New("no secret")
