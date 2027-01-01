@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Perlsowisdom/glossa/internal/leafengine"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 )
 
@@ -19,7 +20,7 @@ func TestInstallLeaf(t *testing.T) {
 	}
 	head := "# License: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)\nv11n eng\nby source:tester\n"
 	write("ROM.leaf", head+`title "Notes — Romans"
-@ROM.8 #overview
+@ROM.8
   note:
     The whole chapter.
 @ROM.8.1-2
@@ -84,6 +85,18 @@ chain "Thread"
 
 	if _, err := c.install(ctx, nil, InstallParams{Path: dir}); err == nil {
 		t.Error("installed twice without replace")
+	}
+	engine, err := leafengine.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer engine.Close()
+	if _, err := parseLeaf(engine, "v11n lxx\nby source:tester\n"); err == nil {
+		t.Error("another verse numbering was accepted")
+	}
+	f, err := parseLeaf(engine, "\ufeffv11n eng\r\nby source:tester\r\n@ROM.1.1\r\n  note:\r\n    Yes.\r\n")
+	if err != nil || len(f.notes) != 1 || f.left[leftOther] != 0 {
+		t.Errorf("Windows file: %+v %v", f, err)
 	}
 	write("bad.leaf", "@ROM.1.1\n  note:\n    Whose?\n")
 	if _, err := c.install(ctx, nil, InstallParams{Path: filepath.Join(dir, "bad.leaf")}); err == nil {
