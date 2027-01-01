@@ -360,7 +360,7 @@ func (c cmds) search(ctx context.Context, _ *command.Env, p SearchParams) ([]Hit
 	if strings.TrimSpace(p.Query) == "" && p.Strong == "" && strings.TrimSpace(p.Speaker) == "" {
 		return nil, command.Errorf("bad_params", "bible.search: query, strong or speaker is required")
 	}
-	var who *speaker
+	var who string
 	if strings.TrimSpace(p.Speaker) != "" {
 		var err error
 		if who, err = lookupSpeaker(p.Speaker); err != nil {
@@ -418,21 +418,23 @@ func (c cmds) search(ctx context.Context, _ *command.Env, p SearchParams) ([]Hit
 }
 
 // searchModule searches one module; a module that is missing or cannot be read is an error of its own.
-func (c cmds) searchModule(ctx context.Context, id string, p SearchParams, who *speaker, r verse.Range) ([]Hit, error) {
+func (c cmds) searchModule(ctx context.Context, id string, p SearchParams, who string, r verse.Range) ([]Hit, error) {
 	m, err := c.module(id)
 	if err != nil {
 		return nil, err
 	}
 	limit := p.Limit
-	if who != nil {
+	if who != "" {
 		p.Limit = 1_000_000 // the speaker is picked out of every match
 	}
 	h, err := searchOne(ctx, m, p, c.scope(ctx, m, r, p))
 	if err != nil {
 		return nil, command.Errorf("bad_params", "bible.search: %v", err)
 	}
-	if who != nil {
-		h = spokenHits(ctx, m, who, h)
+	if who != "" {
+		if h, err = spokenHits(ctx, m, who, h); err != nil {
+			return nil, err
+		}
 		h = h[:min(len(h), limit)]
 	}
 	return h, nil

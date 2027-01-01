@@ -22,10 +22,10 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   client (`core/src/net.rs`) does not run in the web version, which downloads Bibles too. One way, not yet
   tried: the Rust core says what to fetch and the browser fetches it.
 - Then writing module files, SWORD settings files, the Church Fathers excerpt headings, and turning `.leaf`
-  notes into modules (the format's own engine that reads them still runs from Go).
+  notes into modules (the format's own engine that reads them still runs from Go). Also who speaks where, and
+  the Gospel parallels, with their data.
 - Also still in Go for Bibles, and still to move: licences; the library of installed modules and the `bible.*`
-  commands, which go through the command registry the whole app shares; who speaks where, and the Gospel
-  parallels. Cancelling a request no longer stops a Bible search that is already running; those searches
+  commands, which go through the command registry the whole app shares. Cancelling a request no longer stops a Bible search that is already running; those searches
   take milliseconds.
 - Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
   Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).

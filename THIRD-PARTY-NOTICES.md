@@ -1300,7 +1300,7 @@ SOFTWARE.
 
 ## Who speaks in each verse (data built into the app)
 
-`internal/bible/speakers.tsv` is made from `CharacterVerse.txt` of
+`core/src/bible/speakers.tsv` is made from `CharacterVerse.txt` of
 [Glyssen](https://github.com/sillsdev/Glyssen) (commit f6c5c89), with old and young voices joined, narration left out
 and the runs of each speaker's verses written shortly.
 
@@ -1330,7 +1330,7 @@ SOFTWARE.
 
 ## Accounts the Gospels share (data built into the app)
 
-`internal/bible/gospels.tsv` is made from `out/gospel-events.jsonl.gz` of
+`core/src/bible/gospels.tsv` is made from `out/gospel-events.jsonl.gz` of
 [Bible Ontology by Doug Egge](https://bibleontology.org)
 ([source](https://github.com/bibleontology/bibleontology)), licensed
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: only the titles and verse ranges are kept, and an

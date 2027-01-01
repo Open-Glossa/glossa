@@ -1,7 +1,8 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
 use super::{
-    dict, entries, fathers, helloao, import, leaf, lexicon, module, study, sword, tables, write,
+    dict, entries, fathers, gospels, helloao, import, leaf, lexicon, module, speakers, study,
+    sword, tables, write,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, to_value};
@@ -179,6 +180,26 @@ enum Request {
     Translators,
     /// Turns the .leaf documents in the data into commentaries and cross-reference sets.
     LeafConvert,
+    /// The accounts the Gospels share that are told in these verses.
+    GospelParallels {
+        start: i64,
+        end: i64,
+    },
+    /// Who speaks in these verses and has q in their name.
+    Speakers {
+        q: String,
+        start: i64,
+        end: i64,
+    },
+    /// The one speaker a name means.
+    Speaker {
+        name: String,
+    },
+    /// Whether the speaker speaks in each [first, last] span.
+    SpeakerSays {
+        name: String,
+        spans: Vec<(i64, i64)>,
+    },
     SwordCheck(sword::Module),
     SwordWalk(sword::Module),
     SwordDict(sword::DictModule),
@@ -314,6 +335,10 @@ fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
                 serde_json::from_slice(data).map_err(|e| format!("bible: {e}"))?;
             value(to_value(leaf::convert(&files)?))
         }
+        Request::GospelParallels { start, end } => value(to_value(gospels::parallels(start, end))),
+        Request::Speakers { q, start, end } => value(to_value(speakers::list(&q, start, end))),
+        Request::Speaker { name } => value(to_value(speakers::lookup(&name)?)),
+        Request::SpeakerSays { name, spans } => value(to_value(speakers::says(&name, &spans))),
         Request::Entries { markup, entries } => {
             value(to_value(entries::verses(&markup, &entries)?))
         }
