@@ -423,7 +423,7 @@ function installForm(installed: () => void) {
     if (!r) return;
     msg.ok(r.modules && r.modules.length > 1
       ? `Installed ${r.modules.length} modules: ${r.modules.map((m) => m.name || m.id).join(", ")}.`
-      : `Installed ${r.module.name || r.module.id} (${r.module.verse_count.toLocaleString()} verses).`);
+      : `Installed ${r.module.name || r.module.id} (${r.module.verse_count.toLocaleString()} ${r.module.verse_count === 1 ? "verse" : "verses"}).`);
     const showResult = (m: Module) => clear(result,
       h("p", {}, licenceLine(m.licence, "Bible", () => clear(result, bibleLicenceEditor(m, (fresh) => showResult(fresh ?? m))), m.licence_kind)),
       r.warnings?.length ? h("details", {}, h("summary", {}, `${r.warnings.length} warnings`), h("ul", {}, r.warnings.map((w) => h("li", {}, w)))) : null);

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/all"
@@ -56,10 +57,11 @@ func TestLectionariesPlugin(t *testing.T) {
 		Problems               []string
 	}
 	g.run("lectionary.sources", map[string]any{}, &sources)
-	if len(sources.Sources) != 1 || sources.Sources[0].Name != "Made up" || !sources.Plans || !sources.Reader || !sources.Sermons {
+	if len(sources.Sources) != 9 || sources.Sources[8].Name != "Made up" || !sources.Plans || !sources.Reader || !sources.Sermons {
 		t.Fatalf("%+v", sources)
 	}
-	key := sources.Sources[0].Key
+	sundays, offices := []string{sources.Sources[0].Key, sources.Sources[1].Key, sources.Sources[4].Key, sources.Sources[5].Key}, []string{sources.Sources[2].Key, sources.Sources[3].Key}
+	orthodox, oldCalendar, key := sources.Sources[6].Key, sources.Sources[7].Key, sources.Sources[8].Key
 	type dayList struct {
 		Days []struct {
 			Date, Name string
@@ -105,6 +107,64 @@ func TestLectionariesPlugin(t *testing.T) {
 	}
 	if _, err := g.reg.Run(context.Background(), g.env, "plan.reschedule", []byte(`{"plan_id":"`+plan.ID+`"}`)); err == nil {
 		t.Error("a plan on set dates was rescheduled")
+	}
+
+	// Each daily office that comes with the plugin has morning and evening prayer on every date, and each Sunday
+	// list has something for every Sunday, with every reading attached to its verses.
+	year2027 := func(source string) (prayed map[string]map[string]bool) {
+		var l dayList
+		g.run("lectionary.days", map[string]any{"source": source, "from": "2027-01-01", "to": "2027-12-31"}, &l)
+		prayed = map[string]map[string]bool{}
+		for _, d := range l.Days {
+			if prayed[d.Date] == nil {
+				prayed[d.Date] = map[string]bool{}
+			}
+			// The evening before a holy day is an extra service.
+			for _, hour := range []string{"Morning Prayer", "Evening Prayer"} {
+				if strings.HasSuffix(d.Name, hour) && !strings.HasPrefix(d.Name, "The eve") {
+					prayed[d.Date][hour] = true
+				}
+			}
+			for _, r := range d.Readings {
+				if len(r.Passages) == 0 {
+					t.Errorf("%s: %s %s: a reading is not attached", source, d.Date, d.Name)
+				}
+			}
+		}
+		return prayed
+	}
+	for _, source := range offices {
+		prayed := year2027(source)
+		if len(prayed) != 365 {
+			t.Errorf("%s: %d days have prayers", source, len(prayed))
+		}
+		for date, n := range prayed {
+			if len(n) != 2 {
+				t.Errorf("%s: %s: %d offices", source, date, len(n))
+			}
+		}
+	}
+	for _, source := range sundays {
+		kept := year2027(source)
+		for d := time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC); d.Year() == 2027; d = d.AddDate(0, 0, 7) {
+			if kept[d.Format("2006-01-02")] == nil {
+				t.Errorf("%s: %s: a Sunday with nothing", source, d.Format("2006-01-02"))
+			}
+		}
+	}
+
+	// The Orthodox readings cover every date, and the old calendar keeps Christmas thirteen days later.
+	for _, source := range []string{orthodox, oldCalendar} {
+		if n := len(year2027(source)); n != 365 {
+			t.Errorf("%s: %d days have readings", source, n)
+		}
+	}
+	for source, date := range map[string]string{orthodox: "2027-12-25", oldCalendar: "2027-01-07"} {
+		var l dayList
+		g.run("lectionary.days", map[string]any{"source": source, "from": date}, &l)
+		if len(l.Days) == 0 || !strings.Contains(l.Days[0].Name, "Nativity of Christ") {
+			t.Errorf("%s %s: %+v", source, date, l.Days)
+		}
 	}
 
 	// A switch turned off takes the readings out of that place.

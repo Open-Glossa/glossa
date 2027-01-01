@@ -58,7 +58,7 @@ func providers(ctx context.Context, env *command.Env, r *command.Registry) []Pro
 // Limits on what one plugin may send.
 const (
 	maxSources = 200
-	maxDays    = 800 // more than a year of morning and evening readings
+	maxDays    = 1600 // more than a year of a daily office with three services
 	maxPerDay  = 40
 	maxText    = 160
 )

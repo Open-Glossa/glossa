@@ -16,11 +16,12 @@ import (
 )
 
 // Where releases live. A download address from the manifest is only used when it is under one of the project's
-// releases; anything else falls back to the release page. GitHub names the repository's present owner in the
-// addresses it lists, and sends the old ones on, so both owners it has had are accepted.
+// releases; anything else falls back to the release page. GitHub names the repository's present owner and name in the
+// addresses it lists, and sends the old ones on, so every address the project has had is accepted.
 var defaultDownloadPrefixes = []string{
 	"https://github.com/Perlsowisdom/glossa/releases/download/",
 	"https://github.com/Open-Glossa/glossa/releases/download/",
+	"https://github.com/Open-Glossa/openglossa/releases/download/",
 }
 
 // underReleases says whether addr is a file of one of the project's releases (or under DownloadPrefix, in tests).

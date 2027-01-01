@@ -95,16 +95,28 @@ func (g glosses) best(strong string) string {
 
 // lexiconGloss is the installed lexicon's short meaning of a word, or "".
 func (c cmds) lexiconGloss(ctx context.Context, strong string) string {
+	return c.lexiconWord(ctx, strong).Gloss
+}
+
+// lexiconWord is the installed lexicons' headword for a Strong's number, each part from the first that has it.
+func (c cmds) lexiconWord(ctx context.Context, strong string) (out Headword) {
 	mods, err := c.modulesOf(nil, KindLexicon)
 	if err != nil {
-		return ""
+		return out
 	}
 	for _, m := range mods {
-		if es, err := m.Lookup(ctx, strong, "", 1); err == nil && len(es) > 0 && es[0].Gloss != "" {
-			return es[0].Gloss
+		es, err := m.Lookup(ctx, strong, "", 1)
+		if err != nil || len(es) == 0 {
+			continue
+		}
+		if out.Lemma == "" {
+			out.Lemma, out.Translit = es[0].Lemma, es[0].Translit
+		}
+		if out.Gloss == "" {
+			out.Gloss = es[0].Gloss
 		}
 	}
-	return ""
+	return out
 }
 
 type RepeatsParams struct {
@@ -219,8 +231,11 @@ func (c cmds) repeats(ctx context.Context, _ *command.Env, p RepeatsParams) (Rep
 	}
 	for _, s := range order {
 		if w := seen[s]; w.Count > 1 {
-			w.Gloss = c.lexiconGloss(ctx, s)
-			if w.Gloss == "" {
+			head := c.lexiconWord(ctx, s)
+			if w.Lemma == "" { // a Bible with numbers only, such as the King James
+				w.Lemma, w.Translit = head.Lemma, head.Translit
+			}
+			if w.Gloss = head.Gloss; w.Gloss == "" {
 				w.Gloss = english.best(s)
 			}
 			out.Words = append(out.Words, *w)

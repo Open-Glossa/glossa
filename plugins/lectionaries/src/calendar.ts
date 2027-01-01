@@ -12,7 +12,7 @@ export const format = (t: Day): string => new Date(t * MS).toISOString().slice(0
 export const weekday = (t: Day): number => new Date(t * MS).getUTCDay(); // 0 is Sunday
 const year = (t: Day): number => new Date(t * MS).getUTCFullYear();
 
-const sundayNear = (t: Day): Day => (weekday(t) > 3 ? t + 7 - weekday(t) : t - weekday(t));
+export const sundayNear = (t: Day): Day => (weekday(t) > 3 ? t + 7 - weekday(t) : t - weekday(t));
 
 // Easter Day in the Gregorian calendar (the anonymous computus).
 export function easter(y: number): Day {
@@ -24,7 +24,7 @@ export function easter(y: number): Day {
   return day(y, q(n, 31), (n % 31) + 1);
 }
 
-const adventSunday = (y: number): Day => sundayNear(day(y, 11, 30));
+export const adventSunday = (y: number): Day => sundayNear(day(y, 11, 30));
 
 // A church year starts on Advent Sunday.
 export function yearLetter(t: Day): "A" | "B" | "C" {

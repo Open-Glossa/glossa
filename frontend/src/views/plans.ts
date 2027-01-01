@@ -10,7 +10,7 @@ import { button, clear, field, h, select } from "../dom";
 import { binned } from "../deletenotice";
 import { chip } from "../controls";
 import { todayBlock, openReading } from "../plancard";
-import { lectionaries, planDays } from "../lectionary";
+import { followLectionary, lectionaries, planDays } from "../lectionary";
 import {
   DayInfo, PlanInfo, TemplateInfo, TodayInfo, WEEKDAYS, finishText, friendlyDate, handDays, isoDate, progressText,
   readingText, splitList,
@@ -18,6 +18,7 @@ import {
 
 const OWN = "own";
 const LECTIONARY = "lectionary:"; // the value of a lectionary in the list of plans
+const TURN_ON = "lectionaries-off"; // offered while there is none to follow
 
 interface BookPart {
   item_id: string;
@@ -151,7 +152,7 @@ export function plansView() {
 
   function renderStart() {
     const choice = select([...templates.map((t): [string, string] => [t.id, `${t.name} (${t.days} days)`]), ...readings.map((r): [string, string] => [LECTIONARY + r.key, `Lectionary: ${r.name}`]),
-      [OWN, "Your own plan…"]],
+      ...(readings.length ? [] : [[TURN_ON, "Follow a church lectionary…"] as [string, string]]), [OWN, "Your own plan…"]],
       templates[0]?.id ?? OWN, { "aria-describedby": "plan-about" });
     const about = h("p", { class: "hint", id: "plan-about", "aria-live": "polite" });
     const start = h("input", { type: "date", value: isoDate(new Date()), required: true });
@@ -173,6 +174,11 @@ export function plansView() {
     const mine = () => choice.value === OWN;
 
     function layout() {
+      if (choice.value === TURN_ON) { // lectionaries are a plugin, off until wanted
+        choice.value = templates[0]?.id ?? OWN;
+        showForm(false);
+        location.hash = "#settings/plugin-lectionaries";
+      }
       const t = templates.find((x) => x.id === choice.value);
       const follows = choice.value.startsWith(LECTIONARY);
       about.textContent = follows ? "A year of its appointed readings, each on its own date."
@@ -263,6 +269,7 @@ export function plansView() {
       }
       const made = await msg.attempt(() => run<PlanInfo>("plan.create", p));
       if (made) {
+        if (choice.value.startsWith(LECTIONARY)) followLectionary(choice.value.slice(LECTIONARY.length));
         msg.ok(`Started ${made.name}: ${made.days} days, finishing ${friendlyDate(made.finish ?? "")}.${left ? " Readings from the Apocrypha are not in it: plans can't hold those yet." : ""}`);
         open = null;
         showForm(false);

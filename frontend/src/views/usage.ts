@@ -18,6 +18,9 @@ const COLOURS = ["yellow", "green", "blue", "pink", "purple", "orange"];
 // The list stays short so the verses are near; the rest are a press away.
 const SHOWN = 8;
 
+// wordName is how a repeated word is shown: in its own language, or by what is known of it.
+export const wordName = (w: { strong: string; lemma?: string; translit?: string }): string => w.lemma || w.translit || w.strong;
+
 export function fetchRepeats(ref: string): Promise<Repeats> {
   return run<Repeats>("bible.repeats", { ref });
 }

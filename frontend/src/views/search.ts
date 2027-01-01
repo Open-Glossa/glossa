@@ -137,12 +137,14 @@ export function searchView(embed?: Embedded) {
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (onPhone()) query.blur(); // puts the keyboard away, so the results show
-    void search();
+    if (!onPhone()) return void search();
+    (document.activeElement as HTMLElement | null)?.blur(); // puts the keyboard away
+    // Open filters fill a phone's screen, so bring what was found up into view.
+    void search().then(() => { if (!filters.hidden || !whoRow.hidden) said.scrollIntoView({ block: "start" }); });
   });
   // The form has other fields and no submit button, so Enter (the keyboard's search key) does not send it by itself.
-  query.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" || e.isComposing) return;
+  form.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || !(e.target instanceof HTMLInputElement)) return;
     e.preventDefault();
     form.requestSubmit();
   });

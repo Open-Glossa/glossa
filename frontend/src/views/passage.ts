@@ -14,7 +14,7 @@ import { state } from "../state";
 import { getMore } from "./bibles";
 import { firstLine } from "../workwords";
 import { peekPassage, relatedPanel } from "./study";
-import { Repeats, fetchRepeats, needsText, repeatsView } from "./usage";
+import { Repeats, fetchRepeats, needsText, repeatsView, wordName } from "./usage";
 
 type Part = "notes" | "highlights" | "commentaries" | "crossrefs" | "repeats";
 
@@ -44,7 +44,7 @@ export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highl
     const p = state.parsed;
     if (!p) return void clear(repeats, h("p", { class: "hint" }, "Open a passage to see these."));
     clear(repeats, h("p", { class: "hint" }, "Counting…"));
-    const r = await fetchRepeats(p.osis).then((x) => repeatsView(x, go, (w) => deps.word({ text: w.lemma || w.strong, strongs: [w.strong] })), (e) => needsText(e, hebrew()));
+    const r = await fetchRepeats(p.osis).then((x) => repeatsView(x, go, (w) => deps.word({ text: wordName(w), strongs: [w.strong] })), (e) => needsText(e, hebrew()));
     if (n === asked) clear(repeats, h("h3", {}, `Repeated in ${p.display}`), r);
   }
 
@@ -108,7 +108,7 @@ export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highl
     if (!r) return null;
     if (r instanceof Error) return needsText(r, hebrew());
     if (!r.words.length) return null;
-    return item(r.words.slice(0, 3).map((w) => `${w.lemma} ${w.count}×`).join(", "),
+    return item(r.words.slice(0, 3).map((w) => `${wordName(w)} ${w.count}×`).join(", "),
       r.words.slice(0, 3).map((w) => w.gloss).join(", "), () => show("repeats"));
   }
 
