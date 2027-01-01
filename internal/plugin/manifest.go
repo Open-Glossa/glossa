@@ -222,7 +222,7 @@ func ParsePerm(s string) (Perm, error) {
 	if r.Kind == "" {
 		return Perm{}, errors.New(r.problem())
 	}
-	return Perm{Kind: r.Kind, Host: r.Host, Port: r.Port}, nil
+	return Perm{Kind: r.Kind, Host: r.Host, Port: r.Number}, nil
 }
 
 // Perms is what a plugin was granted, ready to ask.

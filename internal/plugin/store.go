@@ -14,7 +14,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -80,11 +79,8 @@ func StoreConfigFromEnv() StoreConfig {
 }
 
 func isLoopbackHost(host string) bool {
-	if host == "localhost" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	r := coreCheck(coreRequest{Op: "loopback", Host: host, Port: "1"})
+	return !r.Failed && r.Kind == ""
 }
 
 func (c StoreConfig) indexURL() string {
@@ -94,32 +90,14 @@ func (c StoreConfig) indexURL() string {
 	return c.IndexURL
 }
 
-func (c StoreConfig) allowedHost(u *url.URL) bool {
+// allowed says whether Glossa may fetch from u: https (http only on this computer in a test) and an allowed host.
+func (c StoreConfig) allowed(u *url.URL) error {
 	hosts := c.Hosts
 	if len(hosts) == 0 {
 		hosts = StoreHosts
 	}
-	host := strings.ToLower(u.Host)
-	for _, h := range hosts {
-		if strings.ToLower(h) == host {
-			return true
-		}
-	}
-	return false
-}
-
-// allowed says whether Glossa may fetch from u: https (http only on this computer in a test) and an allowed host.
-func (c StoreConfig) allowed(u *url.URL) error {
-	switch {
-	case u.Scheme == "https":
-	case u.Scheme == "http" && c.AllowHTTP && isLoopbackHost(u.Hostname()):
-	default:
-		return errors.New("the store only uses secure (https) addresses")
-	}
-	if u.User != nil || !c.allowedHost(u) {
-		return fmt.Errorf("the store does not use %s, so OpenGlossa did not go there", u.Hostname())
-	}
-	return nil
+	return coreRule(coreRequest{Op: "storeAddress", Scheme: u.Scheme, Host: u.Host, Name: u.Hostname(), User: u.User != nil,
+		AllowHTTP: c.AllowHTTP, Hosts: hosts})
 }
 
 func (c StoreConfig) client(timeout time.Duration) *http.Client {

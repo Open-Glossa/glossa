@@ -1,6 +1,9 @@
 package plugin
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"errors"
+)
 
 // coreRequest is one question for the core's checks (core/src/manifest.rs). Op says which of the other fields count.
 type coreRequest struct {
@@ -21,6 +24,22 @@ type coreRequest struct {
 	Name   string      `json:"name"`
 	Entry  *StoreEntry `json:"entry,omitempty"`
 	URLOk  bool        `json:"urlOk"`
+
+	// Network rules (core/src/netrules.rs).
+	Scheme     string            `json:"scheme"`
+	Host       string            `json:"host"`
+	Port       any               `json:"port,omitempty"`
+	User       bool              `json:"user"`
+	Hosts      []string          `json:"hosts"`
+	Ports      []int             `json:"ports"`
+	IP         string            `json:"ip"`
+	Number     int               `json:"-"`
+	AllowHTTP  bool              `json:"allowHttp"`
+	Method     string            `json:"method"`
+	Headers    map[string]string `json:"headers"`
+	Status     int               `json:"status"`
+	RetryAfter *string           `json:"retryAfter"`
+	Body       string            `json:"body"`
 }
 
 type coreReply struct {
@@ -28,7 +47,8 @@ type coreReply struct {
 	Error    string   `json:"error"`
 	Kind     string   `json:"kind"`
 	Host     string   `json:"host"`
-	Port     int      `json:"port"`
+	Number   int      `json:"port"`
+	Wait     *uint64  `json:"wait"`
 	Lines    []string `json:"lines"`
 	// SyncRefused says a sync plugin may not have this permission.
 	SyncRefused bool `json:"syncRefused"`
@@ -51,4 +71,21 @@ func coreCheck(request coreRequest) coreReply {
 		return coreReply{Failed: true}
 	}
 	return r
+}
+
+// coreRule asks a question whose answer is yes, or why not.
+func coreRule(request coreRequest) error {
+	r := coreCheck(request)
+	if r.Failed || r.Error != "" {
+		return errors.New(r.problem())
+	}
+	return nil
+}
+
+func keys[K comparable, V any](m map[K]V) []K {
+	out := make([]K, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
 }

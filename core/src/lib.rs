@@ -12,6 +12,8 @@ mod index;
 mod js;
 mod js_ffi;
 mod manifest;
+mod netrules;
+mod plugin_check;
 mod refs;
 mod sealed;
 mod store;

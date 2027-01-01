@@ -1,11 +1,11 @@
-//! What a plugin declares and asks to show: plugin.json, its permissions, its forms and its words. Go reads the
-//! JSON into its own types and sends them here to be checked. Every message is in plain words for the person.
+//! What a plugin declares and asks to show: plugin.json, its permissions, its forms, its words and its place in the
+//! store's list. Go reads the JSON into its own types and sends them here to be checked. Every message is in plain words for the person.
 
 use std::collections::{BTreeMap, HashSet};
 use std::sync::LazyLock;
 
 use regex::Regex;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer};
 
 /// The version of the glossa object that plugins are written against.
 const API_VERSION: i64 = 1;
@@ -105,7 +105,7 @@ const PLAIN_PERMS: &[(&str, &str)] = &[
 ];
 
 /// The permissions a sync plugin may not have: it sees encrypted files and their names, never the person's items.
-const SYNC_REFUSED: &[&str] = &[
+pub(crate) const SYNC_REFUSED: &[&str] = &[
     "items.read",
     "items.write",
     "links",
@@ -150,7 +150,9 @@ static JARGON: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Go sends an empty list or map as null.
-fn nullable<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(d: D) -> Result<T, D::Error> {
+pub(crate) fn nullable<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(
+    d: D,
+) -> Result<T, D::Error> {
     Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
 }
 
@@ -330,114 +332,6 @@ pub struct StoreEntry {
     min_glossa: String,
 }
 
-#[derive(Deserialize)]
-#[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum Request {
-    /// version is this OpenGlossa's. The two cite answers come from the citation code.
-    Manifest {
-        manifest: Box<Manifest>,
-        built_in: bool,
-        version: String,
-        cite_reserved: bool,
-        cite_offer: bool,
-    },
-    Dialog {
-        dialog: Box<Dialog>,
-    },
-    Words {
-        what: String,
-        text: String,
-        max: usize,
-    },
-    Perm {
-        perm: String,
-    },
-    /// A file name from outside.
-    EntryName {
-        name: String,
-    },
-    /// url_ok says whether the store's network rules let the download address through.
-    StoreEntry {
-        entry: Box<StoreEntry>,
-        url_ok: bool,
-    },
-    /// Whether a downloaded plugin is the one the list promised.
-    StoreMatch {
-        entry: Box<StoreEntry>,
-        manifest: Box<Manifest>,
-    },
-    DescribeSignIn {
-        oauth: Box<OAuth>,
-    },
-}
-
-#[derive(Default, Serialize, PartialEq, Debug)]
-pub struct Reply {
-    /// What is wrong with a manifest.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub problems: Vec<String>,
-    /// What is wrong with a dialog, a text or a permission.
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub error: String,
-    /// A permission read: its kind, and the host or port it names.
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub kind: String,
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub host: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub port: Option<u16>,
-    /// A sync plugin may not have this permission.
-    #[serde(rename = "syncRefused", skip_serializing_if = "std::ops::Not::not")]
-    pub sync_refused: bool,
-    /// What the install screen says.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub lines: Vec<String>,
-}
-
-pub fn check(request: &Request) -> Reply {
-    let mut reply = Reply::default();
-    match request {
-        Request::Manifest {
-            manifest,
-            built_in,
-            version,
-            cite_reserved,
-            cite_offer,
-        } => {
-            reply.problems = manifest.problems(*built_in, version, *cite_reserved, *cite_offer);
-        }
-        Request::Dialog { dialog } => reply.error = dialog.check().err().unwrap_or_default(),
-        Request::Words { what, text, max } => {
-            reply.error = words(what, text, *max).unwrap_or_default()
-        }
-        Request::Perm { perm } => match Perm::parse(perm) {
-            Ok(p) => {
-                reply.lines = vec![p.describe()];
-                reply.sync_refused = SYNC_REFUSED.contains(&p.kind.as_str());
-                reply.kind = p.kind;
-                reply.host = p.host;
-                reply.port = p.port;
-            }
-            Err(e) => {
-                reply.error = e;
-                reply.lines = vec![format!("Something OpenGlossa doesn't know ({perm}).")];
-            }
-        },
-        Request::EntryName { name } => match crate::unzip::safe_name(name) {
-            Some(clean) => reply.lines = vec![clean],
-            None => reply.error = format!("the file name {} is not allowed", quote(name)),
-        },
-        Request::StoreEntry { entry, url_ok } => {
-            reply.error = entry.problem(*url_ok).unwrap_or_default()
-        }
-        Request::StoreMatch { entry, manifest } => {
-            reply.error = entry.differs(manifest).unwrap_or_default()
-        }
-        Request::DescribeSignIn { oauth } => reply.lines = oauth.describe(),
-    }
-    reply
-}
-
 /// s in double quotes, escaped the way Go's %q does it.
 pub(crate) fn quote(s: &str) -> String {
     let mut out = String::from("\"");
@@ -467,7 +361,7 @@ pub(crate) fn quote(s: &str) -> String {
 }
 
 /// What is wrong with a piece of text a plugin wants shown: it is not empty, short enough, and in plain words.
-fn words(what: &str, text: &str, max: usize) -> Option<String> {
+pub(crate) fn words(what: &str, text: &str, max: usize) -> Option<String> {
     let t = text.trim();
     let n = t.chars().count();
     if t.is_empty() {
@@ -484,14 +378,14 @@ fn words(what: &str, text: &str, max: usize) -> Option<String> {
 }
 
 #[derive(Default)]
-struct Perm {
-    kind: String,
-    host: String,
-    port: Option<u16>,
+pub(crate) struct Perm {
+    pub kind: String,
+    pub host: String,
+    pub port: Option<u16>,
 }
 
 impl Perm {
-    fn parse(s: &str) -> Result<Perm, String> {
+    pub fn parse(s: &str) -> Result<Perm, String> {
         let plain = |kind: &str| Perm {
             kind: kind.into(),
             ..Perm::default()
@@ -540,7 +434,7 @@ impl Perm {
     }
 
     /// One permission in plain words, as the install screen shows it.
-    fn describe(&self) -> String {
+    pub fn describe(&self) -> String {
         if let Some((_, words)) = PLAIN_PERMS.iter().find(|(k, _)| *k == self.kind) {
             return (*words).into();
         }
@@ -621,7 +515,7 @@ fn too_old(version: &str, min: &str) -> bool {
 }
 
 impl Manifest {
-    fn problems(
+    pub fn problems(
         &self,
         built_in: bool,
         version: &str,
@@ -1210,7 +1104,7 @@ impl OAuth {
     }
 
     /// The install screen's lines about what a plugin may ask its provider for, one per scope.
-    fn describe(&self) -> Vec<String> {
+    pub fn describe(&self) -> Vec<String> {
         let provider = self.provider_name();
         self.scopes
             .iter()
@@ -1237,7 +1131,7 @@ impl OAuth {
 
 impl StoreEntry {
     /// What is wrong with an entry, so that it cannot be listed.
-    fn problem(&self, url_ok: bool) -> Option<String> {
+    pub fn problem(&self, url_ok: bool) -> Option<String> {
         let why = if !ID.is_match(&self.id) || self.id.len() > 40 {
             "its id is not allowed".into()
         } else if BUILT_IN_IDS.contains(&self.id.as_str()) {
@@ -1275,7 +1169,7 @@ impl StoreEntry {
     }
 
     /// How the unpacked plugin differs from what the list promised: its id, kind, version and permissions.
-    fn differs(&self, m: &Manifest) -> Option<String> {
+    pub fn differs(&self, m: &Manifest) -> Option<String> {
         let sorted = |list: &[String]| {
             let mut list = list.to_vec();
             list.sort();
@@ -1305,7 +1199,7 @@ impl StoreEntry {
 }
 
 impl Dialog {
-    fn check(&self) -> Result<(), String> {
+    pub fn check(&self) -> Result<(), String> {
         let plain = |what: &str, text: &str, max| words(what, text, max).map_or(Ok(()), Err);
         let options = |list: &[Choice]| {
             list.iter()
