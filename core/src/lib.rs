@@ -15,6 +15,8 @@ mod js;
 #[cfg(not(target_os = "wasi"))]
 mod js_ffi;
 mod refs;
+mod sealed;
+mod store;
 mod verse;
 #[cfg(target_os = "wasi")]
 mod web;
