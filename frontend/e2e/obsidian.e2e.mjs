@@ -43,7 +43,8 @@ export default [
       await page.evaluate(() => { location.hash = "#settings/connections"; });
       await page.locator(".settings-section:visible [data-plugin-master]").first().waitFor({ timeout: 15000 });
       await page.evaluate(() => { location.hash = "#settings/plugin-obsidian"; });
-      await card(page).locator(".plugin-status", { hasText: "Notes and sermons go to the “OpenGlossa” folder" }).waitFor({ timeout: 15000 });
+      await card(page).locator(".plugin-status", { hasText: "Notes and sermons go to the “OpenGlossa” folder" }).waitFor({ timeout: 15000 })
+        .catch(async (e) => { throw new Error(`${e.message.split("\n")[0]} The card says: ${(await card(page).innerText()).replaceAll("\n", " / ")}`); });
       const label = async () => (await app.run("plugin.menu", { where: "note", item_id: note.id })).entries.map((e) => e.label).join("|");
       t.assert.equal(await label(), "Send to Obsidian");
 

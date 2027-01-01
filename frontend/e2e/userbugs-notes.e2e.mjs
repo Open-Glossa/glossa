@@ -207,7 +207,8 @@ export default [
       const where = await page.locator(`${t.root} .crumb-path`).evaluate((e) => { const r = e.parentElement.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
       const tb = await box(title);
       t.assert.ok(tb.top < where.bottom && tb.bottom > where.top, "the title is on the same line as the path");
-      t.assert.ok((await box(head)).h < 48, "the header is one line");
+      const headH = (await box(head)).h;
+      t.assert.ok(headH < 48, `the header is one line (it is ${headH}px tall: ${await head.evaluate((e) => [...e.children].map((c) => `${c.className} ${Math.round(c.getBoundingClientRect().height)}`).join(", "))})`);
       t.assert.equal(await title.evaluate((e) => e.parentElement.classList.contains("page-head")), true);
       const style = await title.evaluate((e) => { const s = getComputedStyle(e); return { weight: Number(s.fontWeight), overflow: s.textOverflow, clipped: e.scrollWidth > e.clientWidth }; });
       t.assert.ok(style.weight >= 600, "bold");

@@ -38,7 +38,7 @@ export default SCREENS.map(([screen, hash]) => ({
     const list = () => page.evaluate((selector) => [...document.querySelectorAll(selector)].map((e, i) => ({
       i,
       name: (e.getAttribute("aria-label") || e.labels?.[0]?.textContent || e.textContent || e.title || "").trim().replaceAll(/\s+/g, " ").slice(0, 60),
-      press: !!e.getClientRects().length && !e.disabled && !e.closest(".rail, .right-rail, input[type=file]"),
+      press: !!e.getClientRects().length && e.checkVisibility() && !e.disabled && !e.closest(".rail, .right-rail, input[type=file]"),
     })).filter((b) => b.press), BUTTONS);
     const problems = [];
     try {
@@ -58,9 +58,11 @@ export default SCREENS.map(([screen, hash]) => ({
         try { await target.click({ timeout: 5000 }); } catch (e) { problems.push(`${label} cannot be pressed: ${String(e.message).split("\n")[0]}`); continue; }
         await page.waitForTimeout(400);
         const said = await page.locator(".msg.error:visible").allInnerTexts();
-        for (const s of said) problems.push(`${label} shows an error: ${s.slice(0, 160)}`);
+        // The checks have no internet; a screen that says so is doing its job.
+        for (const s of said.filter((x) => !x.includes("could not reach the internet"))) problems.push(`${label} shows an error: ${s.slice(0, 160)}`);
         for (const e of errors) problems.push(`${label}: ${e}`);
-        for (const p of await page.evaluate(audit)) problems.push(`${label} breaks the layout: ${p}`);
+        // "Hide automatically" puts the rail away on purpose.
+        for (const p of (await page.evaluate(audit)).filter((p) => !(b.name.startsWith("Hide automatically") && /rail.*off-screen/.test(p)))) problems.push(`${label} breaks the layout: ${p}`);
         await page.keyboard.press("Escape");
       }
       t.note = `${todo.length} buttons pressed`;

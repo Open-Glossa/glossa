@@ -184,7 +184,7 @@ export default [
       const before = await tabNames(page);
       await page.keyboard.press("Control+Shift+D");
       await page.waitForFunction((n) => document.querySelectorAll(".grid-pane .grid-tab-btn").length === n + 1, before.length, { timeout: 5000 });
-      const after = await tabNames(page);
+      const after = await page.locator(".grid-pane:visible .grid-tab-btn").evaluateAll((all) => all.map((e) => e.getAttribute("aria-label")));
       t.assert.equal(after.length, before.length + 1, "one more tab");
       t.assert.equal(after[1], after[0], `the copy is next to the tab and shows the same thing: ${JSON.stringify(after)}`);
       // a New tab page has nothing to copy: the shortcut leaves the tabs alone

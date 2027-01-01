@@ -70,7 +70,7 @@ export default [
         t.assert.ok(facts.includes("Licence") && facts.includes("Needs OpenGlossa") && facts.includes("Read your notes, sermons, documents and highlights, and your books' titles and authors"), facts);
         await shot1536(t, "t63a-details-1536x816.png");
         await shot800(t, "t63a-details-800px.png");
-        await detail.getByRole("button", { name: /^‹ Plugins/ }).click();
+        await page.locator("[data-store-detail-back]").click();
         await row.waitFor();
 
         // Install downloads the file, then shows the install screen: what it asks for, and no "Not reviewed".
