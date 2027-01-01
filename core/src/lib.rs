@@ -4,6 +4,7 @@
 //! Only this library opens index files. Two SQLite libraries in one process must not open the same
 //! file: on Unix, one closing a descriptor drops the other's locks (sqlite.org/howtocorrupt.html).
 mod books;
+mod db;
 mod extract;
 mod ffi;
 mod fuzzy;

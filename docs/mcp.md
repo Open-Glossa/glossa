@@ -10,6 +10,13 @@ client's version when it knows it, and with 2025-06-18 otherwise). It offers the
 
 An app that needs to reach the OpenGlossa window that is already open, rather than the library file, uses the local API instead. See `docs/local-api.md`.
 
+## Claude Desktop, without editing files
+
+In OpenGlossa, under **Settings, Privacy, AI apps**, press **Connect to Claude Desktop** (or `glossa run mcp.desktop.connect`),
+then quit Claude Desktop and open it again. OpenGlossa adds an `openglossa` entry to Claude Desktop's
+`claude_desktop_config.json` that starts this program with this library. Everything else in the file is kept, and the
+old file is saved beside it as `claude_desktop_config.json.before-openglossa`. **Disconnect** takes the entry out again.
+
 ## Add it to a client
 
 Most clients take a JSON entry like this (Claude Desktop, Claude Code `.mcp.json`, and others):

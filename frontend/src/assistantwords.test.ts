@@ -55,6 +55,10 @@ describe("subscriptionView", () => {
     expect(subscriptionView("codex", null).state).toBe("unknown");
   });
 
+  it("names no tool for ChatGPT, which signs in here", () => {
+    expect(subscriptionView("chatgpt", null).intro).toBe("Your ChatGPT Plus or Pro subscription. No key needed.");
+  });
+
   it("points a missing tool to its install link", () => {
     const v = subscriptionView("claude-code", { ...base, installed: false });
     expect(v).toMatchObject({ state: "missing", who: "Claude Code isn't installed", action: "install", actionLabel: "Install Claude Code" });

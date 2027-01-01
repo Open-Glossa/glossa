@@ -17,7 +17,7 @@ import (
 
 // Subscription sign-in through the tools (T96, ADR 0011 addendum).
 //
-// Glossa never signs in to Claude or ChatGPT itself and never reads, copies or keeps what Claude
+// Here Glossa never signs in itself (ChatGPT also has its own sign-in, signin.go) and never reads, copies or keeps what Claude
 // Code or Codex keep to stay signed in. It only runs the person's own, installed tool, which does
 // its own sign-in (and opens the browser itself): `claude auth status --json`, `claude auth login
 // --claudeai`, `claude auth logout`, and for Codex `codex login status`, `codex login`, `codex logout`

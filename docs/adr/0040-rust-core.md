@@ -14,14 +14,15 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   the interface keeps calling the same commands.
 - First to move: reading EPUB, Word, HTML, Markdown and text files, the search index, and book search. PDF text
   is still read in Go, so that its paragraphs do not change.
-- Each database file belongs to one language. Two SQLite libraries in one process lose each other's file locks,
-  so `index/*.db` is Rust's alone, and `library.db` will move all at once.
+- Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
+  Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).
+  Saving, history and sync can then move to Rust a part at a time.
 - The web version keeps the Go code (build tag `goindex` selects it elsewhere). Both write index format 2.
 
 ## Plugin engine (second stage)
 
 - Plugins run in QuickJS (MIT), through the `rquickjs` crate, in place of goja. Everything the `glossa` object does,
-  and every permission check, stays in Go: the Rust engine calls back for it, because `library.db` is still Go's.
+  and every permission check, stays in Go: the Rust engine calls back for it, because the library and its commands are still in Go.
 - QuickJS, not a JavaScript engine written in Rust, because it supports more of the language and is faster than
   they are. Plugins now also have limits on stack (512 KB) and memory (512 MB).
 - The web version keeps goja, behind the same interface (`internal/plugin/engine.go`).

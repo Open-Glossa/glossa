@@ -65,6 +65,11 @@ type AccessParams struct {
 
 // Register adds mcp.settings. It must be marked internal, so that an AI app cannot widen its own access.
 func Register(r *command.Registry, dataDir string) {
+	r.Add(
+		command.Define("mcp.desktop.status", "Say whether Claude Desktop is on this computer and set up to use this library.", false, desktopState),
+		command.Define("mcp.desktop.connect", "Add OpenGlossa to Claude Desktop's settings, so Claude can use this library. Restart Claude Desktop afterwards.", true, desktopConnect),
+		command.Define("mcp.desktop.disconnect", "Take OpenGlossa out of Claude Desktop's settings.", true, desktopDisconnect),
+	)
 	r.Add(command.Define("mcp.settings", "Show or change what AI apps connected over MCP may do: whether they may change the library, and whether notes and sermons are kept from them.", false,
 		func(_ context.Context, _ *command.Env, p AccessParams) (Access, error) {
 			a := LoadAccess(dataDir)
