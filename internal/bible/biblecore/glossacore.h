@@ -3,6 +3,6 @@
 #define GLOSSACORE_BIBLE_H
 
 void gc_free(char *reply);
-char *gc_bible_import(const char *request);
+char *gc_bible(const char *request);
 
 #endif
