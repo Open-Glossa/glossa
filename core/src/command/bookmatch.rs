@@ -28,6 +28,8 @@ fn run(_: &Call, p: Json) -> Result<Json, Failure> {
 /// How the matcher reads one book, for its tests (internal/bookmatch).
 fn read(_: &Call, p: Json) -> Result<Json, Failure> {
     let book: Book = params(p)?;
-    Ok(json!({"words": bookmatch::words(&book.title), "surnames": bookmatch::surnames(&book.authors),
-        "year": bookmatch::book_year(&book)}))
+    Ok(
+        json!({"words": bookmatch::words(&book.title), "surnames": bookmatch::surnames(&book.authors),
+        "year": bookmatch::book_year(&book)}),
+    )
 }

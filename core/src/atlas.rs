@@ -532,9 +532,7 @@ pub fn show(c: &Connection, id: &str) -> Res<Detail> {
         .collect::<Result<_, _>>()?;
     d.refs = verses
         .into_iter()
-        .filter_map(|v| {
-            book_of(v).map(|b| format!("{}.{}.{}", b.osis, v / 1000 % 1000, v % 1000))
-        })
+        .filter_map(|v| book_of(v).map(|b| format!("{}.{}.{}", b.osis, v / 1000 % 1000, v % 1000)))
         .collect();
     d.events = events(
         c,

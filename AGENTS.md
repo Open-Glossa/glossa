@@ -30,7 +30,7 @@ legal claims.
 - When you add a feature, note its source (Phase 1 row, specification or open project) in the pull request, so
   anyone can check where the idea came from.
 - The only code that may read Logos data is the separate own-data importer (task T22,
-  `internal/logosimport`). It reads the user's own data files (notes, highlights, clippings, lists,
+  `internal/logosimport`, whose reading is in `core/src/logos`). It reads the user's own data files (notes, highlights, clippings, lists,
   plans, sermons) and the library catalogue's metadata only (title, author, resource ID, type and
   licence or rights fields), always from a read-only copy. It never opens a Logos resource content
   file and never decrypts or bypasses anything. Nothing else in Glossa reads Logos data.

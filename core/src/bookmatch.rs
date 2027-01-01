@@ -80,11 +80,12 @@ fn regex(pattern: &str) -> Regex {
 
 /// "Vol. 2", "Volume III" and "Part 1": which volume a book is, not what it is called.
 static VOLUME: LazyLock<Regex> = LazyLock::new(|| {
-    regex(r"(?-u:\b)(?:vol|volume|volumes|part|pt)(?-u:\b)\.?(?:(?-u:\s)*(?:[0-9]+|[ivxlc]+)(?-u:\b))?")
+    regex(
+        r"(?-u:\b)(?:vol|volume|volumes|part|pt)(?-u:\b)\.?(?:(?-u:\s)*(?:[0-9]+|[ivxlc]+)(?-u:\b))?",
+    )
 });
 /// A four-digit year from 1000 to 2099.
-static YEAR: LazyLock<Regex> =
-    LazyLock::new(|| regex(r"(?-u:\b)(1[0-9]{3}|20[0-9]{2})(?-u:\b)"));
+static YEAR: LazyLock<Regex> = LazyLock::new(|| regex(r"(?-u:\b)(1[0-9]{3}|20[0-9]{2})(?-u:\b)"));
 static LETTER_OR_DIGIT: LazyLock<Regex> = LazyLock::new(|| regex(r"^[\p{L}\p{Nd}]$"));
 static LETTER: LazyLock<Regex> = LazyLock::new(|| regex(r"^\p{L}$"));
 static MARK: LazyLock<Regex> = LazyLock::new(|| regex(r"^\p{Mn}$"));
@@ -106,8 +107,17 @@ const STOP_WORDS: &[&str] = &[
 ];
 /// Words that describe an edition or its markup, not the work.
 const NOISE_WORDS: &[&str] = &[
-    "strongs", "strong", "numbers", "number", "edition", "ed", "complete", "text", "morphology",
-    "ebook", "annotated",
+    "strongs",
+    "strong",
+    "numbers",
+    "number",
+    "edition",
+    "ed",
+    "complete",
+    "text",
+    "morphology",
+    "ebook",
+    "annotated",
 ];
 
 /// Any volume mark written the same way, "volume 2", so "Vol. 2", "Volume II" and "Part 2" agree.
@@ -203,7 +213,7 @@ fn without<'a>(ws: &'a [String], sur: &str) -> Vec<&'a String> {
     ws.iter().filter(|w| plain(w) != sur).collect()
 }
 
-fn set<'a>(ws: &'a [String]) -> HashSet<&'a str> {
+fn set(ws: &[String]) -> HashSet<&str> {
     ws.iter().map(String::as_str).collect()
 }
 
@@ -295,9 +305,7 @@ const MODERN_YEAR: i64 = 1930;
 /// The first of the surnames that is among the words.
 fn has_surname<'a>(words: &HashSet<String>, surs: &'a [String]) -> Option<&'a str> {
     surs.iter()
-        .find(|x| {
-            words.contains(*x) || x.split('-').any(|p| p.len() >= 3 && words.contains(p))
-        })
+        .find(|x| words.contains(*x) || x.split('-').any(|p| p.len() >= 3 && words.contains(p)))
         .map(String::as_str)
 }
 
@@ -325,9 +333,7 @@ fn better(items: &[FreeItem], a: &Match, b: &Match) -> Ordering {
 fn preferred(items: &[FreeItem], a: &Match, b: &Match) -> Ordering {
     (a.confidence != CERTAIN)
         .cmp(&(b.confidence != CERTAIN))
-        .then_with(|| {
-            source_rank(&items[a.item].source).cmp(&source_rank(&items[b.item].source))
-        })
+        .then_with(|| source_rank(&items[a.item].source).cmp(&source_rank(&items[b.item].source)))
         .then_with(|| better(items, a, b))
 }
 
@@ -365,7 +371,8 @@ fn score(it: &Indexed, w: &Wanted) -> Option<(&'static str, f64)> {
     // A year in both titles that is not the same year means another edition.
     let year_hit = w.years.iter().any(|y| it.years.contains(y));
     let year_clash = !w.years.is_empty() && !it.years.is_empty() && !year_hit;
-    let mut exact = !tw.is_empty() && (tw == &it.words || (tw.len() == it.words.len() && shared == tw.len()));
+    let mut exact =
+        !tw.is_empty() && (tw == &it.words || (tw.len() == it.words.len() && shared == tw.len()));
     // The same title once the subtitle after the colon is set aside.
     if !exact && w.main_words.len() >= 2 && w.main_words == it.main_words {
         exact = true;

@@ -18,6 +18,7 @@ mod js;
 #[cfg(not(target_os = "wasi"))]
 mod js_ffi;
 mod lectionary;
+mod logos;
 #[cfg(not(target_os = "wasi"))]
 mod net;
 mod refs;

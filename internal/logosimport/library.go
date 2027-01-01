@@ -5,12 +5,12 @@ import (
 	"database/sql"
 	"fmt"
 	"net/url"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/corecmd"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -105,95 +105,6 @@ func typeLabel(t string) string {
 	return "Other"
 }
 
-var yearRe = regexp.MustCompile(`\b(1[0-9]{3}|20[0-9]{2})\b`)
-
-// classifyRights says whether the catalogue clearly marks a book public domain. The rights field
-// decides: "Public Domain" alone is public domain; a note that also claims a copyright (a modern
-// edition, a translation, a morphology layer) is not. With no rights claim at all, a publication
-// date before 1900 counts too, marked as only the date.
-func classifyRights(rights, published string) (pd bool, basis string) {
-	r := strings.ToLower(strings.TrimSpace(rights))
-	r = strings.Trim(r, " .;,")
-	claims := strings.Contains(r, "copyright") || strings.Contains(r, "©") || strings.Contains(r, "(c)") ||
-		strings.Contains(r, "all rights") || strings.Contains(r, "licen") || strings.Contains(r, "permission")
-	switch {
-	case (r == "public domain" || r == "public-domain" || r == "in the public domain") && !claims:
-		return true, "rights"
-	case r == "" && published != "":
-		year := 0
-		for _, m := range yearRe.FindAllString(published, -1) {
-			var y int
-			fmt.Sscanf(m, "%d", &y)
-			if y > year {
-				year = y
-			}
-		}
-		if year > 0 && year < 1900 {
-			return true, "date"
-		}
-	}
-	return false, ""
-}
-
-// readBooks reads every book's metadata from the copied catalogue. It copes with a catalogue that
-// lacks some columns.
-func readBooks(db *sql.DB) ([]LibraryBook, error) {
-	have := map[string]bool{}
-	rows, err := db.Query(`SELECT name FROM pragma_table_info('Records')`)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var n string
-		if err := rows.Scan(&n); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		have[n] = true
-	}
-	rows.Close()
-	if !have["ResourceId"] || !have["Title"] {
-		return nil, fmt.Errorf("the Logos library catalogue has no book list")
-	}
-	col := func(names ...string) string {
-		var parts []string
-		for _, n := range names {
-			if have[n] {
-				parts = append(parts, "NULLIF("+n+", '')")
-			}
-		}
-		if len(parts) == 0 {
-			return "''"
-		}
-		return "COALESCE(" + strings.Join(parts, ", ") + ", '')"
-	}
-	q := fmt.Sprintf(`SELECT ResourceId, %s, %s, %s, %s, %s, %s, %s, %s FROM Records ORDER BY ResourceId`,
-		col("UserTitle", "Title"), col("UserAbbreviatedTitle", "AbbreviatedTitle"), col("Authors"), col("Type"),
-		col("PublicationDate"), col("Edition"), col("Languages"), col("Copyright"))
-	rs, err := db.Query(q)
-	if err != nil {
-		return nil, err
-	}
-	defer rs.Close()
-	seen := map[string]bool{}
-	out := []LibraryBook{}
-	for rs.Next() {
-		var b LibraryBook
-		if err := rs.Scan(&b.ResourceID, &b.Title, &b.Abbreviation, &b.Authors, &b.Type, &b.Published, &b.Edition, &b.Languages, &b.Rights); err != nil {
-			return nil, err
-		}
-		if b.ResourceID == "" || seen[b.ResourceID] {
-			continue
-		}
-		seen[b.ResourceID] = true
-		b.Authors = strings.Join(strings.FieldsFunc(b.Authors, func(r rune) bool { return r == '\t' }), "; ")
-		b.Languages = strings.Join(strings.FieldsFunc(b.Languages, func(r rune) bool { return r == '\t' }), ",")
-		b.PublicDomain, b.PDBasis = classifyRights(b.Rights, b.Published)
-		out = append(out, b)
-	}
-	return out, rs.Err()
-}
-
 // RefreshParams are logos.library.refresh's parameters.
 type RefreshParams struct {
 	Folder string `json:"folder,omitempty" desc:"A folder holding Logos's Data and Documents folders; leave out to look where Logos keeps them"`
@@ -223,12 +134,8 @@ func (s *service) refreshLibrary(ctx context.Context, env *command.Env, p Refres
 	if !snap.Has("catalog") {
 		return RefreshResult{}, command.Errorf("not_found", "Logos's library catalogue was not found")
 	}
-	db, err := snap.open("catalog")
-	if err != nil {
-		return RefreshResult{}, fmt.Errorf("read the Logos library: %w", err)
-	}
-	books, err := readBooks(db)
-	if err != nil {
+	var books []LibraryBook
+	if err := corecmd.Pure("core.logos.books", map[string]string{"path": snap.have["catalog"]}, &books); err != nil {
 		return RefreshResult{}, command.Errorf("failed", "read the Logos library: %v", err)
 	}
 	old, err := loadStoredBooks(ctx, env)

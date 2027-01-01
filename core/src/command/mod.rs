@@ -8,6 +8,7 @@ mod atlas;
 mod audio;
 mod bookmatch;
 mod lectionary;
+mod logos;
 mod password;
 
 use rusqlite::ffi::sqlite3;
@@ -21,6 +22,7 @@ const AREAS: &[&[Spec]] = &[
     audio::COMMANDS,
     bookmatch::COMMANDS,
     lectionary::COMMANDS,
+    logos::COMMANDS,
     password::COMMANDS,
 ];
 
