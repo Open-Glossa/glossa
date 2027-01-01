@@ -7,6 +7,7 @@ mod entries;
 mod ffi;
 mod helloao;
 mod import;
+mod lexicon;
 mod module;
 mod morph;
 mod numbering;

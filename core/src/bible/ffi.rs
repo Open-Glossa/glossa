@@ -1,6 +1,6 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
-use super::{dict, entries, helloao, import, module, study, sword, tables};
+use super::{dict, entries, helloao, import, lexicon, module, study, sword, tables};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, to_value};
 use std::borrow::Cow;
@@ -153,6 +153,14 @@ enum Request {
     },
     /// A Free Use Bible API complete.json, in the data, as USFM files.
     HelloaoUsfm,
+    /// The Open Scriptures Hebrew Lexicon's index and lexicon, one after another in the data.
+    Bdb {
+        sizes: Vec<usize>,
+    },
+    /// A STEPBible brief lexicon, in the data.
+    StepLexicon {
+        meanings: bool,
+    },
     SwordCheck(sword::Module),
     SwordWalk(sword::Module),
     SwordDict(sword::DictModule),
@@ -266,6 +274,14 @@ fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
         } => value(to_value(dict::english(handle, &english, limit)?)),
         Request::ByTranslit { handle, word } => value(to_value(dict::by_translit(handle, &word)?)),
         Request::HelloaoUsfm => value(to_value(helloao::convert(data)?)),
+        Request::Bdb { sizes } => match &split(data, &sizes)?[..] {
+            [index, text] => value(to_value(lexicon::bdb(index, text)?)),
+            _ => Err("bible: the lexicon is two files".into()),
+        },
+        Request::StepLexicon { meanings } => value(to_value(lexicon::step(
+            &String::from_utf8_lossy(data),
+            meanings,
+        ))),
         Request::Entries { markup, entries } => {
             value(to_value(entries::verses(&markup, &entries)?))
         }

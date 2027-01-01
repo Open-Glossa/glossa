@@ -1,11 +1,10 @@
 package bible
 
 import (
-	"bufio"
 	"context"
 	"io"
-	"regexp"
-	"strings"
+
+	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
 )
 
 // STEPBible data (github.com/STEPBible/STEPBible-Data, CC BY 4.0, Tyndale House Cambridge) is
@@ -49,81 +48,15 @@ func (l *Library) InstallSTEP(ctx context.Context, o InstallOptions, files []io.
 	return l.finishCore(ctx, o, map[string]any{"op": "step", "sizes": sizes}, data)
 }
 
-var stepLexLine = regexp.MustCompile(`^([HG][0-9]{4}[A-Za-z]?)\t`)
-
 // ReadSTEPLexicon reads a STEPBible brief lexicon (TBESH or TBESG). Each line becomes an entry
 // keyed by its Strong's number. With meanings false only the gloss is kept, not the definition.
+// The Rust core reads it (core/src/bible/lexicon.rs).
 func ReadSTEPLexicon(r io.Reader, meanings bool) ([]Headword, error) {
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 1<<20), 16<<20)
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
 	var out []Headword
-	for sc.Scan() {
-		line := sc.Text()
-		if !stepLexLine.MatchString(line) {
-			continue
-		}
-		f := strings.Split(line, "\t")
-		for len(f) < 8 {
-			f = append(f, "")
-		}
-		// eStrong, dStrong ("H0001G = …"), uStrong, word, transliteration, morphology, gloss, meaning
-		d, _, _ := strings.Cut(f[1], " ")
-		h := Headword{Key: strings.TrimSpace(d), Strong: normStrong(f[0]), Lemma: strings.TrimSpace(f[3]),
-			Translit: strings.TrimSpace(f[4]), Morph: strings.TrimSpace(f[5]), Gloss: strings.TrimSpace(f[6])}
-		if h.Key == "" {
-			h.Key = f[0]
-		}
-		if meanings {
-			h.Text, h.Markup = stepMeaning(f[7])
-		}
-		if h.Text == "" {
-			h.Text, h.Markup = h.Gloss, esc(h.Gloss)
-		}
-		out = append(out, h)
-	}
-	return out, sc.Err()
+	err = biblecore.CallData(map[string]any{"op": "step_lexicon", "meanings": meanings}, data, &out)
+	return out, err
 }
-
-var (
-	stepRef  = regexp.MustCompile(`<ref='([^']*)'>(.*?)</ref>`)
-	stepTags = regexp.MustCompile(`<[^>]*>`)
-	stepBR   = regexp.MustCompile(`(?i)<br\s*/?>`)
-)
-
-// stepMeaning turns a lexicon definition's light HTML into Glossa markup: <br> becomes a
-// paragraph, <ref='Jhn.13.35'> a reference, and other tags are dropped.
-func stepMeaning(s string) (string, string) {
-	s = strings.ReplaceAll(strings.TrimSpace(s), "__", "")
-	var text, markup strings.Builder
-	parts := stepBR.Split(s, -1)
-	for i, p := range parts {
-		if strings.TrimSpace(p) == "" {
-			continue
-		}
-		if i > 0 && markup.Len() > 0 {
-			markup.WriteString("<p/>")
-			text.WriteString(" ")
-		}
-		last := 0
-		for _, m := range stepRef.FindAllStringSubmatchIndex(p, -1) {
-			plain := clean(p[last:m[0]])
-			text.WriteString(plain)
-			markup.WriteString(esc(plain))
-			label := clean(p[m[4]:m[5]])
-			target := ""
-			first, _, _ := strings.Cut(p[m[2]:m[3]], ";")
-			if id, err := STEPRef(strings.TrimRight(strings.TrimSpace(first), ".")); err == nil {
-				target = id.OSIS()
-			}
-			text.WriteString(label)
-			markup.WriteString("<r" + attr("o", target) + ">" + esc(label) + "</r>")
-			last = m[1]
-		}
-		plain := clean(p[last:])
-		text.WriteString(plain)
-		markup.WriteString(esc(plain))
-	}
-	return squeeze(text.String()), squeeze(markup.String())
-}
-
-func clean(s string) string { return unescape(stepTags.ReplaceAllString(s, "")) }

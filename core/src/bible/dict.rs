@@ -7,16 +7,16 @@ use serde::Serialize;
 use std::sync::LazyLock;
 
 /// One dictionary or lexicon entry.
-#[derive(Serialize)]
+#[derive(Serialize, Default)]
 pub struct Headword {
-    key: String,
-    strong: String,
-    lemma: String,
-    transliteration: String,
-    morphology: String,
-    gloss: String,
-    text: String,
-    markup: String,
+    pub(super) key: String,
+    pub(super) strong: String,
+    pub(super) lemma: String,
+    pub(super) transliteration: String,
+    pub(super) morphology: String,
+    pub(super) gloss: String,
+    pub(super) text: String,
+    pub(super) markup: String,
 }
 
 const COLUMNS: &str =

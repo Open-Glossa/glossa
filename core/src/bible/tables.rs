@@ -40,7 +40,7 @@ fn base_strong(s: Option<String>) -> String {
 }
 
 /// The value of HTML's four escapes, and the text without them, in one pass.
-fn unescape(s: &str) -> String {
+pub(super) fn unescape(s: &str) -> String {
     const ESCAPES: [(&str, char); 4] = [
         ("&amp;", '&'),
         ("&lt;", '<'),
@@ -68,7 +68,7 @@ fn unescape(s: &str) -> String {
 }
 
 /// A STEPBible book abbreviation that differs from OSIS IDs and aliases.
-fn step_book(name: &str) -> &str {
+pub(super) fn step_book(name: &str) -> &str {
     match name {
         "Exo" => "Exod",
         "Deu" => "Deut",
