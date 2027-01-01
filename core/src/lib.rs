@@ -11,6 +11,8 @@ mod ffi;
 mod fuzzy;
 mod index;
 mod refs;
+mod sealed;
+mod store;
 mod verse;
 #[cfg(target_os = "wasi")]
 mod web;

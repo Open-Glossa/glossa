@@ -1,18 +1,11 @@
 package sync
 
 import (
-	"bytes"
-	"compress/gzip"
 	"crypto/rand"
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"io"
 	"unicode"
 	"unicode/utf8"
-
-	"golang.org/x/crypto/argon2"
-	"golang.org/x/crypto/chacha20poly1305"
 )
 
 // KDFParams are the Argon2id cost settings. They are stored in the folder next to the salt, so a
@@ -116,78 +109,54 @@ const (
 const (
 	formatVersion = 1
 	headerLen     = 6 // "GLSY", version, kind
-	maxPlaintext  = 1 << 30
+	keySize       = 32
+	nonceSize     = 24
 )
 
+// The sealing itself is in the Rust core (core/src/sealed.rs).
+
 func deriveKey(password string, salt []byte, p KDFParams) []byte {
-	return argon2.IDKey([]byte(password), salt, p.Time, p.MemoryKiB, p.Threads, chacha20poly1305.KeySize)
+	key, ok := coreDeriveKey([]byte(password), salt, p.Time, p.MemoryKiB, uint32(p.Threads))
+	if !ok {
+		// Settings are checked before they get here, so only memory can be the trouble.
+		panic("sync: could not derive a key")
+	}
+	return key
 }
 
 // seal compresses and encrypts plaintext. The header, the device and the sequence number are
 // authenticated, so a file cannot be renamed, moved to another device's folder or given another
 // kind without being refused.
 func seal(key []byte, kind byte, device string, seq uint64, plaintext []byte) ([]byte, error) {
-	var z bytes.Buffer
-	zw := gzip.NewWriter(&z)
-	if _, err := zw.Write(plaintext); err != nil {
-		return nil, err
+	if len(key) != keySize {
+		return nil, fmt.Errorf("sync: a key is %d bytes", keySize)
 	}
-	if err := zw.Close(); err != nil {
-		return nil, err
-	}
-	aead, err := chacha20poly1305.NewX(key)
-	if err != nil {
-		return nil, err
-	}
-	hdr := append([]byte("GLSY"), formatVersion, kind)
-	nonce := make([]byte, aead.NonceSize())
+	nonce := make([]byte, nonceSize)
 	if _, err := rand.Read(nonce); err != nil {
 		return nil, err
 	}
-	out := append(append([]byte{}, hdr...), nonce...)
-	return aead.Seal(out, nonce, z.Bytes(), aad(hdr, device, seq)), nil
+	return coreSeal(key, nonce, kind, device, seq, plaintext)
 }
 
 // open reverses seal. Any failure, from a short file to a changed byte, is ErrCorrupt.
 func open(key, data []byte, kind byte, device string, seq uint64) ([]byte, error) {
-	aead, err := chacha20poly1305.NewX(key)
-	if err != nil {
-		return nil, err
+	if len(key) != keySize {
+		return nil, fmt.Errorf("sync: a key is %d bytes", keySize)
 	}
-	if len(data) < headerLen+aead.NonceSize()+aead.Overhead() {
+	out, refused := coreOpen(key, data, kind, device, seq)
+	switch refused {
+	case 0:
+		return out, nil
+	case 1:
 		return nil, fmt.Errorf("%w: it is too short", ErrCorrupt)
-	}
-	hdr := data[:headerLen]
-	if string(hdr[:4]) != "GLSY" || hdr[5] != kind {
+	case 2:
 		return nil, fmt.Errorf("%w: it is not a OpenGlossa sync file", ErrCorrupt)
-	}
-	if hdr[4] != formatVersion {
-		if hdr[4] > formatVersion {
-			return nil, ErrNewerVersion
-		}
+	case 3:
+		return nil, ErrNewerVersion
+	case 4:
 		return nil, fmt.Errorf("%w: unknown format", ErrCorrupt)
 	}
-	nonce := data[headerLen : headerLen+aead.NonceSize()]
-	z, err := aead.Open(nil, nonce, data[headerLen+aead.NonceSize():], aad(hdr, device, seq))
-	if err != nil {
-		return nil, ErrCorrupt
-	}
-	zr, err := gzip.NewReader(bytes.NewReader(z))
-	if err != nil {
-		return nil, ErrCorrupt
-	}
-	out, err := io.ReadAll(io.LimitReader(zr, maxPlaintext+1))
-	if err != nil || len(out) > maxPlaintext {
-		return nil, ErrCorrupt
-	}
-	return out, nil
-}
-
-func aad(hdr []byte, device string, seq uint64) []byte {
-	out := append([]byte{}, hdr...)
-	out = append(out, device...)
-	out = append(out, 0)
-	return binary.BigEndian.AppendUint64(out, seq)
+	return nil, ErrCorrupt
 }
 
 // keyDoc is key.json, the one unencrypted file: the salt and cost settings the key is derived with,

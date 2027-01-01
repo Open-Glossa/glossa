@@ -27,7 +27,7 @@ pub struct Stmt {
 }
 
 /// The message modernc.org/sqlite gave, which the app used before.
-unsafe fn message(db: *mut sqlite3, rc: c_int) -> String {
+pub(crate) unsafe fn message(db: *mut sqlite3, rc: c_int) -> String {
     let str = unsafe { CStr::from_ptr(sqlite3_errstr(rc)) }.to_string_lossy();
     let busy = if rc & 0xff == SQLITE_BUSY {
         " (SQLITE_BUSY)"
@@ -111,6 +111,22 @@ pub unsafe extern "C" fn gc_db_interrupt(db: *const Db) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gc_db_autocommit(db: *const Db) -> c_int {
     unsafe { sqlite3_get_autocommit((*db).0) }
+}
+
+/// Runs a request of internal/store on db (store/mod.rs). The reply stays valid until freed with
+/// gc_free.
+///
+/// # Safety
+/// db is open and not in use by another thread; request points to len bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gc_store(db: *const Db, request: *const u8, len: usize) -> *mut c_char {
+    let db = unsafe { (*db).0 };
+    let request = unsafe { std::slice::from_raw_parts(request, len) };
+    let run = std::panic::AssertUnwindSafe(|| crate::store::call(db, request));
+    let reply = std::panic::catch_unwind(run)
+        .unwrap_or_else(|_| r#"{"err":"saving stopped unexpectedly"}"#.into());
+    // JSON escapes NUL, so this cannot fail.
+    CString::new(reply).unwrap_or_default().into_raw()
 }
 
 /// Prepares the first statement of sql. Returns null and sets *err on failure.
