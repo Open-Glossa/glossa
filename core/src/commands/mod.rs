@@ -97,6 +97,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "highlight" | "ink" => highlights::run(tx, name, p),
         "library" | "collection" | "facet" => library::run(tx, name, p),
         "reader" => crate::reader::run(name, p),
+        "licence" => crate::licence::run(name, p),
         _ => Err(format!("core: no command {name}").into()),
     }
 }

@@ -1,13 +1,8 @@
 // Package licence holds each library item's licence and decides what printing, exporting and
 // sharing it allows. Limits come from the licence the user confirmed at import, not from a single
-// rule for every book.
+// rule for every book. The decisions are made by the Rust core (core/src/licence); this package has
+// the types and asks it.
 package licence
-
-import (
-	"fmt"
-	"math"
-	"strings"
-)
 
 type Type string
 
@@ -57,59 +52,14 @@ type Licence struct {
 // Defaults returns the starting licence the import prompt shows for a type. The user confirms or
 // changes it before it is saved.
 func Defaults(t Type, spdx string) (Licence, error) {
-	l := Licence{Type: t, SPDX: spdx, Store: true}
-	switch t {
-	case PublicDomain, OwnWork:
-		l.Commercial, l.Share = true, true
-	case CreativeCommons:
-		id := strings.ToUpper(spdx)
-		if id != "" && !strings.HasPrefix(id, "CC") {
-			return Licence{}, fmt.Errorf("licence: %q is not a Creative Commons licence", spdx)
-		}
-		l.Share = true
-		l.Commercial = !strings.Contains(id, "-NC")
-	case OpenOther:
-		l.Share = true
-	case PersonalPurchase, Unknown:
-		p, e := DefaultPersonalLimit, DefaultPersonalLimit
-		l.Print, l.Export = &p, &e
-	default:
-		return Licence{}, fmt.Errorf("licence: unknown type %q", t)
-	}
-	return l, nil
+	return ask[Licence]("licence.defaults", map[string]any{"type": t, "spdx": spdx})
 }
 
 // NeedsAttribution reports whether copies must credit the rights holder.
-func (l Licence) NeedsAttribution() bool {
-	switch l.Type {
-	case PublicDomain, OwnWork:
-		return false
-	case CreativeCommons:
-		return !strings.HasPrefix(strings.ToUpper(l.SPDX), "CC0")
-	}
-	return l.Attribution != "" || l.RightsHolder != ""
-}
+func (l Licence) NeedsAttribution() bool { return l.describe().NeedsAttribution }
 
 // AttributionLine is the credit printed with any copy, or "" when none is needed.
-func (l Licence) AttributionLine() string {
-	if !l.NeedsAttribution() {
-		return ""
-	}
-	if l.Attribution != "" {
-		return l.Attribution
-	}
-	parts := []string{}
-	if l.RightsHolder != "" {
-		parts = append(parts, "© "+l.RightsHolder)
-	}
-	if l.SPDX != "" {
-		parts = append(parts, "licensed under "+l.SPDX)
-	}
-	if l.URL != "" {
-		parts = append(parts, l.URL)
-	}
-	return strings.Join(parts, ", ")
-}
+func (l Licence) AttributionLine() string { return l.describe().Attribution }
 
 type Action string
 
@@ -137,57 +87,5 @@ type Decision struct {
 
 // Check decides whether the licence allows a request.
 func (l Licence) Check(r Request) Decision {
-	d := Decision{Attribution: l.AttributionLine(), Confirm: !l.Confirmed}
-	deny := func(reason string) Decision { d.Reason = reason; return d }
-	if r.Commercial && !l.Commercial {
-		return deny("the licence does not allow commercial use")
-	}
-	var limit *Limit
-	switch r.Action {
-	case Share:
-		if !l.Share {
-			return deny("the licence does not allow giving copies to others")
-		}
-		d.Allowed = true
-		return d
-	case Print:
-		limit = l.Print
-	case Export:
-		limit = l.Export
-	default:
-		return deny(fmt.Sprintf("unknown action %q", r.Action))
-	}
-	if limit == nil {
-		d.Allowed = true
-		return d
-	}
-	max, ok := limit.maxPages(r.TotalPages)
-	if !ok {
-		return deny("the limit is a percentage and the item's length is unknown")
-	}
-	d.MaxPages = max
-	if r.Pages > max {
-		return deny(fmt.Sprintf("the licence allows %s of at most %d pages at a time", r.Action, max))
-	}
-	d.Allowed = true
-	return d
-}
-
-func (lim Limit) maxPages(total int) (int, bool) {
-	max := math.MaxInt
-	if lim.Pages > 0 {
-		max = lim.Pages
-	}
-	if lim.Percent > 0 {
-		if total <= 0 {
-			return 0, false
-		}
-		if p := int(math.Floor(float64(total) * lim.Percent / 100)); p < max {
-			max = p
-		}
-	}
-	if max < 1 && (lim.Pages > 0 || lim.Percent > 0) {
-		max = 1
-	}
-	return max, true
+	return answer[Decision]("licence.check", map[string]any{"licence": l, "request": r})
 }
