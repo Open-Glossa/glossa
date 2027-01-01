@@ -8,6 +8,7 @@ mod bookmeta;
 mod books;
 mod command;
 mod commands;
+mod csl;
 mod db;
 mod disk;
 mod extract;
