@@ -21,3 +21,4 @@
 # The Rust core (core/)
 /core/target/
 /core/lib/
+/internal/search/glossacore_stamp.h

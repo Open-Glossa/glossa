@@ -16,6 +16,7 @@ package search
 #cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
 #include <stdlib.h>
 #include "glossacore.h"
+#include "glossacore_stamp.h" // written by scripts/build-core.sh
 */
 import "C"
 
@@ -29,6 +30,9 @@ import (
 
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
+
+// coreStamp puts the linked library's hash in this package, so a new library is a new build.
+var coreStamp = C.GC_STAMP
 
 // Variables so tests can change them: how many matches each slice of a broad search ranks, and the
 // most items whose passages are searched range by range under a filter (core/src/index.rs).
