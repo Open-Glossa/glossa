@@ -1,13 +1,11 @@
 package store
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 )
 
@@ -17,7 +15,7 @@ var ErrNotFound = errors.New("not found")
 // Tx is one logged write transaction, made by one command.
 type Tx struct {
 	s       *Store
-	tx      *sql.Tx
+	tx      transaction
 	ctx     context.Context
 	command string
 }
@@ -45,7 +43,7 @@ func (s *Store) Write(ctx context.Context, command string, fn func(*Tx) error) e
 		return errors.New("store: write without a command ID")
 	}
 	command += SourceSuffix(ctx)
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -56,31 +54,45 @@ func (s *Store) Write(ctx context.Context, command string, fn func(*Tx) error) e
 	return tx.Commit()
 }
 
+// run sends the core a change to make to a table, with the key or row it needs.
+func (t *Tx) run(op, name string, tb table, out any, args map[string]any) error {
+	req := map[string]any{"op": op, "table": tb.describe(name)}
+	for k, v := range args {
+		if row, ok := v.(Row); ok {
+			w, err := toWire(row)
+			if err != nil {
+				return err
+			}
+			v = w
+		}
+		req[k] = v
+	}
+	return t.tx.call(t.ctx, req, out)
+}
+
+// meta is who is changing what, with an ID and clock value for each of the n history entries.
+func (t *Tx) meta(n int) map[string]any {
+	stamps := make([]map[string]string, n)
+	for i := range stamps {
+		stamps[i] = map[string]string{"id": NewID(), "hlc": t.s.clock.Now()}
+	}
+	return map[string]any{"device": t.s.device, "command": t.command, "now": nowMS(), "stamps": stamps}
+}
+
+func notFound(err error, name string, key Row) error {
+	if errors.Is(err, ErrNotFound) {
+		return fmt.Errorf("%s %v: %w", name, key, ErrNotFound)
+	}
+	return err
+}
+
 // Create inserts a row and logs it. Columns left out take their defaults.
 func (t *Tx) Create(name string, row Row) error {
 	tb, err := t.table(name, row)
 	if err != nil {
 		return err
 	}
-	cols := sortedKeys(row)
-	args := make([]any, len(cols))
-	for i, c := range cols {
-		args[i] = row[c]
-	}
-	q := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)", name, strings.Join(cols, ", "),
-		strings.TrimSuffix(strings.Repeat("?, ", len(cols)), ", "))
-	if _, err := t.tx.ExecContext(t.ctx, q, args...); err != nil {
-		return err
-	}
-	key := Row{}
-	for _, c := range tb.pk {
-		key[c] = row[c]
-	}
-	full, err := t.get(name, tb, key)
-	if err != nil {
-		return err
-	}
-	return t.log(name, tb, key, "create", "", nil, full)
+	return t.run("create", name, tb, nil, map[string]any{"row": row, "meta": t.meta(1)})
 }
 
 // Update sets fields on the row with key and logs one change per field whose value changed.
@@ -89,27 +101,8 @@ func (t *Tx) Update(name string, key, fields Row) error {
 	if err != nil {
 		return err
 	}
-	before, err := t.get(name, tb, key)
-	if err != nil {
-		return err
-	}
-	for _, c := range sortedKeys(fields) {
-		if isKey(tb, c) {
-			return fmt.Errorf("store: %s.%s is part of the key and cannot change", name, c)
-		}
-		if sameValue(before[c], fields[c]) {
-			continue
-		}
-		where, args := keyClause(tb, key)
-		q := fmt.Sprintf("UPDATE %s SET %s = ? WHERE %s", name, c, where)
-		if _, err := t.tx.ExecContext(t.ctx, q, append([]any{fields[c]}, args...)...); err != nil {
-			return err
-		}
-		if err := t.log(name, tb, key, "update", c, before[c], fields[c]); err != nil {
-			return err
-		}
-	}
-	return nil
+	err = t.run("update", name, tb, nil, map[string]any{"key": key, "fields": fields, "meta": t.meta(len(fields))})
+	return notFound(err, name, key)
 }
 
 // Delete removes the row with key and logs it. Tables with deleted_at are soft-deleted, so the row
@@ -119,21 +112,12 @@ func (t *Tx) Delete(name string, key Row) error {
 	if err != nil {
 		return err
 	}
-	before, err := t.get(name, tb, key)
-	if err != nil {
-		return err
-	}
-	where, args := keyClause(tb, key)
+	var deleted int64
 	if tb.soft {
-		q := fmt.Sprintf("UPDATE %s SET deleted_at = ? WHERE %s", name, where)
-		_, err = t.tx.ExecContext(t.ctx, q, append([]any{t.s.deletedMS()}, args...)...)
-	} else {
-		_, err = t.tx.ExecContext(t.ctx, fmt.Sprintf("DELETE FROM %s WHERE %s", name, where), args...)
+		deleted = t.s.deletedMS()
 	}
-	if err != nil {
-		return err
-	}
-	return t.log(name, tb, key, "delete", "", before, nil)
+	err = t.run("delete", name, tb, nil, map[string]any{"key": key, "deleted": deleted, "meta": t.meta(1)})
+	return notFound(err, name, key)
 }
 
 // Purge removes the row with key for good, even from a table with deleted_at. Earlier changes to
@@ -145,18 +129,8 @@ func (t *Tx) Purge(name string, key Row) error {
 	if err != nil {
 		return err
 	}
-	if _, err := t.get(name, tb, key); err != nil {
-		return err
-	}
-	where, args := keyClause(tb, key)
-	if _, err := t.tx.ExecContext(t.ctx, fmt.Sprintf("DELETE FROM %s WHERE %s", name, where), args...); err != nil {
-		return err
-	}
-	if _, err := t.tx.ExecContext(t.ctx, `UPDATE changes SET before_json = NULL, after_json = NULL
-		WHERE object_type = ? AND object_id = ?`, name, objectID(tb, key)); err != nil {
-		return err
-	}
-	return t.log(name, tb, key, "delete", "purge", nil, nil)
+	err = t.run("purge", name, tb, nil, map[string]any{"key": key, "meta": t.meta(1)})
+	return notFound(err, name, key)
 }
 
 // Get reads one row inside the transaction.
@@ -165,7 +139,11 @@ func (t *Tx) Get(name string, key Row) (Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	return t.get(name, tb, key)
+	var got map[string]any
+	if err := t.run("get", name, tb, &got, map[string]any{"key": key}); err != nil {
+		return nil, notFound(err, name, key)
+	}
+	return fromWire(got)
 }
 
 func (t *Tx) table(name string, row Row) (table, error) {
@@ -179,42 +157,6 @@ func (t *Tx) table(name string, row Row) (table, error) {
 		}
 	}
 	return tb, nil
-}
-
-func (t *Tx) get(name string, tb table, key Row) (Row, error) {
-	where, args := keyClause(tb, key)
-	rows, err := t.tx.QueryContext(t.ctx, fmt.Sprintf("SELECT * FROM %s WHERE %s", name, where), args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	if !rows.Next() {
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
-		return nil, fmt.Errorf("%s %v: %w", name, key, ErrNotFound)
-	}
-	return scanRow(rows)
-}
-
-func (t *Tx) log(name string, tb table, key Row, op, field string, before, after any) error {
-	b, err := encode(before)
-	if err != nil {
-		return err
-	}
-	a, err := encode(after)
-	if err != nil {
-		return err
-	}
-	var f any
-	if field != "" {
-		f = field
-	}
-	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO changes
-		(id, device_id, hlc, command, object_type, object_id, op, field, before_json, after_json, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		NewID(), t.s.device, t.s.clock.Now(), t.command, name, objectID(tb, key), op, f, b, a, nowMS())
-	return err
 }
 
 // objectID is the id column for ordinary tables, or the key values as a JSON array otherwise.
@@ -242,35 +184,6 @@ func keyClause(tb table, key Row) (string, []any) {
 	return strings.Join(parts, " AND "), args
 }
 
-func isKey(tb table, col string) bool {
-	for _, c := range tb.pk {
-		if c == col {
-			return true
-		}
-	}
-	return false
-}
-
-func scanRow(rows *sql.Rows) (Row, error) {
-	cols, err := rows.Columns()
-	if err != nil {
-		return nil, err
-	}
-	vals := make([]any, len(cols))
-	ptrs := make([]any, len(cols))
-	for i := range vals {
-		ptrs[i] = &vals[i]
-	}
-	if err := rows.Scan(ptrs...); err != nil {
-		return nil, err
-	}
-	r := Row{}
-	for i, c := range cols {
-		r[c] = normalize(vals[i])
-	}
-	return r, nil
-}
-
 func normalize(v any) any {
 	switch x := v.(type) {
 	case int:
@@ -288,23 +201,6 @@ func normalize(v any) any {
 		return f
 	}
 	return v
-}
-
-func sameValue(a, b any) bool {
-	ea, _ := json.Marshal(normalize(a))
-	eb, _ := json.Marshal(normalize(b))
-	return bytes.Equal(ea, eb)
-}
-
-func encode(v any) (any, error) {
-	if v == nil {
-		return nil, nil
-	}
-	if r, ok := v.(Row); ok && r == nil {
-		return nil, nil
-	}
-	out, err := json.Marshal(v)
-	return string(out), err
 }
 
 func decode(s sql.NullString) (any, error) {
@@ -327,11 +223,11 @@ func decode(s sql.NullString) (any, error) {
 	return normalize(v), nil
 }
 
-func sortedKeys(r Row) []string {
-	out := make([]string, 0, len(r))
-	for k := range r {
-		out = append(out, k)
+func isKey(tb table, col string) bool {
+	for _, c := range tb.pk {
+		if c == col {
+			return true
+		}
 	}
-	sort.Strings(out)
-	return out
+	return false
 }

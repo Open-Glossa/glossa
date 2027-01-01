@@ -193,62 +193,21 @@ func (s *Store) SnapshotChanges(ctx context.Context) ([]Change, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []Change
-	for i := 0; i < len(all); {
-		j := i
-		for j < len(all) && all[j].ObjectType == all[i].ObjectType && all[j].ObjectID == all[i].ObjectID {
-			j++
-		}
-		out = append(out, compactObject(all[i:j])...)
-		i = j
-	}
-	sort.SliceStable(out, func(a, b int) bool { return out[a].HLC < out[b].HLC })
-	return out, nil
+	return s.compact(ctx, all)
 }
 
-func compactObject(cs []Change) []Change {
-	var create, del *Change
-	purged := false
-	latest := map[string]*Change{}
-	for i := range cs {
-		c := &cs[i]
-		switch c.Op {
-		case "create":
-			create = c
-		case "update":
-			latest[c.Field] = c
-		case "delete":
-			del = c
-			if c.Field == "purge" {
-				purged = true
-			}
-		}
+func (s *Store) compact(ctx context.Context, all []Change) ([]Change, error) {
+	if len(all) == 0 {
+		return nil, nil
 	}
 	var out []Change
-	if purged {
-		// Keep the create (values already erased) and the purge: other devices must still learn of it.
-		if create != nil {
-			out = append(out, *create)
-		}
-		return append(out, *del)
+	if err := s.pure(ctx, map[string]any{"op": "compact", "changes": all}, &out); err != nil {
+		return nil, err
 	}
-	if create != nil {
-		out = append(out, *create)
+	for i := range out {
+		out[i].Before, out[i].After = decoded(out[i].Before), decoded(out[i].After)
 	}
-	fields := make([]string, 0, len(latest))
-	for f := range latest {
-		fields = append(fields, f)
-	}
-	sort.Strings(fields)
-	for _, f := range fields {
-		u := *latest[f]
-		u.Before = nil
-		out = append(out, u)
-	}
-	if del != nil {
-		out = append(out, *del)
-	}
-	return out
+	return out, nil
 }
 
 // CountObjects counts the live objects (rows not deleted) in each table that syncs.
@@ -313,7 +272,7 @@ type objRef struct{ typ, id string }
 // Remote is one merge of other devices' changes into the library, inside one transaction.
 type Remote struct {
 	s       *Store
-	tx      *sql.Tx
+	tx      transaction
 	ctx     context.Context
 	touched map[objRef]bool
 }
@@ -322,7 +281,7 @@ type Remote struct {
 // transaction is always rolled back, so fn can report what a merge would do without doing it.
 // Foreign keys are checked when the transaction commits, so changes may arrive in any order.
 func (s *Store) ApplyRemote(ctx context.Context, dryRun bool, fn func(*Remote) error) error {
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -384,74 +343,14 @@ func (r *Remote) Insert(c Change) (bool, error) {
 	if !ok || localOnlyTable(c.ObjectType) {
 		return false, fmt.Errorf("change %s is for %q, which this version of OpenGlossa does not have", c.ID, c.ObjectType)
 	}
-	switch c.Op {
-	case "create":
-		row, _ := c.After.(map[string]any)
-		if r, ok := c.After.(Row); ok {
-			row = r
-		}
-		for col := range row {
-			if !tb.columns[col] {
-				return false, fmt.Errorf("change %s sets %s.%s, which this version of OpenGlossa does not have", c.ID, c.ObjectType, col)
-			}
-		}
-	case "update":
-		if !tb.columns[c.Field] || isKey(tb, c.Field) {
-			return false, fmt.Errorf("change %s sets %s.%s, which this version of OpenGlossa does not have", c.ID, c.ObjectType, c.Field)
-		}
-	case "delete":
-	default:
-		return false, fmt.Errorf("change %s has an unknown kind %q", c.ID, c.Op)
-	}
-	if _, err := parseObjectID(tb, c.ObjectID); err != nil {
-		return false, fmt.Errorf("change %s: %w", c.ID, err)
-	}
-	purged, err := r.purged(c.ObjectType, c.ObjectID)
-	if err != nil {
+	var added bool
+	if err := r.tx.call(r.ctx, map[string]any{"op": "insert", "table": tb.describe(c.ObjectType), "change": c}, &added); err != nil {
 		return false, err
 	}
-	isPurge := c.Op == "delete" && c.Field == "purge"
-	if purged || isPurge {
-		c.Before, c.After = nil, nil // what was deleted for good stays erased
+	if added {
+		r.touched[objRef{c.ObjectType, c.ObjectID}] = true
 	}
-	b, err := encode(c.Before)
-	if err != nil {
-		return false, err
-	}
-	a, err := encode(c.After)
-	if err != nil {
-		return false, err
-	}
-	var f any
-	if c.Field != "" {
-		f = c.Field
-	}
-	res, err := r.tx.ExecContext(r.ctx, `INSERT OR IGNORE INTO changes
-		(id, device_id, hlc, command, object_type, object_id, op, field, before_json, after_json, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.ID, c.Device, c.HLC, c.Command, c.ObjectType, c.ObjectID, c.Op, f, b, a, c.CreatedAt)
-	if err != nil {
-		return false, err
-	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return false, nil
-	}
-	if isPurge {
-		if _, err := r.tx.ExecContext(r.ctx, `UPDATE changes SET before_json = NULL, after_json = NULL
-			WHERE object_type = ? AND object_id = ?`, c.ObjectType, c.ObjectID); err != nil {
-			return false, err
-		}
-	}
-	r.touched[objRef{c.ObjectType, c.ObjectID}] = true
-	return true, nil
-}
-
-func (r *Remote) purged(typ, id string) (bool, error) {
-	var n int
-	err := r.tx.QueryRowContext(r.ctx, `SELECT COUNT(*) FROM changes WHERE object_type = ? AND object_id = ?
-		AND op = 'delete' AND field = 'purge'`, typ, id).Scan(&n)
-	return n > 0, err
+	return added, nil
 }
 
 // Materialize brings every object touched by Insert to the state its full history gives: the latest
@@ -482,221 +381,33 @@ func (r *Remote) Materialize(textFields map[string][]string) ([]Merged, error) {
 	return out, nil
 }
 
-func (r *Remote) objectChanges(ref objRef) ([]Change, error) {
-	rows, err := r.tx.QueryContext(r.ctx, changeSelect+` WHERE object_type = ? AND object_id = ? ORDER BY hlc, id`, ref.typ, ref.id)
-	if err != nil {
-		return nil, err
-	}
-	return scanChanges(rows)
-}
-
-func (r *Remote) currentRow(name string, tb table, key Row) (Row, error) {
-	where, args := keyClause(tb, key)
-	rows, err := r.tx.QueryContext(r.ctx, fmt.Sprintf("SELECT * FROM %s WHERE %s", name, where), args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	if !rows.Next() {
-		return nil, rows.Err()
-	}
-	return scanRow(rows)
-}
-
 func (r *Remote) materialize(ref objRef, text []string) (Merged, error) {
 	m := Merged{ObjectType: ref.typ, ObjectID: ref.id}
-	tb := r.s.tables[ref.typ]
-	key, err := parseObjectID(tb, ref.id)
+	var got struct {
+		Outcome   Outcome `json:"outcome"`
+		Conflicts []struct {
+			Field         string
+			Loser, Winner Change
+			New           bool
+		} `json:"conflicts"`
+	}
+	if text == nil {
+		text = []string{}
+	}
+	err := r.tx.call(r.ctx, map[string]any{"op": "materialize", "table": r.s.tables[ref.typ].describe(ref.typ),
+		"id": ref.id, "text": text, "now": nowMS()}, &got)
 	if err != nil {
 		return m, err
 	}
-	cs, err := r.objectChanges(ref)
-	if err != nil {
-		return m, err
-	}
-	current, err := r.currentRow(ref.typ, tb, key)
-	if err != nil {
-		return m, err
-	}
-	hasCreate, purged := false, false
-	for _, c := range cs {
-		hasCreate = hasCreate || c.Op == "create"
-		purged = purged || (c.Op == "delete" && c.Field == "purge")
-	}
-	where, args := keyClause(tb, key)
-	if purged {
-		if current != nil {
-			if _, err := r.tx.ExecContext(r.ctx, fmt.Sprintf("DELETE FROM %s WHERE %s", ref.typ, where), args...); err != nil {
-				return m, err
-			}
-			m.Outcome = Purged
+	m.Outcome = got.Outcome
+	for _, c := range got.Conflicts {
+		for _, change := range []*Change{&c.Loser, &c.Winner} {
+			change.Before, change.After = decoded(change.Before), decoded(change.After)
 		}
-		return m, nil
-	}
-
-	var row Row
-	exists := false
-	if !hasCreate {
-		row, exists = copyRow(current), current != nil
-	}
-	setBy := map[string]Change{} // the change that gave each field its present value
-	isText := map[string]bool{}
-	for _, f := range text {
-		isText[f] = true
-	}
-	for _, c := range cs {
-		switch c.Op {
-		case "create":
-			after, _ := c.After.(Row)
-			row, exists = copyRow(after), true
-			if row == nil {
-				row = Row{}
-			}
-			for f := range row {
-				setBy[f] = c
-			}
-		case "update":
-			if !exists {
-				continue
-			}
-			if isText[c.Field] && c.Before != nil {
-				prev, had := setBy[c.Field]
-				if had && prev.Device != c.Device && !sameValue(c.Before, row[c.Field]) {
-					cf, err := r.recordConflict(ref, c.Field, prev, c, row[c.Field])
-					if err != nil {
-						return m, err
-					}
-					m.Conflicts = append(m.Conflicts, cf)
-				}
-			}
-			row[c.Field] = c.After
-			setBy[c.Field] = c
-		case "delete":
-			if tb.soft {
-				if exists {
-					row["deleted_at"] = c.CreatedAt
-					setBy["deleted_at"] = c
-				}
-			} else {
-				exists, row = false, nil
-			}
-		}
-	}
-
-	if len(isText) > 0 {
-		// Conflicts are a function of the whole history, not of the order changes arrived in: drop
-		// any recorded from an earlier, partial view of it.
-		keep := map[string]bool{}
-		for _, c := range m.Conflicts {
-			keep[c.Loser.ID+":"+c.Winner.ID] = true
-		}
-		rows, err := r.tx.QueryContext(r.ctx, `SELECT id FROM sync_conflicts WHERE object_type = ? AND object_id = ?`, ref.typ, ref.id)
-		if err != nil {
-			return m, err
-		}
-		var stale []string
-		for rows.Next() {
-			var id string
-			if err := rows.Scan(&id); err != nil {
-				rows.Close()
-				return m, err
-			}
-			if !keep[id] {
-				stale = append(stale, id)
-			}
-		}
-		rows.Close()
-		for _, id := range stale {
-			if _, err := r.tx.ExecContext(r.ctx, `DELETE FROM sync_conflicts WHERE id = ?`, id); err != nil {
-				return m, err
-			}
-		}
-	}
-
-	switch {
-	case !exists && current == nil:
-		return m, nil
-	case !exists:
-		if _, err := r.tx.ExecContext(r.ctx, fmt.Sprintf("DELETE FROM %s WHERE %s", ref.typ, where), args...); err != nil {
-			return m, err
-		}
-		m.Outcome = Deleted
-	case current == nil:
-		for _, c := range tb.pk {
-			if _, ok := row[c]; !ok {
-				row[c] = key[c]
-			}
-		}
-		cols := sortedKeys(row)
-		vals := make([]any, len(cols))
-		for i, c := range cols {
-			vals[i] = row[c]
-		}
-		q := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)", ref.typ, strings.Join(cols, ", "),
-			strings.TrimSuffix(strings.Repeat("?, ", len(cols)), ", "))
-		if _, err := r.tx.ExecContext(r.ctx, q, vals...); err != nil {
-			return m, err
-		}
-		m.Outcome = Created
-		if tb.soft && row["deleted_at"] != nil {
-			m.Outcome = Deleted
-		}
-	default:
-		changed := false
-		for _, c := range sortedKeys(row) {
-			if isKey(tb, c) || !tb.columns[c] || sameStored(c, current[c], row[c]) {
-				continue
-			}
-			if _, err := r.tx.ExecContext(r.ctx, fmt.Sprintf("UPDATE %s SET %s = ? WHERE %s", ref.typ, c, where),
-				append([]any{row[c]}, args...)...); err != nil {
-				return m, err
-			}
-			changed = true
-			if c == "deleted_at" && current[c] == nil {
-				m.Outcome = Deleted
-			}
-		}
-		if changed && m.Outcome != Deleted {
-			m.Outcome = Updated
-		}
+		m.Conflicts = append(m.Conflicts, Conflict{ObjectType: ref.typ, ObjectID: ref.id, Field: c.Field,
+			Loser: c.Loser, Winner: c.Winner, New: c.New})
 	}
 	return m, nil
-}
-
-// sameStored compares a stored value with a merged one. Two deletion times both set count as the
-// same: the moment of deletion is not worth rewriting.
-func sameStored(col string, a, b any) bool {
-	if col == "deleted_at" && a != nil && b != nil {
-		return true
-	}
-	return sameValue(a, b)
-}
-
-func (r *Remote) recordConflict(ref objRef, field string, loser, winner Change, loserValue any) (Conflict, error) {
-	name := loser.Device
-	if n, err := r.deviceName(loser.Device); err == nil && n != "" {
-		name = n
-	}
-	val, err := encode(loserValue)
-	if err != nil {
-		return Conflict{}, err
-	}
-	id := loser.ID + ":" + winner.ID
-	res, err := r.tx.ExecContext(r.ctx, `INSERT OR IGNORE INTO sync_conflicts
-		(id, object_type, object_id, field, loser_change_id, loser_device, loser_value, winner_change_id, note, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, ref.typ, ref.id, field, loser.ID, loser.Device, val, winner.ID, "Changed on "+name+" too", nowMS())
-	if err != nil {
-		return Conflict{}, err
-	}
-	n, _ := res.RowsAffected()
-	return Conflict{ObjectType: ref.typ, ObjectID: ref.id, Field: field, Loser: loser, Winner: winner, New: n > 0}, nil
-}
-
-func (r *Remote) deviceName(id string) (string, error) {
-	var n string
-	err := r.tx.QueryRowContext(r.ctx, `SELECT name FROM devices WHERE id = ?`, id).Scan(&n)
-	return n, err
 }
 
 // SyncConflict is a text edit that lost to a newer edit on another device.
@@ -753,24 +464,6 @@ func (s *Store) DismissSyncConflict(ctx context.Context, id string) error {
 		return fmt.Errorf("conflict %s: %w", id, ErrNotFound)
 	}
 	return nil
-}
-
-// parseObjectID is the inverse of objectID.
-func parseObjectID(tb table, id string) (Row, error) {
-	if len(tb.pk) == 1 && tb.pk[0] == "id" {
-		return Row{"id": id}, nil
-	}
-	d := json.NewDecoder(strings.NewReader(id))
-	d.UseNumber()
-	var vals []any
-	if err := d.Decode(&vals); err != nil || len(vals) != len(tb.pk) {
-		return nil, fmt.Errorf("bad object ID %q", id)
-	}
-	key := Row{}
-	for i, c := range tb.pk {
-		key[c] = normalize(vals[i])
-	}
-	return key, nil
 }
 
 // PerDevice tells whether a change to this object stays on the device that made it.
