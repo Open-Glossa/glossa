@@ -2,8 +2,6 @@ package library
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/store"
@@ -18,21 +16,9 @@ func AttachFile(ctx context.Context, st *store.Store, itemID, dir, rel, format, 
 	if err != nil {
 		return "", err
 	}
-	id := store.NewID()
-	var old string
-	err = st.QueryRow(ctx, `SELECT id FROM files WHERE folder_id = ? AND rel_path = ?`, folderID, rel).Scan(&old)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return "", err
-	}
-	err = st.Write(ctx, "sync.book", func(tx *store.Tx) error {
-		if old == "" {
-			return tx.Create("files", store.Row{"id": id, "item_id": itemID, "folder_id": folderID,
-				"rel_path": rel, "format": format, "size_bytes": size, "sha256": sha})
-		}
-		id = old
-		return tx.Update("files", store.ByID(old), store.Row{"item_id": itemID, "format": format,
-			"size_bytes": size, "sha256": sha, "indexed_at": nil, "deleted_at": nil})
-	})
+	var id string
+	err = st.WriteCommandAs(ctx, "sync.book", "library.attach_file", map[string]any{"item_id": itemID,
+		"folder_id": folderID, "rel": rel, "format": format, "sha": sha, "size": size}, &id)
 	return id, err
 }
 

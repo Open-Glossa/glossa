@@ -9,6 +9,7 @@ mod facets;
 mod filter;
 mod item;
 mod licences;
+mod scan;
 
 use super::tx::{Tx, text};
 use super::{Res, not_found};
@@ -70,6 +71,15 @@ fn authors_of(tx: &Tx, ids: &[String]) -> Res<HashMap<String, Vec<String>>> {
 
 pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
     match name {
+        "library.scan_apply"
+        | "library.delete_files"
+        | "library.scanned"
+        | "library.folder_seen"
+        | "library.put_folder"
+        | "library.label_folder"
+        | "library.drop_folder"
+        | "library.put_search_roots"
+        | "library.attach_file" => scan::run(tx, name, p),
         "library.item" => item::item(tx, p),
         "library.items" => item::items(tx, p),
         "library.update_item" => edit::update_item(tx, super::params(p)?),

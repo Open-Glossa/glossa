@@ -64,20 +64,6 @@ func needStore(env *command.Env) error {
 	return nil
 }
 
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
-func nullInt(n int) any {
-	if n == 0 {
-		return nil
-	}
-	return int64(n)
-}
-
 func str(v any) string {
 	s, _ := v.(string)
 	return s

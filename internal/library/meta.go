@@ -67,15 +67,6 @@ func extract(file, format string) (Meta, error) {
 	return m, errors.Join(err, coreErr)
 }
 
-// sortName is "John Calvin" as "Calvin, John". Names that already have a comma are kept.
-func sortName(name string) string {
-	out, err := store.Pure[string]("meta.sort_name", map[string]any{"name": name})
-	if err != nil {
-		return name
-	}
-	return out
-}
-
 var yearRe = regexp.MustCompile(`(?:^|\D)(\d{4})`)
 
 func yearOf(date string) int {

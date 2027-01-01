@@ -18,29 +18,29 @@ const HEAD: u64 = 64 << 10;
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct Person {
-    name: String,
-    sort_name: String,
+    pub(crate) name: String,
+    pub(crate) sort_name: String,
     /// author, editor or translator
-    role: String,
+    pub(crate) role: String,
 }
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct Meta {
-    title: String,
-    subtitle: String,
-    language: String,
-    year: i64,
-    publisher: String,
+    pub(crate) title: String,
+    pub(crate) subtitle: String,
+    pub(crate) language: String,
+    pub(crate) year: i64,
+    pub(crate) publisher: String,
     #[serde(rename = "ISBN")]
-    isbn: String,
-    series: String,
-    series_no: String,
-    rights: String,
+    pub(crate) isbn: String,
+    pub(crate) series: String,
+    pub(crate) series_no: String,
+    pub(crate) rights: String,
     #[serde(deserialize_with = "list")]
-    people: Vec<Person>,
+    pub(crate) people: Vec<Person>,
     #[serde(deserialize_with = "list")]
-    subjects: Vec<String>,
+    pub(crate) subjects: Vec<String>,
 }
 
 /// The app writes an empty list as null.
@@ -56,7 +56,7 @@ fn person(name: &str) -> Person {
 }
 
 /// "John Calvin" as "Calvin, John". Names that already have a comma are kept.
-fn sort_name(name: &str) -> String {
+pub(crate) fn sort_name(name: &str) -> String {
     let parts: Vec<&str> = name.split_whitespace().collect();
     match parts.split_last() {
         Some((last, rest)) if !rest.is_empty() && !name.contains(',') => {
@@ -425,7 +425,6 @@ fn title_from_name(path: &str) -> String {
 struct Params {
     path: String,
     format: String,
-    name: String,
     /// What the app read itself, from a PDF.
     meta: Option<Meta>,
 }
@@ -434,10 +433,8 @@ struct Params {
 /// went wrong reading it is given beside them.
 pub fn run(name: &str, p: Json) -> Res {
     let p: Params = params(p)?;
-    match name {
-        "meta.extract" => {}
-        "meta.sort_name" => return Ok(sort_name(&p.name).into()),
-        _ => return Err(format!("core: no command {name}").into()),
+    if name != "meta.extract" {
+        return Err(format!("core: no command {name}").into());
     }
     let read = match (p.meta, p.format.as_str()) {
         (Some(m), _) => Ok(m),
