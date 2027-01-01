@@ -2,6 +2,7 @@
 // buttons, status lines) drawn from what the plugin declared, plus what it asks for in plain words, Update when the store
 // list the person opened shows a newer version, and Remove. A plugin that is off still has its page, with a line saying so.
 
+import { openDownload } from "../updates";
 import { Message, checkCloud, pick, run } from "../api";
 import { cloudLine } from "../cloudwords";
 import { runPluginHandler } from "../connectionentries";
@@ -262,6 +263,14 @@ function fieldRow(id: string, f: CardField, note: Message, redraw: () => void): 
         const p = await pick("folder", f.label).catch(() => "");
         if (p) await save(p);
       }, { "data-field": f.id }));
+      // Programs that know where their folder is offer it, so nobody has to browse.
+      if (!f.set && (id === "obsidian" || id === "calibre")) {
+        void run<string[]>("found.folders", { app: id }).catch(() => []).then((paths) => {
+          if (!paths.length) return;
+          row.querySelector(".setting-text")?.append(h("div", { class: "row wrap found-folders", role: "group", "aria-label": "Folders found on this computer" },
+            paths.slice(0, 5).map((p) => button(`Use ${p}`, () => void save(p), { "data-found-folder": p }))));
+        });
+      }
       // A folder inside Google Drive, iCloud Drive, OneDrive or Dropbox gets that service's one-line tip.
       if (typeof f.value === "string" && f.value) {
         void checkCloud(f.value).then((c) => {
@@ -290,7 +299,9 @@ function fieldRow(id: string, f: CardField, note: Message, redraw: () => void): 
         redraw();
       }, { "data-field-save": f.id });
       const clearBtn = f.set ? button("Remove key", async () => { await attempt(() => run("plugin.clear_secret", { id })); redraw(); }) : null;
-      return settingRow(f.label, hint, h("div", { class: "row" }, input, keep, clearBtn));
+      // Where the key comes from, one press away.
+      const from = id === "readwise" ? button("Get your token", () => openDownload("https://readwise.io/access_token"), { "data-get-token": "" }) : null;
+      return settingRow(f.label, hint, h("div", { class: "row wrap" }, input, keep, clearBtn, from));
     }
     default: {
       const input = h("input", { type: "text", value: typeof f.value === "string" ? f.value : "", "aria-label": f.label, "data-field": f.id }) as HTMLInputElement;

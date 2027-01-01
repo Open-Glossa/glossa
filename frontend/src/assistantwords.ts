@@ -40,6 +40,8 @@ export interface AssistantConfig {
   local: boolean;
   key_saved: boolean;
   needs_key: boolean;
+  signed_in?: boolean; // signed in with a button (ChatGPT, OpenRouter)
+  account?: string;
   confirmed: boolean;
   presets: Preset[];
 }
@@ -68,15 +70,18 @@ export const LOCAL_CHOICES = ["claude-code", "codex", "local"];
 export function providerLine(c: AssistantConfig): string {
   if (c.provider === "off" || !c.label) return "Off";
   if (c.provider === "claude-code" || c.provider === "codex") return `${c.label}, signed in on this computer`;
+  if (c.provider === "chatgpt") return "ChatGPT, on your own plan";
   if (c.provider === "custom") return c.local ? "Custom, on this computer" : "Custom address";
   if (c.provider === "local") return c.local ? "Local model, on this computer" : "Local model, at another address";
   return `${c.label}, with your own key`;
 }
 
-// "Your subscriptions": the chips are the services; each runs through its own tool, which does the signing in.
+// "Your subscriptions": Claude runs through its own tool, which does the signing in; ChatGPT signs in here
+// (tool ""), or runs through Codex for those who have it.
 export const SUBSCRIPTIONS: { id: string; chip: string; plan: string; tool: string }[] = [
   { id: "claude-code", chip: "Claude", plan: "Claude subscription (Pro or Max)", tool: "Claude Code" },
-  { id: "codex", chip: "ChatGPT", plan: "ChatGPT subscription", tool: "Codex" },
+  { id: "chatgpt", chip: "ChatGPT", plan: "ChatGPT Plus or Pro subscription", tool: "" },
+  { id: "codex", chip: "Codex", plan: "ChatGPT subscription", tool: "Codex" },
 ];
 
 export type SubscriptionView = {
@@ -92,7 +97,7 @@ export type SubscriptionView = {
 // The account is shown only here, on the page.
 export function subscriptionView(id: string, st: CLIStatus | null, busy = false): SubscriptionView {
   const sub = SUBSCRIPTIONS.find((x) => x.id === id) ?? SUBSCRIPTIONS[0];
-  const intro = `Your ${sub.plan}, through ${sub.tool}. No key needed.`;
+  const intro = sub.tool ? `Your ${sub.plan}, through ${sub.tool}. No key needed.` : `Your ${sub.plan}. No key needed.`;
   if (!st) return { intro, state: "unknown", who: "Checking…", action: "", actionLabel: "", note: "" };
   if (!st.installed) return { intro, state: "missing", who: `${sub.tool} isn't installed`, action: "install", actionLabel: `Install ${sub.tool}`, note: "" };
   if (!st.signedIn) {
