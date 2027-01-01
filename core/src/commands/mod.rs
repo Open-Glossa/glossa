@@ -2,9 +2,11 @@
 //! transaction and calls them by name through gc_command (core/src/command), which hands on here
 //! any it does not list itself.
 
+mod bin;
 mod cloudfolder;
 mod datadir;
 mod exchange;
+mod folder;
 mod highlights;
 mod library;
 mod lists;
@@ -111,6 +113,8 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "meta" => crate::bookmeta::run(name, p),
         "disk" => crate::disk::run(name, p),
         "cloud" => cloudfolder::run(name, p),
+        "folder" => folder::run(tx, name, p),
+        "bin" => bin::run(tx, name, p),
         "picture" => picture::run(tx, name, p),
         "datadir" => datadir::run(name, p),
         _ => Err(format!("core: no command {name}").into()),
