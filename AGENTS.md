@@ -87,4 +87,8 @@ legal claims.
 - Format with `gofmt`, so diffs show only real changes. Keep functions small and comments sparse and useful.
 - Commit on your own branch; never push to `main` or rewrite history, because other work is built on what is there.
   Destructive git commands are blocked in `.claude/settings.json`; don't work around them.
+- When an AI agent works for the maintainer (@Perlsowisdom) in this repository, it commits with
+  `git commit --author="Jesse Perl <52300301+Perlsowisdom@users.noreply.github.com>"`
+  and keeps its `Co-Authored-By` line, because the CLA check reads each commit's author and asks `Claude` to sign.
+  Everyone else commits as themselves and signs the CLA.
 - End commit messages with the attribution line you are given.
