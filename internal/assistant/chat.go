@@ -384,8 +384,12 @@ func (s *service) preview(ctx context.Context, env *command.Env, p PreviewParams
 		}
 		return out, nil
 	}
-	body, _ := json.MarshalIndent(Body(req, true), "", "  ")
-	out := Preview{Provider: cur.preset.Label, Endpoint: strings.TrimRight(cur.addr, "/") + "/chat/completions", Model: cur.model,
+	sent, path := Body(req, true), "/chat/completions"
+	if _, ok := cur.p.(*ChatGPT); ok {
+		sent, path = responsesBody(req), "/responses"
+	}
+	body, _ := json.MarshalIndent(sent, "", "  ")
+	out := Preview{Provider: cur.preset.Label, Endpoint: strings.TrimRight(cur.addr, "/") + path, Model: cur.model,
 		Local: cur.local, Question: q, Attached: attachedLines(atts), Body: string(body)}
 	for _, t := range Tools() {
 		out.Tools = append(out.Tools, t.Def.Name)
