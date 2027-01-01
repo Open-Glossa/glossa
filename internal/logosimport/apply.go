@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -297,6 +298,17 @@ func stamp(v int64) int64 {
 		return nowMS()
 	}
 	return v
+}
+
+// addTag adds a tag as Glossa keeps tags: lower case, single spaces, no commas, once.
+func addTag(tags []string, tag string) []string {
+	tag = strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(tag, ",", " ")), " "))
+	if tag == "" || slices.Contains(tags, tag) {
+		return tags
+	}
+	tags = append(tags, tag)
+	sort.Strings(tags)
+	return tags
 }
 
 func cleanTags(in []string) []string {

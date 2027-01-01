@@ -2,16 +2,15 @@ package atlas
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/corecmd"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
@@ -62,27 +61,40 @@ func (s *Service) status(ctx context.Context) (Status, error) {
 	for _, f := range s.Files {
 		out.Bytes += f.Size
 	}
-	db, err := s.open()
+	var counts struct{ People, Places, Events int }
+	err := s.query(ctx, "core.atlas.counts", struct{}{}, &counts)
 	if errors.Is(err, errNotInstalled) {
 		return out, nil
 	}
 	if err != nil {
 		return out, err
 	}
-	defer db.Close()
-	out.Installed = true
-	err = db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM thing WHERE kind='person'),
-		(SELECT count(*) FROM thing WHERE kind='place'), (SELECT count(*) FROM event)`).Scan(&out.People, &out.Places, &out.Events)
-	return out, err
+	out.Installed, out.People, out.Places, out.Events = true, counts.People, counts.Places, counts.Events
+	return out, nil
 }
 
-// database opens the data for a query, with a plain error when it is not there.
-func (s *Service) database() (*sql.DB, error) {
+// query asks the core for something from the data.
+func (s *Service) query(ctx context.Context, id string, params, out any) error {
 	db, err := s.open()
-	if errors.Is(err, errNotInstalled) {
-		return nil, command.Errorf("not_installed", "%v; atlas.get downloads it", err)
+	if err != nil {
+		return err
 	}
-	return db, err
+	defer db.Close()
+	c, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	return corecmd.On(c, id, params, out)
+}
+
+// read is query for a command, with a plain error when the data is not there.
+func (s *Service) read(ctx context.Context, id string, params, out any) error {
+	err := s.query(ctx, id, params, out)
+	if errors.Is(err, errNotInstalled) {
+		return command.Errorf("not_installed", "%v; atlas.get downloads it", err)
+	}
+	return err
 }
 
 // passage reads a reference into the first and last verse it covers.
@@ -92,11 +104,6 @@ func passage(ref string) (verse.Range, error) {
 		return r, command.Errorf("bad_params", "%v", err)
 	}
 	return r, nil
-}
-
-// like makes a LIKE pattern that finds words anywhere, taking % and _ literally.
-func like(s string) string {
-	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.ToLower(strings.TrimSpace(s))) + "%"
 }
 
 type EventsParams struct {
@@ -134,104 +141,17 @@ type Events struct {
 }
 
 func (s *Service) events(ctx context.Context, _ *command.Env, p EventsParams) (Events, error) {
-	db, err := s.database()
-	if err != nil {
-		return Events{}, err
-	}
-	defer db.Close()
-	return queryEvents(ctx, db, p)
-}
-
-func queryEvents(ctx context.Context, db *sql.DB, p EventsParams) (Events, error) {
 	out := Events{Events: []Event{}, Attribution: Attribution}
-	where, args := []string{"1"}, []any{}
+	q := map[string]any{"of": p.Of, "q": p.Q, "limit": p.Limit, "offset": p.Offset}
 	if strings.TrimSpace(p.Ref) != "" {
 		r, err := passage(p.Ref)
 		if err != nil {
 			return out, err
 		}
-		where = append(where, `id IN (SELECT CAST(ref AS INTEGER) FROM verse WHERE kind='event' AND verse BETWEEN ? AND ?)`)
-		args = append(args, r.Start, r.End)
+		q["start"], q["end"] = r.Start, r.End
 	}
-	if p.Of != "" {
-		where = append(where, `id IN (SELECT event FROM event_thing WHERE thing = ?)`)
-		args = append(args, p.Of)
-	}
-	if strings.TrimSpace(p.Q) != "" {
-		where = append(where, `fold LIKE ? ESCAPE '\'`)
-		args = append(args, like(p.Q))
-	}
-	cond := strings.Join(where, " AND ")
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM event WHERE `+cond, args...).Scan(&out.Total); err != nil {
-		return out, err
-	}
-	limit := p.Limit
-	if limit <= 0 || limit > 600 {
-		limit = 100
-	}
-	rows, err := db.QueryContext(ctx, `SELECT id, title, year, duration, part_of FROM event WHERE `+cond+` ORDER BY sort, id LIMIT ? OFFSET ?`,
-		append(args, limit, max(p.Offset, 0))...)
-	if err != nil {
-		return out, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		e := Event{People: []Thing{}, Places: []Thing{}}
-		if err := rows.Scan(&e.ID, &e.Title, &e.Year, &e.Duration, &e.PartOf); err != nil {
-			return out, err
-		}
-		e.Date = YearLabel(e.Year)
-		out.Events = append(out.Events, e)
-	}
-	if err := rows.Err(); err != nil {
-		return out, err
-	}
-	rows.Close()
-	for i := range out.Events {
-		e := &out.Events[i]
-		var first sql.NullInt64
-		// The book with most of its verses, so one stray reference in the data is not the one shown.
-		if err := db.QueryRowContext(ctx, `SELECT min(verse) FROM verse WHERE kind='event' AND ref = ?
-			GROUP BY verse/1000000 ORDER BY count(*) DESC, 1 LIMIT 1`, strconv.Itoa(e.ID)).Scan(&first); err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return out, err
-		}
-		if first.Valid {
-			e.Ref = verse.ID(first.Int64).String()
-		}
-		things, err := queryThings(ctx, db, `slug IN (SELECT thing FROM event_thing WHERE event = ?)`, e.ID)
-		if err != nil {
-			return out, err
-		}
-		for _, t := range things {
-			t.About = "" // the list stays short; atlas.show has it
-			if t.Kind == "person" {
-				e.People = append(e.People, t)
-			} else {
-				e.Places = append(e.Places, t)
-			}
-		}
-	}
-	return out, nil
-}
-
-func queryThings(ctx context.Context, db *sql.DB, cond string, args ...any) ([]Thing, error) {
-	rows, err := db.QueryContext(ctx, `SELECT slug, kind, name, descr, verses FROM thing WHERE `+cond+` ORDER BY verses DESC, name, slug`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []Thing{}
-	for rows.Next() {
-		var t Thing
-		if err := rows.Scan(&t.ID, &t.Kind, &t.Name, &t.About, &t.Verses); err != nil {
-			return nil, err
-		}
-		if r := []rune(t.About); len(r) > 160 {
-			t.About = strings.TrimSpace(string(r[:160])) + "…"
-		}
-		out = append(out, t)
-	}
-	return out, rows.Err()
+	err := s.read(ctx, "core.atlas.events", q, &out)
+	return out, err
 }
 
 type FindParams struct {
@@ -251,38 +171,16 @@ func (s *Service) find(ctx context.Context, _ *command.Env, p FindParams) (Found
 	if strings.TrimSpace(p.Q) == "" && strings.TrimSpace(p.Ref) == "" {
 		return out, command.Errorf("bad_params", "give a name (q) or a passage (ref)")
 	}
-	db, err := s.database()
-	if err != nil {
-		return out, err
-	}
-	defer db.Close()
-	where, args := []string{"1"}, []any{}
-	if strings.TrimSpace(p.Q) != "" {
-		where = append(where, `(fold LIKE ? ESCAPE '\' OR lower(also) LIKE ? ESCAPE '\')`)
-		args = append(args, like(p.Q), like(p.Q))
-	}
+	q := map[string]any{"q": p.Q, "kind": p.Kind, "limit": p.Limit}
 	if strings.TrimSpace(p.Ref) != "" {
 		r, err := passage(p.Ref)
 		if err != nil {
 			return out, err
 		}
-		where = append(where, `slug IN (SELECT ref FROM verse WHERE kind IN ('person','place') AND verse BETWEEN ? AND ?)`)
-		args = append(args, r.Start, r.End)
+		q["start"], q["end"] = r.Start, r.End
 	}
-	if p.Kind != "" {
-		where = append(where, "kind = ?")
-		args = append(args, p.Kind)
-	}
-	things, err := queryThings(ctx, db, strings.Join(where, " AND "), args...)
-	if err != nil {
-		return out, err
-	}
-	limit := p.Limit
-	if limit <= 0 || limit > 500 {
-		limit = 50
-	}
-	out.Things = things[:min(limit, len(things))]
-	return out, nil
+	err := s.read(ctx, "core.atlas.find", q, &out.Things)
+	return out, err
 }
 
 type ShowParams struct {
@@ -313,60 +211,10 @@ type Detail struct {
 
 func (s *Service) show(ctx context.Context, _ *command.Env, p ShowParams) (Detail, error) {
 	out := Detail{Family: []Relative{}, Refs: []string{}, Events: []Event{}, Attribution: Attribution}
-	db, err := s.database()
-	if err != nil {
-		return out, err
-	}
-	defer db.Close()
-	var born, died sql.NullInt64
-	err = db.QueryRowContext(ctx, `SELECT slug, kind, name, verses, descr, also, type, born, died, lat, lon, precision FROM thing WHERE slug = ?`, p.ID).
-		Scan(&out.ID, &out.Kind, &out.Name, &out.Verses, &out.Description, &out.Also, &out.Type, &born, &died, &out.Latitude, &out.Longitude, &out.Precision)
-	if errors.Is(err, sql.ErrNoRows) {
+	err := s.read(ctx, "core.atlas.show", p, &out)
+	var failed *command.Error
+	if errors.As(err, &failed) && failed.Code == "not_found" {
 		return out, command.Errorf("not_found", "no person or place %q", p.ID)
 	}
-	if err != nil {
-		return out, err
-	}
-	if born.Valid {
-		out.Born = YearLabel(int(born.Int64))
-	}
-	if died.Valid {
-		out.Died = YearLabel(int(died.Int64))
-	}
-	rows, err := db.QueryContext(ctx, `SELECT f.relation, t.slug, t.name FROM family f JOIN thing t ON t.slug = f.other WHERE f.person = ? ORDER BY f.rowid`, p.ID)
-	if err != nil {
-		return out, err
-	}
-	for rows.Next() {
-		var rel Relative
-		if err := rows.Scan(&rel.Relation, &rel.ID, &rel.Name); err != nil {
-			rows.Close()
-			return out, err
-		}
-		out.Family = append(out.Family, rel)
-	}
-	if err := rows.Close(); err != nil {
-		return out, err
-	}
-	rows, err = db.QueryContext(ctx, `SELECT verse FROM verse WHERE kind = ? AND ref = ? ORDER BY verse`, out.Kind, p.ID)
-	if err != nil {
-		return out, err
-	}
-	for rows.Next() {
-		var id verse.ID
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return out, err
-		}
-		out.Refs = append(out.Refs, id.OSIS())
-	}
-	if err := rows.Close(); err != nil {
-		return out, err
-	}
-	ev, err := queryEvents(ctx, db, EventsParams{Of: p.ID, Limit: 600})
-	if err != nil {
-		return out, err
-	}
-	out.Events = ev.Events
-	return out, nil
+	return out, err
 }
