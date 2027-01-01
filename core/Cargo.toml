@@ -22,12 +22,27 @@ zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
 percent-encoding = "2"
 unicode-normalization = "0.1"
 bzip2 = "0.6"
+csv = "1.4.0"
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc"] }
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
+# Citations: sorting in Unicode order (Unicode-3.0) and Unicode character classes.
+icu_collator = "2.1"
+unicode-properties = "0.1"
 
 # Key derivation on its four lanes at once. The web build has no threads.
 [target.'cfg(not(target_os = "wasi"))'.dependencies]
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "parallel"] }
+# The plugin engine: QuickJS (MIT), built from the C source the crate carries.
+rquickjs = { version = "0.15", default-features = false, features = ["std"] }
+# Web requests (src/net.rs). The web version has no use for these: its book sources are left out.
+rustls-native-certs = "0.8.5"
+webpki-root-certs = "1"
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+# The crate has no ready-made bindings for Android, so they are generated at build time with clang.
+[target.'cfg(target_os = "android")'.dependencies]
+rquickjs = { version = "0.15", default-features = false, features = ["std", "bindgen"] }
 
 [profile.release]
 lto = true

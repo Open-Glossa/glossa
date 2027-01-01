@@ -7,8 +7,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/dop251/goja"
 )
 
 // Lint says what is wrong with a plugin's code that loading it does not show: handlers its manifest needs
@@ -74,34 +72,18 @@ func needed(m Manifest) []neededHandler {
 	return out
 }
 
-// apiShape is what the glossa object holds: each part and the names inside it (none for a function).
+// apiShape is what the glossa object holds: each part and the names inside it (none for a function or value).
 func (r *Runtime) apiShape() map[string][]string {
-	shape := map[string][]string{}
-	done := make(chan struct{})
-	if !r.post(func() {
-		defer close(done)
-		g, ok := r.vm.Get("glossa").(*goja.Object)
-		if !ok {
-			return
+	shape := map[string][]string{"version": nil, "apiVersion": nil, "pluginId": nil, "register": nil}
+	for _, n := range r.glossaNames {
+		part, name, inside := strings.Cut(n, ".")
+		switch {
+		case part == "console":
+		case inside:
+			shape[part] = append(shape[part], name)
+		default:
+			shape[part] = nil
 		}
-		for _, k := range g.Keys() {
-			shape[k] = nil
-			c, ok := g.Get(k).(*goja.Object)
-			if !ok {
-				continue
-			}
-			if _, fn := goja.AssertFunction(c); fn {
-				continue
-			}
-			shape[k] = c.Keys()
-		}
-	}) {
-		return nil
-	}
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		return nil
 	}
 	return shape
 }

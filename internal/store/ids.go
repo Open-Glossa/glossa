@@ -67,6 +67,13 @@ func (c *Clock) Now() string {
 	return fmt.Sprintf("%013d.%05d.%s", c.ms, c.counter, c.device)
 }
 
+// latest is the latest timestamp this clock has made or observed.
+func (c *Clock) latest() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return fmt.Sprintf("%013d.%05d.%s", c.ms, c.counter, c.device)
+}
+
 // Observe moves the clock past a timestamp received from another device.
 func (c *Clock) Observe(hlc string) error {
 	parts := strings.SplitN(hlc, ".", 3)

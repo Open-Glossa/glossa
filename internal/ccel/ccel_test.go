@@ -90,6 +90,14 @@ func newFake(t *testing.T) *fake {
 
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
+// requests copies what the server saw. The requests are made in Rust, which the race detector does
+// not follow, so reading needs the lock.
+func (f *fake) requests() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.hits...)
+}
+
 func (f *fake) count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -147,28 +155,6 @@ func (h *harness) must(id string, params, out any) {
 func (h *harness) on() {
 	h.t.Helper()
 	h.must("ccel.settings", map[string]any{"enable": true}, nil)
-}
-
-func TestParseIndex(t *testing.T) {
-	got := parseIndex(indexPage)
-	if len(got) != 4 {
-		t.Fatalf("works: %+v", got)
-	}
-	w := got[0]
-	if w.ID != "calvin/institutes" || w.Title != "Institutes of the Christian Religion" || w.Author != "John Calvin" || !w.Classic {
-		t.Fatalf("first: %+v", w)
-	}
-	if got[1].Title != "Matthew Henry's Commentary on the Whole Bible, Vol. 1" || got[1].Classic {
-		t.Fatalf("entities and marks: %+v", got[1])
-	}
-	for _, w := range got {
-		if strings.HasPrefix(w.ID, "bible/") || strings.Contains(w.ID, "sermons") {
-			t.Fatalf("should be left out: %+v", w)
-		}
-	}
-	if kindOf(got[1].Title) != "commentary" || kindOf(got[0].Title) != "book" || kindOf("Easton's Bible Dictionary") != "dictionary" {
-		t.Fatal("kinds")
-	}
 }
 
 func TestOffByDefaultSendsNothing(t *testing.T) {
@@ -238,7 +224,7 @@ func TestPreviewChecksRightsAndSize(t *testing.T) {
 	if g.Rights != "Public Domain" || g.Size == 0 || g.Format != "EPUB" || g.Credit != Credit || g.Added {
 		t.Fatalf("preview: %+v", g)
 	}
-	for _, p := range h.f.hits {
+	for _, p := range h.f.requests() {
 		if strings.HasSuffix(p, ".epub") && !strings.HasPrefix(p, "HEAD") {
 			t.Fatalf("preview downloaded the book: %v", h.f.hits)
 		}
@@ -248,7 +234,7 @@ func TestPreviewChecksRightsAndSize(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "not public domain") {
 		t.Fatalf("modern: %v", err)
 	}
-	for _, p := range h.f.hits {
+	for _, p := range h.f.requests() {
 		if strings.Contains(p, "modern/book/cache") {
 			t.Fatalf("asked for the EPUB: %v", h.f.hits)
 		}

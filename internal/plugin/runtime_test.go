@@ -91,7 +91,8 @@ func TestACallThatWaitsReturnsAPromiseResolvedOnThePluginGoroutine(t *testing.T)
 	// Install a test-only function that waits the way glossa.net does.
 	done := make(chan struct{})
 	r.post(func() {
-		_ = r.vm.Set("later", func(n int) any {
+		addGlobal(r, "later", func(c jsCall) jsValue {
+			n, _ := hostArg[int](c, 0)
 			return r.async(func(ctx context.Context) (any, error) { time.Sleep(20 * time.Millisecond); return n, nil })
 		})
 		close(done)
@@ -146,7 +147,7 @@ func TestTooManyWaitingCallsStopThePlugin(t *testing.T) {
 	done := make(chan struct{})
 	release := make(chan struct{})
 	r.post(func() {
-		_ = r.vm.Set("slow", func() any {
+		addGlobal(r, "slow", func(jsCall) jsValue {
 			return r.async(func(ctx context.Context) (any, error) {
 				select {
 				case <-release:
@@ -327,4 +328,10 @@ func TestAMissingHandlerIsAPlainError(t *testing.T) {
 	if _, err := call(t, r, "ready", nil); err == nil || !strings.Contains(err.Error(), "no \"ready\"") {
 		t.Fatal(err)
 	}
+}
+
+// addGlobal gives the plugin a function for a test. It runs on the plugin's goroutine.
+func addGlobal(r *Runtime, name string, fn hostFunc) {
+	r.funcs = append(r.funcs, fn)
+	r.eng.global(name, len(r.funcs)-1)
 }
