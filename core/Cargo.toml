@@ -10,7 +10,7 @@ description = "The parts of OpenGlossa's core written in Rust, linked into the G
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
-rusqlite = { version = "0.37", features = ["bundled", "functions"] }
+rusqlite = { version = "0.44", features = ["bundled", "functions"] }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

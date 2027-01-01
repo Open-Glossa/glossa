@@ -14,8 +14,9 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   the interface keeps calling the same commands.
 - First to move: reading EPUB, Word, HTML, Markdown and text files, the search index, and book search. PDF text
   is still read in Go, so that its paragraphs do not change.
-- Each database file belongs to one language. Two SQLite libraries in one process lose each other's file locks,
-  so `index/*.db` is Rust's alone, and `library.db` will move all at once.
+- Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
+  Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).
+  Saving, history and sync can then move to Rust a part at a time.
 - The web version keeps the Go code (build tag `goindex` selects it elsewhere). Both write index format 2.
 
 ## Consequences

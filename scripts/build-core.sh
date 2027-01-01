@@ -36,3 +36,4 @@ done
 # Go's build cache does not see a changed library, only changed sources: this header, made from the
 # libraries, is one of them, so that go build and go test link the new library.
 printf '#define GC_STAMP "%s"\n' "$(cat lib/*/libglossacore.a | git hash-object --stdin)" > ../internal/search/glossacore_stamp.h
+cp ../internal/search/glossacore_stamp.h ../internal/sqldriver/
