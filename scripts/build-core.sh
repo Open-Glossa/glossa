@@ -26,6 +26,8 @@ for target in "$@"; do
       var="$(echo "$triple" | tr 'a-z-' 'A-Z_')"
       export "CARGO_TARGET_${var}_LINKER=$bin/${triple}26-clang"
       export "CC_${triple//-/_}=$bin/${triple}26-clang" "AR_${triple//-/_}=$bin/llvm-ar"
+      # The plugin engine's bindings are generated from the NDK's headers (core/Cargo.toml). This needs libclang.
+      export "BINDGEN_EXTRA_CLANG_ARGS_${triple//-/_}=--sysroot=$bin/../sysroot"
       ;;
   esac
   cargo build --release --locked --target "$triple"

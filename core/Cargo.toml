@@ -27,6 +27,12 @@ chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["
 # Key derivation on its four lanes at once. The web build has no threads.
 [target.'cfg(not(target_os = "wasi"))'.dependencies]
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "parallel"] }
+# The plugin engine: QuickJS (MIT), built from the C source the crate carries.
+rquickjs = { version = "0.15", default-features = false, features = ["std"] }
+
+# The crate has no ready-made bindings for Android, so they are generated at build time with clang.
+[target.'cfg(target_os = "android")'.dependencies]
+rquickjs = { version = "0.15", default-features = false, features = ["std", "bindgen"] }
 
 [profile.release]
 lto = true
