@@ -2,6 +2,8 @@
 // 1.0.2 specification (https://docs.citationstyles.org/en/stable/specification.html) alone; no
 // code from any other processor was read or used.
 //
+// The rendering is done in Rust (core/src/csl); this package is how Go reaches it.
+//
 // Use it like this:
 //
 //	style, _ := csl.LoadStyle(styleFile)

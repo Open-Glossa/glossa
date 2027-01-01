@@ -29,6 +29,9 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   they are. Plugins now also have limits on stack (512 KB) and memory (512 MB).
 - The web version keeps goja, behind the same interface (`internal/plugin/engine.go`).
 
+- Citation formatting (`internal/csl`) is in `core/src/csl`, for the apps and the web version alike. It sorts
+  with ICU4X.
+
 ## Consequences
 
 - Building needs Rust and a C compiler as well as Go.

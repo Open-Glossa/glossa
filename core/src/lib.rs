@@ -5,6 +5,7 @@
 //! file: on Unix, one closing a descriptor drops the other's locks (sqlite.org/howtocorrupt.html).
 mod books;
 mod command;
+mod csl;
 mod db;
 mod extract;
 mod ffi;
