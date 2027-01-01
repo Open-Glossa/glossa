@@ -1,6 +1,6 @@
 // T102 (for T96): "Your subscriptions" on the Settings → Model page, in the real app, against the fake claude and codex in
 // fake-cli (never the real tools: they stand first on the app's PATH). Claude starts signed out, Sign in runs the fake's login
-// and shows "Signed in as" its fake account, Sign out puts it back. With the fake codex out of the way, ChatGPT says Codex
+// and shows "Signed in as" its fake account, Sign out puts it back. With the fake codex out of the way, Codex says it
 // isn't installed and offers the install link. The fakes keep "signed in" in a file in the temp folder (fake-cli/auth-state.mjs),
 // so nothing real is signed in or out. Screenshot t102-subscriptions-1536x816.png.
 
@@ -50,7 +50,7 @@ export default [
         t.assert.equal((await who.innerText()).trim(), "Signed out");
         t.assert.ok(!existsSync(authStateFile("claude-code")), "the fake was signed out");
 
-        // ChatGPT through Codex: the fake is out of the way, so it is not installed.
+        // Codex: the fake is out of the way, so it is not installed.
         renameSync(CODEX, CODEX_AWAY);
         await subs.locator("[data-sub=codex]").click();
         await page.locator(".subscription-panel[data-state=missing]").waitFor({ timeout: 15000 });

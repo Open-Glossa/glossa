@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"slices"
@@ -29,19 +30,21 @@ type Preset struct {
 	Local    bool   `json:"local" desc:"Runs on this computer (when its address is this computer)"`
 	NeedsKey bool   `json:"needs_key"`
 	CLI      bool   `json:"cli" desc:"A command-line tool on this computer (Claude Code, Codex) that signs in and connects to its provider itself"`
+	SignIn   bool   `json:"sign_in" desc:"OpenGlossa signs in to it in the browser, with no key to paste"`
 }
 
 // Presets are the providers: the OpenAI-compatible adapter serves all but the two command-line
 // tools, which are online as far as the licence gate is concerned (they send to their provider).
 var Presets = []Preset{
-	{"claude", "Claude", "https://api.anthropic.com/v1", false, true, false},
-	{"openai", "OpenAI", "https://api.openai.com/v1", false, true, false},
-	{"gemini", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", false, true, false},
-	{"openrouter", "OpenRouter", "https://openrouter.ai/api/v1", false, true, false},
-	{"claude-code", "Claude Code", "", false, false, true},
-	{"codex", "Codex", "", false, false, true},
-	{"local", "Local model", "http://localhost:11434/v1", true, false, false},
-	{"custom", "Custom", "", false, false, false},
+	{"claude", "Claude", "https://api.anthropic.com/v1", false, true, false, false},
+	{"openai", "OpenAI", "https://api.openai.com/v1", false, true, false, false},
+	{"gemini", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", false, true, false, false},
+	{"openrouter", "OpenRouter", "https://openrouter.ai/api/v1", false, true, false, true},
+	{chatGPT, "ChatGPT", "https://api.openai.com/v1", false, false, false, true},
+	{"claude-code", "Claude Code", "", false, false, true, false},
+	{"codex", "Codex", "", false, false, true, false},
+	{"local", "Local model", "http://localhost:11434/v1", true, false, false, false},
+	{"custom", "Custom", "", false, false, false, false},
 }
 
 // cliAddr stands for a command-line tool where a provider has an address: it keys the privacy
@@ -77,6 +80,8 @@ type Config struct {
 	Model     string   `json:"model,omitempty"`
 	Local     bool     `json:"local" desc:"The provider runs on this computer, so personal copies of books may be sent to it"`
 	KeySaved  bool     `json:"key_saved"`
+	SignedIn  bool     `json:"signed_in" desc:"Signed in with the button (ChatGPT, OpenRouter)"`
+	Account   string   `json:"account,omitempty" desc:"Who is signed in, when the service says so"`
 	NeedsKey  bool     `json:"needs_key"`
 	Confirmed bool     `json:"confirmed" desc:"The person has seen what is sent to this provider and agreed"`
 	Presets   []Preset `json:"presets"`
@@ -106,11 +111,25 @@ type service struct {
 	attachOrder []string
 	auth        authState // sign-ins waiting on a tool (cli_auth.go)
 	times       authTimes
+	urls        SignInURLs
+	http        *http.Client // for signing in; replaced in tests
+	tokens      struct {     // the ChatGPT access token, kept in memory only
+		mu      sync.Mutex
+		access  string
+		expires time.Time
+	}
+}
+
+func (s *service) client() *http.Client {
+	if s.http != nil {
+		return s.http
+	}
+	return DefaultClient()
 }
 
 // Register adds the assistant commands to r. Tools run other commands through r.
 func Register(r *command.Registry, keys secrets.Store, opts ...Option) {
-	s := &service{reg: r, keys: keys, convs: map[string]*conversation{}, newProvider: openAIProvider, detect: Detect}
+	s := &service{reg: r, keys: keys, convs: map[string]*conversation{}, newProvider: openAIProvider, detect: Detect, urls: defaultSignInURLs}
 	for _, o := range opts {
 		o(s)
 	}
@@ -126,6 +145,11 @@ func Register(r *command.Registry, keys secrets.Store, opts ...Option) {
 			"OpenGlossa runs only the installed tool and never handles your password or token.", true, s.cliSignIn),
 		command.Define("assistant.cli.sign_out", "Sign out of Claude Code or Codex with the tool's own logout command and give the new status.", true, s.cliSignOut),
 		command.Define("assistant.cli.cancel", "Stop a sign-in that assistant.cli.sign_in is waiting on.", false, s.cliCancel),
+		command.Define("assistant.signin.status", "Say whether you are signed in to ChatGPT or OpenRouter (id: chatgpt or openrouter). Uses no network.", false, s.signInStatus),
+		command.Define("assistant.signin.start", "Sign in to ChatGPT or OpenRouter in your web browser, wait up to 5 minutes and give the new state. "+
+			"OpenGlossa never sees your password.", true, s.signInStart),
+		command.Define("assistant.signin.cancel", "Stop a sign-in that assistant.signin.start is waiting on.", false, s.signInCancel),
+		command.Define("assistant.signin.end", "Sign out of ChatGPT or OpenRouter and remove what was kept in the system keychain.", true, s.signOut),
 		command.Define("assistant.ai_usage", "How much of a work's text went to online AI models in the last days, against its cap. Uses no network.", false, s.aiUsage),
 		command.Define("assistant.models", "List the models the chosen provider offers.", false, s.models),
 		command.Define("assistant.test", "Check that the chosen provider answers and accepts the key.", false, s.test),
@@ -200,7 +224,8 @@ func (c config) baseURL(p Preset) string {
 	if p.CLI {
 		return cliAddr(p)
 	}
-	if u := c.BaseURLs[p.ID]; u != "" {
+	// A ChatGPT sign-in's token goes only to OpenAI, so that address cannot be changed.
+	if u := c.BaseURLs[p.ID]; u != "" && p.ID != chatGPT {
 		return u
 	}
 	return p.BaseURL
@@ -239,6 +264,10 @@ func (s *service) view(c config) Config {
 	out.Local = local(p, out.BaseURL)
 	_, err := s.keys.Get(keyName(p.ID))
 	out.KeySaved = err == nil
+	if p.SignIn {
+		st := s.signInState(p.ID)
+		out.SignedIn, out.Account = st.SignedIn, st.Account
+	}
 	out.Confirmed = slices.Contains(c.Confirmed, confirmKey(p.ID, out.BaseURL))
 	return out
 }
@@ -252,7 +281,7 @@ func (s *service) configGet(ctx context.Context, env *command.Env, _ struct{}) (
 }
 
 type SetParams struct {
-	Provider *string `json:"provider,omitempty" desc:"off, claude, openai, gemini, openrouter, local or custom"`
+	Provider *string `json:"provider,omitempty" desc:"off, claude, openai, chatgpt, gemini, openrouter, claude-code, codex, local or custom"`
 	BaseURL  *string `json:"base_url,omitempty" desc:"The chosen provider's address; empty for its usual one"`
 	Model    *string `json:"model,omitempty" desc:"The model to use with the chosen provider"`
 	Key      *string `json:"key,omitempty" desc:"The chosen provider's key, stored in the system keychain and never shown again"`
@@ -345,6 +374,13 @@ func (s *service) current(ctx context.Context, env *command.Env) (current, error
 	}
 	if v.BaseURL == "" {
 		return current{}, command.Errorf("unavailable", "Give the address of the %s provider in Settings → Assistant.", pr.Label)
+	}
+	if pr.ID == chatGPT {
+		if !v.SignedIn {
+			return current{}, command.Errorf("unavailable", "Sign in to ChatGPT in Settings → Assistant first.")
+		}
+		p := &ChatGPT{BaseURL: s.urls.ChatGPTAPI, Token: s.chatGPTAccess, Client: s.http}
+		return current{preset: pr, addr: v.BaseURL, model: v.Model, conf: v, p: p}, nil
 	}
 	key, err := s.keys.Get(keyName(pr.ID))
 	if err != nil && !errors.Is(err, secrets.ErrNotFound) {
