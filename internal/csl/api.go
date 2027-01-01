@@ -7,10 +7,6 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/connect/csljson"
 )
 
-// The types and helpers both engines share. The apps render with the Rust one (engine_rust.go,
-// core/src/csl); the web build and -tags goindex use the Go one. A change to either engine must
-// be made to both.
-
 // CiteItem is one cited source inside a cluster.
 type CiteItem struct {
 	ID             string

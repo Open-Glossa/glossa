@@ -68,8 +68,6 @@ jobs:
         run: ./scripts/build-core.sh
       - run: go vet ./...
       - run: go test ./...
-      # The web version renders citations with the Go engine, which the step above does not build.
-      - run: go test -tags goindex ./internal/csl ./internal/cite
       - name: Build tools tests
         run: cd tools && go test ./...
       - name: Build CLI
@@ -123,7 +121,7 @@ jobs:
 
   web:
     if: github.event_name != 'schedule'
-    # The web version (docs/web.md): builds it and checks in Chrome that the Go core runs in the page, and that a
+    # The web version (docs/web.md): builds it and checks in Chrome that the core runs in the page, and that a
     # book and a note are still there after a reload.
     runs-on: ubuntu-24.04
     steps:
@@ -135,6 +133,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --prefix frontend
+      - name: C compiler for the Rust core
+        run: sudo apt-get update && sudo apt-get install -y clang llvm wasi-libc libclang-rt-dev-wasm32
       - run: bash ./scripts/build-web.sh
       - run: node e2e/web.mjs
         working-directory: frontend

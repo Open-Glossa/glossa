@@ -62,6 +62,10 @@ try {
   const [leafPath] = await page.evaluate(() => window.picked);
   assert.equal((await run("bible.install", { path: leafPath })).module.verse_count, 1);
 
+  // Citations are formatted by the Rust core too.
+  const cited = await run("csl.render", { style: "apa", items: [{ id: "a", type: "book", title: "Grace", author: [{ family: "Roe", given: "Jane" }], issued: { "date-parts": [[2001]] } }], clusters: [{ cites: [{ item: "a" }] }] });
+  assert.equal(cited.citations[0].output, "(Roe, 2001)");
+
   await page.reload();
   await ready();
   assert.deepEqual((await run("note.list")).map((n) => n.title), ["Idea"]);

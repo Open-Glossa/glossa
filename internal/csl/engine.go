@@ -1,24 +1,4 @@
-//go:build !js && !goindex
-
 package csl
-
-/*
-#cgo linux,!android,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/linux_amd64
-#cgo linux,!android,arm64 LDFLAGS: -L${SRCDIR}/../../core/lib/linux_arm64
-#cgo android,arm64 LDFLAGS: -L${SRCDIR}/../../core/lib/android_arm64
-#cgo android,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/android_amd64
-#cgo darwin,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/darwin_amd64
-#cgo darwin,arm64 LDFLAGS: -L${SRCDIR}/../../core/lib/darwin_arm64
-#cgo windows,amd64 LDFLAGS: -L${SRCDIR}/../../core/lib/windows_amd64
-#cgo LDFLAGS: -lglossacore
-#cgo linux,!android LDFLAGS: -lm -ldl -lpthread
-#cgo android LDFLAGS: -lm -ldl
-#cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
-#include <stdlib.h>
-#include "glossacsl.h"
-#include "../search/glossacore_stamp.h" // written by scripts/build-core.sh
-*/
-import "C"
 
 import (
 	"bytes"
@@ -28,11 +8,7 @@ import (
 	"io"
 	"sort"
 	"strings"
-	"unsafe"
 )
-
-// coreStamp puts the linked library's hash in this package, so a new library is a new build.
-var coreStamp = C.GC_STAMP
 
 // ask sends one request to the Rust formatter and reads its answer into out.
 func ask(request, out any) error {
@@ -40,15 +16,11 @@ func ask(request, out any) error {
 	if err != nil {
 		return fmt.Errorf("csl: %w", err)
 	}
-	creq := C.CString(string(raw))
-	defer C.free(unsafe.Pointer(creq))
-	r := C.gc_csl(creq)
-	defer C.gc_free(r)
 	var v struct {
 		OK  json.RawMessage `json:"ok"`
 		Err string          `json:"err"`
 	}
-	if err := json.Unmarshal([]byte(C.GoString(r)), &v); err != nil {
+	if err := json.Unmarshal([]byte(coreCSL(string(raw))), &v); err != nil {
 		return fmt.Errorf("csl: %w", err)
 	}
 	if v.Err != "" {

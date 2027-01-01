@@ -68,7 +68,14 @@ fn json_list(ids: &[String]) -> String {
 }
 
 fn connect(path: &Path) -> Res<Connection> {
+    #[cfg(not(target_os = "wasi"))]
     let c = Connection::open(path).map_err(fail)?;
+    #[cfg(target_os = "wasi")]
+    let c = {
+        crate::webvfs::register();
+        Connection::open_with_flags_and_vfs(path, Default::default(), crate::webvfs::NAME)
+            .map_err(fail)?
+    };
     c.execute_batch(
         "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;",
     )
@@ -429,36 +436,34 @@ fn search_index(
     let per = (n as i64).max(SLICES * slice_rows / rs.len() as i64);
     let next = AtomicUsize::new(0);
     let list = items.map(json_list);
-    let found: Vec<Res<Vec<(i64, f64)>>> = std::thread::scope(|s| {
-        let hs: Vec<_> = (0..rs.len().min(4))
-            .map(|_| {
-                s.spawn(|| {
-                    ix.read(|c| {
-                        (|| -> rusqlite::Result<_> {
-                            let mut st = c.prepare_cached(&q)?;
-                            let mut out = vec![];
-                            while let Some(&(lo, hi)) = rs.get(next.fetch_add(1, Ordering::Relaxed))
-                            {
-                                let mut args =
-                                    vec![Value::Text(m.into()), lo.into(), hi.into(), per.into()];
-                                if filtered {
-                                    args.push(list.clone().unwrap().into())
-                                }
-                                for r in st.query_map(params_from_iter(args), |r| {
-                                    Ok((r.get(0)?, r.get(1)?))
-                                })? {
-                                    out.push(r?)
-                                }
-                            }
-                            Ok(out)
-                        })()
-                        .map_err(fail)
-                    })
-                })
-            })
-            .collect();
-        hs.into_iter().map(|h| h.join().unwrap()).collect()
-    });
+    let slice = || {
+        ix.read(|c| {
+            (|| -> rusqlite::Result<_> {
+                let mut st = c.prepare_cached(&q)?;
+                let mut out = vec![];
+                while let Some(&(lo, hi)) = rs.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let mut args = vec![Value::Text(m.into()), lo.into(), hi.into(), per.into()];
+                    if filtered {
+                        args.push(list.clone().unwrap().into())
+                    }
+                    for r in st.query_map(params_from_iter(args), |r| Ok((r.get(0)?, r.get(1)?)))? {
+                        out.push(r?)
+                    }
+                }
+                Ok(out)
+            })()
+            .map_err(fail)
+        })
+    };
+    // A browser gives the core one thread.
+    let found: Vec<Res<Vec<(i64, f64)>>> = if cfg!(target_os = "wasi") {
+        vec![slice()]
+    } else {
+        std::thread::scope(|s| {
+            let hs: Vec<_> = (0..rs.len().min(4)).map(|_| s.spawn(slice)).collect();
+            hs.into_iter().map(|h| h.join().unwrap()).collect()
+        })
+    };
     let mut all = vec![];
     for f in found {
         all.extend(f?)

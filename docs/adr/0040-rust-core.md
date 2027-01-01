@@ -14,14 +14,16 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   the interface keeps calling the same commands.
 - First to move: reading EPUB, Word, HTML, Markdown and text files, the search index, and book search. PDF text
   is still read in Go, so that its paragraphs do not change.
-- Each database file belongs to one language. Two SQLite libraries in one process lose each other's file locks,
-  so `index/*.db` is Rust's alone, and `library.db` will move all at once.
-- The web version keeps the Go code (build tag `goindex` selects it elsewhere). Both write index format 2.
+- Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
+  Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).
+  Saving, history and sync can then move to Rust a part at a time.
+- The web version runs the same Rust library, compiled to WebAssembly beside the Go program, which calls it
+  through JavaScript. No part is written twice. The Go indexer and the other SQLite drivers are gone.
 
-- Next: citation formatting (`internal/csl`), with the same split. The apps use the Rust engine in
-  `core/src/csl`, which sorts with ICU4X; the web version keeps the Go one.
+- Citation formatting (`internal/csl`) is in `core/src/csl`, for the apps and the web version alike. It sorts
+  with ICU4X.
 
 ## Consequences
 
 - Building needs Rust and a C compiler as well as Go.
-- Until the web version moves, a change to indexing or book search is made twice.
+- The web version downloads one more file, and building it needs clang and the WASI C library.
