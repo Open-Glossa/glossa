@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the Android trial app: the interface, the Go core (gomobile) and a debug APK in build/bin.
-# Needs Go, Node, JDK 17 or later, Gradle 8.13 or later, and the Android SDK with an NDK (ANDROID_HOME).
+# Needs Go, Rust (rustup), Node, JDK 17 or later, Gradle 8.13 or later, and the Android SDK with an NDK (ANDROID_HOME).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -26,7 +26,10 @@ ld="-s -w"
 if [ -n "${GLOSSA_GOOGLE_CLIENT_ID:-}" ]; then
   ld="$ld -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientID=$GLOSSA_GOOGLE_CLIENT_ID -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientSecret=$GLOSSA_GOOGLE_CLIENT_SECRET"
 fi
-PATH="$tools:$PATH" gomobile bind -target="${ANDROID_TARGETS:-android/arm64}" -androidapi 26 -tags store -trimpath -ldflags="$ld" \
+# The Rust core for each target, which gomobile's build links in.
+targets="${ANDROID_TARGETS:-android/arm64}"
+for t in ${targets//,/ }; do bash ./scripts/build-core.sh "android_${t#android/}"; done
+PATH="$tools:$PATH" gomobile bind -target="$targets" -androidapi 26 -tags store -trimpath -ldflags="$ld" \
   -javapkg io.github.perlsowisdom.glossa.core -o android/app/libs/glossa.aar ./mobile
 
 # GLOSSA_ANDROID_KEY is "password:keystore in base64" (docs/android.md). Without it the builder's debug key signs.

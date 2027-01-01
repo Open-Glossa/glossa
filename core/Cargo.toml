@@ -1,0 +1,28 @@
+[package]
+name = "glossacore"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+description = "The parts of OpenGlossa's core written in Rust, linked into the Go app"
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+rusqlite = { version = "0.37", features = ["bundled", "functions"] }
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+roxmltree = "0.20"
+quick-xml = "0.38"
+html5gum = "0.8"
+zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
+percent-encoding = "2"
+unicode-normalization = "0.1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = "debuginfo"

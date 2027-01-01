@@ -51,6 +51,9 @@ jobs:
       - run: npm ci --prefix plugins
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
         shell: pwsh
+      - name: Build the Rust core
+        shell: bash
+        run: ./scripts/build-core.sh
       - name: Test library
         run: node e2e/seed.mjs "$env:GLOSSA_E2E_SOURCE"
         working-directory: frontend

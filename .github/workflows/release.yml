@@ -192,6 +192,10 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Build the Rust core
+        shell: bash
+        run: ./scripts/build-core.sh
+
       - name: Go vet and tests
         if: needs.prepare.outputs.tested != 'true'
         run: |
@@ -282,6 +286,10 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Build the Rust core
+        shell: bash
+        run: ./scripts/build-core.sh
+
       # Tests that only make sense on Windows carry build tags or runtime checks, so they are
       # skipped here.
       - name: Go vet and tests
@@ -350,6 +358,10 @@ jobs:
       - name: Frontend build
         working-directory: frontend
         run: npm run build
+
+      - name: Build the Rust core
+        shell: bash
+        run: ./scripts/build-core.sh
 
       # Tests that only make sense on Windows carry build tags or runtime checks, so they are
       # skipped here.

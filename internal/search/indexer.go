@@ -108,8 +108,7 @@ func (s *service) run(ctx context.Context, st *store.Store, j *job, f library.Fo
 				slog.Warn("search: word list not refreshed", "folder", f.ID, "error", err)
 			}
 		}
-		// Give the write-ahead log's space back after a run; it can reach tens of megabytes.
-		ix.db.ExecContext(context.Background(), `PRAGMA wal_checkpoint(TRUNCATE)`)
+		ix.checkpoint(context.Background())
 	}
 	j.update(func(p *Progress) { p.Running, p.State, p.Error, p.EndedAt = false, state, msg, ended })
 }
@@ -155,12 +154,12 @@ func (s *service) indexFolder(ctx context.Context, st *store.Store, j *job, f li
 
 type extracted struct {
 	f   libFile
-	ps  []passage
+	b   book
 	err error
 }
 
 // indexFiles reads files on a few workers and writes each to the index as soon as it is read.
-func (s *service) indexFiles(ctx context.Context, ix *index, j *job, f library.Folder, todo []libFile) error {
+func (s *service) indexFiles(ctx context.Context, ix folderIndex, j *job, f library.Folder, todo []libFile) error {
 	in := make(chan libFile)
 	out := make(chan extracted)
 	var wg sync.WaitGroup
@@ -169,10 +168,11 @@ func (s *service) indexFiles(ctx context.Context, ix *index, j *job, f library.F
 		go func() {
 			defer wg.Done()
 			for lf := range in {
-				ps, err := readBook(filepath.Join(f.Path, filepath.FromSlash(lf.rel)), lf.format)
+				b, err := readBook(filepath.Join(f.Path, filepath.FromSlash(lf.rel)), lf.format)
 				select {
-				case out <- extracted{lf, ps, err}:
+				case out <- extracted{lf, b, err}:
 				case <-ctx.Done():
+					b.discard()
 					return
 				}
 			}
@@ -192,9 +192,10 @@ func (s *service) indexFiles(ctx context.Context, ix *index, j *job, f library.F
 	var failed error
 	for e := range out {
 		if failed != nil || ctx.Err() != nil {
+			e.b.discard()
 			continue
 		}
-		if err := ix.put(ctx, e.f, e.ps, e.err); err != nil {
+		if err := ix.put(ctx, e.f, e.b, e.err); err != nil {
 			failed = err
 			continue
 		}
@@ -212,19 +213,4 @@ func (s *service) indexFiles(ctx context.Context, ix *index, j *job, f library.F
 		return failed
 	}
 	return ctx.Err()
-}
-
-// readBook extracts a file's passages. A file the extractors cannot cope with is an error, not a
-// crash.
-func readBook(path, format string) (ps []passage, err error) {
-	defer func() {
-		if x := recover(); x != nil {
-			ps, err = nil, fmt.Errorf("cannot read %s: %v", filepath.Base(path), x)
-		}
-	}()
-	sections, err := extractFile(path, format)
-	if err != nil {
-		return nil, err
-	}
-	return chunk(sections), nil
 }

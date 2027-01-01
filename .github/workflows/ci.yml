@@ -63,6 +63,9 @@ jobs:
         run: |
           npm ci --prefix frontend
           npm run build --prefix frontend
+      - name: Build the Rust core
+        shell: bash
+        run: ./scripts/build-core.sh
       - run: go vet ./...
       - run: go test ./...
       - name: Build tools tests
@@ -145,6 +148,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Build the Rust core
+        shell: bash
+        run: ./scripts/build-core.sh
       - name: Store build has no updater
         run: |
           go vet -tags desktop,production,store ./app ./internal/update/...

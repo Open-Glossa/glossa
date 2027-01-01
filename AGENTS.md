@@ -50,10 +50,14 @@ legal claims.
 ## Architecture
 
 - **Go core** in `internal/`: every feature is a registered command (`internal/command`).
+- **Rust core** in `core/`: book reading for the search index, the index and book search (ADR 0040). Desktop and
+  Android builds link it (`scripts/build-core.sh`); the web build uses the Go code in `internal/search`. A change to
+  either must be made to both.
 - **Interfaces call commands**: the desktop app (`app/`, Wails), the CLI and MCP server (`cmd/glossa`).
   No feature may be reachable only from the interface, because scripts and AI agents use the same commands.
 - **Storage**: SQLite through `modernc.org/sqlite`. `library.db` holds user data and the change history;
-  `index/<folder>.db` holds one library folder's search index; `modules/<id>.db` holds one Bible or dataset.
+  `index/<folder>.db` holds one library folder's search index (written only by the Rust core
+  in the apps, because two SQLite libraries in one process must not open the same file); `modules/<id>.db` holds one Bible or dataset.
 - **Every write is a command and is logged** in the `changes` table. Never write to `library.db` outside
   `internal/store`, because undo, history and sync all read that log.
 - **Verse IDs** are integers `BBCCCVVV` (`internal/verse`). Never store references as free text, because text

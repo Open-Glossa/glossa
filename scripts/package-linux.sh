@@ -52,6 +52,7 @@ else
   if [ -n "${GLOSSA_GOOGLE_CLIENT_ID:-}" ]; then
     ld="$ld -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientID=$GLOSSA_GOOGLE_CLIENT_ID -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientSecret=$GLOSSA_GOOGLE_CLIENT_SECRET"
   fi
+  bash ./scripts/build-core.sh linux_amd64
   CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -trimpath -tags desktop,production,webkit2_41 -ldflags "$ld" -o "$bin" ./app
 fi
 chmod 755 "$bin"

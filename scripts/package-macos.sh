@@ -41,6 +41,7 @@ ld="-s -w -X github.com/Perlsowisdom/glossa/internal/command/core.Version=$versi
 if [ -n "${GLOSSA_GOOGLE_CLIENT_ID:-}" ]; then
   ld="$ld -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientID=$GLOSSA_GOOGLE_CLIENT_ID -X github.com/Perlsowisdom/glossa/internal/plugin.GoogleClientSecret=$GLOSSA_GOOGLE_CLIENT_SECRET"
 fi
+bash ./scripts/build-core.sh darwin_arm64 darwin_amd64
 for arch in arm64 amd64; do
   echo "Building $arch"
   GOOS=darwin GOARCH=$arch go build -trimpath -tags desktop,production -ldflags "$ld" -o "$work/Glossa-$arch" ./app

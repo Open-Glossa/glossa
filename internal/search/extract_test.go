@@ -10,11 +10,11 @@ import (
 
 func passagesOf(t *testing.T, path, format string) []passage {
 	t.Helper()
-	ps, err := readBook(path, format)
+	secs, err := sectionsOf(path, format)
 	if err != nil {
 		t.Fatalf("%s: %v", filepath.Base(path), err)
 	}
-	return ps
+	return chunk(secs)
 }
 
 func find(ps []passage, word string) *passage {

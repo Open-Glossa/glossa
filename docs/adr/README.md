@@ -41,3 +41,4 @@ Each decision is final until a later record replaces it.
 | [0036](0036-ai-app-access.md) | AI apps over MCP read only until changes are allowed, can be kept from notes and sermons, and label what they write; models are given the same guidance everywhere | Accepted |
 | [0038](0038-closed-source-plugins.md) | The store lists closed source plugins (`LicenseRef-Proprietary`), reviewed like any other and labelled Closed source | Accepted |
 | [0039](0039-lectionary-plugins.md) | Plugins give the appointed readings; only free lists come with them | Accepted |
+| [0040](0040-rust-core.md) | The core moves to Rust in stages, starting with book indexing and search | Accepted |
