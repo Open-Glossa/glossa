@@ -21,7 +21,9 @@ html5gum = "0.8"
 zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
 percent-encoding = "2"
 unicode-normalization = "0.1"
-# The plugin engine: QuickJS (MIT), built from the C source the crate carries.
+
+# The plugin engine: QuickJS (MIT), built from the C source the crate carries. Not in the web build.
+[target.'cfg(not(target_os = "wasi"))'.dependencies]
 rquickjs = { version = "0.15", default-features = false, features = ["std"] }
 
 # The crate has no ready-made bindings for Android, so they are generated at build time with clang.
