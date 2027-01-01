@@ -148,6 +148,19 @@ jobs:
           echo "mac_tested=$mac_tested" >> "$GITHUB_OUTPUT"
           echo "Already passed on $SHA: Windows and Linux $tested, macOS $mac_tested."
 
+  # The real app, clicked through on Windows, and updating from the last release. No release without them.
+  app-tests:
+    needs: prepare
+    uses: ./.github/workflows/e2e.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  journey:
+    needs: prepare
+    uses: ./.github/workflows/journey.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
   windows:
     needs: prepare
     runs-on: windows-latest
@@ -384,7 +397,7 @@ jobs:
   release:
     # The Windows and Linux builds passed: checksums, signature and latest.json cover their files, then
     # the tag (button runs) and the GitHub Release are made.
-    needs: [prepare, windows, linux]
+    needs: [prepare, windows, linux, app-tests, journey]
     runs-on: windows-latest
     timeout-minutes: 30
     env:

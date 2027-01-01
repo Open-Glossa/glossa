@@ -98,6 +98,7 @@ export default [
       // Delete, and Undo.
       await go("#notes");
       await go("#templates");
+      await until(async () => (await root().getByRole("button", { name: "Delete My outline" }).count()) === 1, "the list shows the one template");
       await root().getByRole("button", { name: "Delete My outline" }).click();
       await until(async () => !(await named("My outline")), "deleted");
       await root().getByRole("button", { name: "Undo" }).click();

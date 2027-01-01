@@ -67,7 +67,7 @@ export default [
 
         // Settings → Sync on A says which sync plugin keeps the files, and the plugin's folder is one link away.
         await a.page.evaluate(() => { location.hash = "#settings/sync"; });
-        await a.page.locator(".sync-more > summary").click();
+        await a.page.locator(".sync-more > summary").dispatchEvent("click"); // a window behind another never counts as holding still
         const transport = a.page.locator("[data-sync-transport]");
         await transport.waitFor({ timeout: 30000 });
         t.assert.equal(await transport.getAttribute("data-sync-transport"), "foldersync", "the Sync page names the folder-sync plugin");

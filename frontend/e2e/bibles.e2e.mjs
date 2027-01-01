@@ -97,8 +97,10 @@ export default [
       // The start, middle and end of the tab's words, each from the other tab, by a click and by a double click.
       for (const clickCount of [1, 2]) for (const at of [0.08, 0.5, 0.75]) {
         const to = 1 - await shown();
+        t.assert.equal(await page.locator(".grid-tab").count(), 2, `both tabs are still open (before at ${at}, ${clickCount} clicks): a click must never close one`);
         const box = await page.locator(".grid-tab").nth(to).boundingBox();
-        await page.mouse.click(box.x + box.width * at, box.y + box.height / 2, { clickCount });
+        const x = await page.locator(".grid-tab").nth(to).locator(".grid-tab-close").boundingBox();
+        await page.mouse.click(box.x + (x ? x.x - box.x : box.width) * at, box.y + box.height / 2, { clickCount });
         await page.waitForTimeout(300);
         t.assert.equal(await shown(), to, `it switched (at ${at}, ${clickCount} clicks)`);
         t.assert.equal(await popovers(), 0, `no list opened (at ${at}, ${clickCount} clicks)`);

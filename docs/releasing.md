@@ -209,7 +209,10 @@ release workflow warns.
 
 1. **Check `main` is green** (CI: Go vet and tests on three systems, the frontend tests and build, the
    Store build). The `Release` workflow skips its own Go and frontend tests when those checks passed on the
-   very commit being released, and runs them when they did not. The real-app tests stay local (`cd frontend; npm run e2e`): they need a desktop session.
+   very commit being released, and runs them when they did not. It also runs the real-app tests (`App tests`: every
+   `frontend/e2e/*.e2e.mjs` file, a press of every button on the main screens, and updating a library from the last
+   release) and the student journey on that commit, and makes no release unless they pass. They run on GitHub's own
+   machines, so they need no PC and no AI.
 2. **Walk through the app** ([below](#walk-through-the-app-before-every-release)) and commit
    `docs/releases/<version>.walkthrough.md`. The `Release` workflow stops without it.
 3. **Write the release notes** in plain words (what changed, what to know) in `docs/releases/<version>.md`. The

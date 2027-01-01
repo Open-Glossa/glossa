@@ -9,6 +9,7 @@ import office1928 from "./data/bcp1928-office.json";
 import office1979 from "./data/bcp1979-office.json";
 import sunday1928 from "./data/bcp1928-sunday.json";
 import sunday1979 from "./data/bcp1979-sunday.json";
+import sunday2019 from "./data/bcp2019-sunday.json";
 import missal1962 from "./data/missal1962.json";
 import { orthodox } from "./orthodox";
 
@@ -32,6 +33,7 @@ const CALENDARS: Record<string, { keys: (t: Day) => Kept[]; year: (t: Day) => ke
 
 // The lectionaries that come with the plugin, by id.
 const BUILT_IN: Record<string, File> = {
+  "built-in/2019-sunday": sunday2019,
   "built-in/1928-sunday": sunday1928,
   "built-in/1928-daily-office": office1928,
   "built-in/1979-daily-office": office1979,
