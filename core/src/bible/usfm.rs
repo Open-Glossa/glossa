@@ -34,6 +34,11 @@ pub fn book_code(code: &str) -> i64 {
         .map_or(0, |i| i as i64 + 1)
 }
 
+/// Whether style (without its backslash) is a paragraph style that is read.
+pub fn is_paragraph(style: &str) -> bool {
+    has(PARA, style)
+}
+
 fn char_tag(style: &str) -> Option<&'static str> {
     match style {
         "wj" => Some("j"),

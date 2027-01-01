@@ -20,24 +20,6 @@ func init() {
 	}
 }
 
-func styleSet(s string) map[string]bool {
-	m := map[string]bool{}
-	for _, f := range strings.Fields(s) {
-		m[f] = true
-	}
-	return m
-}
-
-var usfmPara = styleSet("p m po pr cls pmo pm pmc pmr pi pi1 pi2 pi3 mi nb pc ph ph1 ph2 b q q1 q2 q3 q4 " +
-	"qr qc qm qm1 qm2 qd lh li li1 li2 li3 lf lim lim1 lim2 tr th1 th2 th3 thr1 thr2 tc1 tc2 tc3 tc4 " +
-	"tcr1 tcr2 tcr3 pb")
-
-// KnownUSFMBook reports whether code (such as "GEN" or "1CO") is a book Glossa can place.
-func KnownUSFMBook(code string) bool { return usfmBooks[strings.ToUpper(code)] != 0 }
-
-// USFMParagraph reports whether style (without its backslash) is a paragraph style Glossa reads.
-func USFMParagraph(style string) bool { return usfmPara[style] }
-
 // USFMCode is the three-letter USFM code of a book number, such as JHN for 43, or "" for none.
 func USFMCode(book int) string {
 	for code, n := range usfmBooks {

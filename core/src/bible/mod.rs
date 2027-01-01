@@ -5,6 +5,7 @@ mod builder;
 mod dict;
 mod entries;
 mod ffi;
+mod helloao;
 mod import;
 mod module;
 mod morph;

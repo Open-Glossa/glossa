@@ -1,6 +1,6 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
-use super::{dict, entries, import, module, study, sword, tables};
+use super::{dict, entries, helloao, import, module, study, sword, tables};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, to_value};
 use std::borrow::Cow;
@@ -151,6 +151,8 @@ enum Request {
         handle: u64,
         word: String,
     },
+    /// A Free Use Bible API complete.json, in the data, as USFM files.
+    HelloaoUsfm,
     SwordCheck(sword::Module),
     SwordWalk(sword::Module),
     SwordDict(sword::DictModule),
@@ -263,6 +265,7 @@ fn run(request: &[u8], data: &[u8]) -> Result<Value, String> {
             limit,
         } => value(to_value(dict::english(handle, &english, limit)?)),
         Request::ByTranslit { handle, word } => value(to_value(dict::by_translit(handle, &word)?)),
+        Request::HelloaoUsfm => value(to_value(helloao::convert(data)?)),
         Request::Entries { markup, entries } => {
             value(to_value(entries::verses(&markup, &entries)?))
         }

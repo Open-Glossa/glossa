@@ -16,7 +16,11 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   is still read in Go, so that its paragraphs do not change.
 - Also moved: reading OSIS, USFM and USX Bibles and SWORD module files
   (`core/src/bible`), then the conversion of verse and dictionary markup and of data tables (STEPBible,
-  MACULA, BSB, cross-references), then opening, reading and searching installed Bible modules, grammar search, word study and dictionary lookup. Cancelling a
+  MACULA, BSB, cross-references), then opening, reading and searching installed Bible modules, grammar search, word study and dictionary lookup.
+- Bible and dictionary downloads: only turning a Free Use Bible API download into USFM has moved. Still in Go,
+  and still to move: reading the catalogues and fetching the files (`internal/bible/repos`). The Rust web
+  client (`core/src/net.rs`) does not run in the web version, which downloads Bibles too. One way, not yet
+  tried: the Rust core says what to fetch and the browser fetches it. Cancelling a
   request no longer stops a Bible search that is already running; those searches take milliseconds.
 - Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
   Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).
