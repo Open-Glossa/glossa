@@ -66,6 +66,13 @@ try {
   const cited = await run("csl.render", { style: "apa", items: [{ id: "a", type: "book", title: "Grace", author: [{ family: "Roe", given: "Jane" }], issued: { "date-parts": [[2001]] } }], clusters: [{ cites: [{ item: "a" }] }] });
   assert.equal(cited.citations[0].output, "(Roe, 2001)");
 
+  // A plugin runs in an instance of the Rust core of its own, which calls back into the Go program.
+  await run("plugin.add_back", { id: "lectionaries" });
+  await run("plugin.enable", { id: "lectionaries" });
+  const { sources } = await run("lectionary.sources");
+  assert.ok(sources.length >= 8, "lectionaries");
+  assert.ok((await run("lectionary.days", { source: sources[0].key, from: "2027-01-03" })).days.length > 0);
+
   await page.reload();
   await ready();
   assert.deepEqual((await run("note.list")).map((n) => n.title), ["Idea"]);

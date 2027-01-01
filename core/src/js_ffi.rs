@@ -46,6 +46,26 @@ pub unsafe extern "C" fn gc_js_new(
     }
 }
 
+// The web version's host function: an import, answered by the Go program through the page's worker
+// (frontend/src/web/core.ts), which cannot hand over a function pointer. The call is only ever a
+// pointer to it, so its layout does not matter.
+#[cfg(target_os = "wasi")]
+#[link(wasm_import_module = "glossa")]
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn js_host(data: usize, function: i32, call: *mut Call);
+}
+
+/// gc_js_new for the web version.
+///
+/// # Safety
+/// spec must be len bytes.
+#[cfg(target_os = "wasi")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gc_js_new_web(data: usize, spec: *const c_char, len: usize) -> *mut Js {
+    unsafe { gc_js_new(js_host, data, spec, len) }
+}
+
 /// # Safety
 /// js is from gc_js_new, not yet freed, and not running.
 #[unsafe(no_mangle)]
@@ -118,6 +138,56 @@ pub unsafe extern "C" fn gc_js_global(
     index: i32,
 ) -> *mut c_char {
     ran(|| unsafe { &*js }.global(text(name, len), index))
+}
+
+/// Checks a theme's stylesheet (theme.rs). The request and the reply, which gc_free frees, are JSON.
+///
+/// # Safety
+/// request is len bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gc_theme_filter(request: *const c_char, len: usize) -> *mut c_char {
+    let checked = catch_unwind(|| {
+        serde_json::from_str(text(request, len))
+            .ok()
+            .map(|r| serde_json::to_string(&crate::theme::filter(&r)).unwrap_or_default())
+    });
+    give(checked.ok().flatten().unwrap_or_default())
+}
+
+/// Checks what a plugin declares or asks to show (plugin_check.rs). The request and the reply, which gc_free frees,
+/// are JSON.
+///
+/// # Safety
+/// request is len bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gc_plugin_check(request: *const c_char, len: usize) -> *mut c_char {
+    let checked = catch_unwind(|| {
+        serde_json::from_str(text(request, len))
+            .ok()
+            .map(|r| serde_json::to_string(&crate::plugin_check::check(&r)).unwrap_or_default())
+    });
+    give(checked.ok().flatten().unwrap_or_default())
+}
+
+/// Unpacks a plugin's zip (unzip.rs). The reply is *n bytes, which gc_sealed_free frees; null if it could not.
+///
+/// # Safety
+/// zip is len bytes and n points to a writable size.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gc_plugin_unzip(zip: *const u8, len: usize, n: *mut usize) -> *mut u8 {
+    let zip = if len == 0 {
+        &[][..]
+    } else {
+        unsafe { std::slice::from_raw_parts(zip, len) }
+    };
+    match catch_unwind(|| crate::unzip::unpack(zip)) {
+        Ok(reply) => {
+            let reply = reply.into_boxed_slice();
+            unsafe { *n = reply.len() };
+            Box::into_raw(reply).cast()
+        }
+        Err(_) => std::ptr::null_mut(),
+    }
 }
 
 // The functions below are for the host function, with the call it was given.

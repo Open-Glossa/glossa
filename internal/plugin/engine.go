@@ -5,9 +5,9 @@ import (
 	"fmt"
 )
 
-// A jsEngine is one plugin's JavaScript runtime. Desktop and phone builds run plugins in the Rust library
-// in core/ (engine_rust.go, core/src/js.rs); the web build, and any build with the goindex tag, use goja
-// (engine_goja.go). Both have the same limits and give a plugin the same glossa object.
+// A jsEngine is one plugin's JavaScript runtime: QuickJS, run by the Rust library in core/ (core/src/js.rs).
+// Desktop and phone builds link the library (engine_rust.go); the web build calls it as a second
+// WebAssembly module (engine_web.go).
 //
 // An engine is used from the plugin's goroutine only, except for interrupt.
 type jsEngine interface {
@@ -29,6 +29,8 @@ type jsEngine interface {
 type jsSpec struct {
 	Consts map[string]any `json:"consts"`
 	Funcs  []string       `json:"funcs"`
+	// StepMS is the time one run may take, when the engine has to keep it itself.
+	StepMS int64 `json:"step_ms,omitempty"`
 }
 
 // The host function numbers an engine uses for its own calls.
@@ -77,11 +79,35 @@ type jsThrow struct {
 	typeError bool
 }
 
+// What a host function's answer is, as gc_js_result takes it.
+const (
+	resultValue     = 1
+	resultPromise   = 2
+	resultRejected  = 3
+	resultThrow     = 4
+	resultTypeError = 5
+	resultRethrow   = 6
+)
+
+// rethrow is the panic for an argument whose conversion threw in the plugin.
+type rethrow struct{}
+
+// readRan reads an engine's answer to running something.
+func readRan(s string) jsRan {
+	var out jsRan
+	if err := json.Unmarshal([]byte(s), &out); err != nil {
+		out.Fault = &jsFault{Message: "the plugin engine gave no answer"}
+	}
+	return out
+}
+
 // jsRan is how running something ended.
 type jsRan struct {
 	Interrupted bool     `json:"interrupted"`
 	NoHandler   bool     `json:"noHandler"`
 	Fault       *jsFault `json:"fault"`
+	// Lost says the engine itself failed and cannot be used again (the web version).
+	Lost bool `json:"-"`
 }
 
 // hostArg reads a JavaScript value out of JSON a host function got.

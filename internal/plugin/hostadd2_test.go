@@ -289,7 +289,7 @@ func TestNetWaitsOutAGoogleStyle403RateLimitOnly(t *testing.T) {
 	if err != nil || !strings.Contains(out, `"a":"fine"`) || !strings.Contains(out, `403,"{\"error\"`) || !strings.Contains(out, `"t":[403,"rateLimitExceeded, but not JSON"]`) {
 		t.Fatal(out, err)
 	}
-	if len(waits) != 1 || waits[0] != defaultWait {
+	if len(waits) != 1 || waits[0] != time.Minute {
 		t.Fatalf("it waited %v: once, the default wait, for the rate limit, and not for the other 403s", waits)
 	}
 	if hits.Load() != 4 {

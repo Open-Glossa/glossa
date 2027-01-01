@@ -13,8 +13,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -66,145 +64,12 @@ const (
 	redirectPath = "/callback"
 )
 
-var scopeRe = regexp.MustCompile(`^[\x21\x23-\x5b\x5d-\x7e]{1,200}$`) // printable ASCII without space, quote or backslash
-
-func oauthURL(what, raw string, bad func(string, ...any)) *url.URL {
-	u, err := url.Parse(raw)
-	if err != nil || raw == "" {
-		bad("The sign-in %s %q is not a web address.", what, raw)
-		return nil
-	}
-	host := strings.ToLower(u.Hostname())
-	switch {
-	case u.Scheme != "https":
-		bad("The sign-in %s must start with https://.", what)
-	case u.User != nil:
-		bad("The sign-in %s may not have a name or password in it.", what)
-	case u.Fragment != "":
-		bad("The sign-in %s may not have a # part.", what)
-	case !hostRe.MatchString(host) || net.ParseIP(host) != nil:
-		bad("The sign-in %s needs a host name such as accounts.example.com.", what)
-	case u.Port() != "" && u.Port() != "443":
-		bad("The sign-in %s may not use another port.", what)
-	default:
-		return u
-	}
-	return nil
-}
-
-func (m Manifest) validateOAuth() []string {
-	var out []string
-	bad := func(format string, a ...any) { out = append(out, fmt.Sprintf(format, a...)) }
-	perms, _ := NewPerms(m.Permissions)
-	asks := perms.Has(PermAuthOAuth)
-	d := m.OAuth
-	switch {
-	case d == nil && asks:
-		bad("A plugin with the auth:oauth permission declares its provider in \"oauth\" (authUrl, tokenUrl, scopes, apiHosts).")
-		return out
-	case d != nil && !asks:
-		bad("plugin.json has an \"oauth\" part but does not ask for the auth:oauth permission.")
-		return out
-	case d == nil:
-		return nil
-	}
-	if m.Main == "" {
-		bad("Signing in needs code to use it.")
-	}
-	if d.Provider != "" {
-		if msg := CheckWords("The sign-in provider", d.Provider, 40); msg != "" {
-			bad("%s", msg)
-		}
-	}
-	oauthURL("page (authUrl)", d.AuthURL, bad)
-	if u := oauthURL("token address (tokenUrl)", d.TokenURL, bad); u != nil && !perms.Hosts[strings.ToLower(u.Hostname())] {
-		bad("OpenGlossa talks to %s to finish signing in, so the plugin must also ask for net:%s.", u.Hostname(), strings.ToLower(u.Hostname()))
-	}
-	if d.RevokeURL != "" {
-		if u := oauthURL("sign-out address (revokeUrl)", d.RevokeURL, bad); u != nil && !perms.Hosts[strings.ToLower(u.Hostname())] {
-			bad("OpenGlossa talks to %s to sign out, so the plugin must also ask for net:%s.", u.Hostname(), strings.ToLower(u.Hostname()))
-		}
-	}
-	if len(d.Scopes) == 0 {
-		bad("The sign-in lists no scopes. Say what the plugin may ask for.")
-	}
-	if len(d.Scopes) > maxOAuthScopes {
-		bad("The sign-in lists %d scopes, and %d is the most.", len(d.Scopes), maxOAuthScopes)
-	}
-	seen := map[string]bool{}
-	for _, s := range d.Scopes {
-		switch {
-		case !scopeRe.MatchString(s):
-			bad("The scope %q is not allowed: it is one word of up to 200 characters, with no spaces or quotes.", s)
-		case seen[s]:
-			bad("The scope %q is listed twice.", s)
-		}
-		seen[s] = true
-	}
-	if len(d.APIHosts) == 0 {
-		bad("The sign-in names no apiHosts: the hosts that may be sent requests signed in.")
-	}
-	for _, h := range d.APIHosts {
-		switch {
-		case !hostRe.MatchString(h) || net.ParseIP(h) != nil:
-			bad("The apiHosts entry %q is not a host name such as api.example.com.", h)
-		case !perms.Hosts[h]:
-			bad("The apiHosts entry %q must also be asked for as net:%s.", h, h)
-		}
-	}
-	if d.ClientID == "" && d.ClientIDField == "" {
-		bad("The sign-in needs a client id: a clientIdField the person fills in, or a clientId shipped with the plugin.")
-	}
-	if len(d.ClientID) > 300 || strings.ContainsAny(d.ClientID, " \t\r\n\"\\") {
-		bad("The shipped clientId is not a plain code of up to 300 characters.")
-	}
-	field := func(id, want, what string) {
-		if id == "" {
-			return
-		}
-		if m.Settings != nil {
-			for _, f := range m.Settings.Fields {
-				if f.ID == id {
-					if f.Type != want {
-						bad("The settings field %q is the %s, so its type must be %s.", id, what, want)
-					}
-					return
-				}
-			}
-		}
-		bad("The sign-in uses a settings field %q for the %s, and the settings card has none.", id, what)
-	}
-	field(d.ClientIDField, "text", "client id")
-	field(d.ClientSecretField, "secret", "client secret")
-	return out
-}
-
-// Words for the scopes people are likely to meet; any other scope is shown as it is.
-var scopeWords = map[string]string{
-	"https://www.googleapis.com/auth/drive.file":     "See and change only the files in your Google Drive that it creates or that you pick for it.",
-	"https://www.googleapis.com/auth/drive.appdata":  "Keep its own hidden data in your Google Drive.",
-	"https://www.googleapis.com/auth/drive.readonly": "See all the files in your Google Drive, without changing them.",
-	"https://www.googleapis.com/auth/drive":          "See, change and delete all the files in your Google Drive.",
-	"openid":                                         "Know who you are, so you stay signed in.",
-	"email":                                          "See your email address.",
-	"profile":                                        "See your name and picture.",
-}
-
-// DescribeOAuth is the install screen's lines about what a plugin may ask its provider for: one for the sign-in, one per scope
-// (in plain words, or the scope as it is when Glossa has no wording for it).
+// DescribeOAuth is the install screen's lines about what a plugin may ask its provider for, one per scope.
 func DescribeOAuth(d *OAuthDecl) []string {
 	if d == nil {
 		return nil
 	}
-	out := []string{}
-	for _, s := range d.Scopes {
-		if w, ok := scopeWords[s]; ok {
-			out = append(out, "Once you sign in to "+d.ProviderName()+": "+strings.ToLower(w[:1])+w[1:])
-		} else {
-			out = append(out, "Once you sign in to "+d.ProviderName()+", ask for the permission "+s+".")
-		}
-	}
-	return out
+	return append([]string{}, coreCheck(coreRequest{Op: "describeSignIn", OAuth: d}).Lines...)
 }
 
 // DescribeManifestPerms is DescribePerms with the lines about what each sign-in may ask for added after its permission.
@@ -337,8 +202,6 @@ type callback struct {
 	err  string // the provider's error code, when it sent one
 }
 
-var errCodeRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,40}$`)
-
 const donePage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>OpenGlossa</title></head><body><p>%s</p></body></html>`
 
 // signIn runs the whole flow. notify shows the person a line while Glossa waits (nil is fine).
@@ -424,18 +287,10 @@ func (a *authClient) signIn(ctx context.Context, scopes []string, offline bool, 
 			return
 		}
 		used = true
-		if e := q.Get("error"); e != "" {
-			if !errCodeRe.MatchString(e) {
-				e = "error"
-			}
-			say(http.StatusOK, "Sign-in did not finish. You can close this tab and go back to OpenGlossa.")
-			results <- callback{err: e}
-			return
-		}
 		code := q.Get("code")
-		if code == "" || len(code) > 4096 {
+		if r := coreCheck(coreRequest{Op: "callback", CodeError: q.Get("error"), Code: code}); r.Failed || r.Error != "" {
 			say(http.StatusOK, "Sign-in did not finish. You can close this tab and go back to OpenGlossa.")
-			results <- callback{err: "no_code"}
+			results <- callback{err: r.problem()}
 			return
 		}
 		say(http.StatusOK, "You can close this tab and go back to OpenGlossa.")
@@ -493,7 +348,7 @@ wait:
 	if len(granted) == 0 {
 		granted = scopes
 	}
-	blob := &tokenBlob{Access: tr.AccessToken, Refresh: tr.RefreshToken, ExpiresAt: a.nowMs() + tr.expiresInMs(), Scopes: granted, ClientID: clientID}
+	blob := &tokenBlob{Access: tr.AccessToken, Refresh: tr.RefreshToken, ExpiresAt: a.nowMs() + tr.lifetimeMs, Scopes: granted, ClientID: clientID}
 	if err := a.save(blob); err != nil {
 		return nil, authError(CodeAuthFailed, "OpenGlossa could not keep the sign-in in your computer's password store.")
 	}
@@ -532,15 +387,11 @@ type tokenReply struct {
 	ExpiresIn    int64  `json:"expires_in"`
 	Scope        string `json:"scope"`
 	Error        string `json:"error"`
+
+	lifetimeMs int64 // how long the access token lasts, as the core reads ExpiresIn
 }
 
 func (t tokenReply) scopes() []string { return strings.Fields(t.Scope) }
-func (t tokenReply) expiresInMs() int64 {
-	if t.ExpiresIn <= 0 {
-		return 3600 * 1000 // a provider that does not say: an hour, and a 401 refreshes sooner
-	}
-	return t.ExpiresIn * 1000
-}
 
 // errInvalidGrant is the provider saying the refresh token or code is no good any more.
 var errInvalidGrant = errors.New("invalid_grant")
@@ -554,19 +405,17 @@ func (a *authClient) tokenRequest(ctx context.Context, form url.Values) (tokenRe
 	}
 	var tr tokenReply
 	_ = json.Unmarshal([]byte(rep.Body), &tr)
-	if !rep.OK || tr.Error != "" {
-		code := tr.Error
-		if !errCodeRe.MatchString(code) {
-			code = "status " + strconv.Itoa(rep.Status)
-		}
-		if code == "invalid_grant" {
-			return tokenReply{}, errInvalidGrant
-		}
-		return tokenReply{}, authError(CodeAuthFailed, "%s would not accept the sign-in (%s).", a.decl.ProviderName(), code)
-	}
-	if tr.AccessToken == "" || (tr.TokenType != "" && !strings.EqualFold(tr.TokenType, "bearer")) {
+	r := coreCheck(coreRequest{Op: "tokenReply", OK: rep.OK, Status: rep.Status, TokenError: tr.Error,
+		Access: tr.AccessToken, TokenType: tr.TokenType, ExpiresIn: tr.ExpiresIn})
+	switch {
+	case r.Kind == "spent":
+		return tokenReply{}, errInvalidGrant
+	case r.Kind == "refused":
+		return tokenReply{}, authError(CodeAuthFailed, "%s would not accept the sign-in (%s).", a.decl.ProviderName(), r.Error)
+	case r.Failed || r.Kind != "":
 		return tokenReply{}, authError(CodeAuthFailed, "%s answered in a way OpenGlossa does not understand.", a.decl.ProviderName())
 	}
+	tr.lifetimeMs = r.LifetimeMs
 	return tr, nil
 }
 
@@ -621,13 +470,14 @@ func (a *authClient) bearer(ctx context.Context, stale string) (string, error) {
 		return "", authError(CodeAuthNeeded, "Sign in to %s first.", a.decl.ProviderName())
 	}
 	now := a.nowMs()
-	if stale == "" && b.ExpiresAt-60_000 > now {
+	next := coreCheck(coreRequest{Op: "bearer", ExpiresAt: b.ExpiresAt, Now: now, Stale: stale != "", Same: b.Access == stale,
+		CanRefresh: b.Refresh != ""})
+	switch {
+	case next.Failed:
+		return "", authError(CodeAuthFailed, "%s", next.problem())
+	case next.Kind == "use": // good still, or another call has already refreshed it
 		return b.Access, nil
-	}
-	if stale != "" && b.Access != stale {
-		return b.Access, nil // another call has already refreshed it
-	}
-	if b.Refresh == "" {
+	case next.Kind == "expired":
 		return "", a.expired()
 	}
 	_, secret, err := a.creds(ctx)
@@ -648,7 +498,7 @@ func (a *authClient) bearer(ctx context.Context, stale string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	b.Access, b.ExpiresAt = tr.AccessToken, now+tr.expiresInMs()
+	b.Access, b.ExpiresAt = tr.AccessToken, now+tr.lifetimeMs
 	if tr.RefreshToken != "" {
 		b.Refresh = tr.RefreshToken
 	}
@@ -778,23 +628,22 @@ func (r *Runtime) installAuth() {
 			r.throw("signing in can only start while the person is using the plugin")
 		}
 		a := r.authClient()
-		scopes := a.decl.Scopes
+		q := coreRequest{Op: "scopes", Declared: a.decl.Scopes}
 		if raw, ok := opts["scopes"]; ok {
-			list, isList := raw.([]any)
-			if !isList || len(list) == 0 {
-				r.throw("scopes is a list of the scopes to ask for")
-			}
-			scopes = nil
-			for _, e := range list {
-				s, _ := e.(string)
-				if !slices.Contains(a.decl.Scopes, s) {
-					r.throw("this plugin did not declare the scope %q in plugin.json", s)
-				}
-				if !slices.Contains(scopes, s) {
-					scopes = append(scopes, s)
+			list, _ := raw.([]any)
+			asked := make([]*string, len(list))
+			for i, e := range list {
+				if s, isText := e.(string); isText {
+					asked[i] = &s
 				}
 			}
+			q.Asked = asked
 		}
+		chosen := coreCheck(q)
+		if chosen.Failed || chosen.Error != "" {
+			r.throw("%s", chosen.problem())
+		}
+		scopes := chosen.Lines
 		offline, _ := opts["offline"].(bool)
 		notify := func(text string) {
 			select {
@@ -819,8 +668,11 @@ func (r *Runtime) installAuth() {
 func (r *Runtime) signedFetch(rawURL string) func(ctx context.Context, in FetchInit) (FetchReply, error) {
 	a := r.authClient()
 	u, err := url.Parse(rawURL)
-	if err != nil || u.Hostname() == "" || u.Scheme != "https" || !slices.Contains(a.decl.APIHosts, strings.ToLower(u.Hostname())) {
-		r.throw("signed-in requests go only to https addresses at the hosts the sign-in names (%s)", strings.Join(a.decl.APIHosts, ", "))
+	if err != nil {
+		u = &url.URL{}
+	}
+	if err := coreRule(coreRequest{Op: "signedAddress", Scheme: u.Scheme, Host: u.Hostname(), Hosts: a.decl.APIHosts}); err != nil {
+		r.throw("%s", err.Error())
 	}
 	return func(ctx context.Context, in FetchInit) (FetchReply, error) { return a.fetch(ctx, rawURL, in) }
 }
