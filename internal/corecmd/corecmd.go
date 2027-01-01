@@ -21,15 +21,18 @@ func Register(r *command.Registry, dataDir string) {
 	}
 	for _, d := range list {
 		r.Add(command.Described(d, func(ctx context.Context, env *command.Env, params json.RawMessage) (any, error) {
-			return run(ctx, env, d, dataDir, params)
+			return Call(ctx, env, d.ID, d.Writes, dataDir, params)
 		}))
 	}
 }
 
-func run(ctx context.Context, env *command.Env, d command.Description, dataDir string, params json.RawMessage) (any, error) {
+// Call runs the Rust command id. A command that stays registered in Go (hidden in the core) uses it
+// to do its work there; params is then the command's own JSON. writes must say what the core says.
+// A row that is not there comes back as a command.Error with code not_found, not store.ErrNotFound.
+func Call(ctx context.Context, env *command.Env, id string, writes bool, dataDir string, params json.RawMessage) (json.RawMessage, error) {
 	var result json.RawMessage
-	call := func(conn *sql.Conn, meta map[string]string) (string, error) {
-		request := map[string]any{"id": d.ID, "params": params, "data_dir": dataDir}
+	call := func(conn *sql.Conn, meta map[string]any) (string, error) {
+		request := map[string]any{"id": id, "params": params, "data_dir": dataDir}
 		if len(params) == 0 {
 			delete(request, "params")
 		}
@@ -59,10 +62,13 @@ func run(ctx context.Context, env *command.Env, d command.Description, dataDir s
 		return got.Clock, nil
 	}
 	var err error
+	if env.Store == nil && writes {
+		return nil, command.Errorf("unavailable", "%s needs an open library", id)
+	}
 	if env.Store == nil {
 		_, err = call(nil, nil)
 	} else {
-		err = env.Store.RunCore(ctx, d.ID, d.Writes, call)
+		err = env.Store.RunCore(ctx, id, writes, call)
 	}
 	if err != nil {
 		return nil, err

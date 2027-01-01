@@ -169,8 +169,9 @@ func decoded(v any) any {
 // RunCore runs fn with a connection to the library, for a command of the Rust core (internal/corecmd).
 // A command that writes gets a write transaction, which is committed only if fn succeeds, and meta
 // tells it who is writing: this device, the command ID to log under and the clock's latest value. fn
-// returns the last clock value the command used, or "".
-func (s *Store) RunCore(ctx context.Context, command string, writes bool, fn func(c *sql.Conn, meta map[string]string) (clock string, err error)) error {
+// returns the last clock value the command used, or "". meta also has the time ("now") and the
+// deleted_at to give what the command deletes ("deleted").
+func (s *Store) RunCore(ctx context.Context, command string, writes bool, fn func(c *sql.Conn, meta map[string]any) (clock string, err error)) error {
 	if !writes {
 		conn, err := s.db.Conn(ctx)
 		if err != nil {
@@ -185,7 +186,8 @@ func (s *Store) RunCore(ctx context.Context, command string, writes bool, fn fun
 		return err
 	}
 	// The transaction holds the write lock, so no other write takes a clock value until it ends.
-	clock, err := fn(tx.conn, map[string]string{"device": s.device, "command": command + SourceSuffix(ctx), "clock": s.clock.latest()})
+	clock, err := fn(tx.conn, map[string]any{"device": s.device, "command": command + SourceSuffix(ctx), "clock": s.clock.latest(),
+		"now": nowMS(), "deleted": s.deletedMS()})
 	if err == nil && clock != "" {
 		err = s.clock.Observe(clock)
 	}

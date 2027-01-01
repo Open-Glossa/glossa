@@ -29,6 +29,9 @@ pub struct Spec {
     pub text: bool,
     /// Returns text that cannot be gated: MCP refuses it.
     pub text_refused: bool,
+    /// Left out of gc_commands: Go registers the command itself, with its own types and marks, and
+    /// calls this one (corecmd.Call). params and result are then not read.
+    pub hidden: bool,
     /// The parameters' schema (command.Schema). Go refuses unknown, missing and out-of-enum
     /// parameters by it before the command runs.
     pub params: fn() -> Json,
@@ -54,6 +57,7 @@ impl Spec {
             internal: false,
             text: false,
             text_refused: false,
+            hidden: false,
             params,
             result,
             run,
@@ -94,6 +98,12 @@ pub struct Call {
     pub command: String,
     #[serde(default)]
     pub clock: String,
+    /// For a command that writes: the time in UTC milliseconds, and the deleted_at to give what it
+    /// deletes, which no earlier deletion on this device has.
+    #[serde(default)]
+    pub now: i64,
+    #[serde(default)]
+    pub deleted: i64,
     /// The last clock value the command used, for Go's clock to move past.
     #[serde(skip)]
     pub stamped: RefCell<Option<String>>,
@@ -109,6 +119,7 @@ fn list() -> Json {
     AREAS
         .iter()
         .flat_map(|area| area.iter())
+        .filter(|c| !c.hidden)
         .map(|c| {
             json!({"id": c.id, "summary": c.summary, "writes": c.writes, "secret": c.secret,
                 "internal": c.internal, "text": c.text, "text_refused": c.text_refused,
