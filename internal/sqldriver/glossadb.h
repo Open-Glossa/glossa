@@ -20,5 +20,7 @@ char *gc_db_query(gc_stmt *s, const uint8_t *args, size_t len, const uint8_t **c
 char *gc_db_rows(gc_stmt *s, const uint8_t **rows, size_t *rows_len);
 void gc_db_reset(gc_stmt *s);
 char *gc_store(const gc_db *db, const uint8_t *request, size_t len);
+char *gc_commands(void);
+char *gc_command(const gc_db *db, const uint8_t *request, size_t len);
 
 #endif

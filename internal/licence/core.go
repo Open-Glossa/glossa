@@ -10,12 +10,12 @@ import (
 // ask runs one of the Rust core's licence functions, which need no library.
 func ask[T any](name string, params any) (T, error) {
 	var reply struct {
-		OK  T       `json:"ok"`
-		Err *string `json:"err"`
+		OK    T `json:"ok"`
+		Error *struct {
+			Message string `json:"message"`
+		} `json:"error"`
 	}
-	request, err := json.Marshal(map[string]any{"name": name, "params": params, "context": map[string]any{
-		"device": "", "command": name, "now": 0, "hlc": "", "deleted": 0,
-	}})
+	request, err := json.Marshal(map[string]any{"id": name, "params": params})
 	if err != nil {
 		return reply.OK, err
 	}
@@ -26,8 +26,8 @@ func ask[T any](name string, params any) (T, error) {
 	if err := json.Unmarshal([]byte(raw), &reply); err != nil {
 		return reply.OK, err
 	}
-	if reply.Err != nil {
-		return reply.OK, errors.New(*reply.Err)
+	if reply.Error != nil {
+		return reply.OK, errors.New(reply.Error.Message)
 	}
 	return reply.OK, nil
 }

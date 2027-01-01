@@ -33,7 +33,7 @@ try {
   # Makes Go's build cache notice a changed library (scripts/build-core.sh).
   $stamp = (Get-FileHash core/lib/windows_amd64/libglossacore.a).Hash
   Set-Content internal/search/glossacore_stamp.h "#define GC_STAMP `"$stamp`""
-  Copy-Item internal/search/glossacore_stamp.h internal/sqldriver/
+  foreach ($d in "sqldriver", "sync") { Copy-Item internal/search/glossacore_stamp.h "internal/$d/" }
   try {
     go build -trimpath -tags $tags -ldflags $ld -o $Out ./app
     if ($LASTEXITCODE -ne 0) { throw 'go build failed' }

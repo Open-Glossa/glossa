@@ -101,3 +101,17 @@ func coreStore(db dbHandle, request []byte) string {
 	defer C.gc_free(reply)
 	return C.GoString(reply)
 }
+
+var noDB dbHandle
+
+func coreCommands() string {
+	reply := C.gc_commands()
+	defer C.gc_free(reply)
+	return C.GoString(reply)
+}
+
+func coreCommand(db dbHandle, request []byte) string {
+	reply := C.gc_command(db, pointer(request), C.size_t(len(request)))
+	defer C.gc_free(reply)
+	return C.GoString(reply)
+}

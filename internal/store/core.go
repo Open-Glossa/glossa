@@ -165,3 +165,33 @@ func decoded(v any) any {
 	}
 	return r
 }
+
+// RunCore runs fn with a connection to the library, for a command of the Rust core (internal/corecmd).
+// A command that writes gets a write transaction, which is committed only if fn succeeds, and meta
+// tells it who is writing: this device, the command ID to log under and the clock's latest value. fn
+// returns the last clock value the command used, or "".
+func (s *Store) RunCore(ctx context.Context, command string, writes bool, fn func(c *sql.Conn, meta map[string]string) (clock string, err error)) error {
+	if !writes {
+		conn, err := s.db.Conn(ctx)
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+		_, err = fn(conn, nil)
+		return err
+	}
+	tx, err := s.begin(ctx)
+	if err != nil {
+		return err
+	}
+	// The transaction holds the write lock, so no other write takes a clock value until it ends.
+	clock, err := fn(tx.conn, map[string]string{"device": s.device, "command": command + SourceSuffix(ctx), "clock": s.clock.latest()})
+	if err == nil && clock != "" {
+		err = s.clock.Observe(clock)
+	}
+	if err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}

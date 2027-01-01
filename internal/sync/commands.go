@@ -51,7 +51,6 @@ func Register(r *command.Registry, keys secrets.Store, where ...Locations) {
 	r.Add(
 		command.Define("sync.new_key", "Make a key for encrypting a new synced copy. Give it to sync.setup as the password, and have the person keep it: every other device needs it.", false, newKey),
 		command.Define("sync.key", "Show the sync key saved on this device, so the person can keep a copy or add a device.", false, m.key),
-		command.Define("sync.password.strength", "Rate a sync password: whether it is long enough, and a hint for choosing a better one. Sends nothing anywhere.", false, passwordStrength),
 		command.Define("sync.setup", "Choose where to keep the synced copy (a folder, or a sync plugin such as Google Drive) and, to encrypt it, a key or password. Makes a new one, or joins one another device made. Does not merge anything yet: run sync.preview, then sync.now.", false, m.setup),
 		command.Define("sync.use_plugin", "Choose which installed sync plugin keeps the sync files on this device. The password and the history are kept; the folder is the one that plugin's settings name. Refused while a sync runs.", false, m.usePlugin),
 		command.Define("sync.unlock", "Enter the sync password again after starting OpenGlossa, so syncing can continue.", false, m.unlock),
@@ -218,22 +217,6 @@ func (m *manager) attach(e *Engine) {
 			emit("sync:progress", p)
 		}
 	}
-}
-
-type StrengthParams struct {
-	Password string `json:"password" required:"true" desc:"The password you are thinking of. It is not stored or sent."`
-}
-
-type StrengthResult struct {
-	Score  int    `json:"score" desc:"0 (too short) to 4 (strong)"`
-	OK     bool   `json:"ok" desc:"Long enough to use"`
-	Hint   string `json:"hint"`
-	MinLen int    `json:"min_length"`
-}
-
-func passwordStrength(_ context.Context, _ *command.Env, p StrengthParams) (StrengthResult, error) {
-	s, h := Strength(p.Password)
-	return StrengthResult{Score: s, OK: CheckPassword(p.Password) == nil, Hint: h, MinLen: MinPasswordLength}, nil
 }
 
 // SyncKey is a generated sync key.

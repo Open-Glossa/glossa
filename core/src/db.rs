@@ -14,7 +14,7 @@ const BATCH_BYTES: usize = 256 * 1024;
 pub struct Db(*mut sqlite3);
 
 impl Db {
-    pub(crate) fn handle(&self) -> *mut sqlite3 {
+    pub(crate) fn raw(&self) -> *mut sqlite3 {
         self.0
     }
 }

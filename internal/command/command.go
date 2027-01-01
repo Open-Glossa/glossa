@@ -67,7 +67,9 @@ type Command struct {
 	result      any
 	// schema, when set, is the parameters' schema (a command made at run time has no Go struct to read it from).
 	schema *Schema
-	run    func(context.Context, *Env, json.RawMessage) (any, error)
+	// resultSchema is the result's, for a command that has no Go type to read it from.
+	resultSchema *Schema
+	run          func(context.Context, *Env, json.RawMessage) (any, error)
 }
 
 // Define makes a command from a typed function. P must be a struct (use struct{} for none); its
@@ -101,6 +103,24 @@ func Define[P, R any](id, summary string, writes bool, fn func(context.Context, 
 // come and go while Glossa runs (a plugin's). run gets the parameters as the caller gave them.
 func Dynamic(id, summary string, writes bool, params *Schema, run func(context.Context, *Env, json.RawMessage) (any, error)) Command {
 	return Command{ID: id, Summary: summary, Writes: writes, schema: params, run: run}
+}
+
+// Described makes a command from a description of one implemented elsewhere (the Rust core's,
+// internal/corecmd). Unknown, missing and out-of-enum parameters are refused by d.Params, as Define
+// refuses them, before run is called.
+func Described(d Description, run func(context.Context, *Env, json.RawMessage) (any, error)) Command {
+	c := Command{ID: d.ID, Summary: d.Summary, Writes: d.Writes, Secret: d.Secret, Internal: d.Internal,
+		Text: d.Text || d.TextRefused, TextRefused: d.TextRefused, schema: d.Params, resultSchema: d.Result}
+	c.run = func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		if err := checkSchema(d.Params, raw); err != nil {
+			return nil, Errorf("bad_params", "%s: %v", d.ID, err)
+		}
+		if d.Writes && env.Store == nil {
+			return nil, Errorf("unavailable", "%s needs an open library", d.ID)
+		}
+		return run(ctx, env, raw)
+	}
+	return c
 }
 
 // Registry holds every command. Commands can be added and removed while it is in use (see ReplaceArea).
@@ -308,6 +328,9 @@ func describe(c Command) Description {
 	d := Description{ID: c.ID, Summary: c.Summary, Writes: c.Writes, Secret: c.Secret, Internal: c.Internal, Text: c.Text, TextRefused: c.TextRefused, Params: schemaOf(c.params), Result: schemaOf(c.result)}
 	if c.schema != nil {
 		d.Params = c.schema
+	}
+	if c.resultSchema != nil {
+		d.Result = c.resultSchema
 	}
 	return d
 }

@@ -177,7 +177,7 @@ impl Log<'_> {
         self.used += 1;
         let text = |v: Option<Json>| match v {
             None | Some(Json::Null) => Val::Null,
-            Some(v) => Val::Text(v.to_string()),
+            Some(v) => Val::Text(value::text(&v)),
         };
         self.conn.run(
             "INSERT INTO changes

@@ -17,73 +17,63 @@ func (e *CoreError) Error() string { return e.Message }
 
 // ReadCommand runs a command of the Rust core that changes nothing and puts its answer in out.
 func (s *Store) ReadCommand(ctx context.Context, name string, params, out any) error {
-	conn, err := s.db.Conn(ctx)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	return s.command(ctx, conn, name, name, params, out)
+	return s.command(ctx, name, name, false, params, out)
 }
 
 // WriteCommand runs a command of the Rust core in one transaction. Every change it makes is logged
 // under its name, as Write's are.
 func (s *Store) WriteCommand(ctx context.Context, name string, params, out any) error {
-	return s.WriteCommandAs(ctx, name, name, params, out)
+	return s.command(ctx, name, name, true, params, out)
 }
 
 // WriteCommandAs runs a command that is one step of another, logging its changes under logged.
 func (s *Store) WriteCommandAs(ctx context.Context, logged, name string, params, out any) error {
-	tx, err := s.begin(ctx)
-	if err != nil {
-		return err
-	}
-	if err := s.command(ctx, tx.conn, name, logged+SourceSuffix(ctx), params, out); err != nil {
-		tx.Rollback()
-		return err
-	}
-	return tx.Commit()
+	return s.command(ctx, name, logged, true, params, out)
 }
 
-func (s *Store) command(ctx context.Context, conn *sql.Conn, name, logged string, params, out any) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	// The clock is read here, inside the transaction, so the entries the core writes are later than
-	// any already committed.
-	request, err := json.Marshal(map[string]any{"name": name, "params": params, "context": map[string]any{
-		"device": s.device, "command": logged, "now": nowMS(), "hlc": s.clock.Now(), "deleted": s.deletedMS(),
-	}})
+func (s *Store) command(ctx context.Context, name, logged string, writes bool, params, out any) error {
+	return s.RunCore(ctx, logged, writes, func(c *sql.Conn, meta map[string]string) (string, error) {
+		request := map[string]any{"id": name, "params": params}
+		for k, v := range meta {
+			request[k] = v
+		}
+		// The time is read here, inside the transaction.
+		request["now"], request["deleted"] = nowMS(), s.deletedMS()
+		return run(c, request, out)
+	})
+}
+
+func run(c *sql.Conn, request map[string]any, out any) (string, error) {
+	raw, err := json.Marshal(request)
 	if err != nil {
-		return err
+		return "", err
 	}
-	raw, err := sqldriver.Command(conn, request)
+	answer, err := sqldriver.Command(c, raw)
 	if err != nil {
-		return err
+		return "", err
 	}
 	var reply struct {
-		OK   json.RawMessage `json:"ok"`
-		HLC  string          `json:"hlc"`
-		Err  *string         `json:"err"`
-		Code string          `json:"code"`
+		OK    json.RawMessage `json:"ok"`
+		Clock string          `json:"clock"`
+		Error *struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
 	}
-	if err := json.Unmarshal([]byte(raw), &reply); err != nil {
-		return err
+	if err := json.Unmarshal([]byte(answer), &reply); err != nil {
+		return "", err
 	}
-	if reply.Err != nil {
-		if reply.Code == "" {
-			return errors.New(*reply.Err)
+	if e := reply.Error; e != nil {
+		// "failed" is a fault rather than an answer to the caller.
+		if e.Code == "failed" {
+			return "", errors.New(e.Message)
 		}
-		return &CoreError{reply.Code, *reply.Err}
-	}
-	if reply.HLC != "" {
-		if err := s.clock.Observe(reply.HLC); err != nil {
-			return err
-		}
+		return "", &CoreError{e.Code, e.Message}
 	}
 	if out == nil {
-		return nil
+		return reply.Clock, nil
 	}
-	return json.Unmarshal(reply.OK, out)
+	return reply.Clock, json.Unmarshal(reply.OK, out)
 }
 
 // Read is ReadCommand returning the answer.
@@ -103,29 +93,6 @@ func Write[T any](ctx context.Context, s *Store, name string, params any) (T, er
 // Pure runs a command of the Rust core that needs no library.
 func Pure[T any](name string, params any) (T, error) {
 	var out T
-	request, err := json.Marshal(map[string]any{"name": name, "params": params, "context": map[string]any{
-		"device": "", "command": name, "now": 0, "hlc": "", "deleted": 0,
-	}})
-	if err != nil {
-		return out, err
-	}
-	raw, err := sqldriver.Command(nil, request)
-	if err != nil {
-		return out, err
-	}
-	var reply struct {
-		OK   T       `json:"ok"`
-		Err  *string `json:"err"`
-		Code string  `json:"code"`
-	}
-	if err := json.Unmarshal([]byte(raw), &reply); err != nil {
-		return out, err
-	}
-	if reply.Err != nil {
-		if reply.Code == "" {
-			return out, errors.New(*reply.Err)
-		}
-		return out, &CoreError{reply.Code, *reply.Err}
-	}
-	return reply.OK, nil
+	_, err := run(nil, map[string]any{"id": name, "params": params}, &out)
+	return out, err
 }

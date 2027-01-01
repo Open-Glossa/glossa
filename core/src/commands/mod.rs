@@ -1,7 +1,6 @@
-//! Whole commands that run in the core. The Go app (internal/corecmd) still registers them, describes
-//! their parameters and opens the transaction; what they do is here. A request is
-//! {"name": ..., "params": ..., "context": ...}; the reply is {"ok": ..., "hlc": ...} or
-//! {"err": ..., "code": ...}.
+//! The work of commands the Go app still registers and describes (internal/command): it opens the
+//! transaction and calls them by name through gc_command (core/src/command), which hands on here
+//! any it does not list itself.
 
 mod highlights;
 mod library;
@@ -12,11 +11,9 @@ mod tx;
 
 use crate::store::sql::Conn;
 use rusqlite::ffi::sqlite3;
+use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
-use serde_json::{Value as Json, json};
-use std::ffi::{CString, c_char};
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use serde_json::Value as Json;
 pub use tx::Tx;
 
 /// A failure a command reports. An empty code is a fault rather than an answer to the caller.
@@ -55,7 +52,6 @@ pub fn not_found(message: impl Into<String>) -> Error {
 pub type Res<T = Json> = Result<T, Error>;
 
 /// What the app knows and the core does not.
-#[derive(Deserialize)]
 pub struct Context {
     pub device: String,
     /// The command ID as the history records it.
@@ -65,14 +61,6 @@ pub struct Context {
     pub hlc: String,
     /// When the next soft delete happens.
     pub deleted: i64,
-}
-
-#[derive(Deserialize)]
-struct Request {
-    name: String,
-    #[serde(default)]
-    params: Json,
-    context: Context,
 }
 
 /// Writes whole numbers as Go does, 1 and not 1.0.
@@ -118,36 +106,10 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
     }
 }
 
-/// Runs one command on db. Nothing here begins or commits.
-pub fn call(db: *mut sqlite3, request: &[u8]) -> String {
-    let run = || -> (Res, Option<String>) {
-        let request: Request = match serde_json::from_slice(request) {
-            Ok(r) => r,
-            Err(e) => return (Err(e.into()), None),
-        };
-        let mut tx = Tx::new(Conn(db), request.context);
-        let out = dispatch(&mut tx, &request.name, request.params);
-        (out, tx.last_stamp())
-    };
-    let reply = match catch_unwind(AssertUnwindSafe(run)) {
-        Ok((Ok(v), hlc)) => json!({"ok": v, "hlc": hlc}),
-        Ok((Err(e), _)) => json!({"err": e.message, "code": e.code}),
-        Err(_) => json!({"err": "the command stopped unexpectedly", "code": ""}),
-    };
-    reply.to_string()
-}
-
-/// # Safety
-/// db is from gc_db_open, or null; request points to len bytes. The reply is freed with gc_free.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn gc_command(
-    db: *mut crate::db::Db,
-    request: *const u8,
-    len: usize,
-) -> *mut c_char {
-    let request = unsafe { std::slice::from_raw_parts(request, len) };
-    // A command that reads nothing is given no database.
-    let handle = unsafe { db.as_ref() }.map_or(std::ptr::null_mut(), |db| db.handle());
-    let reply = call(handle, request);
-    CString::new(reply).unwrap_or_default().into_raw()
+/// Runs one command on db. Nothing here begins or commits. Also returns the last clock value the
+/// command used.
+pub fn run(db: *mut sqlite3, context: Context, name: &str, params: Json) -> (Res, Option<String>) {
+    let mut tx = Tx::new(Conn(db), context);
+    let out = dispatch(&mut tx, name, params);
+    (out, tx.last_stamp())
 }

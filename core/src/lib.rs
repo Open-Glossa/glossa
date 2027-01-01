@@ -5,6 +5,7 @@
 //! file: on Unix, one closing a descriptor drops the other's locks (sqlite.org/howtocorrupt.html).
 mod bookmeta;
 mod books;
+mod command;
 mod commands;
 mod db;
 mod extract;
@@ -14,6 +15,7 @@ mod index;
 mod licence;
 mod reader;
 mod refs;
+mod sealed;
 mod store;
 mod verse;
 #[cfg(target_os = "wasi")]
