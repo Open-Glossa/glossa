@@ -596,7 +596,7 @@ func (c cmds) installLeaf(ctx context.Context, paths []string, p InstallParams, 
 				o.ID = fmt.Sprintf("%s-%d", base, n)
 			}
 			taken[o.ID] = true
-			m, err := o.meta(Doc{}, &Doc{Verses: s.verses})
+			m, err := o.meta(&Doc{Verses: s.verses})
 			if err != nil {
 				return InstallResult{}, err
 			}

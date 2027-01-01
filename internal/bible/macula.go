@@ -76,7 +76,7 @@ func (l *Library) InstallMacula(ctx context.Context, o InstallOptions, hebrew bo
 		}
 	}
 	b.endVerse()
-	return l.finish(ctx, o, Doc{}, b)
+	return l.finish(ctx, o, b.doc())
 }
 
 // maculaWord is a word as read, before it is written: Greek has one part, Hebrew one for each morpheme.

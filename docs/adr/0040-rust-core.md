@@ -12,6 +12,7 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 
 - The core moves to Rust one part at a time. The Go app calls the Rust library in `core/` through cgo, and
   the interface keeps calling the same commands.
+- Also moved: reading OSIS, USFM and USX Bibles (`core/src/bible`).
 - First to move: reading EPUB, Word, HTML, Markdown and text files, the search index, and book search. PDF text
   is still read in Go, so that its paragraphs do not change.
 - Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the

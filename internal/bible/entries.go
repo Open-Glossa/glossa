@@ -55,7 +55,7 @@ func (l *Library) InstallEntries(ctx context.Context, o InstallOptions, markup E
 	}
 	b.endVerse()
 	b.closeAll()
-	return l.finish(ctx, o, Doc{}, b)
+	return l.finish(ctx, o, b.doc())
 }
 
 func entryReader(m EntryMarkup) (func(string, *builder) error, error) {

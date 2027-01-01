@@ -16,7 +16,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1"
 roxmltree = "0.20"
-quick-xml = "0.38"
+quick-xml = { version = "0.38", features = ["escape-html"] }
 html5gum = "0.8"
 zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
 percent-encoding = "2"
