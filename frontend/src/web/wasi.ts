@@ -133,6 +133,28 @@ export function wasi(fs: MemFS, memory: () => WebAssembly.Memory, log: (line: st
       if (f.fd !== undefined) fs.closeSync(f.fd);
       open.delete(fd);
     },
+    // The entries of a folder from the one numbered cookie on, each a 24-byte header and a name. The last is cut
+    // short where the buffer ends, and a buffer that is not filled says there are no more.
+    fd_readdir: (fd: number, p: number, n: number, cookie: bigint, out: number) => {
+      const { path } = file(fd);
+      const names = fs.readdirSync(path);
+      let used = 0;
+      for (let i = Number(cookie); i < names.length && used < n; i++) {
+        const name = encoder.encode(names[i]);
+        const s = fs.statSync(normalize(names[i], path));
+        const entry = new Uint8Array(24 + name.length);
+        const v = new DataView(entry.buffer);
+        v.setBigUint64(0, BigInt(i + 1), true);
+        v.setBigUint64(8, BigInt(s.ino), true);
+        v.setUint32(16, name.length, true);
+        v.setUint8(20, s.isDirectory() ? DIR : FILE);
+        entry.set(name, 24);
+        const fits = Math.min(entry.length, n - used);
+        bytes(p + used, fits).set(entry.subarray(0, fits));
+        used += fits;
+      }
+      view().setUint32(out, used, true);
+    },
     path_open: (dir: number, _lookup: number, p: number, n: number, flags: number, rights: bigint, _inherit: bigint, fdflags: number, out: number) => {
       const path = pathAt(dir, p, n);
       let isDir = false;
