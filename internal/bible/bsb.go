@@ -94,7 +94,7 @@ func (l *Library) InstallBSB(ctx context.Context, o InstallOptions, r io.Reader)
 	}
 	flush()
 	b.endVerse()
-	return l.finish(ctx, o, Doc{}, b)
+	return l.finish(ctx, o, b.doc())
 }
 
 var bsbSkipped = map[string]bool{"": true, "-": true, ". . .": true, "vvv": true}

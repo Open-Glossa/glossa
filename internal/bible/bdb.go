@@ -139,3 +139,11 @@ func englishRef(ref string) string {
 	}
 	return id.OSIS()
 }
+
+func attrs(t xml.StartElement) map[string]string {
+	m := map[string]string{}
+	for _, a := range t.Attr {
+		m[a.Name.Local] = a.Value
+	}
+	return m
+}

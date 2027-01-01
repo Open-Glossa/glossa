@@ -85,7 +85,7 @@ func (l *Library) InstallCrossRefs(ctx context.Context, o InstallOptions, r io.R
 	}
 	b.endVerse()
 	o.Kind = KindCrossRef
-	m, w, err := l.finish(ctx, o, Doc{}, b)
+	m, w, err := l.finish(ctx, o, b.doc())
 	if len(warnings) > 20 {
 		warnings = append(warnings[:20], fmt.Sprintf("and %d more", len(warnings)-20))
 	}

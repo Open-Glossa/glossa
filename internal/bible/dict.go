@@ -82,7 +82,7 @@ func (l *Library) InstallHeadwords(ctx context.Context, o InstallOptions, heads 
 	if o.Kind == "" {
 		o.Kind = KindDictionary
 	}
-	m, err := o.meta(Doc{}, &Doc{})
+	m, err := o.meta(&Doc{})
 	if err != nil {
 		return Meta{}, err
 	}

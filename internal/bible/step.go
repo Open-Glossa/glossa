@@ -52,7 +52,7 @@ func (l *Library) InstallSTEP(ctx context.Context, o InstallOptions, files []io.
 		}
 	}
 	b.endVerse()
-	return l.finish(ctx, o, Doc{}, b)
+	return l.finish(ctx, o, b.doc())
 }
 
 func readSTEPText(ctx context.Context, r io.Reader, b *builder) error {

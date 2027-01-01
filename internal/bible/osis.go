@@ -11,7 +11,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
-// OSIS import, following the OSIS 2.1.1 user manual. Verses may be containers or sID/eID
+// OSIS markup inside SWORD entries (whole OSIS files are read in the Rust core), following the OSIS 2.1.1 user manual. Verses may be containers or sID/eID
 // milestones; an osisID listing several verses ("Gen.1.1 Gen.1.2") is a combined verse.
 
 // osisPass lists elements whose text is kept without markup of their own.
@@ -35,14 +35,6 @@ type osisReader struct {
 	// fragment is set when reading one SWORD entry: the verse is already known, so verse and
 	// book elements in the entry are ignored.
 	fragment bool
-}
-
-func readOSIS(r io.Reader, b *builder) (Doc, error) {
-	o := &osisReader{b: b}
-	err := o.decode(r)
-	b.endVerse()
-	b.closeAll()
-	return o.doc, err
 }
 
 // readOSISFragment reads the markup of one verse entry into the verse the builder has open.
