@@ -9,6 +9,7 @@ export default [
     shot: "lectionary.png",
     async run(t) {
       const { page, app } = t;
+      await app.run("plugin.list"); // puts the plugins that ship with the app in place, on a library that has none yet
       await app.run("plugin.disable", { id: "lectionaries" });
       let plan;
       try {

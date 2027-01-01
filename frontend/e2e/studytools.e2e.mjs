@@ -55,7 +55,7 @@ export default [
         await page.getByText("Installed E2E leaf notes").waitFor({ timeout: 30000 });
         await t.shot("leaf-add.png");
       } finally {
-        for (const id of (await ids()).filter((x) => !before.includes(x))) await app.run("bible.remove", { id });
+        for (const id of (await ids()).filter((x) => !before.includes(x))) await app.run("bible.remove", { module: id });
       }
     },
   },
