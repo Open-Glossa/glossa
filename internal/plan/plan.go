@@ -436,8 +436,12 @@ func (s *service) reschedule(ctx context.Context, env *command.Env, p Reschedule
 	}
 	start, _ := parseDate(from)
 	var mask int
-	if err := env.Store.QueryRow(ctx, `SELECT weekdays FROM reading_plans WHERE id = ? AND deleted_at IS NULL`, p.PlanID).Scan(&mask); err != nil {
+	var template string
+	if err := env.Store.QueryRow(ctx, `SELECT weekdays, COALESCE(template, '') FROM reading_plans WHERE id = ? AND deleted_at IS NULL`, p.PlanID).Scan(&mask, &template); err != nil {
 		return Plan{}, command.Errorf("not_found", "no reading plan %s", p.PlanID)
+	}
+	if template == datedTemplate {
+		return Plan{}, command.Errorf("bad_params", "this plan's readings belong to their dates, so it can't be rescheduled")
 	}
 	days, err := s.loadDays(ctx, env, p.PlanID)
 	if err != nil {

@@ -17,6 +17,7 @@ type BookPart struct {
 
 // ManualDay is one day of a plan written by hand.
 type ManualDay struct {
+	Date  string     `json:"date,omitempty" desc:"The day it is for, YYYY-MM-DD, for a plan on set dates such as a lectionary. Give it on every day or none"`
 	Refs  []string   `json:"refs,omitempty" desc:"Bible passages to read that day, e.g. [\"Rom 1-3\", \"Ps 23\"]"`
 	Books []BookPart `json:"books,omitempty" desc:"Sections of library books to read that day"`
 }
@@ -57,10 +58,20 @@ func (s *service) create(ctx context.Context, env *command.Env, p CreateParams) 
 		name = p.Name
 	}
 	dates := nextDates(from, mask, len(days))
+	template := p.Template
+	if len(p.Manual) > 0 && len(days) == len(p.Manual) {
+		set, err := setDates(p.Manual)
+		if err != nil {
+			return Plan{}, err
+		}
+		if set != nil {
+			dates, template, start = set, datedTemplate, set[0]
+		}
+	}
 	id := store.NewID()
 	err = env.Store.Write(ctx, "plan.create", func(tx *store.Tx) error {
 		err := tx.Create("reading_plans", store.Row{"id": id, "name": name, "start_date": start,
-			"weekdays": int64(mask), "template": nullable(p.Template), "created_at": now()})
+			"weekdays": int64(mask), "template": nullable(template), "created_at": now()})
 		if err != nil {
 			return err
 		}
@@ -96,4 +107,22 @@ func nullable(s string) any {
 		return nil
 	}
 	return s
+}
+
+// datedTemplate marks a plan whose days are fixed to dates, so it is never rescheduled.
+const datedTemplate = "dated"
+
+// setDates is the dates given with the days of a plan, or nil when none are.
+func setDates(list []ManualDay) ([]string, error) {
+	var out []string
+	for i, md := range list {
+		if md.Date == "" && out == nil {
+			continue
+		}
+		if _, err := parseDate(md.Date); err != nil || len(out) != i || i > 0 && md.Date < out[i-1] {
+			return nil, command.Errorf("bad_params", "give every day a date, in order, or none of them")
+		}
+		out = append(out, md.Date)
+	}
+	return out, nil
 }

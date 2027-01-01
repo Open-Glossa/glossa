@@ -26,6 +26,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/integrations/apibible"
 	"github.com/Perlsowisdom/glossa/internal/integrations/dbl"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
+	"github.com/Perlsowisdom/glossa/internal/lectionary"
 	"github.com/Perlsowisdom/glossa/internal/library"
 	"github.com/Perlsowisdom/glossa/internal/lists"
 	"github.com/Perlsowisdom/glossa/internal/localapi"
@@ -79,6 +80,7 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	reader.Register(r)
 	export.Register(r, dataDir, bibles)
 	lists.Register(r)
+	lectionary.Register(r)
 	plan.Register(r)
 	report.Register(r)
 	mcp.Register(r, dataDir)

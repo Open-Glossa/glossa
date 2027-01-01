@@ -157,7 +157,7 @@ func labelParams(ctx context.Context, id string, params json.RawMessage) json.Ra
 // later is left out until someone has checked it and listed it here.
 var noWriting = []string{
 	"apibible.", "atlas.", "audio.", "bible.", "book.", "ccel.", "collection.", "csl.", "dbl.", "facet.",
-	"gutenberg.", "lexicon.", "library.", "licence.", "plan.", "reference.", "verse.", "word.",
+	"gutenberg.", "lectionary.", "lexicon.", "library.", "licence.", "plan.", "reference.", "verse.", "word.",
 	"cite.manual.", "cite.passage", "cite.render", "cite.short", "cite.source", "cite.sources", "cite.style",
 	"cite.styles.", "cite.set_style",
 	"search.query", "search.refs", "search.status", "search.index", "search.rebuild",

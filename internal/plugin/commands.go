@@ -17,6 +17,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/cite"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
+	"github.com/Perlsowisdom/glossa/internal/lectionary"
 )
 
 // Register adds the plugin.* commands and returns the manager. dir is where plugins are kept on this device
@@ -27,6 +28,7 @@ func Register(r *command.Registry, dir string, s secrets.Store, builtin fs.FS) *
 	m.Store = StoreConfigFromEnv()
 	cite.SetProviders(r, m.CiteProviders)
 	audio.SetProviders(r, m.AudioProviders)
+	lectionary.SetProviders(r, m.LectionaryProviders)
 	r.OnClose(m.Close)
 	m.watchReading(r)
 	defer m.syncAllCommands() // the commands of the plugins that are on
