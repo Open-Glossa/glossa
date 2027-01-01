@@ -4,6 +4,10 @@
 //!
 //! To add commands: a module with a `pub const COMMANDS: &[Spec]`, named in AREAS.
 
+mod atlas;
+mod audio;
+mod bookmatch;
+mod lectionary;
 mod password;
 
 use rusqlite::ffi::sqlite3;
@@ -12,7 +16,13 @@ use serde_json::{Value as Json, json};
 use std::cell::RefCell;
 use std::ffi::{CString, c_char};
 
-const AREAS: &[&[Spec]] = &[password::COMMANDS];
+const AREAS: &[&[Spec]] = &[
+    atlas::COMMANDS,
+    audio::COMMANDS,
+    bookmatch::COMMANDS,
+    lectionary::COMMANDS,
+    password::COMMANDS,
+];
 
 /// One command, as internal/command describes one.
 pub struct Spec {
@@ -63,6 +73,17 @@ impl Spec {
             run,
         }
     }
+}
+
+/// A command Go registers or calls itself (see Spec::hidden).
+pub const fn hidden(id: &'static str, run: fn(&Call, Json) -> Result<Json, Failure>) -> Spec {
+    let mut spec = Spec::new(id, "", schema, schema, run);
+    spec.hidden = true;
+    spec
+}
+
+fn schema() -> Json {
+    Json::Null
 }
 
 /// Why a command failed: a code callers act on (command.Error) and a message for the person.

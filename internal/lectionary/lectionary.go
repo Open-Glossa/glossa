@@ -5,15 +5,15 @@ package lectionary
 import (
 	"context"
 	"encoding/json"
-	"regexp"
+	"log/slog"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
+	"github.com/Perlsowisdom/glossa/internal/corecmd"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
@@ -237,51 +237,17 @@ func clip(s string) string {
 	return s
 }
 
-var (
-	// Optional verses, in brackets: straight after the book's name, or among its verses.
-	optionalFirst = regexp.MustCompile(`([A-Za-z]\.?) *(?:\([^)]*\)|\[[^\]]*\])`)
-	optional      = regexp.MustCompile(`\([^)]*\)|\[[^\]]*\]`)
-	halfVerse     = regexp.MustCompile(`(\d)[abc]`)
-	afterColon    = regexp.MustCompile(`:[ ,]+`)
-	// The book name a reading starts with, such as "1 Corinthians" or "Song of Songs".
-	bookName = regexp.MustCompile(`^((?:[1-3] )?[A-Za-z][A-Za-z ]*?)\.? +(\d.*)$`)
-)
-
 // passages reads the verses a reading names, such as "Psalm 80 or 80:1-7" or "Isaiah 1:1-9, 16-20". It
 // takes the first choice and leaves out verses in brackets. A reading it cannot follow gives nothing,
-// and is still shown as the lectionary words it.
+// and is still shown as the lectionary words it. The core reads it (core/src/lectionary.rs).
 func passages(text string) []core.RefResult {
-	text = strings.NewReplacer("–", "-", "—", "-").Replace(text)
-	text, _, _ = strings.Cut(text, " or ")
-	text = optionalFirst.ReplaceAllString(text, "$1 ")
-	text = afterColon.ReplaceAllString(optional.ReplaceAllString(text, ","), ":")
+	var ranges []verse.Range
+	if err := corecmd.Pure("core.lectionary.passages", map[string]string{"text": text}, &ranges); err != nil {
+		slog.Error("a reading could not be read", "error", err)
+		return nil
+	}
 	var out []core.RefResult
-	book, chapter := "", ""
-	for _, part := range strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ';' }) {
-		part = strings.TrimSpace(part)
-		if m := bookName.FindStringSubmatch(part); m != nil {
-			book, part, chapter = m[1], m[2], ""
-		} else if book == "" {
-			// A whole psalm or book named alone, such as "Psalm 122", matched above; anything else is unreadable.
-			return nil
-		}
-		// "16-20" after "1:1-9" means verses of the same chapter.
-		if start, _, _ := strings.Cut(part, "-"); !strings.Contains(start, ":") && chapter != "" {
-			part = chapter + ":" + part
-		}
-		// Half verses ("5a") are attached whole.
-		part = halfVerse.ReplaceAllString(part, "$1")
-		r, err := verse.Parse(book + " " + part)
-		if err != nil {
-			return nil
-		}
-		if strings.Contains(part, ":") {
-			c, _, _ := strings.Cut(part, ":")
-			if r.End.Chapter() != r.Start.Chapter() {
-				c = strconv.Itoa(r.End.Chapter())
-			}
-			chapter = c
-		}
+	for _, r := range ranges {
 		out = append(out, core.Ref(r))
 	}
 	return out
