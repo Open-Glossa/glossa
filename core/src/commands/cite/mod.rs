@@ -5,6 +5,7 @@
 //! internal/cite still hands in what Go holds: the installed Bibles (bible.modules) and what the
 //! plugins that offer sources answered.
 
+mod answers;
 mod styles;
 
 pub(crate) use styles::task as style_task;
@@ -565,6 +566,7 @@ pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
             ))
         }
         "cite.kept_versions" => kept_versions(tx, params(p)?),
+        _ if name.starts_with("cite.answer.") => answers::run(name, p),
         _ if name.starts_with("cite.styles.") => styles::run(tx, name, p),
         _ => Err(Error::from(format!("core: no command {name}"))),
     }

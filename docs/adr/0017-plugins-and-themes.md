@@ -612,7 +612,7 @@ through a `cite` permission, so other reference managers could do the same."
   plugin is only asked. It cannot write to `cite_items` or anything else through this permission, and with only `cite` it cannot reach items, links
   or the network either. `internal/cite` calls the active plugins through a small `Provider` interface (`cite.SetProviders`, set by the plugin
   host when it is registered, so any registry that holds both finds them); the resolver in `internal/export` shares it.
-- **Every item is checked.** What a plugin returns goes through `csljson.Sanitize` before it is kept or drawn: more than 64 KB, no id, or a type
+- **Every item is checked.** What a plugin returns goes through the check in `core/src/commands/cite/answers.rs` before it is kept or drawn: more than 64 KB, no id, or a type
   that is not lower-case words with dashes refuses the item; text is cut (2,000 characters, 20,000 for an abstract or note), a list of names is cut
   to 200, and fields CSL-JSON does not know are dropped. The id is always made `<plugin id>:<key>` by the core, whatever the plugin wrote, and a key
   must be letters, digits, `_`, `.` and `-` (up to 64). An item that fails is left out and the rest of the page is used. A whole answer over 8 MB is refused.

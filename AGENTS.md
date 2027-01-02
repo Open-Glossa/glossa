@@ -15,6 +15,18 @@ user data in open formats, and can be driven by people, scripts and AI agents th
 - Details, options and exact control are one step away (a "change" link, "More options"), never in the way.
 - Plain words in the interface: no command names, no internal type names, no jargon a reader would not use.
 
+## Design decisions go through the design lead
+
+The design lead (`.claude/agents/design-lead.md`) decides UX and UI for the whole app, so the owner doesn't
+have to review screens.
+
+- Before building or changing anything a person sees or touches, including wording, ask it. Give it the task the
+  person is trying to do, and build what it decides.
+- Before merging or releasing that change, give it the built screens. Merge only what it passes.
+- A fix that leaves every screen, word and interaction as it was does not need it.
+- Where subagents aren't available, read that file and `docs/design.md` and do the same two passes yourself,
+  putting the verdict table in the pull request.
+
 ## Clean-room rules
 
 Glossa is designed from public sources and open data only, because copying Logos would expose the project to
