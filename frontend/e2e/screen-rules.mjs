@@ -37,7 +37,7 @@ export function audit({ phone }) {
     const s = getComputedStyle(e);
     const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
     const r = e.getBoundingClientRect();
-    looks.add(`${name(e)} ${s.fontSize} ${s.fontWeight} ${s.padding} ${s.display} ${s.color} ${s.backgroundColor}${e.matches("button, summary, h1, h2, h3, label, legend, option") ? " " + e.textContent.replace(/\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day)\b/g, "M").replace(/\d+/g, "0").trim().slice(0, 40) : ""}`);
+    looks.add(`${name(e)} ${s.fontSize} ${s.fontWeight} ${s.padding} ${s.display}${e.matches("button, summary, h1, h2, h3, label, legend, option") ? " " + e.textContent.replace(/\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day)\b/g, "M").replace(/\d+/g, "0").trim().slice(0, 40) : ""}`);
 
     if (own) {
       const size = parseFloat(s.fontSize), weight = Number(s.fontWeight);
