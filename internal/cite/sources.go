@@ -127,7 +127,7 @@ type bibleModule struct {
 // bibles lists the installed modules; none when they cannot be listed.
 func (r *Resolver) bibles(ctx context.Context, env *command.Env) []bibleModule {
 	mods := []bibleModule{}
-	if err := r.run(ctx, env, "bible.modules", map[string]any{}, &mods); err != nil {
+	if err := r.run(ctx, env, "bible.modules", map[string]any{}, &mods); err != nil || mods == nil {
 		return []bibleModule{}
 	}
 	return mods
@@ -218,6 +218,9 @@ func (r *Resolver) Resolve(ctx context.Context, env *command.Env, keys []string)
 			mods = r.bibles(ctx, env)
 			break
 		}
+	}
+	if len(keys) == 0 {
+		return map[string]Item{}
 	}
 	got, err := core[map[string]struct {
 		CSL   map[string]any
