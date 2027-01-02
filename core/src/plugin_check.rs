@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::manifest::{
     Dialog, Manifest, OAuth, Perm, SYNC_REFUSED, StoreEntry, nullable, quote, words,
 };
-use crate::{netrules, signin};
+use crate::{netrules, plugin_items, signin};
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -123,9 +123,23 @@ pub enum Request {
         same: bool,
         can_refresh: bool,
     },
+    /// One step of a plugin's call about items or reading (plugin_items.rs).
+    Items {
+        name: String,
+        #[serde(deserialize_with = "nullable")]
+        args: Vec<serde_json::Value>,
+        #[serde(deserialize_with = "nullable")]
+        ran: Vec<plugin_items::Ran>,
+    },
     DescribeSignIn {
         oauth: Box<OAuth>,
     },
+}
+
+#[derive(Serialize, PartialEq, Debug)]
+pub struct Call {
+    pub command: &'static str,
+    pub params: serde_json::Value,
 }
 
 #[derive(Default, Serialize, PartialEq, Debug)]
@@ -152,6 +166,15 @@ pub struct Reply {
     /// The seconds a service asks to be left alone.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wait: Option<u64>,
+    /// The command a plugin's call needs next.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub call: Option<Call>,
+    /// What the plugin's call gives back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<serde_json::Value>,
+    /// The place in the results of the failure that is the call's answer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failed: Option<usize>,
     /// How long an access token lasts.
     #[serde(rename = "lifetimeMs", skip_serializing_if = "Option::is_none")]
     pub lifetime_ms: Option<i64>,
@@ -285,6 +308,14 @@ pub fn check(request: &Request) -> Reply {
         } => {
             reply.kind = signin::bearer(*expires_at, *now, *stale, *same, *can_refresh).into();
         }
+        Request::Items { name, args, ran } => match plugin_items::run(name, args, ran) {
+            Ok(value) => reply.value = Some(value),
+            Err(plugin_items::Stop::Need(command, params)) => {
+                reply.call = Some(Call { command, params })
+            }
+            Err(plugin_items::Stop::Failed(at)) => reply.failed = Some(at),
+            Err(plugin_items::Stop::Refused(why)) => reply.error = why,
+        },
         Request::DescribeSignIn { oauth } => reply.lines = oauth.describe(),
     }
     reply

@@ -56,6 +56,10 @@ type coreRequest struct {
 	Stale      bool     `json:"stale"`
 	Same       bool     `json:"same"`
 	CanRefresh bool     `json:"canRefresh"`
+
+	// Items and reading (core/src/plugin_items.rs).
+	Args []any `json:"args"`
+	Ran  []any `json:"ran"`
 }
 
 type coreReply struct {
@@ -66,7 +70,13 @@ type coreReply struct {
 	Number     int      `json:"port"`
 	Wait       *uint64  `json:"wait"`
 	LifetimeMs int64    `json:"lifetimeMs"`
-	Lines      []string `json:"lines"`
+	Call       *struct {
+		Command string          `json:"command"`
+		Params  json.RawMessage `json:"params"`
+	} `json:"call"`
+	Value    json.RawMessage `json:"value"`
+	FailedAt *int            `json:"failed"`
+	Lines    []string        `json:"lines"`
 	// SyncRefused says a sync plugin may not have this permission.
 	SyncRefused bool `json:"syncRefused"`
 	// Failed says the core could not answer, so nothing may be taken as fine.

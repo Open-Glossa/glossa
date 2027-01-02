@@ -30,6 +30,7 @@ mod manifest;
 mod net;
 mod netrules;
 mod plugin_check;
+mod plugin_items;
 mod reader;
 mod refs;
 mod sealed;

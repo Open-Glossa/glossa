@@ -537,7 +537,7 @@ fn urn(hash: &[u8]) -> String {
 }
 
 /// The id an annotation gets for a highlight, so that exporting twice gives the same ids.
-fn new_id(highlight_id: &str) -> String {
+pub(crate) fn new_id(highlight_id: &str) -> String {
     urn(&Sha256::digest(format!("glossa-highlight:{highlight_id}")))
 }
 

@@ -146,8 +146,8 @@ func TestANotesPassageIsChangedByMovingItAndASermonTakesAllItsPassages(t *testin
 func TestPassagesAreWrittenTheWayGlossaWritesThem(t *testing.T) {
 	g := newRig(t)
 	r := g.run(t, withPerms("items.read"), `glossa.register({ async go(a) { return await glossa.items.passages(a); } });`)
-	out, err := call(t, r, "go", []string{"Jn 3:16", " John 3:16 ", "Romans 8:1-4", "not a passage", "", "Ps 23"})
-	if err != nil || out != `["John 3:16","John 3:16","Romans 8:1-4","","","Psalms 23"]` {
+	out, err := call(t, r, "go", []string{"Jn 3:16", " John 3:16 ", "Romans 8:1-4", "not a passage", "", "Ps 23", "Rom.8.28-Rom.8.30"})
+	if err != nil || out != `["John 3:16","John 3:16","Romans 8:1-4","","","Psalms 23","Romans 8:28-30"]` {
 		t.Fatal(out, err)
 	}
 	many := make([]string, 201)
