@@ -123,6 +123,10 @@ pub struct Manual {
 }
 
 impl Manual {
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
     pub fn csl(&self, key: &str) -> Value {
         let mut out = Map::new();
         out.insert("id".into(), key.into());

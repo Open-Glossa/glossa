@@ -2,9 +2,6 @@ package cite
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
-	"errors"
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
@@ -158,20 +155,10 @@ type StyleParams struct {
 }
 
 func readStyle(ctx context.Context, env *command.Env, key string) (string, error) {
-	if env == nil || env.Store == nil {
+	if !hasLibrary(env) {
 		return "", nil
 	}
-	var raw string
-	err := env.Store.QueryRow(ctx, `SELECT value_json FROM settings WHERE key = ?`, key).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	if err != nil {
-		return "", err
-	}
-	var id string
-	_ = json.Unmarshal([]byte(raw), &id)
-	return id, nil
+	return store.Read[string](ctx, env.Store, "cite.setting", map[string]any{"key": key})
 }
 
 // StyleFor is the style a note or document uses: its own choice, else the default, else SBL. A
@@ -233,17 +220,7 @@ func (s *service) setStyle(ctx context.Context, env *command.Env, p SetStylePara
 		}
 		key = docStylePrefix + p.ID
 	}
-	raw, _ := json.Marshal(p.Style)
-	err := env.Store.Write(ctx, "cite.set_style", func(tx *store.Tx) error {
-		if p.Style == "" {
-			if _, err := tx.Get("settings", store.Row{"key": key}); errors.Is(err, store.ErrNotFound) {
-				return nil
-			}
-			return tx.Delete("settings", store.Row{"key": key})
-		}
-		return putSetting(tx, key, string(raw))
-	})
-	if err != nil {
+	if _, err := store.Write[any](ctx, env.Store, "cite.set_style", map[string]any{"key": key, "style": p.Style}); err != nil {
 		return StyleResult{}, err
 	}
 	return s.style(ctx, env, StyleParams{ID: p.ID})

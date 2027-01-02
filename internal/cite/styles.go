@@ -2,20 +2,12 @@ package cite
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
-	"encoding/xml"
-	"errors"
-	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
-	"regexp"
-	"sort"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Perlsowisdom/glossa/internal/appdir"
 	"github.com/Perlsowisdom/glossa/internal/command"
@@ -28,6 +20,10 @@ import (
 // github.com/citation-style-language/styles: the list of style names (through GitHub's tree API)
 // and one raw style file. Nothing about the person, their documents or what they search for is
 // sent: the words are matched on this computer against the list.
+//
+// What is done with the answers (reading the list, matching, checking a style, saving it with its
+// licence note) is the Rust core's (core/src/commands/cite/styles.rs). Go only fetches, because the
+// web version's core has no network of its own.
 const (
 	ListURLEnv = "GLOSSA_CSL_LIST_URL"
 	RawURLEnv  = "GLOSSA_CSL_RAW_URL"
@@ -45,8 +41,6 @@ const (
 	listMaxSize = 8 << 20
 )
 
-var styleIDRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,120}$`)
-
 // Downloader searches and downloads styles.
 type Downloader struct {
 	userStyles      string
@@ -59,8 +53,8 @@ type Downloader struct {
 }
 
 type styleName struct {
-	ID        string
-	Dependent bool
+	ID        string `json:"id"`
+	Dependent bool   `json:"dependent"`
 }
 
 // NewDownloader makes the downloader. The addresses come from GLOSSA_CSL_LIST_URL and
@@ -87,22 +81,10 @@ type Online struct {
 }
 
 func (d *Downloader) enabled(ctx context.Context, env *command.Env) (bool, error) {
-	if env == nil || env.Store == nil {
+	if !hasLibrary(env) {
 		return false, nil
 	}
-	var raw string
-	err := env.Store.QueryRow(ctx, `SELECT value_json FROM settings WHERE key = ?`, switchKey).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	var st struct {
-		Enabled bool `json:"enabled"`
-	}
-	_ = json.Unmarshal([]byte(raw), &st)
-	return st.Enabled, nil
+	return store.Read[bool](ctx, env.Store, "cite.styles.online", struct{}{})
 }
 
 func (d *Downloader) require(ctx context.Context, env *command.Env) error {
@@ -123,27 +105,16 @@ func (d *Downloader) online(ctx context.Context, env *command.Env, _ struct{}) (
 
 func (d *Downloader) setOnline(on bool) func(context.Context, *command.Env, struct{}) (Online, error) {
 	return func(ctx context.Context, env *command.Env, _ struct{}) (Online, error) {
-		if env == nil || env.Store == nil {
+		if !hasLibrary(env) {
 			return Online{}, command.Errorf("unavailable", "this needs an open library")
 		}
-		raw, _ := json.Marshal(map[string]bool{"enabled": on})
 		name := "cite.styles.disable"
 		if on {
 			name = "cite.styles.enable"
 		}
-		err := env.Store.Write(ctx, name, func(tx *store.Tx) error { return putSetting(tx, switchKey, string(raw)) })
+		_, err := store.Write[any](ctx, env.Store, name, struct{}{})
 		return Online{Enabled: on, Sends: SendsWords}, err
 	}
-}
-
-func putSetting(tx *store.Tx, key, valueJSON string) error {
-	k := store.Row{"key": key}
-	if _, err := tx.Get("settings", k); errors.Is(err, store.ErrNotFound) {
-		return tx.Create("settings", store.Row{"key": key, "value_json": valueJSON})
-	} else if err != nil {
-		return err
-	}
-	return tx.Update("settings", k, store.Row{"value_json": valueJSON})
 }
 
 // Searching -------------------------------------------------------------------------------------
@@ -182,24 +153,18 @@ func (d *Downloader) get(ctx context.Context, u string, limit int64) ([]byte, er
 	return b, nil
 }
 
-type treeAnswer struct {
-	Tree []struct {
-		Path string `json:"path"`
-		Type string `json:"type"`
-		SHA  string `json:"sha"`
-	} `json:"tree"`
+// listing is what the core reads out of one folder's list.
+type listing struct {
+	Names        []styleName `json:"names"`
+	DependentSHA string      `json:"dependent_sha"`
 }
 
-func (d *Downloader) tree(ctx context.Context, ref string) (treeAnswer, error) {
+func (d *Downloader) list(ctx context.Context, ref string, dependent bool) (listing, error) {
 	b, err := d.get(ctx, d.listURL+ref, listMaxSize)
 	if err != nil {
-		return treeAnswer{}, err
+		return listing{}, err
 	}
-	var t treeAnswer
-	if err := json.Unmarshal(b, &t); err != nil {
-		return treeAnswer{}, command.Errorf("failed", "The list of styles could not be read.")
-	}
-	return t, nil
+	return store.Pure[listing]("cite.styles.parse_list", map[string]any{"body": string(b), "dependent": dependent})
 }
 
 func (d *Downloader) names(ctx context.Context) ([]styleName, error) {
@@ -208,30 +173,17 @@ func (d *Downloader) names(ctx context.Context) ([]styleName, error) {
 	if d.index != nil && d.now().Sub(d.indexAt) < listMaxAge {
 		return d.index, nil
 	}
-	root, err := d.tree(ctx, "master")
+	root, err := d.list(ctx, "master", false)
 	if err != nil {
 		return nil, err
 	}
-	var out []styleName
-	dep := ""
-	for _, e := range root.Tree {
-		switch {
-		case e.Type == "tree" && e.Path == "dependent":
-			dep = e.SHA
-		case e.Type == "blob" && strings.HasSuffix(e.Path, ".csl") && styleIDRe.MatchString(strings.TrimSuffix(e.Path, ".csl")):
-			out = append(out, styleName{ID: strings.TrimSuffix(e.Path, ".csl")})
-		}
-	}
-	if dep != "" {
-		t, err := d.tree(ctx, dep)
+	out := root.Names
+	if root.DependentSHA != "" {
+		dep, err := d.list(ctx, root.DependentSHA, true)
 		if err != nil {
 			return nil, err
 		}
-		for _, e := range t.Tree {
-			if e.Type == "blob" && strings.HasSuffix(e.Path, ".csl") && styleIDRe.MatchString(strings.TrimSuffix(e.Path, ".csl")) {
-				out = append(out, styleName{ID: strings.TrimSuffix(e.Path, ".csl"), Dependent: true})
-			}
-		}
+		out = append(out, dep.Names...)
 	}
 	d.index, d.indexAt = out, d.now()
 	return out, nil
@@ -257,20 +209,10 @@ type SearchStylesResult struct {
 	Total  int     `json:"total"`
 }
 
-func prettyName(id string) string {
-	s := strings.ReplaceAll(id, "-", " ")
-	if s == "" {
-		return id
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
-}
-
-func (d *Downloader) have(id string) bool {
-	if _, err := csl.BundledStyle(id); err == nil {
-		return true
-	}
-	_, err := os.Stat(filepath.Join(d.userStyles, id+".csl"))
-	return err == nil
+// here is params with where the styles already here are: the bundled ones and the downloaded ones' folder.
+func (d *Downloader) here(params map[string]any) map[string]any {
+	params["dir"], params["bundled"] = d.userStyles, csl.BundledIDs()
+	return params
 }
 
 func (d *Downloader) search(ctx context.Context, env *command.Env, p SearchParams) (SearchStylesResult, error) {
@@ -281,37 +223,7 @@ func (d *Downloader) search(ctx context.Context, env *command.Env, p SearchParam
 	if err != nil {
 		return SearchStylesResult{}, err
 	}
-	ws := words(strings.ReplaceAll(p.Query, "-", " "))
-	if len(ws) == 0 {
-		return SearchStylesResult{}, command.Errorf("bad_params", "type some words of the style's name")
-	}
-	limit := p.Limit
-	if limit <= 0 || limit > 200 {
-		limit = 40
-	}
-	var hits []styleName
-	for _, n := range names {
-		if matches(ws, strings.ReplaceAll(n.ID, "-", " ")) {
-			hits = append(hits, n)
-		}
-	}
-	sort.SliceStable(hits, func(i, j int) bool {
-		if hits[i].Dependent != hits[j].Dependent {
-			return !hits[i].Dependent
-		}
-		if len(hits[i].ID) != len(hits[j].ID) {
-			return len(hits[i].ID) < len(hits[j].ID)
-		}
-		return hits[i].ID < hits[j].ID
-	})
-	res := SearchStylesResult{Styles: []Found{}, Total: len(hits)}
-	for i, h := range hits {
-		if i == limit {
-			break
-		}
-		res.Styles = append(res.Styles, Found{ID: h.ID, Name: prettyName(h.ID), Dependent: h.Dependent, Have: d.have(h.ID)})
-	}
-	return res, nil
+	return store.Pure[SearchStylesResult]("cite.styles.find", d.here(map[string]any{"names": names, "query": p.Query, "limit": p.Limit}))
 }
 
 // Downloading -----------------------------------------------------------------------------------
@@ -328,139 +240,50 @@ type Downloaded struct {
 	Licence string         `json:"licence" desc:"The style's licence, kept beside it"`
 }
 
-type styleInfo struct {
-	Title   string `xml:"title"`
-	Rights  rights `xml:"rights"`
-	Authors []struct {
-		Name string `xml:"name"`
-	} `xml:"author"`
-	Contributors []struct {
-		Name string `xml:"name"`
-	} `xml:"contributor"`
-	Links []struct {
-		Rel  string `xml:"rel,attr"`
-		Href string `xml:"href,attr"`
-	} `xml:"link"`
-}
-
-type rights struct {
-	License string `xml:"license,attr"`
-	Text    string `xml:",chardata"`
-}
-
-func readInfo(b []byte) styleInfo {
-	var doc struct {
-		Info styleInfo `xml:"info"`
-	}
-	_ = xml.Unmarshal(b, &doc)
-	return doc.Info
-}
-
 func (d *Downloader) download(ctx context.Context, env *command.Env, p DownloadParams) (Downloaded, error) {
 	if err := d.require(ctx, env); err != nil {
 		return Downloaded{}, err
-	}
-	if !styleIDRe.MatchString(p.ID) {
-		return Downloaded{}, command.Errorf("bad_params", "%q is not a style id", p.ID)
 	}
 	names, err := d.names(ctx)
 	if err != nil {
 		return Downloaded{}, err
 	}
-	dependent, found := false, false
-	for _, n := range names {
-		if n.ID == p.ID {
-			dependent, found = n.Dependent, true
-			break
-		}
+	path, err := store.Pure[string]("cite.styles.locate", map[string]any{"names": names, "id": p.ID})
+	if err != nil {
+		return Downloaded{}, err
 	}
-	if !found {
-		return Downloaded{}, command.Errorf("not_found", "There is no style %q in the styles repository.", p.ID)
-	}
-	return d.fetch(ctx, p.ID, dependent, 0)
+	return d.fetch(ctx, p.ID, path, 0)
 }
 
-func (d *Downloader) fetch(ctx context.Context, id string, dependent bool, depth int) (Downloaded, error) {
+// fetch downloads one style file and has the core check and save it, fetching first the style it follows when
+// that one is not here.
+func (d *Downloader) fetch(ctx context.Context, id, path string, depth int) (Downloaded, error) {
 	if depth > 2 {
 		return Downloaded{}, command.Errorf("failed", "The style %q follows too many other styles.", id)
-	}
-	path := id + ".csl"
-	if dependent {
-		path = "dependent/" + path
 	}
 	b, err := d.get(ctx, d.rawURL+path, maxStyle)
 	if err != nil {
 		return Downloaded{}, err
 	}
-	st, err := csl.LoadStyle(strings.NewReader(string(b)))
+	if !utf8.Valid(b) {
+		return Downloaded{}, command.Errorf("failed", "That file is not a usable style (it is not UTF-8 text), so it was not saved.")
+	}
+	params := d.here(map[string]any{"id": id, "body": string(b), "from": d.rawURL + path, "today": d.now().Format("2006-01-02")})
+	type saved struct {
+		NeedParent                    string `json:"need_parent"`
+		Title, Class, Parent, Licence string
+	}
+	got, err := store.Pure[saved]("cite.styles.save", params)
+	if err == nil && got.NeedParent != "" {
+		if _, err := d.fetch(ctx, got.NeedParent, got.NeedParent+".csl", depth+1); err != nil {
+			return Downloaded{}, err
+		}
+		got, err = store.Pure[saved]("cite.styles.save", params)
+	}
 	if err != nil {
-		return Downloaded{}, command.Errorf("failed", "That file is not a usable style (%v), so it was not saved.", err)
-	}
-	info := readInfo(b)
-	out := Downloaded{}
-	if st.Dependent {
-		pid := st.ParentLink[strings.LastIndex(st.ParentLink, "/")+1:]
-		if !styleIDRe.MatchString(pid) {
-			return Downloaded{}, command.Errorf("failed", "The style %q names a parent style that cannot be fetched.", id)
-		}
-		if !d.have(pid) {
-			if _, err := d.fetch(ctx, pid, false, depth+1); err != nil {
-				return Downloaded{}, err
-			}
-		}
-		out.Parent = pid
-	}
-	if err := os.MkdirAll(d.userStyles, 0o755); err != nil {
 		return Downloaded{}, err
 	}
-	if err := writeAtomic(filepath.Join(d.userStyles, id+".csl"), b); err != nil {
-		return Downloaded{}, err
-	}
-	out.Licence = licenceNote(id, info, d.rawURL+path, d.now())
-	if err := writeAtomic(filepath.Join(d.userStyles, id+".licence.txt"), []byte(out.Licence)); err != nil {
-		return Downloaded{}, err
-	}
-	class := st.Class
-	out.Style = csl.StyleEntry{ID: id, Title: st.Title, Class: class, Source: "added"}
-	return out, nil
-}
-
-func licenceNote(id string, in styleInfo, from string, at time.Time) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "Citation style: %s (%s)\n", strings.TrimSpace(in.Title), id)
-	fmt.Fprintf(&b, "Downloaded from: %s on %s\n", strings.TrimSuffix(from, ".csl")+".csl", at.Format("2006-01-02"))
-	lic := strings.TrimSpace(in.Rights.License)
-	if lic == "" {
-		lic = "not stated in the file"
-	}
-	fmt.Fprintf(&b, "Licence: %s\n", lic)
-	if t := strings.TrimSpace(in.Rights.Text); t != "" {
-		fmt.Fprintf(&b, "Rights: %s\n", normalSpace(t))
-	}
-	var names []string
-	for _, a := range in.Authors {
-		names = append(names, strings.TrimSpace(a.Name))
-	}
-	for _, c := range in.Contributors {
-		names = append(names, strings.TrimSpace(c.Name))
-	}
-	if len(names) > 0 {
-		fmt.Fprintf(&b, "Authors: %s\n", strings.Join(names, ", "))
-	}
-	b.WriteString("The style file next to this note is unchanged from the Citation Style Language project's repository, https://github.com/citation-style-language/styles.\n")
-	return b.String()
-}
-
-func writeAtomic(path string, data []byte) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return nil
+	return Downloaded{Style: csl.StyleEntry{ID: id, Title: got.Title, Class: got.Class, Source: "added"}, Parent: got.Parent, Licence: got.Licence}, nil
 }
 
 // RemoveParams names a downloaded style to remove.
@@ -469,18 +292,5 @@ type RemoveParams struct {
 }
 
 func (d *Downloader) remove(_ context.Context, _ *command.Env, p RemoveParams) (struct{}, error) {
-	if !styleIDRe.MatchString(p.ID) {
-		return struct{}{}, command.Errorf("bad_params", "%q is not a style id", p.ID)
-	}
-	if _, err := csl.BundledStyle(p.ID); err == nil {
-		return struct{}{}, command.Errorf("bad_params", "The styles that come with OpenGlossa cannot be removed.")
-	}
-	if err := os.Remove(filepath.Join(d.userStyles, p.ID+".csl")); err != nil {
-		if os.IsNotExist(err) {
-			return struct{}{}, command.Errorf("not_found", "No downloaded style %q.", p.ID)
-		}
-		return struct{}{}, err
-	}
-	os.Remove(filepath.Join(d.userStyles, p.ID+".licence.txt"))
-	return struct{}{}, nil
+	return store.Pure[struct{}]("cite.styles.remove", d.here(map[string]any{"id": p.ID}))
 }

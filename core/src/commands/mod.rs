@@ -4,6 +4,7 @@
 
 mod backup;
 mod bin;
+mod cite;
 mod cloudfolder;
 mod connect;
 mod datadir;
@@ -12,6 +13,7 @@ mod folder;
 mod highlights;
 mod library;
 mod lists;
+mod notes;
 mod picture;
 mod plan;
 mod plugins;
@@ -105,11 +107,13 @@ pub fn params<T: DeserializeOwned>(p: Json) -> Res<T> {
 
 fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
     match name.split_once('.').map_or(name, |(area, _)| area) {
+        "cite" => cite::run(tx, name, p),
         "connect" => connect::run(tx, name, p),
         "plan" => plan::run(tx, name, p),
         "plugin" => plugins::run(tx, name, p),
         "reading" => reading::run(tx, name, p),
         "list" => lists::run(tx, name, p),
+        "note" => notes::run(tx, name, p),
         "highlight" | "ink" => highlights::run(tx, name, p),
         "exchange" => exchange::run(tx, name, p),
         "library" | "collection" | "facet" => library::run(tx, name, p),

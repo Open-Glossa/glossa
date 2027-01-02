@@ -2,7 +2,6 @@ package cite
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -255,69 +254,48 @@ type keptCopy struct {
 // keptVersions lists the kept copies of one source of items (a plugin's prefix), with the library version each was
 // taken at.
 func keptVersions(ctx context.Context, env *command.Env, prefix string) ([]keptCopy, error) {
-	if env == nil || env.Store == nil {
+	if !hasLibrary(env) {
 		return nil, nil
 	}
-	rows, err := env.Store.Query(ctx, `SELECT item_key, csl_json, library_version FROM cite_items WHERE connection = ? ORDER BY title COLLATE NOCASE, item_key`, prefix)
+	rows, err := store.Read[[]struct {
+		Key     string
+		CSL     json.RawMessage
+		Version int
+	}](ctx, env.Store, "cite.kept_versions", map[string]any{"prefix": prefix})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []keptCopy
-	for rows.Next() {
-		var k keptCopy
-		var raw string
-		var ver sql.NullInt64
-		if err := rows.Scan(&k.Key, &raw, &ver); err != nil {
-			return nil, err
+	for _, row := range rows {
+		k := keptCopy{Key: row.Key, Version: row.Version}
+		if json.Unmarshal(row.CSL, &k.Item) == nil {
+			out = append(out, k)
 		}
-		k.Version = int(ver.Int64)
-		if json.Unmarshal([]byte(raw), &k.Item) != nil {
-			continue
-		}
-		out = append(out, k)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func hasKept(ctx context.Context, env *command.Env, id string) bool {
-	if env == nil || env.Store == nil {
+	if !hasLibrary(env) {
 		return false
 	}
-	var n int
-	return env.Store.QueryRow(ctx, `SELECT COUNT(*) FROM cite_items WHERE id = ?`, id).Scan(&n) == nil && n > 0
+	has, err := store.Read[bool](ctx, env.Store, "cite.has_kept", map[string]any{"key": id})
+	return err == nil && has
 }
 
-// keepCopy keeps a copy of a source in cite_items and reports whether the kept copy changed. Only the core writes here,
-// and only an item that has been through csljson.Sanitize.
+// keepCopy keeps a copy of a source in cite_items and reports whether the kept copy changed. Only an item that has
+// been through csljson.Sanitize is handed to the core to write.
 func keepCopy(ctx context.Context, env *command.Env, prefix string, e Entry, version int) (bool, error) {
-	if env == nil || env.Store == nil {
+	if !hasLibrary(env) {
 		return false, command.Errorf("unavailable", "keeping a copy needs an open library")
 	}
 	raw, err := json.Marshal(e.Item)
 	if err != nil {
 		return false, err
 	}
-	id := prefix + ":" + e.Key
-	changed := false
-	err = env.Store.Write(ctx, "cite.keep", func(tx *store.Tx) error {
-		k := store.Row{"id": id}
-		row, err := tx.Get("cite_items", k)
-		if errors.Is(err, store.ErrNotFound) {
-			changed = true
-			return tx.Create("cite_items", store.Row{"id": id, "connection": prefix, "item_key": e.Key,
-				"csl_json": string(raw), "title": e.Item.Title, "library_version": version, "cached_at": time.Now().UnixMilli()})
-		} else if err != nil {
-			return err
-		}
-		changed = row["csl_json"] != string(raw)
-		fields := store.Row{"library_version": version}
-		if changed {
-			fields["csl_json"], fields["title"], fields["cached_at"] = string(raw), e.Item.Title, time.Now().UnixMilli()
-		}
-		return tx.Update("cite_items", k, fields)
-	})
-	return changed, err
+	got, err := store.Write[struct{ Changed bool }](ctx, env.Store, "cite.keep",
+		map[string]any{"prefix": prefix, "key": e.Key, "csl": string(raw), "title": e.Item.Title, "version": version})
+	return got.Changed, err
 }
 
 // Refresh ----------------------------------------------------------------------------------------
