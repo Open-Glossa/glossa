@@ -57,23 +57,3 @@ func coreDeriveKey(password, salt []byte, time, memoryKiB, threads uint32) ([]by
 	}
 	return webcore.Read(out, 32), true
 }
-
-type coreTask struct{ t int }
-
-func newCoreTask(spec, key, data []byte) (coreTask, bool) {
-	var m webcore.Memory
-	defer m.Free()
-	t := webcore.Call("gc_task_new", m.Bytes(spec), len(spec), m.Bytes(key), m.Bytes(data), len(data))
-	return coreTask{t}, t != 0
-}
-
-// step gives the task the answer to its last request and returns what it wants next.
-func (c coreTask) step(status byte, body []byte) []byte {
-	var m webcore.Memory
-	defer m.Free()
-	n := m.Alloc(4)
-	p := webcore.Call("gc_task_step", c.t, int(status), m.Bytes(body), len(body), n)
-	return take(p, webcore.Pointer(n))
-}
-
-func (c coreTask) free() { webcore.Call("gc_task_free", c.t) }
