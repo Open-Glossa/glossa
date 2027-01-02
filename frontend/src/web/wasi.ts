@@ -95,6 +95,10 @@ export function wasi(fs: MemFS, memory: () => WebAssembly.Memory, log: (line: st
       filestat(out, f.fd === undefined ? fs.statSync(f.path) : fs.fstatSync(f.fd));
     },
     fd_filestat_set_size: (fd: number, size: bigint) => fs.ftruncateSync(handle(fd), Number(size)),
+    // A move of the library keeps each file's time.
+    fd_filestat_set_times: (fd: number, _atime: bigint, mtime: bigint, flags: number) => {
+      fs.utimesSync(file(fd).path, flags & 8 ? Date.now() : Number(mtime / 1_000_000n));
+    },
     fd_read: (fd: number, iovs: number, count: number, out: number) => {
       const f = file(fd), h = handle(fd);
       const n = each(iovs, count, (b) => {

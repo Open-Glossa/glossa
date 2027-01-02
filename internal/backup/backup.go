@@ -1,17 +1,11 @@
 // Package backup exports and imports the user's own data and keeps automatic backup copies of
-// library.db. Exports use any's value encodings (see docs/tasks/T29-export-backup.md).
+// library.db. Exports use any's value encodings (see docs/tasks/T29-export-backup.md). The work is done by the Rust core
+// (core/src/commands/backup); this package describes the commands to the app.
 package backup
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"os"
 	"path/filepath"
-	"sort"
-	"strings"
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
@@ -67,49 +61,22 @@ const (
 	stampLayout  = "20060102T150405Z"
 )
 
-func backupCreate(ctx context.Context, env *command.Env, dataDir string, p BackupParams) (BackupResult, error) {
+// read runs a command of the core that changes nothing in the library.
+func read[T any](ctx context.Context, env *command.Env, name string, params any) (T, error) {
 	if err := needStore(env); err != nil {
-		return BackupResult{}, err
+		var none T
+		return none, err
 	}
-	dest := p.Path
-	switch {
-	case dest == "":
-		dest = filepath.Join(dataDir, "backups")
-	case strings.HasSuffix(strings.ToLower(dest), ".db"):
-		if _, err := os.Stat(dest); err == nil {
-			return BackupResult{}, command.Errorf("bad_params", "%s already exists", dest)
-		}
-	}
-	if !strings.HasSuffix(strings.ToLower(dest), ".db") {
-		dest = filepath.Join(dest, manualPrefix+now().UTC().Format(stampLayout)+".db")
-	}
-	return copyLibrary(ctx, env.Store, dest)
+	return store.Read[T](ctx, env.Store, name, params)
 }
 
-func copyLibrary(ctx context.Context, s *store.Store, dest string) (BackupResult, error) {
-	for i := 2; ; i++ { // two backups in the same second get different names
-		if _, err := os.Stat(dest); err != nil {
-			break
-		}
-		ext := filepath.Ext(dest)
-		dest = fmt.Sprintf("%s-%d%s", strings.TrimSuffix(dest, ext), i, ext)
-		if i > 1000 {
-			return BackupResult{}, errors.New("too many backups with the same name")
-		}
-	}
-	if err := vacuumInto(ctx, s, dest); err != nil {
-		return BackupResult{}, err
-	}
-	v, err := verifyCopy(ctx, dest)
-	if err != nil {
-		os.Remove(dest)
-		return BackupResult{}, fmt.Errorf("backup is not usable: %w", err)
-	}
-	st, err := os.Stat(dest)
-	if err != nil {
-		return BackupResult{}, err
-	}
-	return BackupResult{Path: dest, Bytes: st.Size(), SchemaVersion: v}, nil
+func backupCreate(ctx context.Context, env *command.Env, dataDir string, p BackupParams) (BackupResult, error) {
+	return read[BackupResult](ctx, env, "backup.create", map[string]any{"path": p.Path, "data_dir": dataDir, "at": now().UnixMilli()})
+}
+
+// Copy writes a consistent copy of the open library to dest, which must not exist, and checks that it is whole.
+func Copy(ctx context.Context, s *store.Store, dest string) error {
+	return s.ReadCommand(ctx, "backup.copy", map[string]any{"path": dest}, nil)
 }
 
 // Schedule ---------------------------------------------------------------------------------------
@@ -125,22 +92,7 @@ type Schedule struct {
 var defaultSchedule = Schedule{Every: "off", Keep: 7}
 
 func loadSchedule(ctx context.Context, s *store.Store) (Schedule, error) {
-	var raw string
-	err := s.QueryRow(ctx, `SELECT value_json FROM settings WHERE key = ?`, scheduleKey).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return defaultSchedule, nil
-	}
-	if err != nil {
-		return Schedule{}, err
-	}
-	sc := defaultSchedule
-	if err := json.Unmarshal([]byte(raw), &sc); err != nil {
-		return Schedule{}, fmt.Errorf("settings %s: %w", scheduleKey, err)
-	}
-	if sc.Keep < 1 || sc.Keep > 100 {
-		sc.Keep = defaultSchedule.Keep // a stored 0 would make pruning delete every scheduled copy
-	}
-	return sc, nil
+	return store.Read[Schedule](ctx, s, "backup.settings.get", struct{}{})
 }
 
 func settingsGet(ctx context.Context, env *command.Env, _ struct{}) (Schedule, error) {
@@ -157,31 +109,10 @@ type SettingsSetParams struct {
 }
 
 func settingsSet(ctx context.Context, env *command.Env, p SettingsSetParams) (Schedule, error) {
-	cur, err := loadSchedule(ctx, env.Store)
-	if err != nil {
+	if err := needStore(env); err != nil {
 		return Schedule{}, err
 	}
-	cur.Every = p.Every
-	if p.Keep != 0 {
-		if p.Keep < 1 || p.Keep > 100 {
-			return Schedule{}, command.Errorf("bad_params", "keep must be between 1 and 100")
-		}
-		cur.Keep = p.Keep
-	}
-	if p.Dir != nil {
-		cur.Dir = *p.Dir
-	}
-	raw, _ := json.Marshal(cur)
-	err = env.Store.Write(ctx, "backup.settings.set", func(tx *store.Tx) error {
-		_, err := tx.Get("settings", store.Row{"key": scheduleKey})
-		if errors.Is(err, store.ErrNotFound) {
-			return tx.Create("settings", store.Row{"key": scheduleKey, "value_json": string(raw)})
-		} else if err != nil {
-			return err
-		}
-		return tx.Update("settings", store.Row{"key": scheduleKey}, store.Row{"value_json": string(raw)})
-	})
-	return cur, err
+	return store.Write[Schedule](ctx, env.Store, "backup.settings.set", p)
 }
 
 type AutoResult struct {
@@ -191,62 +122,8 @@ type AutoResult struct {
 	NextAt string   `json:"next_at,omitempty" desc:"When the next backup is due (RFC 3339)"`
 }
 
-func (sc Schedule) interval() time.Duration {
-	switch sc.Every {
-	case "daily":
-		return 24 * time.Hour
-	case "weekly":
-		return 7 * 24 * time.Hour
-	}
-	return 0
-}
-
-func (sc Schedule) dir(dataDir string) string {
-	if sc.Dir != "" {
-		return sc.Dir
-	}
-	return filepath.Join(dataDir, "backups")
-}
-
 func backupAuto(ctx context.Context, env *command.Env, dataDir string) (AutoResult, error) {
-	if err := needStore(env); err != nil {
-		return AutoResult{}, err
-	}
-	sc, err := loadSchedule(ctx, env.Store)
-	if err != nil {
-		return AutoResult{}, err
-	}
-	var res AutoResult
-	iv := sc.interval()
-	if iv == 0 {
-		return res, nil
-	}
-	dir := sc.dir(dataDir)
-	files, err := listBackups(dir, autoPrefix)
-	if err != nil {
-		return res, err
-	}
-	if len(files) == 0 || now().Sub(files[0].Time) >= iv {
-		r, err := copyLibrary(ctx, env.Store, filepath.Join(dir, autoPrefix+now().UTC().Format(stampLayout)+".db"))
-		if err != nil {
-			return res, err
-		}
-		res.Ran, res.Path = true, r.Path
-		files, err = listBackups(dir, autoPrefix)
-		if err != nil {
-			return res, err
-		}
-	}
-	for i := sc.Keep; i < len(files); i++ {
-		if err := os.Remove(files[i].Path); err != nil {
-			return res, err
-		}
-		res.Pruned = append(res.Pruned, files[i].Path)
-	}
-	if len(files) > 0 {
-		res.NextAt = files[0].Time.Add(iv).UTC().Format(time.RFC3339)
-	}
-	return res, nil
+	return read[AutoResult](ctx, env, "backup.auto", map[string]any{"data_dir": dataDir, "at": now().UnixMilli()})
 }
 
 // Listing ----------------------------------------------------------------------------------------
@@ -263,58 +140,15 @@ type BackupListParams struct {
 }
 
 func backupList(ctx context.Context, env *command.Env, dataDir string, p BackupListParams) ([]BackupInfo, error) {
-	dir := p.Dir
-	if dir == "" {
-		dir = filepath.Join(dataDir, "backups")
-		if env.Store != nil {
-			sc, err := loadSchedule(ctx, env.Store)
-			if err != nil {
-				return nil, err
-			}
-			dir = sc.dir(dataDir)
+	params := map[string]any{"dir": p.Dir, "data_dir": dataDir}
+	if env.Store == nil {
+		// No library, so no schedule to name another folder.
+		dir := p.Dir
+		if dir == "" {
+			dir = filepath.Join(dataDir, "backups")
 		}
+		params["dir"] = dir
+		return store.Pure[[]BackupInfo]("backup.list", params)
 	}
-	return listBackups(dir, manualPrefix)
-}
-
-// listBackups returns library-*.db files in dir whose names start with prefix, newest first. The
-// time comes from the timestamp in the name, which survives copying the folder.
-func listBackups(dir, prefix string) ([]BackupInfo, error) {
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return []BackupInfo{}, nil
-	} else if err != nil {
-		return nil, err
-	}
-	out := []BackupInfo{}
-	for _, e := range entries {
-		n := e.Name()
-		if e.IsDir() || !strings.HasPrefix(n, prefix) || !strings.HasSuffix(n, ".db") {
-			continue
-		}
-		stamp := strings.TrimPrefix(n, prefix)
-		if prefix == manualPrefix {
-			stamp = strings.TrimPrefix(stamp, "auto-")
-		}
-		if len(stamp) < len(stampLayout) {
-			continue
-		}
-		t, err := time.Parse(stampLayout, stamp[:len(stampLayout)])
-		if err != nil {
-			continue
-		}
-		info, err := e.Info()
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, BackupInfo{Path: filepath.Join(dir, n), Bytes: info.Size(), Time: t,
-			Scheduled: strings.HasPrefix(n, autoPrefix)})
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if !out[i].Time.Equal(out[j].Time) {
-			return out[i].Time.After(out[j].Time)
-		}
-		return out[i].Path > out[j].Path
-	})
-	return out, nil
+	return store.Read[[]BackupInfo](ctx, env.Store, "backup.list", params)
 }
