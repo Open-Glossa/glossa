@@ -336,20 +336,20 @@ wait:
 		}
 		return nil, authError(CodeAuthFailed, "Signing in to %s did not finish (%s).", a.decl.ProviderName(), cb.err)
 	}
-	form := url.Values{"grant_type": {"authorization_code"}, "code": {cb.code}, "redirect_uri": {redirect}, "client_id": {clientID}, "code_verifier": {verifier}}
-	if clientSecret != "" {
-		form.Set("client_secret", clientSecret)
+	var form string
+	if err := askInto(&form, "auth.codeForm", cb.code, redirect, clientID, verifier, clientSecret); err != nil {
+		return nil, authError(CodeAuthFailed, "OpenGlossa could not finish signing in.")
 	}
 	tr, err := a.tokenRequest(ctx, form)
 	if err != nil {
 		return nil, err
 	}
-	granted := tr.scopes()
-	if len(granted) == 0 {
-		granted = scopes
+	var blob tokenBlob
+	err = askInto(&blob, "auth.kept", nil, tr, scopes, a.nowMs()+tr.lifetimeMs, clientID)
+	if err == nil {
+		err = a.save(&blob)
 	}
-	blob := &tokenBlob{Access: tr.AccessToken, Refresh: tr.RefreshToken, ExpiresAt: a.nowMs() + tr.lifetimeMs, Scopes: granted, ClientID: clientID}
-	if err := a.save(blob); err != nil {
+	if err != nil {
 		return nil, authError(CodeAuthFailed, "OpenGlossa could not keep the sign-in in your computer's password store.")
 	}
 	return blob.status(a.nowMs()), nil
@@ -363,19 +363,11 @@ func (a *authClient) authorizeURL(clientID, redirect, state, challenge string, s
 	if err != nil {
 		return "", authError(CodeAuthFailed, "The sign-in page address is not valid.")
 	}
-	q := u.Query()
-	q.Set("response_type", "code")
-	q.Set("client_id", clientID)
-	q.Set("redirect_uri", redirect)
-	q.Set("scope", strings.Join(scopes, " "))
-	q.Set("state", state)
-	q.Set("code_challenge", challenge)
-	q.Set("code_challenge_method", "S256")
-	if offline {
-		q.Set("access_type", "offline")
-		q.Set("prompt", "consent")
+	var query string
+	if err := askInto(&query, "auth.authorizeQuery", u.RawQuery, clientID, redirect, state, challenge, scopes, offline); err != nil {
+		return "", authError(CodeAuthFailed, "OpenGlossa could not make the sign-in page address.")
 	}
-	u.RawQuery = q.Encode()
+	u.RawQuery = query
 	return u.String(), nil
 }
 
@@ -391,14 +383,12 @@ type tokenReply struct {
 	lifetimeMs int64 // how long the access token lasts, as the core reads ExpiresIn
 }
 
-func (t tokenReply) scopes() []string { return strings.Fields(t.Scope) }
-
 // errInvalidGrant is the provider saying the refresh token or code is no good any more.
 var errInvalidGrant = errors.New("invalid_grant")
 
 // tokenRequest posts a form to the token endpoint. The reply is read, never logged, and never given to the plugin.
-func (a *authClient) tokenRequest(ctx context.Context, form url.Values) (tokenReply, error) {
-	rep, err := a.net.fetch(ctx, a.decl.TokenURL, FetchInit{Method: "POST", Body: form.Encode(),
+func (a *authClient) tokenRequest(ctx context.Context, form string) (tokenReply, error) {
+	rep, err := a.net.fetch(ctx, a.decl.TokenURL, FetchInit{Method: "POST", Body: form,
 		Headers: map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"}})
 	if err != nil {
 		return tokenReply{}, authError(CodeAuthFailed, "OpenGlossa could not reach %s to finish signing in.", a.decl.ProviderName())
@@ -428,11 +418,11 @@ func (a *authClient) save(b *tokenBlob) error {
 }
 
 func (b *tokenBlob) status(now int64) map[string]any {
-	scopes := b.Scopes
-	if scopes == nil {
-		scopes = []string{}
+	var out map[string]any
+	if askInto(&out, "auth.status", b, now) != nil {
+		return map[string]any{"signedIn": false, "scopes": []string{}, "expiresAt": 0}
 	}
-	return map[string]any{"signedIn": b.Refresh != "" || b.ExpiresAt > now, "scopes": scopes, "expiresAt": b.ExpiresAt}
+	return out
 }
 
 // status says whether the plugin is signed in. It never touches the network.
@@ -487,9 +477,9 @@ func (a *authClient) bearer(ctx context.Context, stale string) (string, error) {
 	if a.shared != nil && b.ClientID == a.shared.ID {
 		secret = a.shared.Secret // signed in with OpenGlossa's client, whatever has been typed since
 	}
-	form := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {b.Refresh}, "client_id": {b.ClientID}}
-	if secret != "" {
-		form.Set("client_secret", secret)
+	var form string
+	if err := askInto(&form, "auth.refreshForm", b.Refresh, b.ClientID, secret); err != nil {
+		return "", authError(CodeAuthFailed, "OpenGlossa could not refresh the sign-in.")
 	}
 	tr, err := a.tokenRequest(ctx, form)
 	if errors.Is(err, errInvalidGrant) {
@@ -498,14 +488,12 @@ func (a *authClient) bearer(ctx context.Context, stale string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	b.Access, b.ExpiresAt = tr.AccessToken, now+tr.lifetimeMs
-	if tr.RefreshToken != "" {
-		b.Refresh = tr.RefreshToken
+	var next2 tokenBlob
+	err = askInto(&next2, "auth.kept", b, tr, nil, now+tr.lifetimeMs, "")
+	if err == nil {
+		b, err = &next2, a.save(&next2)
 	}
-	if s := tr.scopes(); len(s) > 0 {
-		b.Scopes = s
-	}
-	if err := a.save(b); err != nil {
+	if err != nil {
 		return "", authError(CodeAuthFailed, "OpenGlossa could not keep the sign-in in your computer's password store.")
 	}
 	return b.Access, nil
@@ -523,10 +511,13 @@ func (a *authClient) signOut(ctx context.Context) (map[string]any, error) {
 			tok = b.Access
 		}
 		rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		rep, err := a.net.fetch(rctx, a.decl.RevokeURL, FetchInit{Method: "POST", Body: url.Values{"token": {tok}}.Encode(),
-			Headers: map[string]string{"Content-Type": "application/x-www-form-urlencoded"}})
+		var form string
+		if askInto(&form, "auth.revokeForm", tok) == nil {
+			rep, err := a.net.fetch(rctx, a.decl.RevokeURL, FetchInit{Method: "POST", Body: form,
+				Headers: map[string]string{"Content-Type": "application/x-www-form-urlencoded"}})
+			revoked = err == nil && rep.OK
+		}
 		cancel()
-		revoked = err == nil && rep.OK
 	}
 	if err := a.store.Delete(OAuthSecretName(a.id)); err != nil {
 		return nil, authError(CodeAuthFailed, "OpenGlossa could not clear the sign-in from your computer's password store.")

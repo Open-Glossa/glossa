@@ -604,6 +604,8 @@ pub fn run(name: &str, args: &[Json], ran: &[Ran]) -> Result<Json, Stop> {
         "text.bookOptions" => plugin_books::book_options(arg(0)),
         "ui.open" => plugin_books::open_request(arg(0)),
         name if name.starts_with("files.") => crate::plugin_files::run(name, args),
+        name if name.starts_with("auth.") => crate::signin::run(name, args)
+            .map_or_else(|| refused("that is not something a plugin may do"), Ok),
         _ => refused("that is not something a plugin may do"),
     }
 }

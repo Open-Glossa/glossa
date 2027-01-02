@@ -121,3 +121,196 @@ pub fn bearer(
         (false, false) => "expired",
     }
 }
+
+/// Text as it goes in a query or a form: a space is "+", and anything but letters, digits and -_.~ is escaped.
+fn escape(s: &[u8], out: &mut String) {
+    for &b in s {
+        match b {
+            b' ' => out.push('+'),
+            b if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) => out.push(b.into()),
+            b => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+}
+
+type Pairs = std::collections::BTreeMap<Vec<u8>, Vec<Vec<u8>>>;
+
+fn set(pairs: &mut Pairs, key: &str, value: &str) {
+    pairs.insert(key.into(), vec![value.into()]);
+}
+
+/// Names in order, each with its values.
+fn encode(pairs: &Pairs) -> String {
+    let mut out = String::new();
+    for (key, values) in pairs {
+        for value in values {
+            if !out.is_empty() {
+                out.push('&');
+            }
+            escape(key, &mut out);
+            out.push('=');
+            escape(value, &mut out);
+        }
+    }
+    out
+}
+
+/// One name or value of a query as written, or None when its escapes are broken.
+fn unescape(s: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(s.len());
+    let mut bytes = s.bytes();
+    while let Some(b) = bytes.next() {
+        out.push(match b {
+            b'+' => b' ',
+            b'%' => {
+                let mut digit = || char::from(bytes.next()?).to_digit(16);
+                let high = digit()?;
+                (high * 16 + digit()?) as u8
+            }
+            b => b,
+        });
+    }
+    Some(out)
+}
+
+/// The query of the page the browser is opened at: what the provider's address already asks, and the sign-in's.
+pub fn authorize_query(
+    existing: &str,
+    client_id: &str,
+    redirect: &str,
+    state: &str,
+    challenge: &str,
+    scopes: &[String],
+    offline: bool,
+) -> String {
+    let mut pairs = Pairs::new();
+    // A part with a ";" or a broken escape is left out.
+    for part in existing
+        .split('&')
+        .filter(|p| !p.is_empty() && !p.contains(';'))
+    {
+        let (key, value) = part.split_once('=').unwrap_or((part, ""));
+        if let (Some(key), Some(value)) = (unescape(key), unescape(value)) {
+            pairs.entry(key).or_default().push(value);
+        }
+    }
+    set(&mut pairs, "response_type", "code");
+    set(&mut pairs, "client_id", client_id);
+    set(&mut pairs, "redirect_uri", redirect);
+    set(&mut pairs, "scope", &scopes.join(" "));
+    set(&mut pairs, "state", state);
+    set(&mut pairs, "code_challenge", challenge);
+    set(&mut pairs, "code_challenge_method", "S256");
+    if offline {
+        set(&mut pairs, "access_type", "offline");
+        set(&mut pairs, "prompt", "consent");
+    }
+    encode(&pairs)
+}
+
+/// A form for a token or revoke address. A client secret is sent only when there is one.
+pub fn form(fields: &[(&str, &str)]) -> String {
+    let mut pairs = Pairs::new();
+    for (key, value) in fields {
+        if !value.is_empty() || *key != "client_secret" {
+            set(&mut pairs, key, value);
+        }
+    }
+    encode(&pairs)
+}
+
+/// The sign-in to keep after a token address answered: what it said, over what was kept. asked is the scopes of a
+/// new sign-in, which stand when the answer names none.
+pub fn kept(
+    old: &serde_json::Value,
+    reply: &serde_json::Value,
+    asked: &[String],
+    expires_at: i64,
+    client_id: &str,
+) -> serde_json::Value {
+    let text = |v: &serde_json::Value| v.as_str().unwrap_or_default().to_string();
+    let mut out = if old.is_object() {
+        old.clone()
+    } else {
+        serde_json::json!({})
+    };
+    out["a"] = text(&reply["access_token"]).into();
+    out["e"] = expires_at.into();
+    if !text(&reply["refresh_token"]).is_empty() {
+        out["r"] = reply["refresh_token"].clone();
+    }
+    let granted: Vec<String> = text(&reply["scope"])
+        .split_whitespace()
+        .map(String::from)
+        .collect();
+    if !granted.is_empty() {
+        out["s"] = granted.into();
+    } else if !old.is_object() {
+        out["s"] = asked.into();
+    }
+    if !client_id.is_empty() {
+        out["c"] = client_id.into();
+    }
+    out
+}
+
+/// What a plugin is told about a kept sign-in.
+pub fn status(blob: &serde_json::Value, now: i64) -> serde_json::Value {
+    let expires_at = blob["e"].as_i64().unwrap_or(0);
+    let refresh = blob["r"].as_str().is_some_and(|r| !r.is_empty());
+    let scopes = blob["s"].as_array().cloned().unwrap_or_default();
+    serde_json::json!({"signedIn": refresh || expires_at > now, "scopes": scopes, "expiresAt": expires_at})
+}
+
+/// The calls about a sign-in's addresses and what is kept, by name.
+pub fn run(name: &str, args: &[serde_json::Value]) -> Option<serde_json::Value> {
+    let none = serde_json::Value::Null;
+    let arg = |i: usize| args.get(i).unwrap_or(&none);
+    let text = |i: usize| arg(i).as_str().unwrap_or_default();
+    let list = |i: usize| -> Vec<String> {
+        arg(i)
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect()
+    };
+    Some(match name {
+        "auth.authorizeQuery" => authorize_query(
+            text(0),
+            text(1),
+            text(2),
+            text(3),
+            text(4),
+            &list(5),
+            arg(6) == true,
+        )
+        .into(),
+        "auth.codeForm" => form(&[
+            ("grant_type", "authorization_code"),
+            ("code", text(0)),
+            ("redirect_uri", text(1)),
+            ("client_id", text(2)),
+            ("code_verifier", text(3)),
+            ("client_secret", text(4)),
+        ])
+        .into(),
+        "auth.refreshForm" => form(&[
+            ("grant_type", "refresh_token"),
+            ("refresh_token", text(0)),
+            ("client_id", text(1)),
+            ("client_secret", text(2)),
+        ])
+        .into(),
+        "auth.revokeForm" => form(&[("token", text(0))]).into(),
+        "auth.kept" => kept(
+            arg(0),
+            arg(1),
+            &list(2),
+            arg(3).as_i64().unwrap_or(0),
+            text(4),
+        ),
+        "auth.status" => status(arg(0), arg(1).as_i64().unwrap_or(0)),
+        _ => return None,
+    })
+}
