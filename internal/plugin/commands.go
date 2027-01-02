@@ -216,28 +216,14 @@ func (m *Manager) finish(ctx context.Context, env *command.Env, dir string, from
 		return Info{}, command.Errorf("bad_params", "it cannot be installed: %s", strings.Join(res.Problems, " "))
 	}
 	id := res.Manifest.ID
-	state := installState{NotReviewed: from == fromFile, BuiltIn: builtIn, Granted: res.Manifest.Permissions, InstalledAt: m.now()}
-	if res.Manifest.Kind == KindTheme {
-		state.Enabled = true // a theme runs no code, and is only offered in Settings → Appearance
-	}
-	if cur, err := m.load(id); err == nil {
-		state.Enabled = cur.State.Enabled // an update keeps its switch
-		state.BuiltIn = cur.State.BuiltIn || builtIn
-		state.AskedPort = cur.State.AskedPort
-		m.stop(id)
-		if err := removeDir(m.pluginDir(id)); err != nil {
-			return Info{}, err
-		}
-	}
-	if err := os.Rename(dir, m.pluginDir(id)); err != nil {
+	how := map[string]any{"from": map[origin]string{fromFile: "file", fromBuiltIn: "builtin", fromStore: "store"}[from],
+		"theme": res.Manifest.Kind == KindTheme, "granted": res.Manifest.Permissions, "now": m.now()}
+	m.stop(id) // an update replaces a running one
+	if err := askInto(new(any), "files.install", dir, m.pluginDir(id), how); err != nil {
 		return Info{}, err
 	}
 	e, err := m.load(id)
 	if err != nil {
-		return Info{}, err
-	}
-	e.State = state
-	if err := m.save(e); err != nil {
 		return Info{}, err
 	}
 	m.syncCommands(id)
@@ -395,7 +381,7 @@ func (m *Manager) remove(ctx context.Context, env *command.Env, p RemoveParams) 
 	if err := m.secrets.Delete(SecretName(p.ID)); err != nil {
 		return out, command.Errorf("failed", "could not update the system keychain: %v", err)
 	}
-	if err := removeDir(e.Dir); err != nil {
+	if err := askInto(new(any), "files.remove", e.Dir); err != nil {
 		return out, err
 	}
 	m.syncCommands(p.ID)
