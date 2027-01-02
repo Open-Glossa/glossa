@@ -39,6 +39,11 @@ fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
             Ok(f.body)
         }));
     }
+    if spec.work == "atlas_file" {
+        return Some(Task::new(move |h| {
+            crate::atlas::download(h, spec.url, PathBuf::from(spec.path), spec.limit, spec.sha)
+        }));
+    }
     let key = key?;
     let sha = spec.sha;
     Some(match spec.work.as_str() {
