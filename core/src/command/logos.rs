@@ -7,8 +7,10 @@ use serde_json::{Value as Json, json};
 use std::collections::HashMap;
 
 pub const COMMANDS: &[Spec] = &[
+    hidden("core.logos.find", find),
+    hidden("core.logos.copy", copy),
     hidden("core.logos.read", read),
-    hidden("core.logos.books", books),
+    hidden("core.logos.link", link),
     // The steps of reading, for their tests.
     hidden("core.logos.text", text),
     hidden("core.logos.ref", reference),
@@ -21,6 +23,36 @@ fn failed(e: String) -> Failure {
 }
 
 #[derive(Deserialize)]
+struct Folder {
+    folder: String,
+}
+
+fn find(_: &Call, p: Json) -> Result<Json, Failure> {
+    let Folder { folder } = params(p)?;
+    let found = logos::source::find(&folder);
+    let source = found.ok_or_else(|| Failure::new("not_found", "no Logos data found"))?;
+    Ok(json!(source))
+}
+
+#[derive(Deserialize)]
+struct Copy {
+    data: String,
+    documents: String,
+    dir: String,
+}
+
+fn copy(_: &Call, p: Json) -> Result<Json, Failure> {
+    let Copy {
+        data,
+        documents,
+        dir,
+    } = params(p)?;
+    Ok(json!(
+        logos::source::copy(&data, &documents, &dir).map_err(failed)?
+    ))
+}
+
+#[derive(Deserialize)]
 struct Files {
     files: HashMap<String, String>,
 }
@@ -30,15 +62,9 @@ fn read(_: &Call, p: Json) -> Result<Json, Failure> {
     Ok(json!(logos::read(&files).map_err(failed)?))
 }
 
-#[derive(Deserialize)]
-struct Catalogue {
-    path: String,
-}
-
-fn books(_: &Call, p: Json) -> Result<Json, Failure> {
-    let Catalogue { path } = params(p)?;
-    let db = logos::open(&path).map_err(failed)?;
-    Ok(json!(logos::books::read(&db).map_err(failed)?))
+fn link(_: &Call, p: Json) -> Result<Json, Failure> {
+    let Text { text } = params(p)?;
+    Ok(json!(crate::commands::logos::book_link(&text)))
 }
 
 #[derive(Deserialize)]

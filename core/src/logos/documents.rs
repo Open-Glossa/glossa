@@ -160,7 +160,7 @@ pub(super) fn clippings(c: &Connection, found: &mut Found, catalog: &mut Catalog
         }
         found.add_folder(&folder.key, &folder.name);
         found.items.push(Item {
-            kind: "clipping",
+            kind: "clipping".into(),
             key,
             changed: hex(&clip.revision),
             title: name.clone(),
@@ -227,13 +227,13 @@ pub(super) fn passage_lists(c: &Connection, found: &mut Found) -> Res<()> {
             }
         }
         found.items.push(Item {
-            kind: "passage_list",
+            kind: "passage_list".into(),
             key,
             changed: modified.clone(),
             title: name.clone(),
             sample: format!("{} passages", entries.len()),
             list: Some(List {
-                kind: "verses",
+                kind: "verses".into(),
                 name,
                 entries,
                 created: millis(&modified),
@@ -324,13 +324,13 @@ pub(super) fn word_lists(c: &Connection, found: &mut Found) -> Res<()> {
             })
             .collect();
         found.items.push(Item {
-            kind: "word_list",
+            kind: "word_list".into(),
             key: format!("word_list:{guid}"),
             changed: modified.clone(),
             title: name.clone(),
             sample: format!("{} words", entries.len()),
             list: Some(List {
-                kind: "words",
+                kind: "words".into(),
                 name,
                 entries,
                 created: millis(&created),
@@ -424,7 +424,7 @@ pub(super) fn prayer_lists(c: &Connection, found: &mut Found) -> Res<()> {
         add_tag(&mut tags, FROM_LOGOS_TAG);
         found.add_folder("prayer-lists", "Prayer lists");
         found.items.push(Item {
-            kind: "prayer_list",
+            kind: "prayer_list".into(),
             key,
             changed: modified.clone(),
             title: name.clone(),
@@ -598,7 +598,7 @@ pub(super) fn plans(c: &Connection, found: &mut Found, catalog: &mut Catalog) ->
         }
         let done = progress.get(&net_guid(&schedule)).unwrap_or(&nothing);
         let mut item = Item {
-            kind: "reading_plan",
+            kind: "reading_plan".into(),
             key,
             changed: modified.clone(),
             title: name.clone(),

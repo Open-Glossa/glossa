@@ -83,6 +83,9 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 
 - Citation formatting (`internal/csl`) is in `core/src/csl`, for the apps and the web version alike. It sorts
   with ICU4X.
+- Putting a plugin's files in place is the core's: copying a folder or unzipping it, installing and removing, a
+  plugin's saved state, and the switch that turns all of them off. The web version's core works on the same files
+  as the Go program.
 
 ## Consequences
 

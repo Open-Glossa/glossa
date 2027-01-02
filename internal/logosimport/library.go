@@ -2,37 +2,14 @@ package logosimport
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
-	"net/url"
-	"sort"
 	"strings"
-	"unicode"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
-	"github.com/Perlsowisdom/glossa/internal/corecmd"
-	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
 // The list of books in the user's Logos library. It reads the catalogue's metadata only: title,
 // author, type, resource ID and the rights fields. It never opens a book.
-
-// bookLink opens a book in Logos. Logos registers the logosres: protocol on Windows when it is
-// installed, so the link needs no web address and Glossa contacts nobody. The ID is written as
-// Logos wrote it; only characters that cannot stand in a link are escaped.
-func bookLink(id string) string {
-	var b strings.Builder
-	for _, r := range id {
-		if r < 128 && (unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune(":._-", r)) {
-			b.WriteRune(r)
-			continue
-		}
-		for _, c := range []byte(string(r)) {
-			fmt.Fprintf(&b, "%%%02X", c)
-		}
-	}
-	return "logosres:" + b.String()
-}
 
 // LibraryBook is one book as the catalogue describes it.
 type LibraryBook struct {
@@ -134,98 +111,9 @@ func (s *service) refreshLibrary(ctx context.Context, env *command.Env, p Refres
 	if !snap.Has("catalog") {
 		return RefreshResult{}, command.Errorf("not_found", "Logos's library catalogue was not found")
 	}
-	var books []LibraryBook
-	if err := corecmd.Pure("core.logos.books", map[string]string{"path": snap.have["catalog"]}, &books); err != nil {
-		return RefreshResult{}, command.Errorf("failed", "read the Logos library: %v", err)
-	}
-	old, err := loadStoredBooks(ctx, env)
-	if err != nil {
-		return RefreshResult{}, err
-	}
-	res := RefreshResult{Books: len(books), Source: src.Root, RefreshedAt: nowMS()}
-	now := map[string]bool{}
-	err = env.Store.Write(ctx, "logos.library.refresh", func(tx *store.Tx) error {
-		for _, b := range books {
-			now[b.ResourceID] = true
-			if b.PublicDomain {
-				res.PublicDomain++
-			}
-			row := bookRow(b)
-			prev, ok := old[b.ResourceID]
-			switch {
-			case !ok:
-				res.Added++
-				if err := tx.Create("logos_books", row); err != nil {
-					return err
-				}
-			case !prev.sameAs(b):
-				res.Changed++
-				delete(row, "resource_id")
-				if err := tx.Update("logos_books", store.Row{"resource_id": b.ResourceID}, row); err != nil {
-					return err
-				}
-			}
-		}
-		for id := range old {
-			if !now[id] {
-				res.Removed++
-				if err := tx.Delete("logos_books", store.Row{"resource_id": id}); err != nil {
-					return err
-				}
-			}
-		}
-		state := store.Row{"refreshed_at": res.RefreshedAt, "source": src.Root, "books": len(books)}
-		if _, err := tx.Get("logos_library_state", store.Row{"id": "library"}); err != nil {
-			state["id"] = "library"
-			return tx.Create("logos_library_state", state)
-		}
-		return tx.Update("logos_library_state", store.Row{"id": "library"}, state)
-	})
+	var res RefreshResult
+	err = inCore(ctx, env, "logos.library.refresh", true, map[string]string{"catalog": snap.have["catalog"], "source": src.Root}, &res)
 	return res, err
-}
-
-func bookRow(b LibraryBook) store.Row {
-	pd := 0
-	if b.PublicDomain {
-		pd = 1
-	}
-	return store.Row{"resource_id": b.ResourceID, "title": b.Title, "abbreviation": b.Abbreviation, "authors": b.Authors,
-		"type": b.Type, "published": b.Published, "edition": b.Edition, "languages": b.Languages, "rights": b.Rights,
-		"public_domain": pd, "pd_basis": b.PDBasis}
-}
-
-// loadStoredBooks reads the list kept in the library.
-func loadStoredBooks(ctx context.Context, env *command.Env) (map[string]LibraryBook, error) {
-	list, err := storedBooks(ctx, env)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]LibraryBook, len(list))
-	for _, b := range list {
-		out[b.ResourceID] = b
-	}
-	return out, nil
-}
-
-func storedBooks(ctx context.Context, env *command.Env) ([]LibraryBook, error) {
-	rows, err := env.Store.Query(ctx, `SELECT resource_id, title, abbreviation, authors, type, published, edition, languages,
-		rights, public_domain, pd_basis FROM logos_books`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []LibraryBook
-	for rows.Next() {
-		var b LibraryBook
-		var pd int
-		if err := rows.Scan(&b.ResourceID, &b.Title, &b.Abbreviation, &b.Authors, &b.Type, &b.Published, &b.Edition,
-			&b.Languages, &b.Rights, &pd, &b.PDBasis); err != nil {
-			return nil, err
-		}
-		b.PublicDomain = pd == 1
-		out = append(out, b)
-	}
-	return out, rows.Err()
 }
 
 // LibraryParams are logos.library's parameters.
@@ -396,179 +284,24 @@ func (s *service) libraryItems(ctx context.Context, env *command.Env) []FreeItem
 	}
 }
 
-// archiveLink is a search on archive.org for the book, which the interface opens in the browser.
-// The title and author are in the link only; Glossa makes no request to archive.org itself.
-func archiveLink(b LibraryBook) string {
-	q := b.Title
-	if a, _, _ := strings.Cut(b.Authors, ";"); strings.TrimSpace(a) != "" {
-		q += " " + strings.TrimSpace(a)
-	}
-	return "https://archive.org/search?query=" + url.QueryEscape(q)
-}
-
-// sameAs says whether two books have the same stored details.
-func (b LibraryBook) sameAs(o LibraryBook) bool {
-	return b.ResourceID == o.ResourceID && b.Title == o.Title && b.Abbreviation == o.Abbreviation && b.Authors == o.Authors &&
-		b.Type == o.Type && b.Published == o.Published && b.Edition == o.Edition && b.Languages == o.Languages &&
-		b.Rights == o.Rights && b.PublicDomain == o.PublicDomain && b.PDBasis == o.PDBasis
-}
-
-func freeMatch(m Match) *FreeMatch {
-	return &FreeMatch{Source: m.Item.Source, Item: m.Item.ID, Name: m.Item.Name, Kind: m.Item.Kind, Confidence: m.Confidence, Installed: m.Item.Installed, Size: m.Item.Size}
-}
-
 func (s *service) library(ctx context.Context, env *command.Env, p LibraryParams) (LibraryResult, error) {
-	books, err := storedBooks(ctx, env)
-	if err != nil {
+	var books int
+	if env.Store == nil {
+		return LibraryResult{}, command.Errorf("unavailable", "no library is open")
+	}
+	if err := env.Store.QueryRow(ctx, `SELECT count(*) FROM logos_books`).Scan(&books); err != nil {
 		return LibraryResult{}, err
 	}
-	out := LibraryResult{Books: []LibraryBook{}, Types: []TypeCount{}, All: len(books)}
-	err = env.Store.QueryRow(ctx, `SELECT refreshed_at, source FROM logos_library_state WHERE id = 'library'`).Scan(&out.RefreshedAt, &out.Source)
-	if err == nil {
-		out.Refreshed = true
-	} else if err != sql.ErrNoRows {
-		return LibraryResult{}, err
+	// The core lists and matches them (core/src/commands/logos.rs); what there is to match them
+	// with is still gathered here.
+	var items []FreeItem
+	if books > 0 {
+		items = s.freeItems(ctx, env)
 	}
-
-	// Free copies: every book is compared with every source's cached list, on this computer. A book that
-	// is clearly a modern work gets none unless the source says public domain and title and author agree.
-	matchBooks := make([]Book, len(books))
-	for i := range books {
-		books[i].TypeLabel = typeLabel(books[i].Type)
-		books[i].Link = bookLink(books[i].ResourceID)
-		if books[i].PublicDomain {
-			out.PublicDomain++
-		}
-		matchBooks[i] = Book{Title: books[i].Title, Abbreviation: books[i].Abbreviation, Authors: books[i].Authors, Type: books[i].Type,
-			Languages: books[i].Languages, Published: books[i].Published, Rights: books[i].Rights, PublicDomain: books[i].PublicDomain}
-	}
-	if len(books) > 0 {
-		for k, ms := range MatchAllSources(matchBooks, s.freeItems(ctx, env)) {
-			b := &books[k]
-			for _, m := range ms {
-				switch {
-				case m.Item.Source == "library":
-					if b.InLibrary == nil {
-						b.InLibrary = freeMatch(m)
-					}
-				case b.Free == nil:
-					b.Free = freeMatch(m)
-				default:
-					b.Others = append(b.Others, *freeMatch(m))
-				}
-			}
-		}
-	}
-	for i := range books {
-		b := &books[i]
-		switch {
-		case b.InLibrary != nil || (b.Free != nil && b.Free.Installed):
-			b.State = "already"
-			out.Already++
-		case b.Free != nil:
-			b.State = "free"
-		default:
-			b.State = "none"
-			out.NotFree++
-			b.ArchiveLink = archiveLink(*b)
-		}
-		if b.Free != nil {
-			out.FreeCopies++
-			if b.Free.Confidence == Certain {
-				out.Certain++
-			} else {
-				out.Likely++
-			}
-		}
-	}
-
-	counts := map[string]int{}
-	for _, b := range books {
-		counts[b.TypeLabel]++
-	}
-	for label, n := range counts {
-		out.Types = append(out.Types, TypeCount{Label: label, Count: n})
-	}
-	sort.Slice(out.Types, func(i, j int) bool {
-		if out.Types[i].Count != out.Types[j].Count {
-			return out.Types[i].Count > out.Types[j].Count
-		}
-		return out.Types[i].Label < out.Types[j].Label
-	})
-
-	// Filter, sort, page.
-	words := strings.Fields(strings.ToLower(p.Text))
-	var list []LibraryBook
-	for _, b := range books {
-		if p.Type != "" && b.TypeLabel != p.Type {
-			continue
-		}
-		if p.PublicDomain && !b.PublicDomain {
-			continue
-		}
-		if p.State != "" && b.State != p.State {
-			continue
-		}
-		if p.FreeCopy && b.Free == nil {
-			continue
-		}
-		if len(words) > 0 {
-			hay := strings.ToLower(b.Title + " " + b.Authors + " " + b.Abbreviation + " " + b.ResourceID)
-			ok := true
-			for _, w := range words {
-				ok = ok && strings.Contains(hay, w)
-			}
-			if !ok {
-				continue
-			}
-		}
-		list = append(list, b)
-	}
-	key := func(b LibraryBook) string {
-		switch p.Sort {
-		case "author":
-			return strings.ToLower(b.Authors)
-		case "type":
-			return strings.ToLower(b.TypeLabel)
-		case "published":
-			return b.Published
-		case "id":
-			return strings.ToLower(b.ResourceID)
-		}
-		return ""
-	}
-	sort.SliceStable(list, func(i, j int) bool {
-		a, b := list[i], list[j]
-		ka, kb := key(a), key(b)
-		if p.Sort == "author" || p.Sort == "published" {
-			// Books with nothing to sort by go last, whichever way the order runs.
-			if (ka == "") != (kb == "") {
-				return ka != ""
-			}
-		}
-		if ka != kb {
-			if p.Desc {
-				return ka > kb
-			}
-			return ka < kb
-		}
-		ta, tb := strings.ToLower(a.Title), strings.ToLower(b.Title)
-		if p.Sort == "" || p.Sort == "title" {
-			if p.Desc {
-				return ta > tb
-			}
-			return ta < tb
-		}
-		return ta < tb
-	})
-	out.Total = len(list)
-	if p.Limit <= 0 {
-		p.Limit = 100
-	}
-	if p.Offset > len(list) {
-		p.Offset = len(list)
-	}
-	end := min(len(list), p.Offset+p.Limit)
-	out.Books = append(out.Books, list[p.Offset:end]...)
-	return out, nil
+	var out LibraryResult
+	err := inCore(ctx, env, "logos.library", false, struct {
+		LibraryParams
+		Items []FreeItem `json:"items"`
+	}{p, items}, &out)
+	return out, err
 }

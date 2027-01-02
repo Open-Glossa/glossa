@@ -1,11 +1,9 @@
 //! Unpacking a plugin's zip. It refuses paths outside the folder, links, repeated names, and archives with too many
 //! files or too much data (counting what is really there, not only what the headers say). A zip whose only content is
-//! one folder is unpacked from inside that folder. Go writes the files; the rules are all here.
+//! one folder is unpacked from inside that folder.
 
 use std::collections::HashSet;
 use std::io::{Cursor, Read};
-
-use serde::Serialize;
 
 use crate::manifest::quote;
 
@@ -16,44 +14,31 @@ const MAX_TOTAL_BYTES: u64 = 20 << 20;
 const TOO_BIG: &str = "it holds too much (more than 200 files or 20 MB)";
 const UNREADABLE: &str = "that is not a zip file OpenGlossa can read";
 
-#[derive(Serialize)]
 struct Entry {
     name: String,
     dir: bool,
     size: usize,
 }
 
-#[derive(Serialize, Default)]
-struct Header {
-    #[serde(skip_serializing_if = "String::is_empty")]
-    error: String,
-    files: Vec<Entry>,
-}
-
-/// The reply: the header's length (four bytes, low first), the header as JSON, then each file's bytes in order.
-fn reply(header: &Header, data: &[u8]) -> Vec<u8> {
-    let json = serde_json::to_vec(header).unwrap_or_default();
-    let mut out = Vec::with_capacity(4 + json.len() + data.len());
-    out.extend_from_slice(&(json.len() as u32).to_le_bytes());
-    out.extend_from_slice(&json);
-    out.extend_from_slice(data);
-    out
-}
-
-/// Unpacks a zip held in memory. A refusal is the header's error, with no files.
-pub fn unpack(zip: &[u8]) -> Vec<u8> {
-    let mut header = Header::default();
-    let mut data = Vec::new();
-    match read(zip, &mut header.files, &mut data) {
-        Ok(()) => reply(&header, &data),
-        Err(error) => reply(
-            &Header {
-                error,
-                files: Vec::new(),
-            },
-            &[],
-        ),
+/// Gives each of a zip's files and folders to put (a folder has no content), once the whole of it has been found
+/// acceptable.
+pub fn entries(
+    zip: &[u8],
+    mut put: impl FnMut(&str, Option<&[u8]>) -> Result<(), String>,
+) -> Result<(), String> {
+    let (mut files, mut data) = (Vec::new(), Vec::new());
+    read(zip, &mut files, &mut data)?;
+    let mut rest = &data[..];
+    for entry in files {
+        if entry.dir {
+            put(&entry.name, None)?;
+            continue;
+        }
+        let (content, after) = rest.split_at(entry.size);
+        put(&entry.name, Some(content))?;
+        rest = after;
     }
+    Ok(())
 }
 
 /// One name from a zip as a clean relative path inside the folder: no "..", drive, backslash or stream name.
