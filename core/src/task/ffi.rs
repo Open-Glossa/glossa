@@ -3,6 +3,7 @@
 
 use super::{Ask, Cancel, Fault, Reply, Step, Task};
 use crate::sync::blob::{self, Key, Source};
+use crate::sync::folder;
 use serde::Deserialize;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
@@ -24,6 +25,9 @@ struct Spec {
     limit: i64,
     #[serde(default)]
     url: String,
+    /// What the work on the change files works on.
+    #[serde(default, flatten)]
+    folder: folder::Spec,
 }
 
 fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
@@ -40,6 +44,9 @@ fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
         }));
     }
     let key = key?;
+    if spec.work.starts_with("folder.") {
+        return folder::start(&spec.work, key, &spec.folder, data);
+    }
     let sha = spec.sha;
     Some(match spec.work.as_str() {
         "put" if (1..=blob::MAX_CHUNK).contains(&spec.chunk) => {
@@ -97,6 +104,8 @@ fn frame(step: Step) -> Vec<u8> {
         Step::Ask(Ask::Fetch(url, headers)) => {
             (6, url, serde_json::to_vec(&headers).unwrap_or_default())
         }
+        Step::Ask(Ask::Replace(from, to)) => (7, from, to.into_bytes()),
+        Step::Ask(Ask::RemoveAll(dir)) => (8, dir, Vec::new()),
         Step::Done(Ok(result)) => (0, String::new(), result),
         Step::Done(Err(f)) => (255, f.code.to_string(), f.detail.into_bytes()),
     };

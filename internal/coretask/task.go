@@ -17,14 +17,16 @@ import (
 
 // What a task asks for. The numbers are core/src/task/ffi.rs's.
 const (
-	opDone    = 0
-	OpList    = 1
-	OpRead    = 2
-	OpCreate  = 3
-	OpRemove  = 4
-	OpAdvance = 5
-	opFetch   = 6
-	opStopped = 255
+	opDone      = 0
+	OpList      = 1
+	OpRead      = 2
+	OpCreate    = 3
+	OpRemove    = 4
+	OpAdvance   = 5
+	opFetch     = 6
+	OpReplace   = 7 // body is the name renamed over
+	OpRemoveAll = 8
+	opStopped   = 255
 )
 
 // How an ask went.

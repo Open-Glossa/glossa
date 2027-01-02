@@ -1,7 +1,7 @@
 package sync
 
-// The work of moving blobs is in the Rust core (core/src/sync). A piece of it is a task that stops whenever it needs a file in
-// the synced copy; here it gets them through the transport.
+// The work in the synced copy, on change files and blobs, is in the Rust core (core/src/sync). A piece of it is a task that
+// stops whenever it needs a file there; here it gets them through the transport.
 
 import (
 	"context"
@@ -22,6 +22,14 @@ type taskSpec struct {
 	Dir   string `json:"dir,omitempty"`
 	Chunk int    `json:"chunk,omitempty"`
 	Limit int64  `json:"limit,omitempty"`
+
+	// For the work on the change files (core/src/sync/folder.rs).
+	Device  string            `json:"device,omitempty"`
+	Name    string            `json:"name,omitempty"`
+	Seq     uint64            `json:"seq,omitempty"`
+	Schema  int               `json:"schema,omitempty"`
+	Cursors map[string]uint64 `json:"cursors,omitempty"`
+	Named   []string          `json:"named,omitempty"`
 }
 
 // run does one task to its end. data is an upload's bytes when it has no file; advance, which may be nil, is told how many
@@ -36,13 +44,11 @@ func (e *Engine) run(ctx context.Context, spec taskSpec, data []byte, advance fu
 			var es []Entry
 			es, err = e.t.List(ctx, name)
 			if err == nil {
-				files := [][2]any{}
+				all := [][3]any{}
 				for _, en := range es {
-					if !en.Dir {
-						files = append(files, [2]any{en.Name, en.Size})
-					}
+					all = append(all, [3]any{en.Name, en.Size, en.Dir})
 				}
-				reply, err = json.Marshal(files)
+				reply, err = json.Marshal(all)
 			}
 		case coretask.OpRead:
 			reply, err = e.t.Read(ctx, name)
@@ -50,6 +56,10 @@ func (e *Engine) run(ctx context.Context, spec taskSpec, data []byte, advance fu
 			err = e.t.Create(ctx, name, body)
 		case coretask.OpRemove:
 			err = e.t.Remove(ctx, name)
+		case coretask.OpReplace:
+			err = e.t.Replace(ctx, name, string(body))
+		case coretask.OpRemoveAll:
+			err = e.t.RemoveAll(ctx, name)
 		case coretask.OpAdvance:
 			if advance != nil {
 				advance(int64(binary.LittleEndian.Uint64(body)))
@@ -57,15 +67,16 @@ func (e *Engine) run(ctx context.Context, spec taskSpec, data []byte, advance fu
 		default:
 			err = fmt.Errorf("sync: the core asked for something unknown (%d)", op)
 		}
-		switch {
-		case err == nil:
+		if err == nil {
 			return coretask.OK, reply
+		}
+		failed = err
+		switch {
 		case errors.Is(err, ErrNotExist):
 			return coretask.NotExist, nil
 		case errors.Is(err, ErrExists):
 			return coretask.Exists, nil
 		}
-		failed = err
 		return coretask.Failed, nil
 	})
 	var f *coretask.Fault
@@ -94,6 +105,12 @@ func taskError(code, detail string) error {
 		return errChanged
 	case "disk_full":
 		return fmt.Errorf("%w: %s", ErrDiskFull, detail)
+	case "newer":
+		return fmt.Errorf("%w: %s", ErrNewerVersion, detail)
+	case "forgotten":
+		return ErrForgotten
+	case "exists":
+		return fmt.Errorf("%w: %s", ErrExists, detail)
 	case "no_file":
 		return fmt.Errorf("%w: %s", fs.ErrNotExist, detail)
 	}

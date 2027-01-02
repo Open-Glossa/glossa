@@ -25,6 +25,10 @@ pub enum Ask {
     Advance(u64),
     /// One GET. Only the web version's caller is asked this.
     Fetch(String, Vec<(String, String)>),
+    /// Rename a file over another.
+    Replace(String, String),
+    /// Remove a directory and what is in it.
+    RemoveAll(String),
 }
 
 /// How an ask went.
@@ -138,26 +142,54 @@ impl Host {
 
     /// Makes a file that is not there yet. One that is already there is left as it is.
     pub async fn create(&self, name: String, data: Vec<u8>) -> Res<()> {
+        self.create_new(name, data).await.map(|_| ())
+    }
+
+    /// Makes a file, and says false when one of that name was already there.
+    pub async fn create_new(&self, name: String, data: Vec<u8>) -> Res<bool> {
         match self.ask(Ask::Create(name, data)).await.status {
-            OK | EXISTS => Ok(()),
+            OK => Ok(true),
+            EXISTS => Ok(false),
             _ => Err(Fault::new("host", "")),
         }
     }
 
-    pub async fn remove(&self, name: String) -> Res<()> {
-        match self.ask(Ask::Remove(name)).await.status {
+    async fn done(&self, ask: Ask) -> Res<()> {
+        match self.ask(ask).await.status {
             OK => Ok(()),
             _ => Err(Fault::new("host", "")),
         }
     }
 
-    /// The names and sizes of the files in a directory, without its directories.
-    pub async fn files(&self, dir: &str) -> Res<Vec<(String, i64)>> {
+    pub async fn remove(&self, name: String) -> Res<()> {
+        self.done(Ask::Remove(name)).await
+    }
+
+    pub async fn replace(&self, from: String, to: String) -> Res<()> {
+        self.done(Ask::Replace(from, to)).await
+    }
+
+    pub async fn remove_all(&self, dir: String) -> Res<()> {
+        self.done(Ask::RemoveAll(dir)).await
+    }
+
+    /// What is in a directory: each name, its size, and whether it is a directory.
+    pub async fn entries(&self, dir: &str) -> Res<Vec<(String, i64, bool)>> {
         let r = self.ask(Ask::List(dir.to_string())).await;
         if r.status != OK {
             return Err(Fault::new("host", ""));
         }
         serde_json::from_slice(&r.body).map_err(|e| Fault::new("io", e.to_string()))
+    }
+
+    /// The names and sizes of the files in a directory, without its directories.
+    pub async fn files(&self, dir: &str) -> Res<Vec<(String, i64)>> {
+        let all = self.entries(dir).await?;
+        Ok(all
+            .into_iter()
+            .filter(|(_, _, is_dir)| !is_dir)
+            .map(|(name, size, _)| (name, size))
+            .collect())
     }
 
     /// One GET, following redirects. Any status is an answer; no reply at all is a fault with code
