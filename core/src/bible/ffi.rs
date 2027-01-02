@@ -1,8 +1,8 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
 use super::{
-    catalogue, dict, entries, fathers, gospels, helloao, import, language, leaf, lexicon, module,
-    speakers, study, sword, tables, write,
+    catalogue, dict, entries, fathers, gospels, helloao, import, language, leaf, lexicon, library,
+    module, speakers, study, sword, tables, write,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -70,6 +70,23 @@ enum Request {
     },
     ModuleOpen {
         path: String,
+    },
+    /// Closes the module at a path, or every module in a folder.
+    ModuleRelease {
+        path: String,
+    },
+    /// The installed modules of a kind, or all of them.
+    Modules {
+        dir: String,
+        kind: String,
+    },
+    /// A passage of one module, or why not.
+    Passage {
+        dir: String,
+        module: String,
+        r#ref: String,
+        base: String,
+        markup: bool,
     },
     ModuleClose {
         handle: u64,
@@ -265,6 +282,21 @@ fn run(request: &[u8], data: &[u8]) -> Result<String, String> {
     match serde_json::from_slice(request).map_err(|e| e.to_string())? {
         Request::Import { files, format } => value(import::files(&files, &format)?),
         Request::ModuleOpen { path } => value(module::open(path)?),
+        Request::ModuleRelease { path } => {
+            module::release(&path);
+            value(())
+        }
+        Request::Modules { dir, kind } => value(library::list(&dir, &kind)?),
+        Request::Passage {
+            dir,
+            module,
+            r#ref,
+            base,
+            markup,
+        } => match library::read(&dir, &module, &r#ref, &base, markup) {
+            Ok(read) => value(json!({"read": read})),
+            Err(failure) => value(json!({"failure": failure})),
+        },
         Request::ModuleClose { handle } => {
             module::close(handle);
             value(())

@@ -13,6 +13,7 @@ mod import;
 mod language;
 mod leaf;
 mod lexicon;
+pub mod library;
 mod module;
 mod morph;
 mod numbering;

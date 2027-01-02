@@ -327,12 +327,16 @@ impl Licence {
         self.info(self.ai())
     }
 
+    /// The kind as the text of a Bible or reference work shows it. The gate has never held such
+    /// text back as a personal copy, so its line says the stated rule.
+    pub(crate) fn work_info(&self) -> Json {
+        self.info(self.ai_stated())
+    }
+
     /// Everything worked out from a licence.
     fn describe(&self) -> Json {
         let (percent, days) = self.ai_cap();
-        // The gate has never held the text of a Bible or reference work back as a personal copy,
-        // so its line says the stated rule.
-        let work = self.info(self.ai_stated());
+        let work = self.work_info();
         json!({"needs_attribution": self.needs_attribution(), "attribution": self.attribution_line(),
             "ai": self.ai(), "ai_stated": self.ai_stated(), "ai_capped": self.ai_capped(),
             "cap_percent": percent, "cap_days": days, "info": self.info(self.ai()), "work_info": work})
