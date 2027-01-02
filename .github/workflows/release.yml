@@ -161,6 +161,33 @@ jobs:
     with:
       ref: ${{ needs.prepare.outputs.sha }}
 
+  # Every screen has the design lead's PASS as it looks in this release (docs/design.md, Before a release).
+  screens:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix frontend
+      - name: C compiler for the Rust core
+        run: sudo apt-get update && sudo apt-get install -y clang llvm wasi-libc libclang-rt-dev-wasm32
+      - run: bash ./scripts/build-web.sh
+      - run: node e2e/screens.mjs --release
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: build/screens
+          retention-days: 30
+
   windows:
     needs: prepare
     runs-on: windows-latest
@@ -397,7 +424,7 @@ jobs:
   release:
     # The Windows and Linux builds passed: checksums, signature and latest.json cover their files, then
     # the tag (button runs) and the GitHub Release are made.
-    needs: [prepare, windows, linux, app-tests, journey]
+    needs: [prepare, windows, linux, app-tests, journey, screens]
     runs-on: windows-latest
     timeout-minutes: 30
     env:

@@ -76,7 +76,8 @@ export function settingsView() {
   const body = h("div", { class: "settings-page" });
   let current = "appearance";
   // Pages for things a web page cannot do: there is no folder to sync and no model it may call.
-  const hidden = (id: string) => inWebApp() && ["sync", "model"].includes(id);
+  // The screen check (e2e/screens.mjs) asks for every page, so that none goes unlooked at.
+  const hidden = (id: string) => inWebApp() && !("__everyScreen" in window) && ["sync", "model"].includes(id);
   const listed = NAV.filter(([id]) => !hidden(id));
 
   const select = h("select", { class: "settings-select", "aria-label": "Settings page" },

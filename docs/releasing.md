@@ -252,6 +252,27 @@ release workflow warns.
 To stop a bad release: unpublish or delete it (the updater then sees the previous release, which is not
 newer, so nothing downgrades), and fix forward with the next patch version.
 
+## Every screen passes the design review
+
+The `Release` workflow runs the screen check with `--release` and makes no release unless every screen in
+[design-review.md](design-review.md) is `PASS` as it looks in that commit. Nobody has to ask the owner: the design
+lead judges the pictures, what fails gets fixed, and only then is the owner asked about publishing.
+
+The screen check (`frontend/e2e/screens.mjs`) opens every screen, menu and dialog of the web version on a computer, a
+phone and a 320px phone, light and dark and with large text, and fails on the rules a machine can judge
+(`frontend/e2e/screen-rules.mjs`). It runs in the `frontend` check of every pull request. A pull request that adds
+or changes a screen cannot merge until that screen has a verdict:
+
+1. Build (`scripts/build-web.sh`) and run `node e2e/screens.mjs --update` in `frontend`, or take the `screens`
+   artifact of the pull request's `frontend` run and run `node e2e/screens.mjs --update --from <screens.json>`.
+2. The design lead looks at the pictures of the rows marked `NEW` or `CHANGED` and sets `PASS` or `FAIL`.
+
+`frontend/e2e/screens.known.json` lists the rule breaks that were there when the check began. Fixing one and running
+`--update` takes it off the list; a new one fails the check.
+
+What the web version does not have (the desktop's folder, plugin-program and update screens) is not in these
+pictures; the walkthrough below covers them.
+
 ## Walk through the app before every release
 
 The tests say whether things work. This says whether they are pleasant to use, which no test does. Whoever releases
@@ -269,9 +290,9 @@ does it, whether the release is made with the button or with a tag.
    node frontend/e2e/journey-changed.mjs ../shots/v1.2.2 ../shots/main
    ```
 
-3. **Look at the screens as a student opening the app for the first time.** For a bug-fix release, the ones listed as
-   new or changed. For a release with a new feature, or when there is nothing to compare with, all of them. Ask of
-   each what [design.md](design.md#before-a-screen-change-merges) asks.
+3. **Look at the screens as a student opening the app for the first time.** The screen check's pictures and the
+   verdicts in [design-review.md](design-review.md) cover every screen; here look at the journey's, which are the
+   desktop app's. Ask of each what [design.md](design.md#before-a-screen-change-merges) asks.
 4. **Look at long trips.** `results.md` in the run's screenshots counts clicks and pointer travel for each step and
    names the longest trip. A step that grew since the last release, or a long way between two things used together,
    is a reason to move a button.

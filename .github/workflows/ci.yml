@@ -121,6 +121,23 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      # The screen check (docs/design.md, Before a release): every screen and menu of the web version, computer and
+      # phone, light and dark. Fails on a new break of a rule a machine can judge, and on a new or changed screen
+      # with no verdict in docs/design-review.md. The pictures are kept on the run, for the design lead to judge.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: C compiler for the Rust core
+        run: sudo apt-get update && sudo apt-get install -y clang llvm wasi-libc libclang-rt-dev-wasm32
+      - run: bash ./scripts/build-web.sh
+      - run: node e2e/screens.mjs
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: build/screens
+          retention-days: 30
 
   web:
     if: github.event_name != 'schedule'

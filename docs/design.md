@@ -140,6 +140,9 @@ at each step. A screen is not done if:
 - it takes a step, a choice or a long pointer trip the app could have saved;
 - it shows an id, a code or an error where a person expects words.
 
+Every new or changed screen also needs the design lead's verdict in [design-review.md](design-review.md), judged
+from its pictures at computer and phone size (`frontend/e2e/screens.mjs`; [releasing.md](releasing.md)).
+
 Fix what you find before merging. Ask only when the fix is a real choice about what the app does.
 
 ## Accessibility
