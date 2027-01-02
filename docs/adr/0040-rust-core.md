@@ -21,14 +21,14 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   reading the catalogues (CrossWire's repository list, SWORD `mods.d.tar.gz`, eBible.org and the Free Use Bible
   API), the licence each states, and finding the same Bible in two of them. Language names come from a table made
   from `golang.org/x/text` (`internal/bible/languagesgen`). An unknown language is no longer counted as English
-  when looking for duplicates. Still in Go, and still to move: fetching the files (`internal/bible/repos`). The
-  Rust web client (`core/src/net.rs`) does not run in the web version, which downloads Bibles too. One way, not yet
-  tried: the Rust core says what to fetch and the browser fetches it.
+  when looking for duplicates. Still in Go, and still to move: fetching the files (`internal/bible/repos`). The web
+  version downloads Bibles too, so this is to be written as a task (`core/src/task`, below).
 - Then writing module files, SWORD settings files, the Church Fathers excerpt headings, and turning `.leaf`
   notes into modules (read by the format's own Rust reader, `interleaf-core`). Also who speaks where, and
   the Gospel parallels, with their data.
-- Also still in Go for Bibles, and still to move: the licence an imported Bible's own files state; the library of installed modules and the `bible.*`
-  commands, which go through the command registry the whole app shares. Cancelling a request no longer stops a Bible search that is already running; those searches
+- Also still in Go for Bibles, and still to move: the licence an imported Bible's own files state; writing to the library of installed modules and most `bible.*`
+  commands (listing and reading them, `bible.modules`, `bible.read` and `bible.parallel`, are in
+  `core/src/bible/library.rs`), which go through the command registry the whole app shares. Cancelling a request no longer stops a Bible search that is already running; those searches
   take milliseconds.
 - Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
   Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).
@@ -51,7 +51,11 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 - Sync's large files (books, modules, pictures) are in Rust (`core/src/sync`): cutting them into sealed pieces,
   putting them together again and checking them. The synced copy may be a folder or a sync plugin, which Go still
   reaches, so the work is a task that stops at each file it needs and `internal/sync/task.go` fetches it. That
-  works the same on the web. The change files, merging them and the sync commands are still in Go.
+  works the same on the web.
+- Downloads that the web version needs too are written as tasks (`core/src/task`): async Rust that says
+  `host.fetch(url, headers).await`. On the web, which cannot make the core wait for a request, the task stops and
+  Go's `internal/coretask` makes the request; elsewhere the core makes it itself (`core/src/net.rs`) and can be
+  cancelled. Downloads so far in Rust and left out of the web (book sources, connections) are unchanged. The change files, merging them and the sync commands are still in Go.
 
 ## Plugin engine (second stage)
 
@@ -73,7 +77,8 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 - What a plugin sees and changes of notes, sermons, highlights and reading is in the core too. The core runs no
   command itself: it says which one it needs next, Go runs it, having checked it is on the plugin's list, and asks
   again with what came back. The web version then needs no call back into itself.
-- What a plugin can do with books and with Bible text stays in Go for now.
+- So is what a plugin may add to the library, read of Bibles and books, and open. Go still copies the file, runs each
+  command and passes the text through the licence gate before the core sees it.
 
 - Citation formatting (`internal/csl`) is in `core/src/csl`, for the apps and the web version alike. It sorts
   with ICU4X.

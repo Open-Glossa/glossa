@@ -90,6 +90,9 @@ func (l *Library) Remove(id string) error {
 		m.Close()
 		delete(l.open, id)
 	}
+	if err := release(l.path(id)); err != nil {
+		return err
+	}
 	return os.Remove(l.path(id))
 }
 
@@ -106,6 +109,10 @@ func (l *Library) SetLicence(ctx context.Context, id string, lic licence.Licence
 	if m, ok := l.open[id]; ok {
 		m.Close()
 		delete(l.open, id)
+	}
+	if err = release(l.path(id)); err != nil {
+		l.mu.Unlock()
+		return Meta{}, err
 	}
 	err = updateLicence(ctx, l.path(id), string(b))
 	l.mu.Unlock()
@@ -137,6 +144,7 @@ func (l *Library) Close() {
 		m.Close()
 		delete(l.open, id)
 	}
+	release(l.dir)
 }
 
 // InstallOptions describe a module to create. The licence is the one the user stated.
@@ -213,6 +221,9 @@ func (l *Library) place(ctx context.Context, m Meta, verses []Verse, maps []Mapp
 	if old, ok := l.open[m.ID]; ok {
 		old.Close()
 		delete(l.open, m.ID)
+	}
+	if err := release(l.path(m.ID)); err != nil {
+		return err
 	}
 	return write(ctx, l.path(m.ID), m, verses, maps)
 }
@@ -376,4 +387,5 @@ func (l *Library) Release(id string) {
 		m.Close()
 		delete(l.open, id)
 	}
+	release(l.path(id))
 }

@@ -1,8 +1,8 @@
-//! The C interface of sync's tasks. internal/sync/task.go is the caller, on the desktop through cgo
-//! and on the web through the core's WebAssembly module.
+//! The C interface of tasks. internal/coretask is the caller, on the desktop through cgo and on the
+//! web through the core's WebAssembly module.
 
-use super::blob::{self, Key, Source};
-use super::task::{Ask, Fault, Reply, Step, Task};
+use super::{Ask, Cancel, Fault, Reply, Step, Task};
+use crate::sync::blob::{self, Key, Source};
 use serde::Deserialize;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
@@ -22,9 +22,24 @@ struct Spec {
     chunk: usize,
     #[serde(default)]
     limit: i64,
+    #[serde(default)]
+    url: String,
 }
 
-fn start(spec: Spec, key: Key, data: Vec<u8>) -> Option<Task> {
+fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
+    if spec.work == "fetch" {
+        return Some(Task::new(async move |h| {
+            let f = h.fetch(spec.url, Vec::new()).await?;
+            if !(200..300).contains(&f.status) {
+                return Err(Fault::new(
+                    "net",
+                    format!("the server answered {}", f.status),
+                ));
+            }
+            Ok(f.body)
+        }));
+    }
+    let key = key?;
     let sha = spec.sha;
     Some(match spec.work.as_str() {
         "put" if (1..=blob::MAX_CHUNK).contains(&spec.chunk) => {
@@ -79,6 +94,9 @@ fn frame(step: Step) -> Vec<u8> {
         Step::Ask(Ask::Create(name, data)) => (3, name, data),
         Step::Ask(Ask::Remove(name)) => (4, name, Vec::new()),
         Step::Ask(Ask::Advance(n)) => (5, String::new(), n.to_le_bytes().to_vec()),
+        Step::Ask(Ask::Fetch(url, headers)) => {
+            (6, url, serde_json::to_vec(&headers).unwrap_or_default())
+        }
         Step::Done(Ok(result)) => (0, String::new(), result),
         Step::Done(Err(f)) => (255, f.code.to_string(), f.detail.into_bytes()),
     };
@@ -90,10 +108,11 @@ fn frame(step: Step) -> Vec<u8> {
     out
 }
 
-/// Starts a piece of work, or returns null. spec is JSON; key is 32 bytes.
+/// Starts a piece of work, or returns null. spec is JSON; key is 32 bytes, or null for work that
+/// needs none.
 ///
 /// # Safety
-/// spec and data must be as long as their lengths say, and key 32 bytes.
+/// spec and data must be as long as their lengths say, and key 32 bytes or null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gc_task_new(
     spec: *const u8,
@@ -104,12 +123,39 @@ pub unsafe extern "C" fn gc_task_new(
 ) -> *mut Task {
     catch_unwind(AssertUnwindSafe(|| {
         let spec: Spec = serde_json::from_slice(bytes(spec, spec_len)).ok()?;
-        let key: Key = bytes(key, 32).try_into().ok()?;
+        let key: Option<Key> = bytes(key, 32).try_into().ok();
         start(spec, key, bytes(data, data_len).to_vec())
     }))
     .ok()
     .flatten()
     .map_or(std::ptr::null_mut(), |t| Box::into_raw(Box::new(t)))
+}
+
+/// What gc_task_cancel takes: it stops a request under way, from any thread.
+///
+/// # Safety
+/// task is from gc_task_new and not yet freed, and not being stepped.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gc_task_canceller(task: *mut Task) -> *const Cancel {
+    std::sync::Arc::into_raw(unsafe { &*task }.canceller())
+}
+
+/// # Safety
+/// c is from gc_task_canceller and not yet dropped.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gc_task_cancel(c: *const Cancel) {
+    if let Some(c) = unsafe { c.as_ref() } {
+        c.store(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// # Safety
+/// c is from gc_task_canceller and not dropped before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gc_task_canceller_free(c: *const Cancel) {
+    if !c.is_null() {
+        drop(unsafe { std::sync::Arc::from_raw(c) });
+    }
 }
 
 /// Goes on until the work needs something or is done. status and body answer the last step. The
@@ -135,7 +181,7 @@ pub unsafe extern "C" fn gc_task_step(
     .unwrap_or_else(|_| {
         frame(Step::Done(Err(Fault::new(
             "io",
-            "sync stopped unexpectedly",
+            "the work stopped unexpectedly",
         ))))
     });
     let out = out.into_boxed_slice();

@@ -8,6 +8,7 @@ mod cite;
 mod cloudfolder;
 mod connect;
 mod datadir;
+pub(crate) mod documents;
 mod exchange;
 mod folder;
 mod highlights;
@@ -107,6 +108,9 @@ pub fn params<T: DeserializeOwned>(p: Json) -> Res<T> {
 }
 
 fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
+    if name == "note.turn_into" {
+        return documents::run(tx, name, p);
+    }
     match name.split_once('.').map_or(name, |(area, _)| area) {
         "cite" => cite::run(tx, name, p),
         "connect" => connect::run(tx, name, p),
@@ -115,6 +119,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "reading" => reading::run(tx, name, p),
         "list" => lists::run(tx, name, p),
         "logos" => logos::run(tx, name, p),
+        "document" => documents::run(tx, name, p),
         "note" => notes::run(tx, name, p),
         "highlight" | "ink" => highlights::run(tx, name, p),
         "exchange" => exchange::run(tx, name, p),

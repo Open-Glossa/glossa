@@ -29,6 +29,7 @@ mod manifest;
 #[cfg(not(target_os = "wasi"))]
 mod net;
 mod netrules;
+mod plugin_books;
 mod plugin_check;
 mod plugin_items;
 mod reader;
@@ -39,6 +40,7 @@ mod signin;
 mod sources;
 mod store;
 mod sync;
+mod task;
 mod theme;
 mod unzip;
 mod verse;
