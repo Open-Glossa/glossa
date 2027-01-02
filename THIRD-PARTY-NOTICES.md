@@ -2,7 +2,7 @@
 
 Glossa includes the software below. Each part keeps its own licence; the texts are reproduced as the authors supplied them. All are permissive (MIT, BSD, ISC, Apache-2.0, Zlib, Unicode-3.0), and compatible with Glossa's own licence (see NOTICE).
 
-This file lists what is built into the Glossa program: the Go modules in the binary (from go.mod), the Rust crates in it (core/Cargo.toml) and the production dependencies of the interface (frontend/package.json). Tools used only to build or test Glossa are not listed. The bundled citation styles and their licence are described in internal/csl/styles/README.md.
+This file lists what is built into the Glossa program: the Go modules in the binary (from go.mod), the Rust crates in it (core/Cargo.toml) and the production dependencies of the interface (frontend/package.json). Tools used only to build or test Glossa are not listed. The bundled citation styles and their licence are described in core/src/csl/styles/README.md.
 
 ## Go modules
 
@@ -8349,7 +8349,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## Citation styles and locales (data, under their own licence)
 
-These files are bundled as data that Glossa reads; they are not part of Glossa's code and keep their own licence, the Creative Commons Attribution-ShareAlike 3.0 Unported licence (CC BY-SA 3.0). The full text is in `internal/csl/styles/LICENSE-CC-BY-SA-3.0.txt`, and the upstream commits and authors of each file are in `internal/csl/styles/README.md`. The files are unmodified copies from the Citation Style Language project (github.com/citation-style-language/styles and /locales).
+These files are bundled as data that Glossa reads; they are not part of Glossa's code and keep their own licence, the Creative Commons Attribution-ShareAlike 3.0 Unported licence (CC BY-SA 3.0). The full text is in `core/src/csl/styles/LICENSE-CC-BY-SA-3.0.txt`, and the upstream commits and authors of each file are in `core/src/csl/styles/README.md`. The files are unmodified copies from the Citation Style Language project (github.com/citation-style-language/styles and /locales).
 
 - `society-of-biblical-literature-fullnote-bibliography.csl`
 - `chicago-notes-bibliography.csl`
