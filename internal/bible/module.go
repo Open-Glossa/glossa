@@ -50,30 +50,6 @@ type Meta struct {
 	Tagged bool `json:"tagged,omitempty" desc:"true for a Bible whose words carry Strong's numbers (not the STEPBible Hebrew and Greek texts themselves)"`
 }
 
-// editionsState says whether a module can show the SBL edition reading (see StepVersion).
-func editionsState(m Meta) string {
-	if m.Kind != KindBible || !strings.Contains(strings.ToLower(m.Source), "stepbible") || !strings.HasSuffix(m.Source, "#TAGNT") {
-		return ""
-	}
-	if m.Version == StepVersion {
-		return "ready"
-	}
-	return "old"
-}
-
-// interlinearState says whether a module can show interlinear lines (see StepVersion).
-func interlinearState(m Meta) string {
-	switch {
-	case m.Kind != KindBible:
-		return ""
-	case m.Version == StepVersion || m.Version == stepVersionLines || m.Version == MaculaVersion:
-		return "ready"
-	case strings.Contains(strings.ToLower(m.Source), "stepbible"):
-		return "old"
-	}
-	return ""
-}
-
 // Mapping is one row of a full versification table: this module's verse is the system's verse.
 type Mapping struct {
 	System   verse.System `json:"system"`
@@ -179,29 +155,22 @@ func (m *Module) load(path string) error {
 	var r struct {
 		Meta
 		Handle  uint64         `json:"handle"`
-		Licence string         `json:"licence"`
-		Books   string         `json:"books"`
 		Systems []verse.System `json:"systems"`
-		Strongs bool           `json:"strongs"`
 	}
 	if err := biblecore.Call(map[string]any{"op": "module_open", "path": path}, &r); err != nil {
 		return err
 	}
 	m.Meta, m.handle = r.Meta, r.Handle
-	m.Books = strings.Fields(r.Books)
-	m.Interlinear = interlinearState(m.Meta)
-	m.Editions = editionsState(m.Meta)
-	if _, original := OriginalTestament(m.Meta); m.Kind == KindBible && !original {
-		m.Tagged = r.Strongs
-	}
-	if err := json.Unmarshal([]byte(r.Licence), &m.Licence); err != nil {
-		return err
-	}
-	m.LicenceKind = m.Licence.WorkInfo()
 	for _, s := range r.Systems {
 		m.systems[s] = true
 	}
 	return nil
+}
+
+// release closes the core's copy of the module at path, or of every module in a folder, however it
+// was opened, so that the files can be replaced or deleted.
+func release(path string) error {
+	return biblecore.Call(map[string]any{"op": "module_release", "path": path}, new(any))
 }
 
 // Close closes the module's connections, so that its file can be replaced or deleted.

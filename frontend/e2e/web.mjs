@@ -60,7 +60,12 @@ try {
   const [leafChooser] = await Promise.all([page.waitForEvent("filechooser"), page.evaluate(() => { window.picked = window.go.main.App.PickFiles("Add"); })]);
   await leafChooser.setFiles({ name: "john.leaf", mimeType: "text/plain", buffer: Buffer.from("v11n eng\nby source:tester\ntitle \"Notes\"\n@JHN.3.16\n  note:\n    Loved.\n") });
   const [leafPath] = await page.evaluate(() => window.picked);
-  assert.equal((await run("bible.install", { path: leafPath })).module.verse_count, 1);
+  const leaf = (await run("bible.install", { path: leafPath })).module;
+  assert.equal(leaf.verse_count, 1);
+
+  // The Rust core lists the installed modules and reads them.
+  assert.deepEqual((await run("bible.modules", { kind: "commentary" })).map((m) => m.id), [leaf.id]);
+  assert.match((await run("bible.read", { module: leaf.id, ref: "John 3:16" })).verses[0].text, /Loved/);
 
   // Citations are formatted by the Rust core too.
   const cited = await run("csl.render", { style: "apa", items: [{ id: "a", type: "book", title: "Grace", author: [{ family: "Roe", given: "Jane" }], issued: { "date-parts": [[2001]] } }], clusters: [{ cites: [{ item: "a" }] }] });
