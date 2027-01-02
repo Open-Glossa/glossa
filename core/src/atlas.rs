@@ -562,7 +562,8 @@ pub(crate) async fn download(
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let agent = ("User-Agent".to_string(), "Glossa".to_string());
-    let got = host.fetch(url, vec![agent]).await?;
+    let most = usize::try_from(size).unwrap_or_default();
+    let got = host.fetch_at_most(url, vec![agent], most).await?;
     if got.status != 200 {
         return Err(Fault::new(
             "net",

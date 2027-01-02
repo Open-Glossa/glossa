@@ -24,6 +24,9 @@ struct Spec {
     limit: i64,
     #[serde(default)]
     url: String,
+    /// What a command's own work is given (core/src/commands).
+    #[serde(default)]
+    params: serde_json::Value,
 }
 
 fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
@@ -43,6 +46,9 @@ fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
         return Some(Task::new(move |h| {
             crate::atlas::download(h, spec.url, PathBuf::from(spec.path), spec.limit, spec.sha)
         }));
+    }
+    if spec.work.starts_with("cite_") {
+        return crate::commands::style_task(&spec.work, spec.params);
     }
     let key = key?;
     let sha = spec.sha;
@@ -99,8 +105,9 @@ fn frame(step: Step) -> Vec<u8> {
         Step::Ask(Ask::Create(name, data)) => (3, name, data),
         Step::Ask(Ask::Remove(name)) => (4, name, Vec::new()),
         Step::Ask(Ask::Advance(n)) => (5, String::new(), n.to_le_bytes().to_vec()),
-        Step::Ask(Ask::Fetch(url, headers)) => {
-            (6, url, serde_json::to_vec(&headers).unwrap_or_default())
+        Step::Ask(Ask::Fetch(url, headers, max)) => {
+            let what = serde_json::json!({"headers": headers, "max": max});
+            (6, url, what.to_string().into_bytes())
         }
         Step::Done(Ok(result)) => (0, String::new(), result),
         Step::Done(Err(f)) => (255, f.code.to_string(), f.detail.into_bytes()),
