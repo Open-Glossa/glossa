@@ -2,18 +2,15 @@ package reader
 
 import (
 	"context"
-	"regexp"
 	"strconv"
-	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/store"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
 // A book whose type is Bible is read like a Bible: a reference goes to its place in the book. The
 // place is found from the book's contents and headings, once per file version.
-
-type bibleKey struct{ book, chapter int } // chapter 0 is the start of the book
 
 // MapEntry is one place in a book that holds a chapter of the Bible.
 type MapEntry struct {
@@ -31,50 +28,17 @@ type BibleMap struct {
 	Unmapped []string   `json:"unmapped" desc:"Contents entries that could not be placed in the Bible"`
 }
 
-var (
-	chapterWord = regexp.MustCompile(`(?i)^(?:chapter|chap\.?|ch\.?|psalm|ps\.?|psalms)?\s*(\d{1,3})\b`)
-	bookPrefix  = regexp.MustCompile(`(?i)^(?:the\s+)?(?:book|gospel|epistle|letter)\s+(?:of|according to)\s+(?:st\.?\s+|saint\s+)?`)
-)
-
-// mapTitle reads a contents entry as a chapter ("Psalm 84", "Genesis 1"), a book ("The Book of
-// Psalms"), or, under a book, a bare chapter ("84", "Chapter 3").
-func mapTitle(title string, cur int) (book, chapter int, ok bool) {
-	t := strings.Join(strings.Fields(title), " ")
-	if r, err := verse.Parse(t); err == nil && r.Start.Chapter() > 0 && r.Start.Book() == r.End.Book() {
-		return r.Start.Book(), r.Start.Chapter(), true
-	}
-	for _, name := range []string{t, bookPrefix.ReplaceAllString(t, "")} {
-		if b, found := verse.LookupBook(strings.TrimRight(name, ".:")); found {
-			return b.Number, 0, true
-		}
-	}
-	if cur > 0 {
-		if m := chapterWord.FindStringSubmatch(t); m != nil {
-			n, _ := strconv.Atoi(m[1])
-			if n > 0 && n <= 150 {
-				return cur, n, true
-			}
-		}
-	}
-	return 0, 0, false
-}
-
 // buildBibleMap reads a book's contents in order. A bare chapter number belongs to the book named
 // by the entry before it.
 func buildBibleMap(toc []TOCEntry) (entries []MapEntry, unmapped []string) {
-	cur := 0
-	for _, e := range toc {
-		b, c, ok := mapTitle(e.Title, cur)
-		if !ok {
-			unmapped = append(unmapped, e.Title)
-			continue
-		}
-		if c == 0 || b != cur {
-			cur = b
-		}
-		entries = append(entries, MapEntry{Book: b, Chapter: c, Section: e.Section, Anchor: e.Anchor, Title: e.Title})
+	got, err := store.Pure[struct {
+		Entries  []MapEntry `json:"entries"`
+		Unmapped []string   `json:"unmapped"`
+	}]("reader.bible_map", map[string]any{"toc": toc})
+	if err != nil {
+		return nil, nil
 	}
-	return entries, unmapped
+	return got.Entries, got.Unmapped
 }
 
 func (s *service) bibleMap(ctx context.Context, env *command.Env, p BookParams) (BibleMap, error) {
@@ -169,11 +133,9 @@ func (s *service) verseInto(ctx context.Context, env *command.Env, p BookParams,
 	if err != nil {
 		return
 	}
-	r, ok := renderedSection(b, entries[i].Section)
-	if !ok {
-		return
-	}
-	if m, ok := verseAt(r, entries, i, v); ok {
+	m, err := store.Pure[*verseMark]("reader.verse_at", map[string]any{"path": b.file.Path, "format": b.file.Format,
+		"section": entries[i].Section, "entries": entries, "index": i, "first": v})
+	if err == nil && m != nil {
 		out.Found, out.Para, out.Offset = "verse", m.Para, m.Offset
 		out.Anchor = "bp-" + strconv.Itoa(m.Para)
 	}

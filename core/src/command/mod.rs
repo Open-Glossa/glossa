@@ -85,6 +85,7 @@ impl Failure {
 #[allow(dead_code)] // for the Bible and library commands, which are still to come
 pub struct Call {
     /// The folder holding library.db; Bible modules are in its "modules".
+    #[serde(default)]
     pub data_dir: String,
     /// The connection to library.db, if a library is open. For a command that writes, Go has
     /// begun a transaction on it and commits it only if the command succeeds.
@@ -144,16 +145,29 @@ fn run(db: Option<*mut sqlite3>, request: &[u8]) -> Json {
         Err(e) => return failed(Failure::new("failed", e.to_string())),
     };
     r.call.db = db;
-    let Some(spec) = AREAS.iter().flat_map(|a| a.iter()).find(|c| c.id == r.id) else {
-        return failed(Failure::new(
-            "unknown_command",
-            format!("no command {:?}", r.id),
-        ));
+    let out = match AREAS.iter().flat_map(|a| a.iter()).find(|c| c.id == r.id) {
+        Some(spec) => (spec.run)(&r.call, r.params),
+        None => registered_in_go(&r.call, &r.id, r.params),
     };
-    match (spec.run)(&r.call, r.params) {
+    match out {
         Ok(result) => json!({"ok": result, "clock": r.call.stamped.take()}),
         Err(f) => failed(f),
     }
+}
+
+/// A command the Go app registers, whose work is in core/src/commands.
+fn registered_in_go(call: &Call, id: &str, params: Json) -> Result<Json, Failure> {
+    let context = crate::commands::Context {
+        device: call.device.clone(),
+        command: call.command.clone(),
+        now: call.now,
+        hlc: call.clock.clone(),
+        deleted: call.deleted,
+    };
+    let db = call.db.unwrap_or(std::ptr::null_mut());
+    let (out, stamped) = crate::commands::run(db, context, id, params);
+    *call.stamped.borrow_mut() = stamped;
+    out.map_err(|e| Failure::new(if e.code.is_empty() { "failed" } else { e.code }, e.message))
 }
 
 fn hand_over(v: &Json) -> *mut c_char {

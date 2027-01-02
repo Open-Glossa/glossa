@@ -2,13 +2,7 @@ package reader
 
 import (
 	"context"
-	"database/sql"
-	"encoding/base64"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
-	"os"
 
 	"github.com/ledongthuc/pdf"
 
@@ -60,34 +54,19 @@ func (s *service) openCmd(ctx context.Context, env *command.Env, p BookParams) (
 	}
 	switch b.file.Format {
 	case "epub":
-		e, err := openEPUB(b.file.Path)
+		e, err := openEPUB(b.file.Path, true)
 		if err != nil {
-			return Book{}, unreadable(err)
+			return Book{}, err
 		}
-		defer e.Close()
-		out.Sections = len(e.spine)
-		for _, it := range e.spine {
-			out.Narrated = out.Narrated || it.overlay != ""
-		}
-		if out.TOC = e.toc(); len(out.TOC) == 0 {
-			out.TOC = e.chapterTOC()
-		}
+		out.Sections, out.Narrated, out.TOC = len(e.Spine), e.Narrated, e.TOC
 	case "pdf":
 		if out.Sections, err = pdfPages(b.file.Path); err != nil {
 			return Book{}, unreadable(err)
 		}
 	default:
 		out.Sections = 1
-		secs, err := search.ReadSections(b.file.Path, b.file.Format)
-		if err != nil {
-			return Book{}, unreadable(err)
-		}
-		for _, sec := range secs {
-			for i, bl := range sec.Blocks {
-				if bl.Heading {
-					out.TOC = append(out.TOC, TOCEntry{Title: bl.Text, Section: 1, Anchor: fmt.Sprintf("bp-%d", i+1), Level: 1})
-				}
-			}
+		if out.TOC, err = store.Pure[[]TOCEntry]("reader.headings", map[string]any{"path": b.file.Path, "format": b.file.Format}); err != nil {
+			return Book{}, err
 		}
 	}
 	if out.TOC == nil {
@@ -95,25 +74,6 @@ func (s *service) openCmd(ctx context.Context, env *command.Env, p BookParams) (
 	}
 	out.Position, err = loadPosition(ctx, env.Store, b.item.ID)
 	return out, err
-}
-
-// chapterTOC lists every chapter under its first heading, for books without a navigation
-// document.
-func (e *epub) chapterTOC() []TOCEntry {
-	out := []TOCEntry{}
-	for i, it := range e.spine {
-		if !it.html {
-			continue
-		}
-		title := fmt.Sprintf("Section %d", i+1)
-		if b, err := e.read(it.path); err == nil {
-			if h := sanitize(b, epubRes{e: e, base: it.path}).heading; h != "" {
-				title = h
-			}
-		}
-		out = append(out, TOCEntry{Title: title, Section: i + 1, Level: 1})
-	}
-	return out
 }
 
 func unreadable(err error) error {
@@ -142,56 +102,17 @@ func (s *service) sectionCmd(ctx context.Context, env *command.Env, p SectionPar
 	if err != nil {
 		return Section{}, err
 	}
-	switch b.file.Format {
-	case "epub":
-		return epubSection(b.file.Path, p.Section)
-	case "pdf":
+	if b.file.Format == "pdf" {
 		return pdfSection(b.file.Path, p.Section)
 	}
-	if p.Section != 1 {
-		return Section{}, command.Errorf("not_found", "%s books have one section", b.file.Format)
-	}
-	var r rendered
-	if b.file.Format == "html" {
-		doc, err := os.ReadFile(b.file.Path)
-		if err != nil {
-			return Section{}, unreadable(err)
-		}
-		r = sanitize(doc, docRes{})
-	} else {
-		secs, err := search.ReadSections(b.file.Path, b.file.Format)
-		if err != nil {
-			return Section{}, unreadable(err)
-		}
-		var blocks []search.Block
-		for _, sec := range secs {
-			blocks = append(blocks, sec.Blocks...)
-		}
-		r = blocksHTML(blocks)
-	}
-	return Section{Section: 1, Sections: 1, Title: r.heading, HTML: r.html, Paras: r.paras}, nil
-}
-
-func epubSection(file string, n int) (Section, error) {
-	e, err := openEPUB(file)
+	r, err := render(b.file.Path, b.file.Format, p.Section)
 	if err != nil {
-		return Section{}, unreadable(err)
+		return Section{}, err
 	}
-	defer e.Close()
-	if n < 1 || n > len(e.spine) {
-		return Section{}, command.Errorf("not_found", "the book has %d sections", len(e.spine))
+	out := Section{Section: p.Section, Sections: r.Count, Title: r.Heading, HTML: r.HTML, Paras: r.Paras}
+	if b.file.Format == "epub" {
+		out.CFI, out.Href = r.CFI, r.Href
 	}
-	it := e.spine[n-1]
-	out := Section{Section: n, Sections: len(e.spine), CFI: e.cfi(n), Href: it.href}
-	if !it.html {
-		return out, nil
-	}
-	doc, err := e.read(it.path)
-	if err != nil {
-		return Section{}, unreadable(err)
-	}
-	r := sanitize(doc, epubRes{e: e, base: it.path})
-	out.Title, out.HTML, out.Paras = r.heading, r.html, r.paras
 	return out, nil
 }
 
@@ -250,8 +171,6 @@ type FileChunk struct {
 	EOF    bool   `json:"eof" desc:"This chunk ends the file"`
 }
 
-const maxChunk = 4 << 20
-
 func (s *service) fileCmd(ctx context.Context, env *command.Env, p FileParams) (FileChunk, error) {
 	b, err := s.open(ctx, env, p.ItemID, p.FileID)
 	if err != nil {
@@ -260,27 +179,7 @@ func (s *service) fileCmd(ctx context.Context, env *command.Env, p FileParams) (
 	if b.file.Format != "pdf" {
 		return FileChunk{}, command.Errorf("bad_params", "book.file serves PDF files; use book.section for %s", b.file.Format)
 	}
-	if p.Length <= 0 || p.Length > maxChunk {
-		p.Length = maxChunk
-	}
-	f, err := os.Open(b.file.Path)
-	if err != nil {
-		return FileChunk{}, unreadable(err)
-	}
-	defer f.Close()
-	st, err := f.Stat()
-	if err != nil {
-		return FileChunk{}, err
-	}
-	if p.Offset < 0 || p.Offset > st.Size() {
-		return FileChunk{}, command.Errorf("bad_params", "offset %d is outside the file (%d bytes)", p.Offset, st.Size())
-	}
-	buf := make([]byte, min(int64(p.Length), st.Size()-p.Offset))
-	if _, err := f.ReadAt(buf, p.Offset); err != nil && !errors.Is(err, io.EOF) {
-		return FileChunk{}, err
-	}
-	return FileChunk{Size: st.Size(), Offset: p.Offset, Data: base64.StdEncoding.EncodeToString(buf),
-		EOF: p.Offset+int64(len(buf)) >= st.Size()}, nil
+	return store.Pure[FileChunk]("reader.file", map[string]any{"path": b.file.Path, "offset": p.Offset, "length": p.Length})
 }
 
 type LocateParams struct {
@@ -304,23 +203,13 @@ func (s *service) locateCmd(ctx context.Context, env *command.Env, p LocateParam
 	out := Location{FileID: b.file.ID, Section: 1, Para: l.Para}
 	switch b.file.Format {
 	case "epub":
-		e, err := openEPUB(b.file.Path)
+		at, err := store.Pure[struct {
+			Section int `json:"section"`
+		}]("reader.locate", map[string]any{"path": b.file.Path, "section": l.Spine, "href": l.Href})
 		if err != nil {
-			return Location{}, unreadable(err)
+			return Location{}, err
 		}
-		defer e.Close()
-		out.Section = l.Spine
-		if l.Href != "" && (out.Section < 1 || out.Section > len(e.spine) || e.spine[out.Section-1].href != l.Href) {
-			out.Section = 0
-			for i, it := range e.spine {
-				if it.href == l.Href {
-					out.Section = i + 1
-				}
-			}
-		}
-		if out.Section < 1 || out.Section > len(e.spine) {
-			return Location{}, command.Errorf("not_found", "the locator names no chapter of this book")
-		}
+		out.Section = at.Section
 	case "pdf":
 		n, err := pdfPages(b.file.Path)
 		if err != nil {
@@ -343,43 +232,17 @@ type SetPositionParams struct {
 	Para    int `json:"para,omitempty" desc:"Paragraph at the top of the view"`
 }
 
-func positionKey(itemID string) string { return "reader.position." + itemID }
-
 func (s *service) setPositionCmd(ctx context.Context, env *command.Env, p SetPositionParams) (Position, error) {
 	if p.Section < 1 || p.Para < 0 {
 		return Position{}, command.Errorf("bad_params", "section must be 1 or more")
 	}
-	if err := itemExists(ctx, env.Store, p.ItemID); err != nil {
-		return Position{}, err
-	}
-	pos := Position{FileID: p.FileID, Section: p.Section, Para: p.Para, UpdatedAt: now()}
-	raw, _ := json.Marshal(pos)
-	err := env.Store.Write(ctx, "book.set_position", func(tx *store.Tx) error {
-		key := store.Row{"key": positionKey(p.ItemID)}
-		if _, err := tx.Get("settings", key); errors.Is(err, store.ErrNotFound) {
-			return tx.Create("settings", store.Row{"key": positionKey(p.ItemID), "value_json": string(raw)})
-		} else if err != nil {
-			return err
-		}
-		return tx.Update("settings", key, store.Row{"value_json": string(raw)})
-	})
+	var pos Position
+	err := env.Store.WriteCommandAs(ctx, "book.set_position", "reading.set_position", p, &pos)
 	return pos, err
 }
 
 func loadPosition(ctx context.Context, st *store.Store, itemID string) (*Position, error) {
-	var raw string
-	err := st.QueryRow(ctx, `SELECT value_json FROM settings WHERE key = ?`, positionKey(itemID)).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var p Position
-	if json.Unmarshal([]byte(raw), &p) != nil {
-		return nil, nil
-	}
-	return &p, nil
+	return store.Read[*Position](ctx, st, "reading.position", map[string]any{"item_id": itemID})
 }
 
 func itemExists(ctx context.Context, st *store.Store, id string) error {

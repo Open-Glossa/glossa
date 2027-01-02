@@ -53,7 +53,7 @@ pub fn lookup(name: &str) -> Option<&'static Book> {
     BY_NAME.get(&fold(name)).copied()
 }
 
-fn make(b: &Book, c: i64, v: i64) -> Option<i64> {
+pub fn make(b: &Book, c: i64, v: i64) -> Option<i64> {
     (c >= 1 && c <= b.chapters && (0..=END_OF_CHAPTER).contains(&v))
         .then(|| b.number * 1_000_000 + c * 1000 + v)
 }

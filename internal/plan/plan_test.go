@@ -8,10 +8,31 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Perlsowisdom/glossa/internal/bible/sword"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/store"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
+
+// chapterVerses holds the verse count of every chapter in the numbering references use.
+var chapterVerses = func() map[int][]int {
+	v, ok := sword.LookupVersification("")
+	if !ok {
+		panic("plan: no KJV numbering")
+	}
+	m := map[int][]int{}
+	for _, b := range append(append([]sword.Book{}, v.OT...), v.NT...) {
+		if b.Number != 0 {
+			m[b.Number] = b.Verses
+		}
+	}
+	return m
+}()
+
+func verseID(book, chapter, v int) verse.ID {
+	id, _ := verse.Make(book, chapter, v)
+	return id
+}
 
 type env struct {
 	reg   *command.Registry
@@ -340,32 +361,9 @@ func TestDeleteAndHistory(t *testing.T) {
 	}
 }
 
-func TestSplitIsBalancedAndComplete(t *testing.T) {
-	units, _ := bookUnits([]int{19})
-	for _, n := range []int{1, 7, 30, 150} {
-		runs, err := split(units, n)
-		if err != nil || len(runs) != n {
-			t.Fatalf("n=%d: %d runs, %v", n, len(runs), err)
-		}
-		count := 0
-		for _, r := range runs {
-			if len(r) == 0 {
-				t.Errorf("n=%d: empty run", n)
-			}
-			count += len(r)
-		}
-		if count != 150 {
-			t.Errorf("n=%d: %d chapters", n, count)
-		}
-	}
-	if _, err := split(units, 151); code(err) != "bad_params" {
-		t.Errorf("too many days: %v", err)
-	}
-}
-
 func mustDate(t *testing.T, s string) time.Time {
 	t.Helper()
-	d, err := parseDate(s)
+	d, err := time.Parse(dateLayout, s)
 	if err != nil {
 		t.Fatal(err)
 	}

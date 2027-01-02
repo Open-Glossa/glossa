@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -28,35 +27,25 @@ const rootsKey = "library.search_roots"
 const seenEvery = 24 * 60 * 60 * 1000
 
 type marker struct {
-	Format int    `json:"glossa_library"`
-	ID     string `json:"id"`
-	Label  string `json:"label,omitempty"`
+	ID    string `json:"id"`
+	Label string `json:"label,omitempty"`
 }
 
+// The Rust core reads and writes marker files (core/src/disk.rs).
 func readMarker(dir string) (marker, error) {
-	b, err := os.ReadFile(filepath.Join(dir, MarkerName))
-	if os.IsNotExist(err) {
-		b, err = os.ReadFile(filepath.Join(dir, legacyMarkerName))
-	}
+	m, err := store.Pure[*marker]("disk.read_marker", map[string]any{"path": dir})
 	if err != nil {
 		return marker{}, err
 	}
-	var m marker
-	if err := json.Unmarshal(b, &m); err != nil || m.ID == "" {
-		return marker{}, fmt.Errorf("%s is not a library marker", filepath.Join(dir, MarkerName))
+	if m == nil {
+		return marker{}, fs.ErrNotExist
 	}
-	return m, nil
+	return *m, nil
 }
 
 func writeMarker(dir string, m marker) error {
-	m.Format = 1
-	b, _ := json.MarshalIndent(m, "", "  ")
-	return os.WriteFile(filepath.Join(dir, MarkerName), append(b, '\n'), 0o644)
-}
-
-func hasMarker(dir, id string) bool {
-	m, err := readMarker(dir)
-	return err == nil && m.ID == id
+	_, err := store.Pure[any]("disk.write_marker", map[string]any{"path": dir, "id": m.ID, "label": m.Label})
+	return err
 }
 
 // Folder is a library folder as shown to callers.
@@ -116,7 +105,7 @@ func liveFolder(ctx context.Context, s *store.Store, id string) (folderRow, erro
 	return rows[0], nil
 }
 
-// locator finds folders by their markers: at the last known path, at the same path on every mounted
+// locator finds folders by their markers, with the core: at the last known path, at the same path on every mounted
 // volume (a changed drive letter or mount point), then under the user's search roots.
 type locator struct {
 	roots []string
@@ -128,49 +117,34 @@ func newLocator(ctx context.Context, s *store.Store, deep bool) (*locator, error
 	return &locator{roots: roots, deep: deep}, err
 }
 
-// find returns the folder's current path, or "" if it is offline.
-func (l *locator) find(f folderRow) string {
-	if hasMarker(f.path, f.markerID) {
-		return f.path
+// Tests replace these; when nil, the core looks at the mounted volumes itself.
+var (
+	mountedRoots func() []string
+	volumeOf     = func(string) string { return "" }
+)
+
+// findAll returns each folder's current path, or "" for one that is offline.
+func (l *locator) findAll(folders []folderRow) []string {
+	wanted := make([]map[string]any, len(folders))
+	for i, f := range folders {
+		wanted[i] = map[string]any{"path": f.path, "marker_id": f.markerID, "volume": volumeOf(f.path)}
 	}
-	rel := strings.TrimLeft(strings.TrimPrefix(f.path, volumeOf(f.path)), `/\`)
-	for _, root := range mountedRoots() {
-		if p := filepath.Join(root, rel); hasMarker(p, f.markerID) {
-			return p
-		}
+	params := map[string]any{"folders": wanted}
+	if l.deep {
+		params["roots"] = l.roots
 	}
-	if !l.deep {
-		return ""
+	if mountedRoots != nil {
+		params["mounted"] = append([]string{}, mountedRoots()...)
 	}
-	for _, root := range l.roots {
-		if p := searchUnder(root, f.markerID, 2); p != "" {
-			return p
-		}
+	paths, err := store.Pure[[]string]("disk.find", params)
+	if err != nil || len(paths) != len(folders) {
+		return make([]string, len(folders))
 	}
-	return ""
+	return paths
 }
 
-// searchUnder looks for the marker in dir and its subfolders down to depth levels.
-func searchUnder(dir, id string, depth int) string {
-	if hasMarker(dir, id) {
-		return dir
-	}
-	if depth == 0 {
-		return ""
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return ""
-	}
-	for _, e := range entries {
-		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
-			if p := searchUnder(filepath.Join(dir, e.Name()), id, depth-1); p != "" {
-				return p
-			}
-		}
-	}
-	return ""
-}
+// find returns the folder's current path, or "" if it is offline.
+func (l *locator) find(f folderRow) string { return l.findAll([]folderRow{f})[0] }
 
 func absDir(path string) (string, error) {
 	if strings.TrimSpace(path) == "" {
@@ -221,16 +195,12 @@ func addFolder(ctx context.Context, env *command.Env, p AddFolderParams) (Folder
 	if err := writeMarker(path, m); err != nil {
 		return Folder{}, command.Errorf("failed", "cannot write the folder marker: %v", err)
 	}
-	f := folderRow{id: store.NewID(), label: label, markerID: m.ID, path: path, lastSeen: now()}
-	err = env.Store.Write(ctx, "library.add_folder", func(tx *store.Tx) error {
-		if len(known) > 0 { // re-adding a removed folder brings back its history
-			f.id = known[0].id
-			return tx.Update("library_folders", store.ByID(f.id), store.Row{"label": label,
-				"path_on_volume": path, "last_seen_at": f.lastSeen, "deleted_at": nil})
-		}
-		return tx.Create("library_folders", store.Row{"id": f.id, "label": label, "volume_id": m.ID,
-			"path_on_volume": path, "last_seen_at": f.lastSeen})
-	})
+	put := map[string]any{"label": label, "marker_id": m.ID, "path": path}
+	if len(known) > 0 { // re-adding a removed folder brings back its history
+		put["id"] = known[0].id
+	}
+	f := folderRow{label: label, markerID: m.ID, path: path, lastSeen: now()}
+	err = env.Store.WriteCommandAs(ctx, "library.add_folder", "library.put_folder", put, &f.id)
 	return f.folder(path), err
 }
 
@@ -247,8 +217,8 @@ func listFolders(ctx context.Context, env *command.Env, _ struct{}) ([]Folder, e
 		return nil, err
 	}
 	out := []Folder{}
-	for _, f := range rows {
-		out = append(out, f.folder(l.find(f)))
+	for i, path := range l.findAll(rows) {
+		out = append(out, rows[i].folder(path))
 	}
 	return out, nil
 }
@@ -263,9 +233,8 @@ func renameFolder(ctx context.Context, env *command.Env, p RenameFolderParams) (
 	if err != nil {
 		return Folder{}, err
 	}
-	err = env.Store.Write(ctx, "library.rename_folder", func(tx *store.Tx) error {
-		return tx.Update("library_folders", store.ByID(f.id), store.Row{"label": p.Label})
-	})
+	err = env.Store.WriteCommandAs(ctx, "library.rename_folder", "library.label_folder",
+		map[string]any{"id": f.id, "label": p.Label}, nil)
 	if err != nil {
 		return Folder{}, err
 	}
@@ -305,10 +274,7 @@ func removeFolder(ctx context.Context, env *command.Env, p IDParams) (RemoveResu
 		res.Files += len(batch)
 		res.Items += n
 	}
-	err = env.Store.Write(ctx, "library.remove_folder", func(tx *store.Tx) error {
-		return tx.Delete("library_folders", store.ByID(f.id))
-	})
-	return res, err
+	return res, env.Store.WriteCommandAs(ctx, "library.remove_folder", "library.drop_folder", map[string]any{"id": f.id}, nil)
 }
 
 type RelocateParams struct {
@@ -345,9 +311,7 @@ func recordSighting(ctx context.Context, s *store.Store, cmd string, f folderRow
 	if path == f.path && t-f.lastSeen < seenEvery {
 		return nil
 	}
-	return s.Write(ctx, cmd, func(tx *store.Tx) error {
-		return tx.Update("library_folders", store.ByID(f.id), store.Row{"path_on_volume": path, "last_seen_at": t})
-	})
+	return s.WriteCommandAs(ctx, cmd, "library.folder_seen", map[string]any{"id": f.id, "path": path, "at": t}, nil)
 }
 
 func locate(ctx context.Context, env *command.Env, _ struct{}) ([]Folder, error) {
@@ -360,8 +324,8 @@ func locate(ctx context.Context, env *command.Env, _ struct{}) ([]Folder, error)
 		return nil, err
 	}
 	out := []Folder{}
-	for _, f := range rows {
-		path := l.find(f)
+	for i, path := range l.findAll(rows) {
+		f := rows[i]
 		if path != "" {
 			if err := recordSighting(ctx, env.Store, "library.locate", f, path); err != nil {
 				return nil, err
@@ -387,20 +351,6 @@ func loadRoots(ctx context.Context, s *store.Store) ([]string, error) {
 	return roots, json.Unmarshal([]byte(raw), &roots)
 }
 
-func putSetting(tx *store.Tx, key string, v any) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	k := store.Row{"key": key}
-	if _, err := tx.Get("settings", k); errors.Is(err, store.ErrNotFound) {
-		return tx.Create("settings", store.Row{"key": key, "value_json": string(b)})
-	} else if err != nil {
-		return err
-	}
-	return tx.Update("settings", k, store.Row{"value_json": string(b)})
-}
-
 func searchRoots(ctx context.Context, env *command.Env, _ struct{}) ([]string, error) {
 	if err := needStore(env); err != nil {
 		return nil, err
@@ -421,9 +371,8 @@ func setSearchRoots(ctx context.Context, env *command.Env, p SearchRootsParams) 
 		}
 		roots = append(roots, abs)
 	}
-	return roots, env.Store.Write(ctx, "library.set_search_roots", func(tx *store.Tx) error {
-		return putSetting(tx, rootsKey, roots)
-	})
+	return roots, env.Store.WriteCommandAs(ctx, "library.set_search_roots", "library.put_search_roots",
+		map[string]any{"key": rootsKey, "roots": roots}, nil)
 }
 
 // Folders lists the library folders, where each is and whether it is online, for other packages.

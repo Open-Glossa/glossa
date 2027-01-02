@@ -6,14 +6,15 @@
 //! decimal point and blobs in base64, as the Go program wrote them.
 
 mod merge;
-mod sql;
+pub(crate) mod sql;
 mod value;
 
 use rusqlite::ffi::sqlite3;
 use serde::Deserialize;
 use serde_json::{Map, Value as Json};
 use sql::Conn;
-pub use value::{Row, Val};
+pub use value::{Row, Val, text};
+pub(crate) use value::{base64, unbase64};
 
 /// A table as the schema describes it (internal/store reads it when the library opens).
 #[derive(Deserialize, Clone)]

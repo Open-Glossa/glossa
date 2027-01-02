@@ -3,11 +3,15 @@
 //!
 //! Only this library opens index files. Two SQLite libraries in one process must not open the same
 //! file: on Unix, one closing a descriptor drops the other's locks (sqlite.org/howtocorrupt.html).
+mod annotations;
 mod bible;
+mod bookmeta;
 mod books;
 mod command;
+mod commands;
 mod csl;
 mod db;
+mod disk;
 mod extract;
 mod ffi;
 mod fuzzy;
@@ -17,8 +21,10 @@ mod index;
 mod js;
 #[cfg(not(target_os = "wasi"))]
 mod js_ffi;
+mod licence;
 #[cfg(not(target_os = "wasi"))]
 mod net;
+mod reader;
 mod refs;
 mod sealed;
 #[cfg(not(target_os = "wasi"))]
@@ -29,3 +35,4 @@ mod verse;
 mod web;
 #[cfg(target_os = "wasi")]
 mod webvfs;
+mod xmltree;

@@ -290,3 +290,12 @@ func paraTexts(t *testing.T, doc string) []string {
 	}
 	return out
 }
+
+func attrOf(t xhtml.Token, key string) string {
+	for _, a := range t.Attr {
+		if a.Key == key {
+			return a.Val
+		}
+	}
+	return ""
+}
