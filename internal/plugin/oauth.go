@@ -20,8 +20,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dop251/goja"
-
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 )
 
@@ -771,10 +769,8 @@ func (r *Runtime) authClient() *authClient {
 }
 
 // installAuth adds glossa.auth.
-func (r *Runtime) installAuth(g *goja.Object) {
-	vm := r.vm
-	auth := vm.NewObject()
-	_ = auth.Set("signIn", func(call goja.FunctionCall) goja.Value {
+func (r *Runtime) installAuth() {
+	r.define("auth.signIn", func(call jsCall) jsValue {
 		r.need(PermAuthOAuth)
 		opts := r.argMap(call, 0)
 		inv := r.person()
@@ -808,15 +804,14 @@ func (r *Runtime) installAuth(g *goja.Object) {
 		}
 		return r.async(func(ctx context.Context) (any, error) { return a.signIn(ctx, scopes, offline, notify) })
 	})
-	_ = auth.Set("signOut", func(call goja.FunctionCall) goja.Value {
+	r.define("auth.signOut", func(call jsCall) jsValue {
 		a := r.authClient()
 		return r.async(func(ctx context.Context) (any, error) { return a.signOut(ctx) })
 	})
-	_ = auth.Set("status", func(call goja.FunctionCall) goja.Value {
+	r.define("auth.status", func(call jsCall) jsValue {
 		a := r.authClient()
 		return r.async(func(ctx context.Context) (any, error) { return a.status() })
 	})
-	_ = g.Set("auth", auth)
 }
 
 // signedFetch is net.fetch's and net.download's path when auth: true was asked. It runs on the plugin's goroutine, and returns

@@ -17,7 +17,7 @@ go build -tags desktop,production -o glossa-desktop ./app   # desktop app (add ,
 
 Release builds (setup, Store package, macOS disk image and Linux packages) are made by `scripts/package-nsis.ps1`, `scripts/package-msix.ps1`, `scripts/package-macos.sh` and `scripts/package-linux.sh`; [releasing.md](releasing.md) has the whole process. `go run ./cmd/glossa version` prints the version a build was stamped with.
 
-The web version has its own steps: [web.md](web.md).
+The web version has its own steps: [web.md](web.md). The Android build also needs libclang, to generate the plugin engine's bindings from the NDK's headers.
 
 ## Using the CLI
 

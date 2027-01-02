@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
-	"unicode"
 	"unicode/utf8"
 )
 
@@ -45,57 +44,6 @@ func CheckPassword(password string) error {
 		return fmt.Errorf("%w: use at least %d characters", ErrWeakPassword, MinPasswordLength)
 	}
 	return nil
-}
-
-// Strength rates a password from 0 (too short) to 4 (strong) with a hint for the person choosing it.
-// It is a rough guide, not a guarantee: length matters most.
-func Strength(password string) (int, string) {
-	n := utf8.RuneCountInString(password)
-	if n < MinPasswordLength {
-		return 0, fmt.Sprintf("Too short: use at least %d characters.", MinPasswordLength)
-	}
-	var lower, upper, digit, other bool
-	distinct := map[rune]bool{}
-	for _, r := range password {
-		distinct[r] = true
-		switch {
-		case unicode.IsLower(r):
-			lower = true
-		case unicode.IsUpper(r):
-			upper = true
-		case unicode.IsDigit(r):
-			digit = true
-		default:
-			other = true
-		}
-	}
-	classes := 0
-	for _, b := range []bool{lower, upper, digit, other} {
-		if b {
-			classes++
-		}
-	}
-	score := 1
-	switch {
-	case n >= 20 || (n >= 16 && classes >= 3):
-		score = 4
-	case n >= 14 || (n >= 12 && classes >= 3):
-		score = 3
-	case n >= 12 || classes >= 3:
-		score = 2
-	}
-	if len(distinct) < n/3 {
-		score = min(score, 1) // mostly repeated characters
-	}
-	switch score {
-	case 1:
-		return 1, "Weak: a longer password, or a few random words, is much stronger."
-	case 2:
-		return 2, "Fair: longer is better. A phrase of several words works well."
-	case 3:
-		return 3, "Good."
-	}
-	return 4, "Strong."
 }
 
 // File kinds, part of every file's header and authenticated with it.
