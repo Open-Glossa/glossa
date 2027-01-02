@@ -4,6 +4,7 @@
 
 mod backup;
 mod bin;
+mod cite;
 mod cloudfolder;
 mod connect;
 mod datadir;
@@ -105,6 +106,7 @@ pub fn params<T: DeserializeOwned>(p: Json) -> Res<T> {
 
 fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
     match name.split_once('.').map_or(name, |(area, _)| area) {
+        "cite" => cite::run(tx, name, p),
         "connect" => connect::run(tx, name, p),
         "plan" => plan::run(tx, name, p),
         "plugin" => plugins::run(tx, name, p),
