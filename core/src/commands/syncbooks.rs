@@ -196,10 +196,7 @@ fn file_place(tx: &Tx, file_id: &str) -> Res<Option<[String; 2]>> {
 
 /// The books whose licence does not allow keeping a copy anywhere else.
 fn no_store(tx: &Tx) -> Res<HashSet<String>> {
-    let rows = tx.query(
-        "SELECT item_id FROM licences WHERE store_allowed = 0",
-        &[],
-    )?;
+    let rows = tx.query("SELECT item_id FROM licences WHERE store_allowed = 0", &[])?;
     Ok(rows.iter().map(|r| string(r, "item_id")).collect())
 }
 
@@ -293,7 +290,11 @@ fn index(tx: &mut Tx, modules: Option<Vec<Module>>) -> Res {
                 )?;
             }
             Some(cur) if cur.deleted_at != 0 => {
-                tx.update("shared_files", &by_id(&id), &row([("deleted_at", Val::Null)]))?;
+                tx.update(
+                    "shared_files",
+                    &by_id(&id),
+                    &row([("deleted_at", Val::Null)]),
+                )?;
             }
             Some(_) => {}
         }
@@ -441,8 +442,10 @@ fn copies(tx: &Tx, item: &str, all: &BTreeMap<String, Shared>) -> Res<Vec<Json>>
             continue;
         }
         if let Some(path) = file_place(tx, &rec.local_file_id)? {
-            out.push(json!({"id": s.id, "sha": s.sha, "name": s.name, "size": s.size,
-                "file_id": rec.local_file_id, "path": path}));
+            out.push(
+                json!({"id": s.id, "sha": s.sha, "name": s.name, "size": s.size,
+                "file_id": rec.local_file_id, "path": path}),
+            );
         }
     }
     Ok(out)
@@ -480,6 +483,8 @@ struct SyncPlace {
 
 #[derive(Deserialize)]
 struct Overview {
+    /// This device, whose own list is not another device's.
+    device: String,
     /// The folders on this device.
     folders: Option<Vec<FolderPlace>>,
     /// The files in them that are still there.
@@ -650,7 +655,7 @@ fn overview(tx: &Tx, p: Overview) -> Res {
     }
 
     for (device, h) in holdings(tx)? {
-        if device == tx.ctx.device {
+        if device == p.device {
             continue;
         }
         places.push(Place {
@@ -799,8 +804,10 @@ pub(super) fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
                 } else {
                     None
                 };
-                out.push(json!({"file_id": r.file_id, "kind": s.kind, "module": s.module_id,
-                    "local_file_id": r.local_file_id, "path": path}));
+                out.push(
+                    json!({"file_id": r.file_id, "kind": s.kind, "module": s.module_id,
+                    "local_file_id": r.local_file_id, "path": path}),
+                );
             }
             Ok(json!(out))
         }

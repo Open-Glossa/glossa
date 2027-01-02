@@ -251,7 +251,7 @@ func (m *manager) overview(ctx context.Context, env *command.Env, _ struct{}) (S
 		}
 	}
 
-	err = st.ReadCommand(ctx, "syncbooks.overview", map[string]any{"folders": places, "files": found, "bibles": bibles,
+	err = st.ReadCommand(ctx, "syncbooks.overview", map[string]any{"device": st.Device(), "folders": places, "files": found, "bibles": bibles,
 		"bibles_path": m.loc.ModulesDir, "sync": synced}, &out)
 	return out, err
 }
