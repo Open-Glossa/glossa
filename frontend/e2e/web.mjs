@@ -69,6 +69,14 @@ try {
   assert.equal((await run("bible.search", { query: "loved", modules: [leaf.id] })).length, 1);
   assert.equal((await run("reference.for_passage", { ref: "John 3:16", modules: [leaf.id] })).commentaries[0].module, leaf.id);
 
+  // A Bible file is read and written as a module by the Rust core.
+  const [usfmChooser] = await Promise.all([page.waitForEvent("filechooser"), page.evaluate(() => { window.picked = window.go.main.App.PickFiles("Add"); })]);
+  await usfmChooser.setFiles({ name: "jude.usfm", mimeType: "text/plain", buffer: Buffer.from("\\id JUD\n\\c 1\n\\v 1 Jude, a servant.\n") });
+  const [usfmPath] = await page.evaluate(() => window.picked);
+  const jude = (await run("bible.install", { path: usfmPath, id: "jude", name: "Jude" })).module;
+  assert.equal(jude.verse_count, 1);
+  assert.match((await run("bible.read", { module: "jude", ref: "Jude 1" })).verses[0].text, /servant/);
+
   // Citations are formatted by the Rust core too.
   const cited = await run("csl.render", { style: "apa", items: [{ id: "a", type: "book", title: "Grace", author: [{ family: "Roe", given: "Jane" }], issued: { "date-parts": [[2001]] } }], clusters: [{ cites: [{ item: "a" }] }] });
   assert.equal(cited.citations[0].output, "(Roe, 2001)");

@@ -110,7 +110,7 @@ enum Request {
     /// Reads a source and writes it as a module file.
     Install {
         from: Source,
-        options: install::Options,
+        options: Box<install::Options>,
     },
     /// Dictionary entries.
     Definitions {
@@ -459,7 +459,7 @@ fn run(request: &[u8], data: &[u8]) -> Result<String, String> {
         Request::Speakers { q, start, end } => value(speakers::list(&q, start, end)),
         Request::Speaker { name } => value(speakers::lookup(&name)?),
         Request::SpeakerSays { name, spans } => value(speakers::says(&name, &spans)),
-        Request::Install { from, options } => value(install::install(options, from.read(data)?)?),
+        Request::Install { from, options } => value(install::install(*options, from.read(data)?)?),
         Request::Definitions {
             source_type,
             entries,
