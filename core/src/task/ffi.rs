@@ -4,8 +4,9 @@
 use super::{Ask, Cancel, Fault, Reply, Step, Task};
 use crate::sync::blob::{self, Key, Source};
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Deserialize)]
 struct Spec {
@@ -37,6 +38,20 @@ fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
                 ));
             }
             Ok(f.body)
+        }));
+    }
+    // A file kept only when its size and SHA-256 are the ones expected: sha, limit bytes, at dir.
+    if spec.work == "download" {
+        return Some(Task::new(async move |h| {
+            let f = h.fetch(spec.url, Vec::new()).await?;
+            if !(200..300).contains(&f.status) {
+                return Err(Fault::new(
+                    "net",
+                    format!("the server answered {}", f.status),
+                ));
+            }
+            keep(&PathBuf::from(spec.dir), &f.body, &spec.sha, spec.limit)?;
+            Ok(Vec::new())
         }));
     }
     let key = key?;
@@ -75,6 +90,26 @@ fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
         }),
         _ => return None,
     })
+}
+
+fn keep(path: &Path, data: &[u8], sha: &str, size: i64) -> Result<(), Fault> {
+    let sum: String = Sha256::digest(data)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    if data.len() as i64 != size || sum != sha {
+        return Err(Fault::new("mismatch", "the file is not the expected one"));
+    }
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(Fault::io)?;
+    }
+    let mut part = path.as_os_str().to_owned();
+    part.push(".part");
+    let written = std::fs::write(&part, data).and_then(|()| std::fs::rename(&part, path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    written.map_err(Fault::io)
 }
 
 fn bytes<'a>(p: *const u8, len: usize) -> &'a [u8] {

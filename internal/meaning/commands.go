@@ -2,17 +2,16 @@ package meaning
 
 import (
 	"context"
-	"crypto/sha256"
-	"net/http"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/bible"
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/corecmd"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
@@ -21,23 +20,16 @@ type Service struct {
 	Dir     string // meaning/ in the data folder
 	Base    string // where models are downloaded from
 	Models  []Model
-	HTTP    *http.Client
 	Bibles  *bible.Library
 	reg     *command.Registry
 	mu      sync.Mutex
-	model   *Static
-	bert    *BERT                        // Better: re-checks the best results
-	checked map[[32]byte][]float32       // Better's fingerprints of texts already re-checked
-	verses  map[string][]print           // by module id
-	notes   map[string]notePrint         // by note id
 	glosses map[string]map[string]string // by lexicon id: Strong's number to meaning
 	loading sync.Mutex                   // one download at a time
 }
 
 // Register adds the meaning-search commands; models go in dataDir/meaning.
 func Register(r *command.Registry, dataDir string, bibles *bible.Library) {
-	s := &Service{Dir: filepath.Join(dataDir, "meaning"), Base: ReleaseURL, Models: Models,
-		HTTP: &http.Client{Timeout: 10 * time.Minute}, Bibles: bibles}
+	s := &Service{Dir: filepath.Join(dataDir, "meaning"), Base: ReleaseURL, Models: Models, Bibles: bibles}
 	s.Register(r)
 }
 
@@ -102,14 +94,16 @@ func (s *Service) setLevel(ctx context.Context, level string) (LevelInfo, error)
 				return LevelInfo{}, err
 			}
 		} else if _, err := os.Stat(path); err != nil {
-			if err := download(ctx, s.HTTP, s.Base, s.Dir, m); err != nil {
+			if err := download(ctx, s.Base, s.Dir, m); err != nil {
 				return LevelInfo{}, command.Errorf("download_failed", "%v", err)
 			}
 		}
 	}
 	s.mu.Lock()
-	s.model, s.bert, s.checked, s.verses, s.notes = nil, nil, nil, nil, nil
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	if err := corecmd.Pure("meaning.forget", map[string]any{"dir": s.Dir}, &struct{}{}); err != nil {
+		return LevelInfo{}, err
+	}
 	return s.info(), nil
 }
 
@@ -171,41 +165,52 @@ func (s *Service) similar(ctx context.Context, env *command.Env, q, base string,
 	if levelOf(s.Dir, s.Models) == Off {
 		return nil
 	}
-	if err := s.load(); err != nil {
+	var verses []struct {
+		ID    verse.ID `json:"id"`
+		End   verse.ID `json:"end"`
+		Score float64  `json:"score"`
+	}
+	if err := corecmd.Pure("meaning.similar_verses", map[string]any{"models": s.loaded(), "modules_dir": s.Bibles.Dir(),
+		"module": base, "q": q, "top": 50}, &verses); err != nil {
 		return err
 	}
-	qv := quantize(s.model.Embed(q))
-	if qv == nil {
+	if verses == nil {
+		return nil // no word of q is known to the model
+	}
+	for _, v := range verses {
+		c.add(verseKey(v.ID), Result{Kind: "verse", Module: base, ID: v.ID, End: v.End, Ref: ref(v.ID, v.End), Score: v.Score, Why: "says much the same"})
+	}
+	if env == nil || env.Store == nil {
 		return nil
 	}
-	if base != "" {
-		prints, err := s.versePrints(ctx, base)
-		if err != nil {
-			return err
-		}
-		best := make([]Result, 0, len(prints))
-		for _, v := range prints {
-			end := v.end
-			if end == v.id {
-				end = 0
-			}
-			best = append(best, Result{Kind: "verse", Module: base, ID: v.id, End: end, Ref: ref(v.id, end), Score: dot(qv, v.vec), Why: "says much the same"})
-		}
-		sort.Slice(best, func(i, j int) bool { return best[i].Score > best[j].Score })
-		for _, r := range best[:min(50, len(best))] {
-			c.add(verseKey(r.ID), r)
-		}
+	raw, err := json.Marshal(map[string]any{"models": s.loaded(), "q": q})
+	if err != nil {
+		return err
 	}
-	if env != nil && env.Store != nil {
-		notes, err := s.notePrints(ctx, env)
-		if err != nil {
-			return err
-		}
-		for id, n := range notes {
-			c.add("n"+id, Result{Kind: "note", Note: id, Text: n.title, Score: dot(qv, n.vec), Why: "says much the same"})
-		}
+	if raw, err = corecmd.Call(ctx, env, "meaning.similar_notes", false, "", raw); err != nil {
+		return err
+	}
+	var notes []struct {
+		ID    string  `json:"id"`
+		Title string  `json:"title"`
+		Score float64 `json:"score"`
+	}
+	if err := json.Unmarshal(raw, &notes); err != nil {
+		return err
+	}
+	for _, n := range notes {
+		c.add("n"+n.ID, Result{Kind: "note", Note: n.ID, Text: n.Title, Score: n.Score, Why: "says much the same"})
 	}
 	return nil
+}
+
+// loaded names the model files of the level chosen, for the core.
+func (s *Service) loaded() map[string]string {
+	m := map[string]string{"dir": s.Dir, "file": s.Models[0].File, "sha256": s.Models[0].SHA256}
+	if len(s.Models) > 1 && levelOf(s.Dir, s.Models) == s.Models[1].Level {
+		m["better"] = s.Models[1].File
+	}
+	return m
 }
 
 // verseTexts fills in each verse's text from the base Bible, so all verses read in one translation.
@@ -241,43 +246,19 @@ func (s *Service) verseTexts(ctx context.Context, base string, out []Result) err
 	return nil
 }
 
-func (s *Service) load() error {
-	if s.model == nil {
-		f, err := os.Open(filepath.Join(s.Dir, s.Models[0].File))
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		if s.model, err = ReadStatic(f); err != nil {
-			return err
-		}
-	}
-	if s.bert == nil && len(s.Models) > 1 && levelOf(s.Dir, s.Models) == s.Models[1].Level {
-		f, err := os.Open(filepath.Join(s.Dir, s.Models[1].File))
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		if s.bert, err = ReadBERT(f); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // recheckTop is how many of the best verses and notes Better re-checks: about 40 ms each the first time.
 const recheckTop = 24
 
 // recheck scores the best verses and notes again with Better's sharper model, and sorts again.
 func (s *Service) recheck(ctx context.Context, env *command.Env, q, base string, out []Result) error {
-	if s.bert == nil {
+	if s.loaded()["better"] == "" {
 		return nil
 	}
 	n := min(recheckTop, len(out))
 	if err := s.verseTexts(ctx, base, out[:n]); err != nil {
 		return err
 	}
-	qv := s.bert.Embed(q)
+	texts := make([]string, n)
 	for i := range out[:n] {
 		text := out[i].Text
 		if out[i].Kind == "note" && env != nil && env.Store != nil {
@@ -286,19 +267,18 @@ func (s *Service) recheck(ctx context.Context, env *command.Env, q, base string,
 				text += "\n" + body
 			}
 		}
-		if out[i].Kind == "book" || strings.TrimSpace(text) == "" {
-			continue
+		if out[i].Kind != "book" {
+			texts[i] = text
 		}
-		key := sha256.Sum256([]byte(text))
-		v, ok := s.checked[key]
-		if !ok {
-			if len(s.checked) > 5000 || s.checked == nil {
-				s.checked = map[[32]byte][]float32{} // shortcut: forget all at once; an LRU if searches repeat a lot
-			}
-			v = s.bert.Embed(text)
-			s.checked[key] = v
+	}
+	var near []*float64
+	if err := corecmd.Pure("meaning.recheck", map[string]any{"models": s.loaded(), "q": q, "texts": texts}, &near); err != nil {
+		return err
+	}
+	for i, score := range near {
+		if score != nil {
+			out[i].Score = 0.3*out[i].Score + 0.7**score
 		}
-		out[i].Score = 0.3*out[i].Score + 0.7*float64(Similarity(qv, v))
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
 	return nil

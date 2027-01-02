@@ -26,6 +26,7 @@ mod lectionary;
 mod licence;
 mod logos;
 mod manifest;
+mod meaning;
 #[cfg(not(target_os = "wasi"))]
 mod net;
 mod netrules;
