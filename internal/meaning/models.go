@@ -2,14 +2,11 @@ package meaning
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
+
+	"github.com/Perlsowisdom/glossa/internal/coretask"
 )
 
 // Model is one downloadable model file, checked by its SHA-256 before it is kept (ADR 0030).
@@ -50,38 +47,18 @@ func levelOf(dir string, models []Model) string {
 	return level
 }
 
-// download fetches m from base into dir, keeping it only when its size and SHA-256 match.
-func download(ctx context.Context, client *http.Client, base, dir string, m Model) error {
+// download has the core fetch m from base into dir, keeping it only when its size and SHA-256 match.
+func download(ctx context.Context, base, dir string, m Model) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+m.File, nil)
-	if err != nil {
-		return err
+	dest := filepath.Join(dir, m.File)
+	part := dest + ".part"
+	defer os.Remove(part) // a no-op once renamed
+	// The map data's download does exactly this check (core/src/atlas.rs).
+	if _, err := coretask.Run(ctx, map[string]any{"work": "atlas_file", "url": base + m.File,
+		"path": part, "limit": m.Size, "sha": m.SHA256}, nil, nil, nil); err != nil {
+		return fmt.Errorf("download %s: %w", m.File, err)
 	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("download %s: %s", m.File, resp.Status)
-	}
-	tmp, err := os.CreateTemp(dir, m.File+".*.part")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name()) // a no-op once renamed
-	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(tmp, h), io.LimitReader(resp.Body, m.Size+1))
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return err
-	}
-	if n != m.Size || hex.EncodeToString(h.Sum(nil)) != m.SHA256 {
-		return errors.New("the downloaded model is not the expected file; nothing was kept")
-	}
-	return os.Rename(tmp.Name(), filepath.Join(dir, m.File))
+	return os.Rename(part, dest)
 }

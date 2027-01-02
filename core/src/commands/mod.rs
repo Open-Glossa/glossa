@@ -15,6 +15,7 @@ mod highlights;
 mod library;
 mod lists;
 pub(crate) mod logos;
+mod meaning;
 mod notes;
 mod picture;
 mod plan;
@@ -122,6 +123,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "reading" => reading::run(tx, name, p),
         "list" => lists::run(tx, name, p),
         "logos" => logos::run(tx, name, p),
+        "meaning" => meaning::run(tx, name, p),
         "document" => documents::run(tx, name, p),
         "note" => notes::run(tx, name, p),
         "highlight" | "ink" => highlights::run(tx, name, p),

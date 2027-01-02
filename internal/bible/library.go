@@ -31,6 +31,9 @@ func NewLibrary(dir string) *Library { return &Library{dir: dir, open: map[strin
 
 var validID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 
+// Dir is the folder the modules are in, for the parts of the core that read them there.
+func (l *Library) Dir() string { return l.dir }
+
 func (l *Library) path(id string) string { return filepath.Join(l.dir, id+".db") }
 
 // Get returns an open module.

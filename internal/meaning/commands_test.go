@@ -74,7 +74,7 @@ func TestLevelsDownloadAndSearch(t *testing.T) {
 	r := command.NewRegistry()
 	core.Register(r)
 	bible.RegisterLibrary(r, bibles)
-	s := &Service{Dir: filepath.Join(dir, "meaning"), Base: srv.URL + "/", HTTP: srv.Client(), Bibles: bibles,
+	s := &Service{Dir: filepath.Join(dir, "meaning"), Base: srv.URL + "/", Bibles: bibles,
 		Models: []Model{{Level: Quick, File: "tiny.glsm", Size: int64(model.Len()), SHA256: hex.EncodeToString(sum[:])},
 			{Level: Better, File: "bert.glsm", Size: int64(len(bert)), SHA256: hex.EncodeToString(bertSum[:])}}}
 	s.Register(r)
@@ -148,7 +148,7 @@ func TestLevelsDownloadAndSearch(t *testing.T) {
 	if err := run("meaning.set_level", `{"level":"better"}`, &info); err != nil || info.Level != Better {
 		t.Fatalf("set better: %+v %v", info, err)
 	}
-	if err := run("search.meaning", `{"q":"gladness"}`, &res); err != nil || s.bert == nil || len(s.checked) == 0 {
+	if err := run("search.meaning", `{"q":"gladness"}`, &res); err != nil || s.loaded()["better"] != "bert.glsm" {
 		t.Fatalf("better: %+v %v", res, err)
 	}
 	if err := run("meaning.set_level", `{"level":"quick"}`, &info); err != nil || info.Level != Quick {

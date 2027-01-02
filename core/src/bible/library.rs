@@ -533,3 +533,11 @@ fn matches(
     };
     module::search(m.handle, &words, start, end, limit)
 }
+
+/// Every verse of a module, as (first, last, text), with when the module was made.
+pub fn verses(dir: &str, id: &str) -> Result<(i64, Vec<(i64, i64, String)>), Failure> {
+    let m = get(dir, id)?;
+    let all = module::read(m.handle, 0, i64::from(i32::MAX))?;
+    let all = all.into_iter().map(|v| (v.id, v.end, v.text)).collect();
+    Ok((m.meta.created_at, all))
+}

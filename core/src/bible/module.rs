@@ -104,7 +104,7 @@ pub struct Meta {
     pub version: String,
     books: Vec<String>,
     verse_count: i64,
-    created_at: i64,
+    pub(crate) created_at: i64,
     /// "ready" for a STEPBible or MACULA text with interlinear lines, "old" for one installed
     /// before they were kept.
     #[serde(skip_serializing_if = "str::is_empty")]
