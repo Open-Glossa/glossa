@@ -2,9 +2,7 @@ package plugin
 
 import (
 	"errors"
-	"net"
 	"net/url"
-	"strconv"
 	"strings"
 )
 
@@ -41,17 +39,14 @@ func CleanLoopback(s string) (string, int, error) {
 	if host == "" || port == "" {
 		return "", 0, ErrNotAddress
 	}
-	n, err := strconv.Atoi(port)
-	if err != nil || n < 1 || n > 65535 {
+	r := coreCheck(coreRequest{Op: "loopback", Host: host, Port: port})
+	switch {
+	case r.Failed || r.Kind == "address":
 		return "", 0, ErrNotAddress
-	}
-	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+	case r.Kind != "":
 		return "", 0, ErrNotLocal
 	}
-	if host != "localhost" {
-		host = "127.0.0.1" // every loopback address is this computer; plugins use plain 127.0.0.1
-	}
-	return host + ":" + strconv.Itoa(n), n, nil
+	return r.Host, r.Number, nil
 }
 
 // HostMapEnv is for tests of the whole app. It points a host a plugin declared at a program on this computer:

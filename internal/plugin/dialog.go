@@ -3,8 +3,8 @@ package plugin
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"strconv"
 	"time"
 )
 
@@ -58,82 +58,11 @@ func ParseDialog(raw []byte) (DialogSpec, error) {
 	if err := dec.Decode(&d); err != nil {
 		return d, fmt.Errorf("the form is not valid: %v", err)
 	}
-	if msg := CheckWords("The form's title", d.Title, 60); msg != "" {
-		return d, fmt.Errorf("%s", msg)
-	}
-	if d.Intro != "" {
-		if msg := CheckWords("The form's introduction", d.Intro, 300); msg != "" {
-			return d, fmt.Errorf("%s", msg)
-		}
-	}
-	for _, s := range []string{d.OK, d.Cancel} {
-		if s != "" {
-			if msg := CheckWords("A button", s, 30); msg != "" {
-				return d, fmt.Errorf("%s", msg)
-			}
-		}
-	}
-	if len(d.Fields) == 0 || len(d.Fields) > 12 {
-		return d, fmt.Errorf("a form has from 1 to 12 fields")
-	}
-	seen := map[string]bool{}
-	for _, f := range d.Fields {
-		if !fieldIDRe.MatchString(f.ID) || seen[f.ID] {
-			return d, fmt.Errorf("the form has a missing, bad or repeated field id %q", f.ID)
-		}
-		seen[f.ID] = true
-		if msg := CheckWords("The field "+strconv.Quote(f.Label), f.Label, 60); msg != "" {
-			return d, fmt.Errorf("%s", msg)
-		}
-		if f.Help != "" {
-			if msg := CheckWords("The help for "+strconv.Quote(f.Label), f.Help, 300); msg != "" {
-				return d, fmt.Errorf("%s", msg)
-			}
-		}
-		switch f.Type {
-		case "text", "checkbox", "date":
-		case "select", "mapping":
-			if len(f.Options) > 200 || len(f.Options) == 0 && f.Type == "select" {
-				return d, fmt.Errorf("the choice %q needs from 1 to 200 options", f.Label)
-			}
-			if err := checkOptions(f.Options); err != nil {
-				return d, err
-			}
-			if f.Type == "mapping" {
-				if len(f.Rows) == 0 || len(f.Rows) > 60 {
-					return d, fmt.Errorf("the mapping %q needs from 1 to 60 rows", f.Label)
-				}
-				if f.EmptyLabel != "" {
-					if msg := CheckWords("The empty choice", f.EmptyLabel, 40); msg != "" {
-						return d, fmt.Errorf("%s", msg)
-					}
-				}
-				for _, row := range f.Rows {
-					if row.ID == "" || CheckWords("A row", row.Label, 80) != "" {
-						return d, fmt.Errorf("a row of %q has no id or no plain label", f.Label)
-					}
-					if len(row.Options) > 200 || len(row.Options) == 0 && len(f.Options) == 0 {
-						return d, fmt.Errorf("the row %q needs from 1 to 200 options", row.Label)
-					}
-					if err := checkOptions(row.Options); err != nil {
-						return d, err
-					}
-				}
-			}
-		default:
-			return d, fmt.Errorf("the field %q has the type %q (use select, text, checkbox, date or mapping)", f.Label, f.Type)
-		}
+	r := coreCheck(coreRequest{Op: "dialog", Dialog: &d})
+	if r.Failed || r.Error != "" {
+		return d, errors.New(r.problem())
 	}
 	return d, nil
-}
-
-func checkOptions(list []Option) error {
-	for _, o := range list {
-		if msg := CheckWords("The option "+strconv.Quote(o.Label), o.Label, 80); msg != "" {
-			return fmt.Errorf("%s", msg)
-		}
-	}
-	return nil
 }
 
 const maxReplyBytes = 64 << 10

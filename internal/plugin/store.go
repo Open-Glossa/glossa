@@ -14,12 +14,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -81,11 +79,8 @@ func StoreConfigFromEnv() StoreConfig {
 }
 
 func isLoopbackHost(host string) bool {
-	if host == "localhost" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	r := coreCheck(coreRequest{Op: "loopback", Host: host, Port: "1"})
+	return !r.Failed && r.Kind == ""
 }
 
 func (c StoreConfig) indexURL() string {
@@ -95,32 +90,14 @@ func (c StoreConfig) indexURL() string {
 	return c.IndexURL
 }
 
-func (c StoreConfig) allowedHost(u *url.URL) bool {
+// allowed says whether Glossa may fetch from u: https (http only on this computer in a test) and an allowed host.
+func (c StoreConfig) allowed(u *url.URL) error {
 	hosts := c.Hosts
 	if len(hosts) == 0 {
 		hosts = StoreHosts
 	}
-	host := strings.ToLower(u.Host)
-	for _, h := range hosts {
-		if strings.ToLower(h) == host {
-			return true
-		}
-	}
-	return false
-}
-
-// allowed says whether Glossa may fetch from u: https (http only on this computer in a test) and an allowed host.
-func (c StoreConfig) allowed(u *url.URL) error {
-	switch {
-	case u.Scheme == "https":
-	case u.Scheme == "http" && c.AllowHTTP && isLoopbackHost(u.Hostname()):
-	default:
-		return errors.New("the store only uses secure (https) addresses")
-	}
-	if u.User != nil || !c.allowedHost(u) {
-		return fmt.Errorf("the store does not use %s, so OpenGlossa did not go there", u.Hostname())
-	}
-	return nil
+	return coreRule(coreRequest{Op: "storeAddress", Scheme: u.Scheme, Host: u.Host, Name: u.Hostname(), User: u.User != nil,
+		AllowHTTP: c.AllowHTTP, Hosts: hosts})
 }
 
 func (c StoreConfig) client(timeout time.Duration) *http.Client {
@@ -194,41 +171,15 @@ type StoreEntry struct {
 	MinGlossa   string   `json:"minGlossa"`
 }
 
-var sha256Re = regexp.MustCompile(`^[0-9a-f]{64}$`)
-
-// validate says in plain words what is wrong with an entry, or "" when it can be listed.
+// validate says in plain words what is wrong with an entry, or "" when it can be listed. The rules are in the
+// Rust core, apart from the download address.
 func (e StoreEntry) validate(c StoreConfig) string {
-	switch {
-	case e.ID == "" || !idRe.MatchString(e.ID) || len(e.ID) > 40:
-		return "its id is not allowed"
-	case isBuiltIn(e.ID):
-		return "its id belongs to a plugin that comes with OpenGlossa"
-	case strings.TrimSpace(e.Name) == "" || len(e.Name) > 40:
-		return "it has no usable name"
-	case e.Kind != KindConnection && e.Kind != KindTool && e.Kind != KindSync && e.Kind != KindTheme:
-		return fmt.Sprintf("its kind %q is not one OpenGlossa knows", e.Kind)
-	case !semverRe.MatchString(e.Version):
-		return fmt.Sprintf("its version %q is not a version number", e.Version)
-	case !semverRe.MatchString(e.MinGlossa):
-		return fmt.Sprintf("its minimum OpenGlossa version %q is not a version number", e.MinGlossa)
-	case strings.TrimSpace(e.Author) == "":
-		return "it has no author"
-	case e.Licence == "" || !spdxRe.MatchString(e.Licence):
-		return "its licence is not an SPDX name"
-	case !sha256Re.MatchString(e.SHA256):
-		return "its SHA-256 is not valid"
-	case e.Size < 1 || e.Size > MaxStoreZipBytes:
-		return "its size is not valid"
-	case e.Kind == KindTheme && len(e.Permissions) > 0:
-		return "a theme asks for nothing, but this one lists permissions"
+	u, err := url.Parse(e.URL)
+	r := coreCheck(coreRequest{Op: "storeEntry", Entry: &e, URLOk: err == nil && c.allowed(u) == nil})
+	if r.Failed {
+		return r.problem()
 	}
-	if u, err := url.Parse(e.URL); err != nil || c.allowed(u) != nil {
-		return "its download address is not one the store uses"
-	}
-	if _, err := NewPerms(e.Permissions); err != nil {
-		return err.Error()
-	}
-	return ""
+	return r.Error
 }
 
 // StoreSkipped is an entry that was left out, and why, so one bad entry never hides the rest.
@@ -465,33 +416,11 @@ func (m *Manager) fetchZip(ctx context.Context, e StoreEntry, to string) error {
 
 // matches says whether the unpacked plugin is what the index promised: the same id, kind, version and permissions.
 func (e StoreEntry) matches(m Manifest) error {
-	switch {
-	case m.ID != e.ID:
-		return fmt.Errorf("the download is a different plugin from the one listed (%s, not %s)", m.ID, e.ID)
-	case m.Kind != e.Kind:
-		return fmt.Errorf("the download is a different kind from the one listed (%s, not %s)", m.Kind, e.Kind)
-	case m.Version != e.Version:
-		return fmt.Errorf("the download is version %s, not the version %s that is listed", m.Version, e.Version)
-	case !sameSet(m.Permissions, e.Permissions):
-		return errors.New("the download asks for different permissions from the ones listed")
+	r := coreCheck(coreRequest{Op: "storeMatch", Entry: &e, Manifest: &m})
+	if r.Failed || r.Error != "" {
+		return errors.New(r.problem())
 	}
 	return nil
-}
-
-func sameSet(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	x := append([]string(nil), a...)
-	y := append([]string(nil), b...)
-	sort.Strings(x)
-	sort.Strings(y)
-	for i := range x {
-		if x[i] != y[i] {
-			return false
-		}
-	}
-	return true
 }
 
 // prepareStore finds the entry, downloads and verifies it, and checks it as Install from file does.

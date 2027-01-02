@@ -1,6 +1,11 @@
 package backup
 
-import "strings"
+import (
+	"log/slog"
+	"strings"
+
+	"github.com/Perlsowisdom/glossa/internal/store"
+)
 
 // Document bodies use any's canonical Markdown (docs.any.org/database/markdown-import-export):
 // blocks are separated by one blank line, every further blank line is an empty paragraph, at the
@@ -25,69 +30,18 @@ func DecodeBody(file string) string {
 // ParseBlocks reads canonical Markdown (without its terminator) into blocks. An empty paragraph is
 // the empty string.
 func ParseBlocks(md string) []string {
-	if md == "" {
-		return nil
-	}
-	pieces := strings.Split(md, "\n")
-	var blocks []string
-	var run []string
-	blanks := 0
-	flushBlanks := func(edge bool) {
-		n := blanks
-		if !edge {
-			n--
-		}
-		for i := 0; i < n; i++ {
-			blocks = append(blocks, "")
-		}
-		blanks = 0
-	}
-	started := false
-	for _, p := range pieces {
-		if p == "" {
-			if len(run) > 0 {
-				blocks = append(blocks, strings.Join(run, "\n"))
-				run = nil
-			}
-			blanks++
-			continue
-		}
-		if blanks > 0 {
-			flushBlanks(!started)
-		}
-		started = true
-		run = append(run, p)
-	}
-	if len(run) > 0 {
-		blocks = append(blocks, strings.Join(run, "\n"))
-	}
-	if blanks > 0 {
-		flushBlanks(true)
+	blocks, err := store.Pure[[]string]("backup.parse_blocks", map[string]any{"text": md})
+	if err != nil {
+		slog.Warn("reading Markdown failed", "error", err)
 	}
 	return blocks
 }
 
 // RenderBlocks is the inverse of ParseBlocks.
 func RenderBlocks(blocks []string) string {
-	var sb strings.Builder
-	empties, seen := 0, false
-	for _, b := range blocks {
-		if b == "" {
-			empties++
-			continue
-		}
-		if !seen {
-			sb.WriteString(strings.Repeat("\n", empties))
-		} else {
-			sb.WriteString(strings.Repeat("\n", empties+2))
-		}
-		sb.WriteString(b)
-		seen, empties = true, 0
+	md, err := store.Pure[string]("backup.render_blocks", map[string]any{"blocks": blocks})
+	if err != nil {
+		slog.Warn("writing Markdown failed", "error", err)
 	}
-	if seen {
-		sb.WriteString(strings.Repeat("\n", empties))
-	} else if empties > 1 {
-		sb.WriteString(strings.Repeat("\n", empties-1))
-	}
-	return sb.String()
+	return md
 }

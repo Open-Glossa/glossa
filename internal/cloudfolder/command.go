@@ -26,23 +26,11 @@ type CheckResult struct {
 	Message    string `json:"message,omitempty"` // what to tell the person: the tip, and a warning when files are only in the cloud
 }
 
-const scanLimit = 5000
-
 func check(_ context.Context, _ *command.Env, p CheckParams) (CheckResult, error) {
 	return CheckIn(SystemEnv(), p.Path), nil
 }
 
 // CheckIn is cloud.check for a described computer.
 func CheckIn(e Env, dir string) CheckResult {
-	out := CheckResult{}
-	if pl, ok := e.Detect(dir); ok {
-		out.Cloud, out.Service, out.Name, out.Tip, out.Message = true, string(pl.Service), pl.Name, pl.Tip, pl.Tip
-	}
-	if out.OnlineOnly = CountOnlineOnly(dir, scanLimit); out.OnlineOnly > 0 {
-		if out.Message != "" {
-			out.Message += " "
-		}
-		out.Message += OnlineOnlyMessage
-	}
-	return out
+	return ask[CheckResult]("cloud.check", map[string]any{"computer": e.computer(), "path": dir})
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/connect/csljson"
+	"github.com/Perlsowisdom/glossa/internal/csl"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -470,56 +471,11 @@ func (r *Resolver) libraryItem(ctx context.Context, env *command.Env, key string
 	if err := r.run(ctx, env, "library.item", map[string]any{"id": idOf(key)}, &it); err != nil {
 		return Item{Key: key, Gone: "this book is no longer in the library"}
 	}
-	m := map[string]any{"id": key, "type": "book", "title": it.Title}
-	if it.Subtitle != "" {
-		m["title"] = strings.TrimRight(it.Title, ":. ") + ": " + it.Subtitle
-	}
-	for role, field := range map[string]string{"author": "author", "editor": "editor", "translator": "translator"} {
-		var ns []map[string]string
-		for _, p := range it.People {
-			if strings.EqualFold(p.Role, role) || (role == "author" && p.Role == "") {
-				ns = append(ns, NameOf(p.Name))
-			}
-		}
-		if len(ns) > 0 {
-			m[field] = ns
-		}
-	}
-	if it.Year > 0 {
-		m["issued"] = map[string]any{"date-parts": [][]int{{it.Year}}}
-	}
-	for k, v := range map[string]string{"publisher": it.Publisher, "collection-title": it.Series, "collection-number": it.SeriesNo, "ISBN": it.ISBN, "language": it.Language} {
-		if v != "" {
-			m[k] = v
-		}
+	var m map[string]any
+	if err := csl.AskCite("book", nil, map[string]any{"key": key, "book": it}, &m); err != nil {
+		return Item{Key: key, Gone: err.Error()}
 	}
 	return Item{Key: key, CSL: m}
-}
-
-// NameOf reads a person's name as people type it: "Family, Given" or "Given Family". A name with
-// no comma and one word, or one that looks like an organisation, is kept whole.
-func NameOf(s string) map[string]string {
-	s = normalSpace(s)
-	if fam, given, ok := strings.Cut(s, ","); ok {
-		return map[string]string{"family": strings.TrimSpace(fam), "given": strings.TrimSpace(given)}
-	}
-	parts := strings.Fields(s)
-	if len(parts) < 2 || strings.ContainsAny(s, "&/") {
-		return map[string]string{"literal": s}
-	}
-	cut := len(parts) - 1
-	for cut > 1 && isParticle(parts[cut-1]) {
-		cut--
-	}
-	return map[string]string{"family": strings.Join(parts[cut:], " "), "given": strings.Join(parts[:cut], " ")}
-}
-
-func isParticle(w string) bool {
-	switch strings.ToLower(w) {
-	case "van", "von", "de", "der", "den", "du", "la", "le", "di", "da", "del":
-		return true
-	}
-	return false
 }
 
 // Manual entries -----------------------------------------------------------------------------
@@ -543,39 +499,6 @@ type Manual struct {
 	DOI       string   `json:"doi,omitempty" desc:"The DOI"`
 }
 
-func (m Manual) csl(key string) map[string]any {
-	typ := m.Type
-	if typ == "" {
-		typ = "book"
-	}
-	out := map[string]any{"id": key, "type": typ, "title": strings.TrimSpace(m.Title)}
-	names := func(in []string) []map[string]string {
-		var ns []map[string]string
-		for _, a := range in {
-			if strings.TrimSpace(a) != "" {
-				ns = append(ns, NameOf(a))
-			}
-		}
-		return ns
-	}
-	if ns := names(m.Authors); len(ns) > 0 {
-		out["author"] = ns
-	}
-	if ns := names(m.Editors); len(ns) > 0 {
-		out["editor"] = ns
-	}
-	if m.Year > 0 {
-		out["issued"] = map[string]any{"date-parts": [][]int{{m.Year}}}
-	}
-	for k, v := range map[string]string{"publisher": m.Publisher, "publisher-place": m.Place, "container-title": m.Container,
-		"volume": m.Volume, "issue": m.Issue, "page": m.Pages, "edition": m.Edition, "URL": m.URL, "DOI": m.DOI} {
-		if strings.TrimSpace(v) != "" {
-			out[k] = strings.TrimSpace(v)
-		}
-	}
-	return out
-}
-
 // SaveManual makes or changes a manual entry and returns its source.
 func SaveManual(ctx context.Context, env *command.Env, m Manual) (Source, error) {
 	if env == nil || env.Store == nil {
@@ -592,7 +515,11 @@ func SaveManual(ctx context.Context, env *command.Env, m Manual) (Source, error)
 	if isNew {
 		key = "manual:" + store.NewID()
 	}
-	raw, err := json.Marshal(m.csl(key))
+	var entry map[string]any
+	if err := csl.AskCite("manual", nil, map[string]any{"key": key, "entry": m}, &entry); err != nil {
+		return Source{}, err
+	}
+	raw, err := json.Marshal(entry)
 	if err != nil {
 		return Source{}, err
 	}

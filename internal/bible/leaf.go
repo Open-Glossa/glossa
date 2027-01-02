@@ -5,34 +5,21 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"unicode"
 
 	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
-	"github.com/Perlsowisdom/glossa/internal/leafengine"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
 // Interleaf ".leaf" files are plain text holding notes and cross-references tied to verses in the English numbering.
-// They are read by the format's own engine (see package leafengine), so OpenGlossa accepts and
-// refuses the same things Interleaf does. The Rust core turns what the engine read into a commentary and a
-// cross-reference set (core/src/bible/leaf.rs).
+// The Rust core reads them with Interleaf's own reader and turns them into a commentary and a cross-reference set
+// (core/src/bible/leaf.rs).
 
 const leafExt = ".leaf"
-
-// leafDocument is one file as the engine read it.
-type leafDocument struct {
-	Name     string               `json:"name"`
-	Data     string               `json:"data"`
-	Document *leafengine.Document `json:"document"`
-}
 
 // leafWork is the files of one work, such as a commentary published one book to a file.
 type leafWork struct {
@@ -58,15 +45,6 @@ type leafContent struct {
 	Left  []leftOut   `json:"left"`
 }
 
-func readLeaf(engine *leafengine.Engine, data string) (*leafengine.Document, string, error) {
-	data = strings.ReplaceAll(strings.TrimPrefix(data, "\ufeff"), "\r\n", "\n")
-	doc, err := engine.Parse(data)
-	if err != nil {
-		return nil, "", fmt.Errorf("could not be read: %w", err)
-	}
-	return doc, data, nil
-}
-
 // leafFiles lists the .leaf files at path: the file itself, or every one under a folder.
 func leafFiles(path string) []string {
 	var out []string
@@ -79,66 +57,14 @@ func leafFiles(path string) []string {
 	return out
 }
 
-// parseLeafFiles reads the files on several processor cores at once, one engine to each, because a phone takes a
-// quarter of a minute to read a large commentary on one. A browser gives the program one core.
-func parseLeafFiles(ctx context.Context, paths []string) ([]leafDocument, error) {
-	workers := min(len(paths), runtime.NumCPU(), 4) // each engine costs memory
-	if runtime.GOOS == "js" {
-		workers = 1
-	}
-	files, errs := make([]leafDocument, len(paths)), make([]error, len(paths))
-	var next atomic.Int64
-	var failed atomic.Bool
-	var wg sync.WaitGroup
-	for range workers {
-		wg.Go(func() {
-			engine, err := leafengine.Open(ctx)
-			if err != nil {
-				if i := int(next.Add(1)) - 1; i < len(paths) {
-					errs[i] = fmt.Errorf("bible: the .leaf reader could not start: %w", err)
-				}
-				failed.Store(true)
-				return
-			}
-			defer engine.Close()
-			for i := int(next.Add(1)) - 1; i < len(paths) && !failed.Load() && ctx.Err() == nil; i = int(next.Add(1)) - 1 {
-				data, err := os.ReadFile(paths[i])
-				if err == nil {
-					name := filepath.Base(paths[i])
-					doc, text, err2 := readLeaf(engine, string(data))
-					if err2 != nil {
-						err = fmt.Errorf("bible: %s %w", name, err2)
-					}
-					files[i] = leafDocument{Name: name, Data: text, Document: doc}
-				}
-				if errs[i] = err; err != nil {
-					failed.Store(true)
-				}
-			}
-		})
-	}
-	wg.Wait()
-	for _, err := range append(errs, ctx.Err()) {
-		if err != nil {
-			return nil, err
-		}
-	}
-	return files, nil
-}
-
 // leafWorks reads the files and groups those that have the same author and, apart from a book name at the end, the
 // same title.
 func leafWorks(ctx context.Context, paths []string) (leafContent, error) {
 	var out leafContent
-	files, err := parseLeafFiles(ctx, paths)
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return out, err
 	}
-	data, err := json.Marshal(files)
-	if err != nil {
-		return out, err
-	}
-	err = biblecore.CallData(map[string]any{"op": "leaf_convert"}, data, &out)
+	err := biblecore.Call(map[string]any{"op": "leaf_convert", "files": paths}, &out)
 	return out, err
 }
 

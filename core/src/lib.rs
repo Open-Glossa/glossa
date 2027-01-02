@@ -4,7 +4,9 @@
 //! Only this library opens index files. Two SQLite libraries in one process must not open the same
 //! file: on Unix, one closing a descriptor drops the other's locks (sqlite.org/howtocorrupt.html).
 mod annotations;
+mod atlas;
 mod bible;
+mod bookmatch;
 mod bookmeta;
 mod books;
 mod command;
@@ -16,20 +18,27 @@ mod extract;
 mod ffi;
 mod fuzzy;
 mod index;
-// The web version runs plugins in Go (internal/plugin/engine_goja.go), so it has no engine here.
 #[cfg(not(target_os = "wasi"))]
+mod integrations;
 mod js;
-#[cfg(not(target_os = "wasi"))]
 mod js_ffi;
+mod lectionary;
 mod licence;
+mod logos;
+mod manifest;
 #[cfg(not(target_os = "wasi"))]
 mod net;
+mod netrules;
+mod plugin_check;
 mod reader;
 mod refs;
 mod sealed;
+mod signin;
 #[cfg(not(target_os = "wasi"))]
 mod sources;
 mod store;
+mod theme;
+mod unzip;
 mod verse;
 #[cfg(target_os = "wasi")]
 mod web;

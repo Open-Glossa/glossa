@@ -8,6 +8,7 @@ import (
 
 	"github.com/Perlsowisdom/glossa/internal/bible"
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/corecmd"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
@@ -60,50 +61,15 @@ func locate(p ChapterParams) (ref, code string, ch int, err error) {
 	if err != nil {
 		return "", "", 0, command.Errorf("bad_params", "%v", err)
 	}
-	book, ch := r.Start.Book(), r.Start.Chapter()
-	b, ok := verse.BookByNumber(book)
-	if !ok || book > 66 {
+	book := r.Start.Book()
+	if book > 66 {
 		return "", "", 0, command.Errorf("not_found", "there is no recording of %s", r)
 	}
-	// Step through the 66 books in order; the ends stay where they are.
-	for step := p.Step; step > 0; step-- {
-		switch {
-		case ch < chapters(b):
-			ch++
-		case book < 66:
-			book, ch = book+1, 1
-			b, _ = verse.BookByNumber(book)
-		}
+	// The core steps through the books (core/src/command/audio.rs).
+	var at struct{ Book, Chapter int }
+	if err := corecmd.Pure("core.audio.step", map[string]int{"book": book, "chapter": r.Start.Chapter(), "step": p.Step}, &at); err != nil {
+		return "", "", 0, err
 	}
-	for step := p.Step; step < 0; step++ {
-		switch {
-		case ch > 1:
-			ch--
-		case book > 1:
-			book--
-			b, _ = verse.BookByNumber(book)
-			ch = chapters(b)
-		}
-	}
-	if ch > chapters(b) {
-		return "", "", 0, command.Errorf("not_found", "there is no recording of %s %d", b.Name, ch)
-	}
-	return fmt.Sprintf("%s %d", b.Name, ch), bible.USFMCode(book), ch, nil
-}
-
-// chapters is a book's chapter count in English numbering (Book.Chapters is the most in any numbering).
-func chapters(b verse.Book) int {
-	switch b.OSIS {
-	case "Ps":
-		return 150
-	case "Esth":
-		return 10
-	case "Dan":
-		return 12
-	case "Joel":
-		return 3
-	case "Mal":
-		return 4
-	}
-	return b.Chapters
+	b, _ := verse.BookByNumber(at.Book)
+	return fmt.Sprintf("%s %d", b.Name, at.Chapter), bible.USFMCode(at.Book), at.Chapter, nil
 }

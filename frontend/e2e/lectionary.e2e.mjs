@@ -30,7 +30,9 @@ export default [
         plan = (await app.run("plan.list")).find((p) => p.name.includes(FIRST))?.id;
 
         await t.showMode("Reader"); // the line of today's reading is part of Read mode, not Study
-        await page.locator(".today-strip:visible").first().waitFor({ timeout: 15000 });
+        // The line is there only when the plan has something to read: a Sunday lectionary has nothing on most weekdays.
+        const due = (await app.run("plan.today")).some((d) => d.plan.id === plan && ["today", "done_for_today", "behind"].includes(d.status));
+        if (due) await page.locator(".today-strip:visible").first().waitFor({ timeout: 15000 });
 
         await t.openSermon();
         await page.getByRole("button", { name: /From the lectionary/ }).click();

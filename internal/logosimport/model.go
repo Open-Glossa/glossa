@@ -7,11 +7,7 @@
 // never decrypts anything.
 package logosimport
 
-import (
-	"time"
-
-	"github.com/Perlsowisdom/glossa/internal/verse"
-)
+import "github.com/Perlsowisdom/glossa/internal/verse"
 
 // Kind is a kind of thing that can be imported.
 type Kind string
@@ -119,45 +115,4 @@ type Result struct {
 	// Notes are things worth telling the user that are not failures: how many highlights had to
 	// cover whole verses, say. Keyed by sentence.
 	Notes map[string]int
-}
-
-func (r *Result) note(s string) {
-	if r.Notes == nil {
-		r.Notes = map[string]int{}
-	}
-	r.Notes[s]++
-}
-
-func (r *Result) skip(k Kind, key, title, reason string) {
-	r.Unmapped = append(r.Unmapped, Unmapped{Kind: k, Key: key, Title: title, Reason: reason})
-}
-
-func (r *Result) addFolder(f Folder) {
-	for _, have := range r.Folders {
-		if have.Key == f.Key {
-			return
-		}
-	}
-	r.Folders = append(r.Folders, f)
-}
-
-// millis reads a time as Logos writes it ("2024-02-16T11:22:49-05:00" or "...Z").
-func millis(s string) int64 {
-	if s == "" {
-		return 0
-	}
-	for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02T15:04:05", "2006-01-02"} {
-		if t, err := time.Parse(layout, s); err == nil {
-			return t.UnixMilli()
-		}
-	}
-	return 0
-}
-
-// changed is the time something last changed: its changed time, or its created time.
-func changed(modified, created string) string {
-	if modified != "" {
-		return modified
-	}
-	return created
 }

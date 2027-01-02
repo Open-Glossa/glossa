@@ -13,7 +13,7 @@ crate-type = ["staticlib", "rlib"]
 rusqlite = { version = "0.44", features = ["bundled", "functions"] }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 regex = "1"
 roxmltree = "0.20"
 quick-xml = { version = "0.38", features = ["escape-html"] }
@@ -21,21 +21,29 @@ html5gum = "0.8"
 zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
 percent-encoding = "2"
 unicode-normalization = "0.1"
-bzip2 = "0.6"
 csv = "1.4.0"
+bzip2 = "0.6"
+# Interleaf's reader of .leaf files. Pinned, so that what a file means changes only when we choose.
+interleaf-core = "=0.20.3"
+# The plugin engine: QuickJS (MIT), built from the C source the crate carries.
+rquickjs = { version = "0.15", default-features = false, features = ["std"] }
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc"] }
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
-sha2 = { version = "0.11", default-features = false }
 # Citations: sorting in Unicode order (Unicode-3.0) and Unicode character classes.
 icu_collator = "2.1"
 unicode-properties = "0.1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
+sha2 = { version = "0.11", default-features = false }
 
 # Key derivation on its four lanes at once. The web build has no threads.
 [target.'cfg(not(target_os = "wasi"))'.dependencies]
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "parallel"] }
 # The plugin engine: QuickJS (MIT), built from the C source the crate carries.
 rquickjs = { version = "0.15", default-features = false, features = ["std"] }
+# The connections to other services (src/integrations), left out of the web version.
+ring = "0.17"
+httpdate = "1"
+base64 = "0.23"
 # Web requests (src/net.rs). The web version has no use for these: its book sources are left out.
 rustls-native-certs = "0.8.5"
 webpki-root-certs = "1"
@@ -45,6 +53,10 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 # The crate has no ready-made bindings for Android, so they are generated at build time with clang.
 [target.'cfg(target_os = "android")'.dependencies]
 rquickjs = { version = "0.15", default-features = false, features = ["std", "bindgen"] }
+
+# The keyring on Linux: the Secret Service, over D-Bus.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5"
 
 [profile.release]
 lto = true

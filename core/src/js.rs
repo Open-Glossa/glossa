@@ -14,7 +14,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Instant;
 
 /// The host function: which one (its place in the list given to `Js::new`, or `REGISTER` or `DONE`),
 /// and the call, from which it reads arguments and to which it gives a result.
@@ -25,7 +26,13 @@ pub const REGISTER: i32 = -1;
 /// A handler call ended: the arguments are its number, whether it succeeded, and the outcome.
 pub const DONE: i32 = -2;
 
-const MAX_STACK: usize = 512 << 10;
+/// In the web version the browser's own stack can run out first, so a plugin gets less of it. Where it
+/// still does (JSON of deeply nested values), the plugin's instance is lost and only it stops.
+const MAX_STACK: usize = if cfg!(target_os = "wasi") {
+    128 << 10
+} else {
+    512 << 10
+};
 const MAX_MEMORY: usize = 512 << 20;
 
 #[derive(Deserialize)]
@@ -34,6 +41,10 @@ struct Spec {
     consts: Map<String, Json>,
     /// Functions, as "name", "part.name" (both on glossa) or "console.name".
     funcs: Vec<String>,
+    /// How long one run may take, in milliseconds, when the host cannot interrupt it itself
+    /// (the web version has one thread). 0 leaves it to `interrupt`.
+    #[serde(default)]
+    step_ms: u64,
 }
 
 /// What the host function gives back.
@@ -343,6 +354,10 @@ pub struct Js {
     context: Context,
     runtime: Runtime,
     stop: Arc<AtomicBool>,
+    /// When the run in progress has had its time, in milliseconds after `born`.
+    deadline: Arc<AtomicU64>,
+    born: Instant,
+    step_ms: u64,
 }
 
 impl Drop for Js {
@@ -363,8 +378,16 @@ impl Js {
         runtime.set_max_stack_size(MAX_STACK);
         runtime.set_memory_limit(MAX_MEMORY);
         let stop = Arc::new(AtomicBool::new(false));
-        let flag = stop.clone();
-        runtime.set_interrupt_handler(Some(Box::new(move || flag.load(Ordering::Relaxed))));
+        let deadline = Arc::new(AtomicU64::new(u64::MAX));
+        let born = Instant::now();
+        let (flag, limit) = (stop.clone(), deadline.clone());
+        runtime.set_interrupt_handler(Some(Box::new(move || {
+            let late = limit.load(Ordering::Relaxed);
+            if late != u64::MAX && born.elapsed().as_millis() as u64 > late {
+                flag.store(true, Ordering::Relaxed);
+            }
+            flag.load(Ordering::Relaxed)
+        })));
         let context = Context::full(&runtime).map_err(|e| e.to_string())?;
         let inner = Rc::new(Inner {
             host,
@@ -377,6 +400,9 @@ impl Js {
             context,
             runtime,
             stop,
+            deadline,
+            born,
+            step_ms: spec.step_ms,
         };
         js.context
             .with(|ctx| install(&ctx, &js.inner, &spec).map_err(|e| e.to_string()))?;
@@ -391,6 +417,10 @@ impl Js {
     /// Runs `f`, then the promise jobs it left behind.
     fn run(&self, f: impl for<'js> FnOnce(&Ctx<'js>, &mut Ran) -> Result<()>) -> Ran {
         let mut ran = Ran::default();
+        if self.step_ms > 0 {
+            let now = self.born.elapsed().as_millis() as u64;
+            self.deadline.store(now + self.step_ms, Ordering::Relaxed);
+        }
         self.context.with(|ctx| {
             // QuickJS measures its stack from where it last was, and Go may call from any of its
             // threads. Without this, a move to another thread reads as a stack overflow.

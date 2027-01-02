@@ -3,8 +3,6 @@ package picture
 import (
 	"bytes"
 	"encoding/json"
-	"regexp"
-	"strconv"
 	"strings"
 )
 
@@ -23,56 +21,35 @@ type Ref struct {
 	Width   int // pixels; 0 when the picture has its natural size
 }
 
-var lineRE = regexp.MustCompile(`^!\[((?:[^\]\\\n]|\\.)*)\]\(picture:([0-9a-f]{64})(?:\?w=(\d{1,4}))?\)$`)
+// marker is in every text that holds a picture line, so that other texts are not sent to the core.
+const marker = "](picture:"
 
 // ParseLine reads a block that is exactly one picture line.
 func ParseLine(s string) (Ref, bool) {
-	m := lineRE.FindStringSubmatch(s)
-	if m == nil {
+	if !strings.Contains(s, marker) {
 		return Ref{}, false
 	}
-	r := Ref{ID: m[2], Caption: unescape(m[1])}
-	if m[3] != "" {
-		r.Width, _ = strconv.Atoi(m[3])
+	r, err := ask[*Ref]("parse_line", map[string]any{"text": s})
+	if err != nil || r == nil {
+		return Ref{}, false
 	}
-	return r, true
+	return *r, true
 }
 
 // Line writes a picture line.
 func (r Ref) Line() string {
-	s := "![" + escape(r.Caption) + "](picture:" + r.ID
-	if r.Width > 0 {
-		s += "?w=" + strconv.Itoa(r.Width)
-	}
-	return s + ")"
-}
-
-func escape(s string) string {
-	s = strings.Join(strings.Fields(strings.ReplaceAll(s, "\r", "")), " ")
-	return strings.NewReplacer(`\`, `\\`, `]`, `\]`).Replace(s)
-}
-
-func unescape(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' && i+1 < len(s) {
-			i++
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
+	line, _ := ask[string]("line", map[string]any{"picture": r})
+	return line
 }
 
 // Refs lists the pictures a Markdown text uses, in order, once each line (the same picture twice is listed twice).
 func Refs(md string) []Ref {
-	if !strings.Contains(md, "](picture:") {
+	if !strings.Contains(md, marker) {
 		return nil
 	}
-	var out []Ref
-	for _, l := range strings.Split(md, "\n") {
-		if r, ok := ParseLine(l); ok {
-			out = append(out, r)
-		}
+	out, _ := ask[[]Ref]("refs", map[string]any{"text": md})
+	if len(out) == 0 {
+		return nil
 	}
 	return out
 }
@@ -98,18 +75,14 @@ func (r Ref) Placeholder() string {
 	return "[picture: " + r.Caption + "]"
 }
 
-// Text replaces every picture line of a Markdown text with its placeholder, "[picture: caption]".
+// Text replaces every picture line of a Markdown text with its placeholder, "[picture: caption]". Should the core fail, it
+// gives nothing, so that a picture's id never reaches what may not see it.
 func Text(md string) string {
-	if !strings.Contains(md, "](picture:") {
+	if !strings.Contains(md, marker) {
 		return md
 	}
-	lines := strings.Split(md, "\n")
-	for i, l := range lines {
-		if r, ok := ParseLine(l); ok {
-			lines[i] = r.Placeholder()
-		}
-	}
-	return strings.Join(lines, "\n")
+	out, _ := ask[string]("placeholders", map[string]any{"text": md})
+	return out
 }
 
 // Redact is what other programs are given of a command's result: every picture line in any text of it becomes "[picture:
@@ -117,7 +90,7 @@ func Text(md string) string {
 // there. A result with no picture in it is returned as it is.
 func Redact(v any) any {
 	b, err := json.Marshal(v)
-	if err != nil || !bytes.Contains(b, []byte("](picture:")) {
+	if err != nil || !bytes.Contains(b, []byte(marker)) {
 		return v
 	}
 	var tree any

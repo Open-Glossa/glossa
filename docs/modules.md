@@ -122,14 +122,8 @@ USFM headings are placed before the next verse. Introduction and title material 
   otherwise.
 - Highlights, reading logs, chains, rules and drafts are not imported; the result's warnings count them.
 
-The files are read by Interleaf's own engine (`github.com/dpshde/interleaf/cli/leaf`), so a line Interleaf would reject, such
-as a `#tag` on an `@REF` line, is left out and counted. The engine is WebAssembly run inside the app.
-
-`internal/leafengine` runs the engine the module ships, rather than calling the module's own wrapper, so that its memory is
-given back when an install ends and the web version can have the browser run it. Files are read on up to four processor cores
-at once. A very large commentary (Matthew Henry, 34 MB) takes under a second on a desktop computer and about 1 second in the
-web version. Android has no WebAssembly compiler, so there it takes several seconds (about 5 measured on four desktop cores
-with the same interpreter; not measured on a phone). After a new version of the module, run `go generate ./internal/leafengine`.
+The files are read by Interleaf's own Rust reader, the `interleaf-core` crate, so a line Interleaf would reject, such as
+a `#tag` on an `@REF` line, is left out and counted. The version is pinned in `core/Cargo.toml`.
 
 ## Commands
 

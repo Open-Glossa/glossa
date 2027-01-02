@@ -393,7 +393,7 @@ func TestTheInstallScreenSaysWhatReadingDoesAndAnUpdateThatAddsItAsksAgain(t *te
 func TestReadingIsNotForSyncPluginsOrThemes(t *testing.T) {
 	m := good()
 	m.Kind, m.Permissions = KindSync, []string{"reading"}
-	if probs := m.validatePermissions(); !has(probs, "cannot ask for") {
+	if probs := m.Validate(CheckOptions{}); !has(probs, "cannot ask for") {
 		t.Fatalf("%v", probs)
 	}
 	if !slices.Contains(CommandWrites, PermReading) {

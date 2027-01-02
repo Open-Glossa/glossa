@@ -112,7 +112,8 @@ export default [
       // 4. Forget books you allowed: it asks again, and Don't send is declined.
       await card.locator("[data-plugin-forget-files]").click();
       await card.getByText("Forgotten. It will ask before sending those books again.").waitFor({ timeout: 15000 });
-      t.assert.equal(await card.locator("[data-plugin-forget-files]").count(), 0, "the Forget button goes once nothing is allowed");
+      // The words come first and the card is drawn again after, so wait for the button to go.
+      await card.locator("[data-plugin-forget-files]").waitFor({ state: "detached", timeout: 15000 });
       await ask();
       await dlg.waitFor({ timeout: 15000 });
       await dlg.getByRole("button", { name: "Don’t send", exact: true }).click();

@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -74,7 +73,6 @@ const (
 	maxRetries   = 3
 	maxRetryWait = 90 * time.Second
 	maxWaitTotal = 100 * time.Second
-	defaultWait  = 60 * time.Second // when a 429 names no time: the limit is usually per minute
 )
 
 // FetchReply is what glossa.net.fetch resolves to.
@@ -159,39 +157,10 @@ func (c *netClient) idleClose() {
 	}
 }
 
-// allowed says whether a URL is one the plugin declared.
+// allowed says whether a URL is one the plugin declared. The rules are in the Rust core (core/src/netrules.rs).
 func (c *netClient) allowed(u *url.URL) error {
-	host := strings.ToLower(u.Hostname())
-	if u.User != nil {
-		return errors.New("an address with a name and password in it is not allowed")
-	}
-	switch u.Scheme {
-	case "https":
-		if port := u.Port(); port != "" && port != "443" {
-			return fmt.Errorf("this plugin didn't ask to talk to %s on port %s", host, port)
-		}
-		if !c.perms.Hosts[host] {
-			return fmt.Errorf("this plugin didn't ask to talk to %s", host)
-		}
-		return nil
-	case "http":
-		if host != "127.0.0.1" && host != "localhost" {
-			return fmt.Errorf("this plugin may only use plain http to a program on this computer, not %s", host)
-		}
-		port := 80
-		if p := u.Port(); p != "" {
-			n, err := strconv.Atoi(p)
-			if err != nil {
-				return errors.New("that port is not a number")
-			}
-			port = n
-		}
-		if !c.perms.Ports[port] {
-			return fmt.Errorf("this plugin didn't ask to talk to a program on port %d", port)
-		}
-		return nil
-	}
-	return fmt.Errorf("this plugin can only use https (or http to this computer), not %q", u.Scheme)
+	return coreRule(coreRequest{Op: "fetch", Scheme: u.Scheme, Host: u.Hostname(), Port: u.Port(), User: u.User != nil,
+		Hosts: keys(c.perms.Hosts), Ports: keys(c.perms.Ports)})
 }
 
 // checkDial runs when a connection is about to be made, after the name was looked up: a host name may not
@@ -201,23 +170,12 @@ func (c *netClient) checkDial(network, address string, _ syscall.RawConn) error 
 	if err != nil {
 		return err
 	}
-	ip := net.ParseIP(host)
-	if ip == nil {
-		return nil
+	n, err := strconv.Atoi(port)
+	if err != nil {
+		return err
 	}
-	if ip.IsLoopback() {
-		if n, _ := strconv.Atoi(port); c.perms.Ports[n] || c.ports[n] {
-			return nil
-		}
-		return errors.New("that address is on this computer, and the plugin didn't ask for it")
-	}
-	if ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || ip.IsMulticast() {
-		return errors.New("that address is on a private network, and plugins may not use those")
-	}
-	return nil
+	return coreRule(coreRequest{Op: "dial", IP: host, Port: n, Ports: append(keys(c.perms.Ports), keys(c.ports)...)})
 }
-
-var methods = map[string]bool{"GET": true, "HEAD": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true}
 
 // fetch makes one request.
 func (c *netClient) fetch(ctx context.Context, rawURL string, in FetchInit) (FetchReply, error) {
@@ -228,13 +186,11 @@ func (c *netClient) fetch(ctx context.Context, rawURL string, in FetchInit) (Fet
 	if err := c.allowed(u); err != nil {
 		return FetchReply{}, err
 	}
-	method := strings.ToUpper(in.Method)
-	if method == "" {
-		method = "GET"
+	head := coreCheck(coreRequest{Op: "requestHead", Method: in.Method, Headers: in.Headers})
+	if head.Failed || head.Error != "" {
+		return FetchReply{}, errors.New(head.problem())
 	}
-	if !methods[method] {
-		return FetchReply{}, fmt.Errorf("%q is not a request method OpenGlossa allows", in.Method)
-	}
+	method := head.Kind
 	if int64(len(in.Body)) > c.cfg.MaxRequest {
 		return FetchReply{}, errors.New("what was to be sent is too big")
 	}
@@ -263,18 +219,19 @@ func (c *netClient) fetch(ctx context.Context, rawURL string, in FetchInit) (Fet
 				return FetchReply{}, netError(err, u.Hostname())
 			}
 		}
-		rep, err := c.once(ctx, method, u, in)
+		rep, err := c.once(ctx, method, u, in, head.Lines)
 		if err != nil {
 			return FetchReply{}, err
 		}
 		c.noteBackoff(u.Host, rep)
-		if !slowDown(rep) || !in.WaitOnLimit || attempt >= maxRetries {
+		if !in.WaitOnLimit || attempt >= maxRetries {
 			return rep, nil
 		}
-		wait := defaultWait
-		if n, err := strconv.Atoi(strings.TrimSpace(rep.Headers["retry-after"])); err == nil && n >= 0 {
-			wait = time.Duration(n) * time.Second
+		asked, ok := slowDown(rep)
+		if !ok {
+			return rep, nil
 		}
+		wait := asked
 		if wait > maxRetryWait || waited+wait > maxWaitTotal {
 			return rep, nil
 		}
@@ -288,47 +245,32 @@ func (c *netClient) fetch(ctx context.Context, rawURL string, in FetchInit) (Fet
 	}
 }
 
-// slowDown says whether a reply asks the caller to wait: 429, 503 with a Retry-After, or a 403 whose JSON body says the rate limit
-// was reached (Google Drive answers that way). Any other 403 (no permission, a full Drive) is not a request to wait.
-func slowDown(rep FetchReply) bool {
-	_, has := rep.Headers["retry-after"]
-	return rep.Status == 429 || (rep.Status == 503 && has) || (rep.Status == 403 && rateLimit403(rep))
+// slowDown says whether a reply asks the caller to wait, and for how long.
+func slowDown(rep FetchReply) (time.Duration, bool) {
+	if rep.Status != 429 && rep.Status != 503 && rep.Status != 403 {
+		return 0, false
+	}
+	q := coreRequest{Op: "limitReply", Status: rep.Status}
+	if v, has := rep.Headers["retry-after"]; has {
+		q.RetryAfter = &v
+	}
+	if rep.Status == 403 {
+		body := []byte(rep.Body)
+		if rep.raw != nil {
+			body = rep.raw
+		}
+		q.Body = string(body[:min(len(body), maxLimitBody+1)])
+	}
+	r := coreCheck(q)
+	if r.Wait == nil {
+		return 0, false
+	}
+	// More than can be waited for, whatever the number.
+	return time.Duration(min(*r.Wait, 1<<30)) * time.Second, true
 }
 
 // maxLimitBody is how much of a 403 reply is read to see whether it is a rate limit.
 const maxLimitBody = 64 << 10
-
-// rateLimit403 reads Google's error shape, {"error":{"errors":[{"reason":"rateLimitExceeded"}],"status":"..."}}, in the first 64 KB of the
-// reply. The reply itself is not changed.
-func rateLimit403(rep FetchReply) bool {
-	body := []byte(rep.Body)
-	if rep.raw != nil {
-		body = rep.raw
-	}
-	if len(body) > maxLimitBody {
-		return false // a rate-limit answer is small; a big body is something else
-	}
-	var e struct {
-		Error struct {
-			Status string `json:"status"`
-			Errors []struct {
-				Reason string `json:"reason"`
-			} `json:"errors"`
-		} `json:"error"`
-	}
-	if json.Unmarshal(body, &e) != nil {
-		return false
-	}
-	if e.Error.Status == "RESOURCE_EXHAUSTED" {
-		return true
-	}
-	for _, x := range e.Error.Errors {
-		if x.Reason == "rateLimitExceeded" || x.Reason == "userRateLimitExceeded" {
-			return true
-		}
-	}
-	return false
-}
 
 // noteBackoff remembers a Backoff header (seconds) as "no request to that host before then".
 func (c *netClient) noteBackoff(host string, rep FetchReply) {
@@ -359,7 +301,7 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 }
 
 // once makes one request and reads its reply.
-func (c *netClient) once(ctx context.Context, method string, u *url.URL, in FetchInit) (FetchReply, error) {
+func (c *netClient) once(ctx context.Context, method string, u *url.URL, in FetchInit, headers []string) (FetchReply, error) {
 	var body io.Reader
 	if in.Body != "" {
 		body = strings.NewReader(in.Body)
@@ -379,15 +321,8 @@ func (c *netClient) once(ctx context.Context, method string, u *url.URL, in Fetc
 		req.ContentLength = size
 		req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(newBody()), nil }
 	}
-	for k, v := range in.Headers {
-		switch strings.ToLower(k) {
-		case "host", "user-agent", "content-length", "connection", "transfer-encoding":
-			continue
-		}
-		if strings.ContainsAny(k, "\r\n") || strings.ContainsAny(v, "\r\n") {
-			return FetchReply{}, errors.New("a header has a line break in it")
-		}
-		req.Header.Set(k, v)
+	for _, k := range headers {
+		req.Header.Set(k, in.Headers[k])
 	}
 	req.Header.Set("User-Agent", "Glossa/"+c.version)
 	if ctype != "" {

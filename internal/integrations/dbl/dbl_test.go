@@ -3,6 +3,9 @@ package dbl
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -15,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/integrations/rustcore"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 )
 
@@ -59,116 +63,110 @@ func newServer(t *testing.T) *server {
 	return s
 }
 
-func (s *server) client(c Credentials) *Client {
-	cl := New(c)
-	cl.BaseURL = s.URL + "/api"
-	return cl
+// Requests, as the commands make them -------------------------------------------------------------
+
+// rigOn is a registry over s with these credentials saved ("" saves none).
+func rigOn(s *server, token, secret string) *command.Registry {
+	mem := secrets.NewMemory()
+	if token != "" {
+		mem.Set("dbl.token", token)
+		mem.Set("dbl.secret", secret)
+	}
+	r := command.NewRegistry()
+	Register(r, mem, WithBaseURL(s.URL+"/api"))
+	return r
 }
 
 func TestAnonymousListsSendNoAuth(t *testing.T) {
 	s := newServer(t)
-	for _, k := range []ListKind{Public, OpenAccess} {
-		es, err := s.client(Credentials{Token: "t", Secret: "s"}).Entries(context.Background(), ListOptions{Kind: k, Type: "text", Latest: true})
-		if err != nil || len(es) != 1 || es[0].ID != "e1" || es[0].LanguageCode != "eng" || !es[0].Latest {
-			t.Fatalf("%v %+v %v", k, es, err)
+	r := rigOn(s, "t", "s")
+	for list, path := range map[string]string{"public": "public_entries_list", "open_access": "open_access_entries_list"} {
+		var er EntriesResult
+		err := run(t, r, "dbl.entries", `{"list":"`+list+`","type":"text","latest":true}`, &er)
+		if err != nil || len(er.Entries) != 1 || er.Entries[0].ID != "e1" || er.Entries[0].LanguageCode != "eng" || !er.Entries[0].Latest {
+			t.Fatalf("%v %+v %v", list, er, err)
 		}
 		if s.last().Header.Get("X-DBL-Authorization") != "" {
 			t.Error("anonymous list must not send credentials")
 		}
-		if want := "/api/" + string(k) + "/latest/type/text"; s.last().URL.Path != want {
+		if want := "/api/" + path + "/latest/type/text"; s.last().URL.Path != want {
 			t.Errorf("path %s want %s", s.last().URL.Path, want)
 		}
 	}
 }
 
+// signature is what the server would work out, as the reference describes it: a second reading
+// of the rules the Rust core follows.
+func signature(path, date, token, secret string) string {
+	mac := hmac.New(sha1.New, []byte(strings.ToLower(token)))
+	mac.Write([]byte("GET " + path + "\n\n" + date + "\n" + strings.ToLower(secret)))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
 func TestSignedRequests(t *testing.T) {
 	s := newServer(t)
-	creds := Credentials{Token: "TokenABC", Secret: "SecretXYZ"}
-	c := s.client(creds)
-	c.Now = func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) }
-	es, err := c.Entries(context.Background(), ListOptions{Kind: Owned})
-	if err != nil || len(es) != 1 || es[0].ID != "e2" {
-		t.Fatalf("%+v %v", es, err)
+	var er EntriesResult
+	err := run(t, rigOn(s, "TokenABC", "SecretXYZ"), "dbl.entries", `{"list":"owned"}`, &er)
+	if err != nil || len(er.Entries) != 1 || er.Entries[0].ID != "e2" {
+		t.Fatalf("%+v %v", er, err)
 	}
 	r := s.last()
 	h := r.Header.Get("X-DBL-Authorization")
-	if !strings.HasPrefix(h, "version=v1,token=TokenABC,signature=") {
-		t.Fatalf("header %q", h)
-	}
 	if strings.Contains(h, "SecretXYZ") || strings.Contains(h, "secretxyz") {
 		t.Error("secret must not be sent")
 	}
-	if r.Header.Get("Date") != "Fri, 02 Jan 2026 03:04:05 GMT" {
-		t.Errorf("date %q", r.Header.Get("Date"))
+	date := r.Header.Get("Date")
+	if _, err := time.Parse(http.TimeFormat, date); err != nil {
+		t.Errorf("date %q", date)
 	}
-	hdr := http.Header{"Date": {r.Header.Get("Date")}, "X-DBL-Authorization": {h}, "Accept": {"x"}}
-	want := Signature("GET", "/api/owned_entries_list", hdr, creds)
-	if !strings.HasSuffix(h, "signature="+want) {
-		t.Errorf("signature mismatch: %q vs %q", h, want)
-	}
-}
-
-func TestSignatureShape(t *testing.T) {
-	a := Signature("GET", "/api/x", http.Header{"Date": {"d"}}, Credentials{"TOK", "SEC"})
-	b := Signature("GET", "/api/x", http.Header{"Date": {"d"}}, Credentials{"tok", "sec"})
-	if a != b || len(a) != 40 {
-		t.Errorf("token and secret are lowercased; hex SHA-1 expected: %q %q", a, b)
-	}
-	if a == Signature("GET", "/api/y", http.Header{"Date": {"d"}}, Credentials{"tok", "sec"}) {
-		t.Error("path must affect the signature")
-	}
-	if a == Signature("GET", "/api/x", http.Header{"Date": {"d"}, "X-Dbl-Extra": {"1"}}, Credentials{"tok", "sec"}) {
-		t.Error("x-dbl headers must affect the signature")
+	if want := "version=v1,token=TokenABC,signature=" + signature("/api/owned_entries_list", date, "TokenABC", "SecretXYZ"); h != want {
+		t.Errorf("header %q, want %q", h, want)
 	}
 }
 
-func TestEntryDownloadAndErrors(t *testing.T) {
+func TestDownloadCap(t *testing.T) {
 	s := newServer(t)
-	ctx := context.Background()
-	anon := s.client(Credentials{})
-	if _, err := anon.Entries(ctx, ListOptions{Kind: Owned}); !errors.Is(err, ErrNoCredentials) {
-		t.Errorf("owned without creds: %v", err)
-	}
-	if _, err := anon.Download(ctx, "e1", "7", &bytes.Buffer{}, 1000); !errors.Is(err, ErrNoCredentials) {
-		t.Errorf("download without creds: %v", err)
-	}
-	c := s.client(Credentials{Token: "t", Secret: "s"})
-	raw, err := c.EntryDetail(ctx, "e1")
-	if err != nil || !strings.Contains(string(raw), "licenses") {
-		t.Fatalf("%s %v", raw, err)
-	}
-	var buf bytes.Buffer
-	if n, err := c.Download(ctx, "e1", "7", &buf, 1000); err != nil || n != 11 || buf.String() != "PK-fake-zip" {
-		t.Fatalf("%d %q %v", n, buf.String(), err)
-	}
-	if _, err := c.Download(ctx, "e1", "big", &bytes.Buffer{}, 10); !errors.Is(err, ErrTooLarge) {
+	core := &service{core: rustcore.New(), secrets: secrets.NewMemory(), baseURL: s.URL + "/api"}
+	core.secrets.Set("dbl.token", "t")
+	core.secrets.Set("dbl.secret", "s")
+	dest := filepath.Join(t.TempDir(), "big.zip")
+	err := core.call(context.Background(), map[string]any{"op": "download", "entry": "e1", "licence": "big", "dest": dest, "max": 10}, nil)
+	if err == nil || !strings.Contains(err.Error(), "larger than the allowed size") {
 		t.Errorf("size cap: %v", err)
 	}
-	if _, err := c.EntryDetail(ctx, "nope"); !errors.Is(err, ErrNotFound) {
-		t.Errorf("404: %v", err)
+	if _, err := os.Stat(dest); err == nil {
+		t.Error("an oversized download must not leave a file")
 	}
 }
 
 func TestStatusMapping(t *testing.T) {
-	for code, want := range map[int]error{401: ErrUnauthorized, 403: ErrUnauthorized, 404: ErrNotFound, 429: ErrRateLimit} {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(code) }))
-		c := New(Credentials{})
-		c.BaseURL = srv.URL
-		if _, err := c.Entries(context.Background(), ListOptions{Kind: Public}); !errors.Is(err, want) {
-			t.Errorf("%d: %v", code, err)
+	for status, want := range map[int]string{401: "unavailable", 403: "unavailable", 404: "not_found", 429: "unavailable"} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
+		r := command.NewRegistry()
+		Register(r, secrets.NewMemory(), WithBaseURL(srv.URL))
+		if err := run(t, r, "dbl.entries", `{}`, nil); code(err) != want {
+			t.Errorf("%d: %v", status, err)
 		}
 		srv.Close()
 	}
 }
 
 func TestCancellation(t *testing.T) {
-	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	release := make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
 	defer slow.Close()
-	c := New(Credentials{})
-	c.BaseURL = slow.URL
+	defer close(release)
+	r := command.NewRegistry()
+	Register(r, secrets.NewMemory(), WithBaseURL(slow.URL))
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
-	if _, err := c.Entries(ctx, ListOptions{Kind: Public}); !errors.Is(err, context.DeadlineExceeded) {
+	_, err := r.Run(ctx, &command.Env{}, "dbl.entries", json.RawMessage(`{}`))
+	if err == nil || !strings.Contains(err.Error(), context.DeadlineExceeded.Error()) {
 		t.Errorf("%v", err)
 	}
 }

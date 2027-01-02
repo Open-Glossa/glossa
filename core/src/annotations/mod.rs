@@ -6,7 +6,7 @@ mod cfi;
 mod quote;
 #[cfg(test)]
 mod tests;
-mod time;
+pub(crate) mod time;
 
 pub use cfi::{CfiRange, Point, Step, parse_cfi};
 pub use quote::{CONTEXT_CHARS, Doc, Found, Hit, Quote, choose, squash};
