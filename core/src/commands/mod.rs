@@ -127,6 +127,8 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "licence" => crate::licence::run(name, p),
         "meta" => crate::bookmeta::run(name, p),
         "disk" => crate::disk::run(name, p),
+        #[cfg(not(target_os = "wasi"))]
+        "oauth1" => crate::oauth1::run(name, p),
         "cloud" => cloudfolder::run(name, p),
         "backup" => backup::run(tx, name, p),
         _ if matches!(name, "export.data" | "import.data") => backup::run(tx, name, p),

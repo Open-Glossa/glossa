@@ -3,7 +3,8 @@
 // list the person opened shows a newer version, and Remove. A plugin that is off still has its page, with a line saying so.
 
 import { openDownload } from "../updates";
-import { Message, checkCloud, pick, run } from "../api";
+import { inPhoneApp } from "../phone";
+import { Message, RunError, checkCloud, pick, run } from "../api";
 import { cloudLine } from "../cloudwords";
 import { runPluginHandler } from "../connectionentries";
 import { settingRow, switchInput, toggleSwitch } from "../controls";
@@ -244,6 +245,43 @@ async function syncAll(id: string, note: Message) {
   }
 }
 
+// Whether the Zotero sign-in is waiting on the browser; kept here so a redraw of the card still shows it.
+let zoteroWaiting = false;
+
+// The Zotero key's row while none is saved: sign in with a button, or paste a key.
+function zoteroKeyRow(f: CardField, hint: string | undefined, input: HTMLInputElement, keep: HTMLElement, redraw: () => void): HTMLElement {
+  input.placeholder = "Or paste a key";
+  const controls = h("div", { class: "row wrap" });
+  const row = settingRow(f.label, hint, controls);
+  const draw = () => {
+    clear(controls);
+    if (zoteroWaiting) {
+      controls.append(h("button", { type: "button", class: "primary", disabled: true }, "Waiting for your browser…"),
+        button("Cancel", () => void run("plugin.signin.cancel", { id: "zotero" }).catch(() => undefined)));
+    } else controls.append(button("Sign in with Zotero", signIn, { class: "primary" }), input, keep);
+  };
+  const signIn = async () => {
+    zoteroWaiting = true;
+    row.querySelector(".sign-in-error")?.remove();
+    draw();
+    try {
+      const r = await run<{ signed_in: boolean }>("plugin.signin.start", { id: "zotero" });
+      zoteroWaiting = false;
+      if (r.signed_in) {
+        flash("Signed in to Zotero.");
+        redraw();
+        return;
+      }
+    } catch (e) {
+      zoteroWaiting = false;
+      row.querySelector(".setting-text")?.append(h("small", { class: "msg error sign-in-error", role: "alert" }, e instanceof RunError ? e.info.message : String(e)));
+    }
+    draw();
+  };
+  draw();
+  return row;
+}
+
 function fieldRow(id: string, f: CardField, note: Message, redraw: () => void): HTMLElement {
   const attempt = async (fn: () => Promise<unknown>) => { try { note.clear(); await fn(); } catch (e) { note.error(e); } };
   const save = (value: unknown) => attempt(() => run("plugin.set_setting", { id, key: f.id, value })).then(() => redraw());
@@ -298,6 +336,8 @@ function fieldRow(id: string, f: CardField, note: Message, redraw: () => void): 
         input.value = "";
         redraw();
       }, { "data-field-save": f.id });
+      // Zotero signs in with a button (not in the phone app or the web, where nothing can take the browser's answer).
+      if (id === "zotero" && !f.set && !inPhoneApp()) return zoteroKeyRow(f, hint, input, keep, redraw);
       const clearBtn = f.set ? button("Remove key", async () => { await attempt(() => run("plugin.clear_secret", { id })); redraw(); }) : null;
       // Where the key comes from, one press away.
       const from = id === "readwise" ? button("Get your token", () => openDownload("https://readwise.io/access_token"), { "data-get-token": "" }) : null;

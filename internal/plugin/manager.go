@@ -62,6 +62,8 @@ type Manager struct {
 	prepMu   sync.Mutex
 	prepared map[*store.Store]bool // the libraries Prepare has run for in this session
 
+	zotero signInRun // the Zotero sign-in that is waiting on the browser, if one is
+
 	mu      sync.Mutex
 	rts     map[string]*loaded
 	ready   map[string]bool
