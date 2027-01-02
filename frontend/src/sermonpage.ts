@@ -5,6 +5,7 @@
 // points), for export. Outlines from before are added to the text as headings the first time a
 // sermon opens.
 
+import { saveLabel, inPhoneApp } from "./phone";
 import { calendarPopover } from "./datepicker";
 import { Lectionaries, lectionaries, readingsDialog } from "./lectionary";
 import { saveAsTemplate } from "./templates";
@@ -58,7 +59,7 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
   const status = saveIndicator();
   const crumbs = h("span", { class: "crumb-path" });
   const printBtn = button("", () => { if (d) openExport({ title: d.title || untitled(d.kind), sources: [{ kind: "document", id: d.id }] }); },
-    { class: "ghost-btn", "aria-label": "Print or save", title: "Print, or save as PDF, Word, a web page or Markdown (Ctrl+P)" });
+    { class: "ghost-btn", "aria-label": saveLabel().replace("…", ""), title: inPhoneApp() ? "Save as Word, a web page or Markdown" : "Print, or save as PDF, Word, a web page or Markdown (Ctrl+P)" });
   printBtn.append(icon("print"));
   const props = h("dl", { class: "page-props", id: `props-${Math.random().toString(36).slice(2, 8)}` });
   const fold = h("button", { type: "button", class: "props-fold", "aria-controls": props.id, "aria-expanded": "true" });
@@ -304,7 +305,7 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
       ...conn.entries(d?.id ?? null, msg, save),
       [speaking(speech) ? "Stop reading aloud" : "Read aloud", () => (speaking(speech) ? stopIf(speech) : void toggleReading(speech))],
       ["Save as a template…", () => setTimeout(() => saveAsTemplate(b, msg, "sermon", title, editor?.getMarkdown() ?? ""), 0)],
-      ["Print or save…", () => printBtn.click()],
+      [saveLabel(), () => printBtn.click()],
       "-",
       ["Delete", () => void remove(), "danger"],
     ]);

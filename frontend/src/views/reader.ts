@@ -17,7 +17,7 @@ import { closePopover, popoverOpen, togglePopover } from "../popover";
 import { bookZoom, currentLayout, setBookZoom, setLayout } from "../booklayout";
 import { ReadingPrefs, SPACINGS, TEXT_SIZES, focusing, gridButtonPlace, stepSize } from "../shellwords";
 import { navigate, onPrefs, prefs, setPrefs, state } from "../state";
-import { onPhone } from "../phone";
+import { onPhone, saveLabel } from "../phone";
 import { MoreEntry, RailTool, setRailTools } from "../shell/railtools";
 import { openReport } from "./report";
 import { sidebar } from "./sidebar";
@@ -79,7 +79,7 @@ export function readerView() {
     ];
     const other: (MoreEntry | null)[] = [
       { icon: "plan", label: "Reading plans", run: () => navigate("plans") },
-      { icon: "print", label: "Print or save…", run: () => print(), off: canPrint ? undefined : NOTHING_TO_PRINT },
+      { icon: "print", label: saveLabel(), run: () => print(), off: canPrint ? undefined : NOTHING_TO_PRINT },
       gridButtonPlace(prefs.reading.mode, prefs.rail) === "toolbar" ? { icon: "grid", label: "Grid presets", run: () => { closePopover(); queueMicrotask(() => gridPresets(anchor)); } } : null,
     ];
     return [passage, other].map((g) => g.filter((e) => !!e));
@@ -127,7 +127,7 @@ export function readerView() {
   afterCommand(audioChanged);
   queueMicrotask(audioChanged);
 
-  // print is Print or save for the selected pane (also Ctrl+P); with nothing to print it says so.
+  // print is Print or save (Save as, where there is no printing) for the selected pane (also Ctrl+P); with nothing to print it says so.
   function print() {
     const p = grid.selectedView()?.menu?.print;
     if (p) p();
