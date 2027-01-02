@@ -11,6 +11,7 @@ mod folder;
 mod highlights;
 mod library;
 mod lists;
+pub(crate) mod logos;
 mod picture;
 mod plan;
 mod reading;
@@ -106,6 +107,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "plan" => plan::run(tx, name, p),
         "reading" => reading::run(tx, name, p),
         "list" => lists::run(tx, name, p),
+        "logos" => logos::run(tx, name, p),
         "highlight" | "ink" => highlights::run(tx, name, p),
         "exchange" => exchange::run(tx, name, p),
         "library" | "collection" | "facet" => library::run(tx, name, p),

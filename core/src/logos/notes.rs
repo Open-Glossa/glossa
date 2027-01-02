@@ -232,7 +232,7 @@ fn map(
         add_tag(&mut data.tags, FROM_LOGOS_TAG);
     }
     let mut item = Item {
-        kind: "note",
+        kind: "note".into(),
         key,
         changed: n.changed().into(),
         title: label,
@@ -282,14 +282,14 @@ fn highlight(found: &mut Found, catalog: &mut Catalog, n: &Entry, facets: &Facet
     }
     let original = n.style.strip_prefix("custom:").unwrap_or(&n.style);
     found.items.push(Item {
-        kind: "highlight",
+        kind: "highlight".into(),
         key,
         changed: n.changed().into(),
         title: refs::display(span),
         sample: format!("{style}, from {original}"),
         highlight: Some(Highlight {
             range: span.into(),
-            style,
+            style: style.into(),
             original_style: original.into(),
             created: millis(&n.created),
         }),
