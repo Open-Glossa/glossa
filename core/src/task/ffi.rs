@@ -25,6 +25,9 @@ struct Spec {
     limit: i64,
     #[serde(default)]
     url: String,
+    /// What a command's own work is given (core/src/commands).
+    #[serde(default)]
+    params: serde_json::Value,
 }
 
 fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
@@ -43,7 +46,8 @@ fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
     // A file kept only when its size and SHA-256 are the ones expected: sha, limit bytes, at dir.
     if spec.work == "download" {
         return Some(Task::new(async move |h| {
-            let f = h.fetch(spec.url, Vec::new()).await?;
+            let max = usize::try_from(spec.limit).unwrap_or(0);
+            let f = h.fetch_at_most(spec.url, Vec::new(), max).await?;
             if !(200..300).contains(&f.status) {
                 return Err(Fault::new(
                     "net",
@@ -53,6 +57,9 @@ fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
             keep(&PathBuf::from(spec.dir), &f.body, &spec.sha, spec.limit)?;
             Ok(Vec::new())
         }));
+    }
+    if spec.work.starts_with("cite_") {
+        return crate::commands::style_task(&spec.work, spec.params);
     }
     let key = key?;
     let sha = spec.sha;
@@ -129,8 +136,9 @@ fn frame(step: Step) -> Vec<u8> {
         Step::Ask(Ask::Create(name, data)) => (3, name, data),
         Step::Ask(Ask::Remove(name)) => (4, name, Vec::new()),
         Step::Ask(Ask::Advance(n)) => (5, String::new(), n.to_le_bytes().to_vec()),
-        Step::Ask(Ask::Fetch(url, headers)) => {
-            (6, url, serde_json::to_vec(&headers).unwrap_or_default())
+        Step::Ask(Ask::Fetch(url, headers, max)) => {
+            let what = serde_json::json!({"headers": headers, "max": max});
+            (6, url, what.to_string().into_bytes())
         }
         Step::Done(Ok(result)) => (0, String::new(), result),
         Step::Done(Err(f)) => (255, f.code.to_string(), f.detail.into_bytes()),
