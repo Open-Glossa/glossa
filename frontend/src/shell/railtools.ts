@@ -2,9 +2,9 @@
 // (shell/rail.ts) and the phone's bar (shell/phonebar.ts) register when they are built; the Reader (views/reader.ts) sends the list whenever
 // the mode, the selected pane or the settings change. A list sent before they exist is kept and handed over.
 
-import type { RailTool } from "./rail";
+import type { MoreEntry, RailTool } from "./rail";
 
-export type { RailTool };
+export type { MoreEntry, RailTool };
 
 const handlers: ((list: RailTool[]) => void)[] = [];
 let latest: RailTool[] = [];

@@ -39,7 +39,12 @@ export interface RailTool {
   keys?: string;
   className?: string;
   run(anchor: HTMLElement, onClose: () => void): void;
+  // What the menu holds, for the phone, which lists them in its own Menu.
+  entries?: () => MoreEntry[];
 }
+
+// off says why an entry cannot be used now.
+export interface MoreEntry { icon: string; label: string; run: () => void; off?: string }
 
 const GROUPS: { id: RailTool["group"]; label: string }[] = [
   { id: "find", label: "Find and go" },

@@ -141,6 +141,8 @@ Don't write dark colours out in a screen; use the tokens at the top of `style.cs
 
 - A button does what its name says: one called Settings opens Settings.
 - A control that works on one pane sits with that pane (Find), not on the rail.
+- A phone never opens a menu from a menu: what a computer keeps under More is rows in the phone's Menu.
+- A card for something done daily shows today's part first; what is done rarely sits under its ⋯.
 
 ## Explanations
 

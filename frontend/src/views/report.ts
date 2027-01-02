@@ -96,6 +96,9 @@ export function reportView() {
   let current: Report | null = null;
   let seq = 0;
 
+  const change = button("Change report", () => { form.hidden = false; change.hidden = true; input.focus(); });
+  change.hidden = true;
+  const showForm = (on: boolean) => { form.hidden = !on; change.hidden = on; };
   kind.addEventListener("change", () => {
     input.placeholder = KINDS.find((k) => k[0] === kind.value)?.[2] ?? "";
   });
@@ -114,7 +117,7 @@ export function reportView() {
     clear(body);
     const rep = await msg.attempt(() => run<Report>(`report.${k}`, { [paramFor(k)]: query, bibles: state.modules }));
     if (mine !== seq) return;
-    if (!rep) return void clear(head);
+    if (!rep) { showForm(true); return void clear(head); }
     current = rep;
     if (rep.kind === "passage") input.value = rep.subject;
     render(rep);
@@ -124,7 +127,8 @@ export function reportView() {
     clear(head,
       h("div", { class: "row between wrap" },
         h("h2", {}, rep.title),
-        button("Save as note", () => save(), { title: "Keep this report's headings and links as a note; the text of the books is not copied" })),
+        h("div", { class: "report-actions" }, change,
+          button("Save as note", () => save(), { title: "Keep this report's headings and links as a note; the text of the books is not copied" }))),
       rep.candidates && rep.candidates.length > 1 ? h("p", { class: "hint" }, `"${input.value}" translates several words. Also: `,
         joined(rep.candidates.slice(1).map((c) => wordLink(c.strong!, c.heading)), ", ")) : null);
     if (rep.sections.length === 0) {
@@ -296,9 +300,11 @@ export function reportView() {
       if (pending) {
         const p = pending;
         pending = null;
+        showForm(false);
         void make(p.kind, p.query);
-      } else if (!input.value && state.ref) {
-        input.value = state.ref;
+      } else {
+        showForm(true);
+        if (!input.value && state.ref) input.value = state.ref;
       }
     },
     focus: () => input.focus(),
