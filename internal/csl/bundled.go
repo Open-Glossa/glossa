@@ -2,66 +2,29 @@ package csl
 
 import (
 	"bytes"
-	"embed"
 	"fmt"
-	"sort"
-	"strings"
 )
 
-// The bundled styles and locales are data under styles/, licensed CC BY-SA 3.0 (see
-// styles/README.md). They are read like any other style a user adds.
-//
-//go:embed styles/*.csl styles/*.xml
-var bundledFS embed.FS
+// The styles and locales that ship with Glossa, and how a style is found by its id, are the Rust core's
+// (core/src/csl/library.rs).
 
-// StyleInfo describes a style without making a Processor.
-type StyleInfo struct {
-	ID      string // short id: the file name without .csl
-	Title   string
-	Class   string // note or in-text
-	Bundled bool
-}
-
-// BundledStyles lists the styles that ship with Glossa.
-func BundledStyles() []StyleInfo {
-	ents, err := bundledFS.ReadDir("styles")
-	if err != nil {
-		return nil
+// bundledFile is a bundled style's or locale's text.
+func bundledFile(name string) ([]byte, error) {
+	var text *string
+	if err := ask(map[string]any{"op": "bundled_file", "name": name}, &text); err != nil {
+		return nil, err
 	}
-	var out []StyleInfo
-	for _, e := range ents {
-		if !strings.HasSuffix(e.Name(), ".csl") {
-			continue
-		}
-		id := strings.TrimSuffix(e.Name(), ".csl")
-		if st, err := BundledStyle(id); err == nil {
-			out = append(out, StyleInfo{ID: id, Title: st.Title, Class: st.Class, Bundled: true})
-		}
+	if text == nil {
+		return nil, fmt.Errorf("csl: no bundled file %q", name)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Title < out[j].Title })
-	return out
-}
-
-// BundledIDs lists the short ids of the bundled styles.
-func BundledIDs() []string {
-	ents, err := bundledFS.ReadDir("styles")
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, e := range ents {
-		if id, ok := strings.CutSuffix(e.Name(), ".csl"); ok {
-			out = append(out, id)
-		}
-	}
-	return out
+	return []byte(*text), nil
 }
 
 // BundledStyle loads a bundled style by its short id.
 func BundledStyle(id string) (*Style, error) {
-	b, err := bundledFS.ReadFile("styles/" + id + ".csl")
+	b, err := bundledFile(id + ".csl")
 	if err != nil {
-		return nil, fmt.Errorf("csl: no bundled style %q", id)
+		return nil, err
 	}
 	return LoadStyle(bytes.NewReader(b))
 }
@@ -70,7 +33,7 @@ func BundledStyle(id string) (*Style, error) {
 func BundledLocales() *Locales {
 	set := NewLocales()
 	for _, name := range []string{"locales-en-US.xml", "locales-en-GB.xml"} {
-		b, err := bundledFS.ReadFile("styles/" + name)
+		b, err := bundledFile(name)
 		if err != nil {
 			continue
 		}

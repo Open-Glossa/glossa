@@ -4,10 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
-	"sort"
-	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 )
@@ -42,67 +38,8 @@ type StyleEntry struct {
 
 func (s *service) styles(_ context.Context, _ *command.Env, _ struct{}) (StylesResult, error) {
 	res := StylesResult{Styles: []StyleEntry{}}
-	for _, b := range BundledStyles() {
-		res.Styles = append(res.Styles, StyleEntry{ID: b.ID, Title: b.Title, Class: b.Class, Source: "bundled"})
-	}
-	ents, _ := os.ReadDir(s.userStyles)
-	for _, e := range ents {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".csl") {
-			continue
-		}
-		id := strings.TrimSuffix(e.Name(), ".csl")
-		st, err := s.loadFile(id)
-		if err != nil {
-			continue
-		}
-		res.Styles = append(res.Styles, StyleEntry{ID: id, Title: st.Title, Class: st.Class, Source: "added"})
-	}
-	sort.SliceStable(res.Styles, func(i, j int) bool { return res.Styles[i].Title < res.Styles[j].Title })
-	return res, nil
-}
-
-// loadFile loads a style from the user's folder, resolving a dependent style's parent.
-func (s *service) loadFile(id string) (*Style, error) {
-	if id == "" || strings.ContainsAny(id, `/\`) || strings.Contains(id, "..") {
-		return nil, fmt.Errorf("bad style id %q", id)
-	}
-	b, err := os.ReadFile(filepath.Join(s.userStyles, id+".csl"))
-	if err != nil {
-		return nil, err
-	}
-	st, err := LoadStyle(strings.NewReader(string(b)))
-	if err != nil {
-		return nil, err
-	}
-	if st.Dependent {
-		parent, err := s.loadParent(st)
-		if err != nil {
-			return nil, err
-		}
-		return st.WithParent(parent), nil
-	}
-	return st, nil
-}
-
-func (s *service) loadParent(st *Style) (*Style, error) {
-	pid := st.ParentLink[strings.LastIndex(st.ParentLink, "/")+1:]
-	if p, err := BundledStyle(pid); err == nil {
-		return p, nil
-	}
-	if p, err := s.loadFile(pid); err == nil {
-		return p, nil
-	}
-	return nil, fmt.Errorf("the parent style %q of %q is not available", pid, st.Title)
-}
-
-func (s *service) style(id string) (*Style, error) {
-	if st, err := BundledStyle(id); err == nil {
-		return st, nil
-	}
-	if st, err := s.loadFile(id); err == nil {
-		return st, nil
-	}
-	return nil, command.Errorf("not_found", "no citation style %q (see csl.styles)", id)
+	err := ask(map[string]any{"op": "styles", "dir": s.userStyles}, &res.Styles)
+	return res, err
 }
 
 // RenderParams are the parameters of csl.render.
@@ -155,7 +92,7 @@ type BibEntryOut struct {
 }
 
 func (s *service) render(_ context.Context, _ *command.Env, p RenderParams) (RenderResult, error) {
-	st, err := s.style(p.Style)
+	st, err := StyleByID(s.userStyles, p.Style)
 	if err != nil {
 		return RenderResult{}, err
 	}
@@ -219,5 +156,14 @@ func (s *service) render(_ context.Context, _ *command.Env, p RenderParams) (Ren
 // StyleByID loads a style by the id csl.styles lists: a bundled one, or a file in userStyles
 // (a dependent style gets its parent's rules).
 func StyleByID(userStyles, id string) (*Style, error) {
-	return (&service{userStyles: userStyles}).style(id)
+	var found *struct {
+		Style
+		XML, Parent string
+	}
+	if err := ask(map[string]any{"op": "find_style", "dir": userStyles, "id": id}, &found); err != nil || found == nil {
+		return nil, command.Errorf("not_found", "no citation style %q (see csl.styles)", id)
+	}
+	st := found.Style
+	st.xml, st.parent = found.XML, found.Parent
+	return &st, nil
 }

@@ -606,6 +606,8 @@ pub fn run(name: &str, args: &[Json], ran: &[Ran]) -> Result<Json, Stop> {
         name if name.starts_with("files.") => crate::plugin_files::run(name, args),
         name if name.starts_with("auth.") => crate::signin::run(name, args)
             .map_or_else(|| refused("that is not something a plugin may do"), Ok),
+        name if name.starts_with("lint.") => crate::plugin_lint::run(name, args)
+            .map_or_else(|| refused("that is not something a plugin may do"), Ok),
         _ => refused("that is not something a plugin may do"),
     }
 }

@@ -21,6 +21,7 @@ mod plan;
 mod plugins;
 mod reading;
 pub(crate) mod reference;
+mod sync;
 mod tx;
 
 use crate::store::sql::Conn;
@@ -114,6 +115,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
     }
     match name.split_once('.').map_or(name, |(area, _)| area) {
         "cite" => cite::run(tx, name, p),
+        "sync" => sync::run(tx, name, p),
         "connect" => connect::run(tx, name, p),
         "plan" => plan::run(tx, name, p),
         "plugin" => plugins::run(tx, name, p),

@@ -3,9 +3,6 @@ package plugin
 import (
 	"errors"
 	"fmt"
-	"regexp"
-	"slices"
-	"sort"
 	"strings"
 	"time"
 )
@@ -24,53 +21,18 @@ func Lint(m Manifest, code string) []string {
 		return nil // Check already says why it does not load
 	}
 	defer r.Close()
+	var needed []struct{ Name, Why string }
+	var unknown []string
+	if askInto(&needed, "lint.needed", m) != nil || askInto(&unknown, "lint.calls", code, r.apiShape()) != nil {
+		return nil
+	}
 	var out []string
-	for _, h := range needed(m) {
-		if !r.Has(h.name) {
-			out = append(out, fmt.Sprintf("The code registers no %q handler, but %s. Add it to glossa.register({ ... }).", h.name, h.why))
+	for _, h := range needed {
+		if !r.Has(h.Name) {
+			out = append(out, fmt.Sprintf("The code registers no %q handler, but %s. Add it to glossa.register({ ... }).", h.Name, h.Why))
 		}
 	}
-	shape := r.apiShape()
-	return append(out, unknownCalls(code, shape)...)
-}
-
-type neededHandler struct{ name, why string }
-
-func needed(m Manifest) []neededHandler {
-	var out []neededHandler
-	for _, e := range m.Menus {
-		if e.Action == "" {
-			out = append(out, neededHandler{"menu", "plugin.json declares menu entries"})
-			break
-		}
-	}
-	if len(m.Commands) > 0 {
-		out = append(out, neededHandler{"command", "plugin.json declares commands"})
-	}
-	if m.Settings != nil && len(m.Settings.Buttons) > 0 {
-		hasOwn := false
-		for _, b := range m.Settings.Buttons {
-			hasOwn = hasOwn || b.Action == ""
-		}
-		if hasOwn {
-			out = append(out, neededHandler{"button", "plugin.json declares buttons"})
-		}
-	}
-	if slices.ContainsFunc(m.Permissions, func(s string) bool { return strings.HasPrefix(s, "audio:") }) {
-		out = append(out, neededHandler{"audio", "plugin.json asks to add recordings"})
-	}
-	if slices.Contains(m.Permissions, PermLectionary) {
-		out = append(out, neededHandler{"lectionary", "plugin.json asks to show appointed readings"})
-	}
-	if slices.Contains(m.Permissions, PermSync) {
-		out = append(out, neededHandler{"sync", "it asks for the sync permission"})
-	}
-	if m.Kind == KindSync {
-		for _, n := range []string{"list", "read", "create", "replace", "remove", "removeAll"} {
-			out = append(out, neededHandler{n, "a sync plugin keeps OpenGlossa's files through it"})
-		}
-	}
-	return out
+	return append(out, unknown...)
 }
 
 // apiShape is what the glossa object holds: each part and the names inside it (none for a function or value).
@@ -87,85 +49,6 @@ func (r *Runtime) apiShape() map[string][]string {
 		}
 	}
 	return shape
-}
-
-var glossaCall = regexp.MustCompile(`(?:^|[^\w$.])glossa\.([A-Za-z_$][\w$]*)(?:\.([A-Za-z_$][\w$]*))?`)
-
-// unknownCalls finds uses of glossa.x and glossa.x.y in code (leaving out comments and text) that glossa does
-// not have, so a misspelt or invented call is named before the plugin runs.
-func unknownCalls(code string, shape map[string][]string) []string {
-	if len(shape) == 0 {
-		return nil
-	}
-	seen := map[string]bool{}
-	var out []string
-	for _, m := range glossaCall.FindAllStringSubmatch(blankTextAndComments(code), -1) {
-		part, name := m[1], m[2]
-		call := "glossa." + part
-		inner, known := shape[part]
-		switch {
-		case !known:
-		case name == "" || len(inner) == 0:
-			continue
-		case slices.Contains(inner, name):
-			continue
-		default:
-			call += "." + name
-		}
-		if seen[call] {
-			continue
-		}
-		seen[call] = true
-		out = append(out, fmt.Sprintf("The code calls %s, which does not exist. See glossa.d.ts for what glossa has.", call))
-	}
-	sort.Strings(out)
-	return out
-}
-
-// blankTextAndComments replaces comments and the inside of quoted text with spaces, keeping everything else.
-func blankTextAndComments(s string) string {
-	b := []byte(s)
-	blank := func(from, to int) {
-		for i := from; i < to && i < len(b); i++ {
-			if b[i] != '\n' {
-				b[i] = ' '
-			}
-		}
-	}
-	for i := 0; i < len(b); {
-		switch c := b[i]; {
-		case c == '/' && i+1 < len(b) && b[i+1] == '/':
-			j := i
-			for j < len(b) && b[j] != '\n' {
-				j++
-			}
-			blank(i, j)
-			i = j
-		case c == '/' && i+1 < len(b) && b[i+1] == '*':
-			j := strings.Index(string(b[i+2:]), "*/")
-			end := len(b)
-			if j >= 0 {
-				end = i + 2 + j + 2
-			}
-			blank(i, end)
-			i = end
-		case c == '"' || c == '\'' || c == '`':
-			j := i + 1
-			for j < len(b) && b[j] != c {
-				if b[j] == 92 { // a backslash
-					j++
-				} else if c != '`' && b[j] == '\n' {
-					break
-				}
-				j++
-			}
-			blank(i+1, j)
-			i = j + 1
-		default:
-			i++
-		}
-	}
-	return string(b)
 }
 
 // SafeEntryName checks a file name from outside (a zip entry, a draft): a plain relative path inside the

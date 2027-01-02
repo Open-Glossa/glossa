@@ -28,7 +28,8 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   the Gospel parallels, with their data.
 - Also still in Go for Bibles, and still to move: the licence an imported Bible's own files state; writing to the library of installed modules and most `bible.*`
   commands (listing and reading them, `bible.modules`, `bible.read`, `bible.parallel` and `bible.search`, are in
-  `core/src/bible/library.rs`), which go through the command registry the whole app shares. Cancelling a request no longer stops a Bible search that is already running; those searches
+  `core/src/bible/library.rs`, and `reference.for_passage`, `lexicon.lookup` and `word.study` in
+  `core/src/bible/reference.rs`), which go through the command registry the whole app shares. Cancelling a request no longer stops a Bible search that is already running; those searches
   take milliseconds.
 - Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
   Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).
@@ -43,6 +44,8 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 
 - Citing is in Rust (`core/src/csl/cite`): the citation syntax in Markdown, SBL passages, the CSL-JSON of library books
   and typed entries, and the rendering of a document's citations. `internal/cite` still registers the commands.
+- The bundled styles, finding a style by its id and choosing one for a document are in Rust (`core/src/csl/library.rs`,
+  `core/src/commands/cite`).
 - Finding sources, reading and checking a plugin's answers, and the downloaded styles are in Rust
   (`core/src/commands/cite`): the search, what a key names, typed entries, the kept copies, the chosen style, and what is
   done with the styles repository's answers. Searching and downloading styles are tasks (`core/src/task`). Go still
@@ -53,7 +56,8 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   in what order, opening and checking them, the joining marker, snapshots, forgetting a device and the space used.
   The synced copy may be a folder or a sync plugin, which Go still reaches, so the work is a task that stops at
   each file it needs and `internal/sync/task.go` fetches it. That works the same on the web. Applying the changes
-  to the library, and the sync commands, are still in Go.
+  to the library, and picking this device's changes to send, are in `core/src/commands/sync.rs`, in the transaction
+  Go opens. The sync commands and the bookkeeping for books and pictures are still in Go.
 - Downloads that the web version needs too are written as tasks (`core/src/task`): async Rust that says
   `host.fetch(url, headers).await`. On the web, which cannot make the core wait for a request, the task stops and
   Go's `internal/coretask` makes the request; elsewhere the core makes it itself (`core/src/net.rs`) and can be
@@ -87,6 +91,7 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 - Putting a plugin's files in place is the core's: copying a folder or unzipping it, installing and removing, a
   plugin's saved state, and the switch that turns all of them off. The web version's core works on the same files
   as the Go program.
+- So is what the code checker says about a plugin's handlers and its calls to glossa.
 
 ## Consequences
 
