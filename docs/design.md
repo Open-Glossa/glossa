@@ -18,6 +18,9 @@ they say something different.
   right, and learn by trying.
 - Design for the ordinary reader. The expert's precise control sits one step away.
 - Include the steps before and after the main one: how they got here, and what they want next.
+- Ask why something exists before changing it. A fix goes where the fault is: a wrong feature, a wrong order of
+  steps, a wrong layout or only wrong paint.
+- Arrange things by how readers think of them, never by how the code or a file stores them.
 
 **Make it simpler, in this order**
 
@@ -28,6 +31,9 @@ they say something different.
    itself to guess what someone wants.
 4. Move the work to the app: pick a good default, remember the last choice, accept input however it is typed.
 
+Anything new should also take something away if it can. The phone can still do everything the computer can:
+what is used often or in a hurry is close, the rest a few clear taps away.
+
 **Make it obvious**
 
 - Nothing leaves the person wondering where they are, what can be tapped or what a word means. The chosen thing
@@ -37,6 +43,12 @@ they say something different.
 - Related things sit close and look alike; different things look clearly different, not slightly. Line things up.
 - Use the usual control and place. Invent only when the new way is clearly better.
 - Let people see choices rather than remember them. Label an icon unless everyone knows it.
+- One word for one thing, the reader's word. Put the telling word first in a label or list row.
+- A control sits by what it changes and is laid out the same way round. One control does one job; a mode looks
+  different from normal.
+- A list has one clear order a reader would expect: Bible order, name, date or most used. The most important
+  choice goes first, or last.
+- Each step should make sense from the one before. That matters more than counting taps.
 
 **Keep people safe and in control**
 
@@ -44,6 +56,8 @@ they say something different.
 - Prefer undo to "Are you sure?". Confirm only what can't be undone, and say what will happen.
 - Every action shows it worked, at once, where the person is looking.
 - Don't interrupt. A notice waits for a quiet moment and never covers what someone is using.
+- A default is what most people want. Warnings are rare, or nobody reads them.
+- A finished task says what happened and offers the next step, such as opening what was just made.
 - Dragging and swiping are shortcuts. The same thing can also be done with a button or menu and the keyboard.
 
 **Judge the built screen**
@@ -198,6 +212,8 @@ is or does.
 - Tick box and switch edges: 3:1.
 - Don't rely on colour alone. A chosen chip gets a tick. The current page gets a filled shape.
 - Every keyboard control shows a focus ring.
+- Everything works by keyboard. Every field has a label, headings are real headings in order, and a picture that
+  carries meaning has text for screen readers.
 - Every button reacts when it is tapped or pressed.
 - Hover looks are for a mouse only. A phone keeps them on whatever was last tapped (the build does this, `hovergate.ts`).
 - Try each screen with very long names, long web addresses, large text and a 320px screen. Nothing runs off the side or is cut short without a way to see it.
