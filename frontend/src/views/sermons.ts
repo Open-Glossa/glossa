@@ -3,7 +3,7 @@
 // outline and text" opens it here as a page (sermonpage.ts).
 
 import { documentsBack } from "../documentkinds";
-import { onPhone } from "../phone";
+import { onPhone, saveLabel } from "../phone";
 import { segmented } from "../controls";
 import { openInStudy } from "../document/open";
 import { openExport } from "../printexport";
@@ -108,7 +108,7 @@ export function sermonsView() {
       ["Open in Study", open],
       ["Edit outline and text", () => void openBuilder(d.id)],
       ["Move to folder…", () => moveMenu(b, msg, item)],
-      ["Print or save…", () => openExport({ title: name, sources: [{ kind: "document", id: d.id }] })],
+      [saveLabel(), () => openExport({ title: name, sources: [{ kind: "document", id: d.id }] })],
       "-",
       ["Delete", () => void deleteSermon(msg, d), "danger"],
     ]);

@@ -884,7 +884,9 @@ details.more > summary { cursor: pointer; color: var(--accent); }
 .plan-when { color: var(--muted); font-size: var(--text-s); min-width: 7rem; }
 .plan-readings { display: inline-flex; flex-wrap: wrap; gap: 2px var(--space-3); }
 .plan-catchup { background: var(--warn-bg); border-radius: var(--radius-s); padding: var(--space-1) var(--space-3); margin: var(--space-1) 0; }
-.plan-catchup p { margin: 2px 0 var(--space-1); }
+.plan-catchup .plan-day { display: grid; grid-template-columns: auto 1fr; justify-items: start; gap: var(--space-1) var(--space-2); margin: var(--space-1) 0 var(--space-4); }
+.plan-catchup .plan-day > button { grid-column: 1 / -1; }
+.plan-catchup .plan-when { min-width: 0; }
 .plan progress { width: 100%; height: var(--space-2); appearance: none; border: 0; border-radius: var(--radius-full); overflow: hidden; background: var(--line); }
 .plan progress::-webkit-progress-bar { background: var(--line); }
 .plan progress::-webkit-progress-value { background: var(--accent); }

@@ -79,7 +79,7 @@ export function friendlyDate(iso: string, now = new Date()): string {
   const d = localDate(iso);
   const opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" };
   if (d.getFullYear() !== now.getFullYear()) opts.year = "numeric";
-  return d.toLocaleDateString("en-GB", opts);
+  return d.toLocaleDateString("en-GB", opts).replace(",", "");
 }
 
 // readingText joins a day's readings: "Genesis 1-3; Psalms 1".

@@ -2,6 +2,8 @@
 // tested (docwords.test.ts): the save indicator's words, the month calendar's days, and the pane ⋯
 // menu's groups.
 
+import { saveLabel } from "./phone";
+
 export type SaveStatus = "saved" | "dirty" | "saving" | "error" | "new";
 
 export function saveText(s: SaveStatus): string {
@@ -77,7 +79,7 @@ export interface PaneMenuState {
 export function paneMenu(s: PaneMenuState): MenuGroup[] {
   const pane: MenuItem[] = [
     { id: "search", label: s.bible ? "Search in this Bible" : "Search in this book", keys: "Ctrl+F", disabled: !s.search },
-    { id: "print", label: "Print or save…", keys: "Ctrl+P", disabled: !s.print },
+    { id: "print", label: saveLabel(), keys: "Ctrl+P", disabled: !s.print },
     { id: "copylink", label: "Copy link to this place", disabled: !s.link },
   ];
   if (s.contents) pane.unshift({ id: "contents", label: "Contents…" });

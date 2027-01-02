@@ -3,7 +3,7 @@
 // smaller, in the right sidebar. A new note is made by its first change, so opening a page and
 // leaving it empty makes nothing. Changes save on their own after a pause.
 
-import { onPhone } from "./phone";
+import { onPhone, saveLabel } from "./phone";
 import { Message, Note, Ref, run } from "./api";
 import { offerUndo } from "./deletenotice";
 import { button, clear, h } from "./dom";
@@ -253,7 +253,7 @@ export function notePage(o: NotePageOptions): NotePage {
       ...conn.entries(n?.id ?? null, msg, save),
       [speaking(speech) ? "Stop reading aloud" : "Read aloud", () => (speaking(speech) ? stopIf(speech) : void toggleReading(speech))],
       ["Save as a template…", () => setTimeout(() => saveAsTemplate(b, msg, "note", title, editor?.getMarkdown() ?? ""), 0)],
-      ["Print or save…", print],
+      [saveLabel(), print],
       ["History", () => { if (n) void drawer.open(n); else msg.info("A new note has no history yet."); }],
       "-",
       ["Delete", () => void remove(), "danger"],

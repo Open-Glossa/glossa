@@ -2,6 +2,7 @@
 // Settings and Help. The window and rail choices sit behind "Window and view". Each entry calls what the app already has;
 // main.ts passes those in. Arrow keys move, Esc closes and the focus goes back to the button (popover.ts).
 
+import { saveLabel } from "../phone";
 import { button, h } from "../dom";
 import { icon } from "../icons";
 import { startList } from "../onboarding";
@@ -100,7 +101,7 @@ export function openMenu(anchor: HTMLElement, hooks: MenuHooks): void {
   const report = hooks.report();
   const items: (Node | null)[] = [
     startList(),
-    entry("Print or save…", hooks.print, { icon: "print", key: "Ctrl+P" }),
+    entry(saveLabel(), hooks.print, { icon: "print", key: "Ctrl+P" }),
     entry("Passage report", report ?? (() => {}), { icon: "report", disabled: !report, title: report ? "Everything your library holds about this passage" : "Open a passage first" }),
     sep(),
     entry("Settings…", hooks.settings, { icon: "sliders", key: "Ctrl+," }),

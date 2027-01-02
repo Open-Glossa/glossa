@@ -1,6 +1,7 @@
 // Plans: the reading plans you follow (today's reading, catching up, progress), and a short form to
 // start a new one. Everything beyond the plan and the start date is under More options.
 
+import { saveLabel } from "../phone";
 import { documentsBack } from "../documentkinds";
 import { icon } from "../icons";
 import { actionMenu, emptyState, moreButton } from "../work";
@@ -100,7 +101,7 @@ export function plansView() {
     const menu = moreButton(`More for ${p.name}`, (anchor) => actionMenu(anchor, `More for ${p.name}`, [
       [open === p.id ? "Hide days" : "Show all days", () => { closePopover(); void toggleDays(p); }],
       p.behind === 0 && !p.finished && p.template !== "dated" ? ["Reschedule from today", () => { closePopover(); void reschedule(p); }] : null,
-      ["Print or save…", () => { closePopover(); openExport({ title: p.name, sources: [{ kind: "plan", id: p.id }] }); }],
+      [saveLabel(), () => { closePopover(); openExport({ title: p.name, sources: [{ kind: "plan", id: p.id }] }); }],
       "-",
       ["Delete", () => { closePopover(); void remove(p); }, "danger"],
     ]));
