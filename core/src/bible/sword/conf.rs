@@ -1,12 +1,124 @@
 //! A SWORD module's .conf file, from CrossWire's published reference.
-use serde::Serialize;
+use regex::{Captures, Regex};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
-#[derive(Serialize, Default)]
+#[derive(Serialize, Deserialize, Default)]
 pub struct Conf {
     name: String,
     /// Every key with its values in file order.
     fields: BTreeMap<String, Vec<String>>,
+}
+
+impl Conf {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// A key's first value, or "".
+    pub fn get(&self, key: &str) -> &str {
+        self.fields
+            .get(key)
+            .and_then(|v| v.first())
+            .map(String::as_str)
+            .unwrap_or_default()
+    }
+
+    /// Whether the key is there, even with an empty value.
+    pub fn has(&self, key: &str) -> bool {
+        self.fields.contains_key(key)
+    }
+
+    /// bible, commentary, dictionary or book, by the driver.
+    pub fn kind(&self) -> &'static str {
+        match self.get("ModDrv").to_lowercase().as_str() {
+            "rawtext" | "rawtext4" | "ztext" | "ztext4" => "bible",
+            "rawcom" | "rawcom4" | "zcom" | "zcom4" | "hrefcom" | "rawfiles" => "commentary",
+            "rawld" | "rawld4" | "zld" => "dictionary",
+            _ => "book",
+        }
+    }
+}
+
+static RTF_UNICODE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\\u(-?[0-9]+)\??").expect("pattern"));
+
+/// Text without the small RTF subset the .conf documentation allows.
+pub fn plain_rtf(s: &str) -> String {
+    let s = RTF_UNICODE.replace_all(s, |m: &Captures| match m[1].parse::<i64>() {
+        Ok(n) => {
+            let n = if n < 0 { n + 65536 } else { n };
+            let c = u32::try_from(n).ok().and_then(char::from_u32);
+            c.unwrap_or(char::REPLACEMENT_CHARACTER).to_string()
+        }
+        Err(_) => String::new(),
+    });
+    let s = s
+        .replace("\\pard", "")
+        .replace("\\par", "\n")
+        .replace("\\qc", "");
+    let lines: Vec<String> = s
+        .split('\n')
+        .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect();
+    lines.join("\n").trim().to_string()
+}
+
+/// Whether the module can be read, and why not.
+pub fn supported(c: &Conf) -> Result<(), String> {
+    if c.has("CipherKey") {
+        return Err("sword: the module is locked; it needs the publisher's unlock key".into());
+    }
+    let driver = c.get("ModDrv").to_lowercase();
+    let dict = matches!(driver.as_str(), "rawld" | "rawld4" | "zld");
+    let verse_keyed = matches!(
+        driver.as_str(),
+        "rawtext" | "rawtext4" | "ztext" | "ztext4" | "rawcom" | "rawcom4" | "zcom" | "zcom4"
+    );
+    if !dict && !verse_keyed {
+        return Err(format!(
+            "sword: {} modules ({}) cannot be read yet",
+            c.kind(),
+            c.get("ModDrv")
+        ));
+    }
+    let compression = c.get("CompressType");
+    if driver.starts_with('z') {
+        match compression.to_uppercase().as_str() {
+            "ZIP" | "BZIP2" => {}
+            "" => return Err("sword: LZSS compression cannot be read yet".into()),
+            "LZSS" | "XZ" => {
+                return Err(format!(
+                    "sword: {compression} compression cannot be read yet"
+                ));
+            }
+            _ => return Err(format!("sword: unknown compression {compression:?}")),
+        }
+    }
+    let encoding = c.get("Encoding");
+    if !matches!(encoding.to_uppercase().as_str(), "" | "UTF-8" | "LATIN-1") {
+        return Err(format!("sword: {encoding} text encoding cannot be read"));
+    }
+    let markup = c.get("SourceType");
+    match markup.to_lowercase().as_str() {
+        "" | "plaintext" | "osis" | "thml" | "gbf" => {}
+        "tei" if dict => {}
+        "tei" => {
+            return Err(format!(
+                "sword: TEI markup cannot be read in {} modules",
+                c.kind()
+            ));
+        }
+        _ => return Err(format!("sword: {markup} markup cannot be read")),
+    }
+    let numbering = c.get("Versification");
+    if verse_keyed && super::v11n::lookup(numbering).is_err() {
+        return Err(format!(
+            "sword: the {numbering} verse numbering is not supported yet"
+        ));
+    }
+    Ok(())
 }
 
 /// Keys whose values may continue on the next line after a trailing backslash.

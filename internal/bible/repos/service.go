@@ -312,16 +312,6 @@ func (s *Service) items(src Source) ([]Item, error) {
 	return items, err
 }
 
-func parse(src Source, data []byte) ([]Item, error) {
-	switch src.Kind {
-	case KindEBible:
-		return parseEBible(src, data)
-	case KindHelloAO:
-		return parseHelloAO(src, data)
-	}
-	return parseSWORD(src, data)
-}
-
 // writeCache stores a downloaded catalogue after checking that it parses.
 func (s *Service) writeCache(src Source, data []byte) (int, error) {
 	items, err := parse(src, data)
