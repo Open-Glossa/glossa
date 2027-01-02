@@ -272,25 +272,31 @@ func TestHelloAOBadJSONInstallsNothing(t *testing.T) {
 func TestHelloAOLicenceMapping(t *testing.T) {
 	for _, c := range []struct {
 		name   string
-		t      helloaoTranslation
+		fields string
 		offer  bool
 		typ    licence.Type
 		spdx   string
 		commer bool
 	}{
-		{"public domain", helloaoTranslation{ID: "A", License: &helloaoTerms{PublicDomain: true}}, true, licence.PublicDomain, "", true},
-		{"cc by from notice", helloaoTranslation{ID: "B", LicenseNotice: "Licensed CC BY-SA 4.0"}, true, licence.CreativeCommons, "CC-BY-SA-4.0", true},
-		{"cc by nc nd from link", helloaoTranslation{ID: "C", LicenseURL: "https://creativecommons.org/licenses/by-nc-nd/4.0/"}, true, licence.CreativeCommons, "CC-BY-NC-ND-4.0", false},
-		{"unknown", helloaoTranslation{ID: "D", LicenseURL: "https://example.org/terms"}, false, "", "", false},
-		{"restricted notice", helloaoTranslation{ID: "E", LicenseNotice: "All rights reserved"}, false, "", "", false},
+		{"public domain", `"license":{"publicDomain":true}`, true, licence.PublicDomain, "", true},
+		{"cc by from notice", `"licenseNotice":"Licensed CC BY-SA 4.0"`, true, licence.CreativeCommons, "CC-BY-SA-4.0", true},
+		{"cc by nc nd from link", `"licenseUrl":"https://creativecommons.org/licenses/by-nc-nd/4.0/"`, true, licence.CreativeCommons, "CC-BY-NC-ND-4.0", false},
+		{"unknown", `"licenseUrl":"https://example.org/terms"`, false, "", "", false},
+		{"restricted notice", `"licenseNotice":"All rights reserved"`, false, "", "", false},
 	} {
-		m, ok := helloaoLicence(c.t)
-		if ok != c.offer {
-			t.Errorf("%s: offered %v, want %v", c.name, ok, c.offer)
+		items, err := parse(Source{ID: "helloao", Kind: KindHelloAO}, []byte(`{"translations":[{"id":"A",`+c.fields+`}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (len(items) == 1) != c.offer {
+			t.Errorf("%s: offered %d, want %v", c.name, len(items), c.offer)
 			continue
 		}
-		if ok && (m.Licence.Type != c.typ || m.Licence.SPDX != c.spdx || m.Licence.Commercial != c.commer || !m.Clear) {
-			t.Errorf("%s: %+v", c.name, m)
+		if c.offer {
+			m := items[0]
+			if m.Licence.Type != c.typ || m.Licence.SPDX != c.spdx || m.Licence.Commercial != c.commer || !m.LicenceClear {
+				t.Errorf("%s: %+v", c.name, m)
+			}
 		}
 	}
 }

@@ -8,6 +8,7 @@
 package sword
 
 import (
+	"encoding/json"
 	"io"
 	"regexp"
 	"strconv"
@@ -22,6 +23,23 @@ type Conf struct {
 	fields map[string][]string
 }
 
+// confJSON is a Conf as the Rust core reads and writes it.
+type confJSON struct {
+	Name   string              `json:"name"`
+	Fields map[string][]string `json:"fields"`
+}
+
+// MarshalJSON gives the core's form of a Conf.
+func (c Conf) MarshalJSON() ([]byte, error) { return json.Marshal(confJSON{c.Name, c.fields}) }
+
+// UnmarshalJSON reads the core's form of a Conf.
+func (c *Conf) UnmarshalJSON(data []byte) error {
+	var v confJSON
+	err := json.Unmarshal(data, &v)
+	c.Name, c.fields = v.Name, v.Fields
+	return err
+}
+
 // ParseConf reads a .conf file. The first line that is not blank or a comment must be the
 // [ModName] section header. Repeated keys keep every value. The Rust core reads it
 // (core/src/bible/sword/conf.rs).
@@ -30,14 +48,11 @@ func ParseConf(r io.Reader) (Conf, error) {
 	if err != nil {
 		return Conf{}, err
 	}
-	var out struct {
-		Name   string              `json:"name"`
-		Fields map[string][]string `json:"fields"`
-	}
+	var out Conf
 	if err := biblecore.CallData(map[string]any{"op": "sword_conf"}, data, &out); err != nil {
 		return Conf{}, err
 	}
-	return Conf{Name: out.Name, fields: out.Fields}, nil
+	return out, nil
 }
 
 // Get returns a key's first value, or "".
