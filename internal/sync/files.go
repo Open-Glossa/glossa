@@ -3,7 +3,6 @@ package sync
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -11,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
@@ -164,58 +162,49 @@ func (e *Engine) SetBooksMode(ctx context.Context, mode string) error {
 	return e.st.SetSyncState(ctx, stateBooksMode, mode)
 }
 
-// shared is a shared_files row, with whether the book it belongs to is deleted.
+// shared is a shared file in use, as core/src/commands/syncbooks.rs gives it.
 type shared struct {
-	ID, Kind, ItemID, ModuleID, Name, Format, SHA string
-	Size, DeletedAt, ItemDeletedAt                int64
-	HasItem                                       bool
+	ID       string `json:"id"`
+	Kind     string `json:"kind"`
+	ItemID   string `json:"item_id"`
+	ModuleID string `json:"module_id"`
+	Name     string `json:"name"`
+	Format   string `json:"format"`
+	SHA      string `json:"sha"`
+	Size     int64  `json:"size"`
+	Present  bool   `json:"present"` // on this device
+	Freed    bool   `json:"freed"`   // taken off this device by the person
 }
 
-func (s shared) live() bool {
-	return s.DeletedAt == 0 && (s.Kind == "module" || s.HasItem && s.ItemDeletedAt == 0)
+type sharedState struct {
+	Files    []shared `json:"files"`
+	Mode     string   `json:"mode"`
+	HasFiles bool     `json:"has_files"` // the book asked about has files here
 }
 
-// deadSince is when the file stopped being used (zero while it is in use).
-func (s shared) deadSince() int64 {
-	if s.live() {
-		return 0
+// installed is the modules on this device, or nil where it keeps none.
+func installed(dir string) []string {
+	if dir == "" {
+		return nil
 	}
-	return max(s.DeletedAt, s.ItemDeletedAt, 1)
+	return append([]string{}, moduleIDs(dir)...)
 }
 
-func (e *Engine) shared(ctx context.Context) (map[string]shared, error) {
-	return sharedFiles(ctx, e.st)
+// state lists the shared files in use, or only those of one book.
+func (e *Engine) state(ctx context.Context, itemID string) (sharedState, error) {
+	return store.Read[sharedState](ctx, e.st, "syncbooks.state",
+		map[string]any{"item_id": itemID, "modules": installed(e.Local.ModulesDir)})
 }
 
-func sharedFiles(ctx context.Context, st *store.Store) (map[string]shared, error) {
-	rows, err := st.Query(ctx, `SELECT s.id, s.kind, COALESCE(s.item_id, ''), COALESCE(s.module_id, ''), s.name,
-		s.format, s.size_bytes, s.sha256, COALESCE(s.deleted_at, 0), i.id IS NOT NULL, COALESCE(i.deleted_at, 0)
-		FROM shared_files s LEFT JOIN items i ON i.id = s.item_id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]shared{}
-	for rows.Next() {
-		var s shared
-		if err := rows.Scan(&s.ID, &s.Kind, &s.ItemID, &s.ModuleID, &s.Name, &s.Format, &s.Size, &s.SHA,
-			&s.DeletedAt, &s.HasItem, &s.ItemDeletedAt); err != nil {
-			return nil, err
-		}
-		out[s.ID] = s
-	}
-	return out, rows.Err()
-}
-
-func liveSorted(all map[string]shared) []shared {
-	var out []shared
-	for _, s := range all {
-		if s.live() {
-			out = append(out, s)
+// bookFile is the first of these places, each a folder and a path in it, that holds a file.
+func bookFile(places [][2]string) string {
+	for _, at := range places {
+		p := filepath.Join(at[0], filepath.FromSlash(at[1]))
+		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
+			return p
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
+	return ""
 }
 
 func idFor(parts ...string) string {
@@ -223,55 +212,9 @@ func idFor(parts ...string) string {
 	return hex.EncodeToString(h[:16])
 }
 
-func bookFileID(item, sha string) string { return "f" + idFor(item, sha) }
-func moduleFileID(module string) string  { return "m" + idFor(module) }
+func moduleFileID(module string) string { return "m" + idFor(module) }
 
 func (e *Engine) modulePath(id string) string { return filepath.Join(e.Local.ModulesDir, id+".db") }
-
-// localBooks maps the hash of every book file on this device to a path that exists.
-func (e *Engine) localBooks(ctx context.Context) (map[string]string, error) {
-	rows, err := e.st.Query(ctx, `SELECT f.sha256, l.path_on_volume, f.rel_path FROM files f
-		JOIN library_folders l ON l.id = f.folder_id
-		WHERE f.deleted_at IS NULL AND l.deleted_at IS NULL AND f.sha256 IS NOT NULL AND f.sha256 <> ''
-		ORDER BY f.id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]string{}
-	for rows.Next() {
-		var sha, dir, rel string
-		if err := rows.Scan(&sha, &dir, &rel); err != nil {
-			return nil, err
-		}
-		if _, ok := out[sha]; ok {
-			continue
-		}
-		p := filepath.Join(dir, filepath.FromSlash(rel))
-		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
-			out[sha] = p
-		}
-	}
-	return out, rows.Err()
-}
-
-// noStoreItems are the books whose licence does not allow keeping a copy anywhere else.
-func (e *Engine) noStoreItems(ctx context.Context) (map[string]bool, error) {
-	rows, err := e.st.Query(ctx, `SELECT item_id FROM licences WHERE store_allowed = 0`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]bool{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out[id] = true
-	}
-	return out, rows.Err()
-}
 
 func moduleIDs(dir string) []string {
 	es, err := os.ReadDir(dir)
@@ -287,228 +230,73 @@ func moduleIDs(dir string) []string {
 	return out
 }
 
-// indexLocal lists this device's own books and modules in shared_files, so other devices learn of
-// them. It only adds or updates: a book that is not on this device (on-demand) is not "removed".
-// A module taken out of this device is the one thing that is marked deleted.
+// indexLocal lists this device's own books and modules in shared_files, so other devices learn of them.
 func (e *Engine) indexLocal(ctx context.Context, res *BlobResult) error {
-	all, err := e.shared(ctx)
-	if err != nil {
-		return err
+	type module struct {
+		Module string `json:"module"`
+		Size   int64  `json:"size"`
+		MTime  int64  `json:"mtime"`
+		SHA    string `json:"sha"`
 	}
-	noStore, err := e.noStoreItems(ctx)
-	if err != nil {
-		return err
-	}
-	type plan struct {
-		create, revive bool
-		row            store.Row
-		id             string
-		update         store.Row
-		del            []string
-		rec            *store.SyncFile
-	}
-	var plans []plan
-
-	// Books.
-	rows, err := e.st.Query(ctx, `SELECT f.item_id, f.rel_path, f.format, COALESCE(f.size_bytes, 0), f.sha256
-		FROM files f JOIN items i ON i.id = f.item_id
-		WHERE f.deleted_at IS NULL AND i.deleted_at IS NULL AND f.sha256 IS NOT NULL AND f.sha256 <> ''
-		ORDER BY f.item_id, f.rel_path`)
-	if err != nil {
-		return err
-	}
-	type bf struct {
-		item, rel, format, sha string
-		size                   int64
-	}
-	var books []bf
-	for rows.Next() {
-		var b bf
-		if err := rows.Scan(&b.item, &b.rel, &b.format, &b.size, &b.sha); err != nil {
-			rows.Close()
-			return err
-		}
-		books = append(books, b)
-	}
-	rows.Close()
-	planned := map[string]bool{}
-	for _, b := range books {
-		if noStore[b.item] {
-			res.Skipped++
-			continue
-		}
-		id := bookFileID(b.item, b.sha)
-		if planned[id] {
-			continue
-		}
-		planned[id] = true
-		name := filepath.Base(filepath.FromSlash(b.rel))
-		cur, ok := all[id]
-		switch {
-		case !ok:
-			p := plan{create: true, id: id, row: store.Row{"id": id, "kind": "book", "item_id": b.item, "name": name,
-				"format": b.format, "size_bytes": b.size, "sha256": b.sha}}
-			for _, o := range all { // an older version of the same file is replaced
-				if o.Kind == "book" && o.ItemID == b.item && o.Name == name && o.SHA != b.sha && o.DeletedAt == 0 {
-					p.del = append(p.del, o.ID)
-				}
-			}
-			sort.Strings(p.del)
-			plans = append(plans, p)
-		case cur.DeletedAt != 0:
-			plans = append(plans, plan{revive: true, id: id})
-		}
-	}
-
-	// Modules.
-	if e.Local.ModulesDir != "" {
-		have := map[string]bool{}
-		for _, mid := range moduleIDs(e.Local.ModulesDir) {
-			have[mid] = true
-			id := moduleFileID(mid)
+	var modules []module
+	if dir := e.Local.ModulesDir; dir != "" {
+		modules = []module{}
+		for _, mid := range moduleIDs(dir) {
 			st, err := os.Stat(e.modulePath(mid))
 			if err != nil {
 				continue
 			}
-			rec, hasRec, err := e.st.SyncFile(ctx, id)
+			rec, has, err := e.st.SyncFile(ctx, moduleFileID(mid))
 			if err != nil {
 				return err
 			}
+			// A file is only read through again when its size or time has changed.
 			sha, size, mtime := rec.SHA256, st.Size(), st.ModTime().UnixMilli()
-			if !hasRec || rec.Size != size || rec.MTime != mtime {
+			if !has || rec.Size != size || rec.MTime != mtime {
 				if sha, size, err = hashFile(e.modulePath(mid)); err != nil {
 					continue
 				}
 			}
-			newRec := store.SyncFile{FileID: id, SHA256: sha, Size: size, MTime: mtime, Origin: "local"}
-			if hasRec {
-				newRec.Origin = rec.Origin
-			}
-			cur, ok := all[id]
-			switch {
-			case !ok:
-				plans = append(plans, plan{create: true, id: id, rec: &newRec, row: store.Row{"id": id, "kind": "module",
-					"module_id": mid, "name": mid + ".db", "format": "module", "size_bytes": size, "sha256": sha}})
-			case cur.DeletedAt != 0 && !hasRec:
-				// Installed again here after it was removed elsewhere.
-				plans = append(plans, plan{revive: true, id: id, rec: &newRec,
-					update: store.Row{"sha256": sha, "size_bytes": size}})
-			case cur.DeletedAt != 0:
-				// Removed on another device: cleanup takes it off this one.
-			case cur.SHA != sha && (!hasRec || rec.SHA256 != sha):
-				// Changed here (a new licence, say), or a different build under the same ID: send ours.
-				plans = append(plans, plan{id: id, rec: &newRec, update: store.Row{"sha256": sha, "size_bytes": size}})
-			case cur.SHA == sha && (!hasRec || rec.SHA256 != sha):
-				plans = append(plans, plan{id: id, rec: &newRec})
-			}
-		}
-		// A module removed from this device: remove it from the list.
-		recs, err := e.st.SyncFiles(ctx)
-		if err != nil {
-			return err
-		}
-		for _, r := range recs {
-			cur, ok := all[r.FileID]
-			if !ok || cur.Kind != "module" || cur.DeletedAt != 0 || have[cur.ModuleID] {
-				continue
-			}
-			plans = append(plans, plan{id: r.FileID, del: []string{r.FileID}, rec: &store.SyncFile{FileID: r.FileID}})
+			modules = append(modules, module{mid, size, mtime, sha})
 		}
 	}
-	if len(plans) == 0 {
-		return nil
+	var out struct {
+		Skipped int `json:"skipped"`
 	}
-	err = e.st.Write(ctx, "sync.index", func(tx *store.Tx) error {
-		for _, p := range plans {
-			switch {
-			case p.create:
-				for _, old := range p.del {
-					if err := tx.Delete("shared_files", store.ByID(old)); err != nil {
-						return err
-					}
-				}
-				if err := tx.Create("shared_files", p.row); err != nil {
-					return err
-				}
-			case p.revive:
-				u := store.Row{"deleted_at": nil}
-				for k, v := range p.update {
-					u[k] = v
-				}
-				if err := tx.Update("shared_files", store.ByID(p.id), u); err != nil {
-					return err
-				}
-			case len(p.del) > 0:
-				if err := tx.Delete("shared_files", store.ByID(p.id)); err != nil {
-					return err
-				}
-			case len(p.update) > 0:
-				if err := tx.Update("shared_files", store.ByID(p.id), p.update); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	for _, p := range plans {
-		switch {
-		case p.rec != nil && len(p.del) > 0 && !p.create:
-			if err := e.st.DeleteSyncFile(ctx, p.id); err != nil {
-				return err
-			}
-		case p.rec != nil:
-			if err := e.st.PutSyncFile(ctx, *p.rec); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	err := e.st.WriteCommandAs(ctx, "sync.index", "syncbooks.index", map[string]any{"modules": modules}, &out)
+	res.Skipped += out.Skipped
+	return err
 }
 
 // uploadAll puts every file this device holds that the folder does not have yet into the folder.
 func (e *Engine) uploadAll(ctx context.Context, res *BlobResult) error {
-	all, err := e.shared(ctx)
-	if err != nil {
-		return err
-	}
 	have, err := e.blobsInFolder(ctx)
 	if err != nil {
 		return err
 	}
-	books, err := e.localBooks(ctx)
-	if err != nil {
-		return err
-	}
-	noStore, err := e.noStoreItems(ctx)
+	candidates, err := store.Read[[]struct {
+		Name   string      `json:"name"`
+		SHA    string      `json:"sha"`
+		Size   int64       `json:"size"`
+		Module string      `json:"module"`
+		Paths  [][2]string `json:"paths"`
+	}](ctx, e.st, "syncbooks.upload", map[string]any{"have": keys(have), "modules": installed(e.Local.ModulesDir)})
 	if err != nil {
 		return err
 	}
 	type up struct{ name, sha, path string }
 	var todo []up
 	var total int64
-	seen := map[string]bool{}
-	for _, s := range liveSorted(all) {
-		if _, ok := have[s.SHA]; ok || seen[s.SHA] {
-			continue
-		}
-		var path string
-		if s.Kind == "book" {
-			if noStore[s.ItemID] {
-				continue
-			}
-			path = books[s.SHA]
-		} else if rec, ok, _ := e.st.SyncFile(ctx, s.ID); ok && rec.SHA256 == s.SHA && e.Local.ModulesDir != "" {
-			path = e.modulePath(s.ModuleID)
+	for _, c := range candidates {
+		path := bookFile(c.Paths)
+		if c.Module != "" {
+			path = e.modulePath(c.Module)
 		}
 		if path == "" {
 			continue
 		}
-		seen[s.SHA] = true
-		todo = append(todo, up{s.Name, s.SHA, path})
-		total += s.Size
+		todo = append(todo, up{c.Name, c.SHA, path})
+		total += c.Size
 	}
 	if len(todo) == 0 {
 		return nil
@@ -549,50 +337,19 @@ func plain(err error) string {
 	return err.Error()
 }
 
-// presentBook tells whether this device has the file of a book.
-func (e *Engine) presentBook(ctx context.Context, s shared) (bool, error) {
-	var n int
-	err := e.st.QueryRow(ctx, `SELECT COUNT(*) FROM files WHERE item_id = ? AND sha256 = ? AND deleted_at IS NULL`,
-		s.ItemID, s.SHA).Scan(&n)
-	return n > 0, err
-}
-
-func (e *Engine) presentModule(ctx context.Context, s shared) bool {
-	if e.Local.ModulesDir == "" || !moduleIDRE.MatchString(s.ModuleID) {
-		return true // nowhere to put it: not a thing to fetch
-	}
-	if _, err := os.Stat(e.modulePath(s.ModuleID)); err != nil {
-		return false
-	}
-	rec, ok, _ := e.st.SyncFile(ctx, s.ID)
-	return ok && rec.SHA256 == s.SHA
-}
-
-func (e *Engine) present(ctx context.Context, s shared) (bool, error) {
-	if s.Kind == "module" {
-		return e.presentModule(ctx, s), nil
-	}
-	return e.presentBook(ctx, s)
-}
-
 // downloadAll brings books (all, or none in on-demand mode) and modules from the folder.
 func (e *Engine) downloadAll(ctx context.Context, res *BlobResult) error {
-	all, err := e.shared(ctx)
+	all, err := e.state(ctx, "")
 	if err != nil {
 		return err
 	}
-	mode, freed := e.BooksMode(ctx), e.freed(ctx)
 	var todo []shared
 	var total int64
-	for _, s := range liveSorted(all) {
-		ok, err := e.present(ctx, s)
-		if err != nil {
-			return err
-		}
-		if ok {
+	for _, s := range all.Files {
+		if s.Present {
 			continue
 		}
-		if s.Kind == "book" && (mode == BooksWhenOpened || freed[s.ID]) {
+		if s.Kind == "book" && (all.Mode == BooksWhenOpened || s.Freed) {
 			res.OnDemand++
 			continue
 		}
@@ -643,8 +400,9 @@ func (e *Engine) fetchFile(ctx context.Context, s shared) (linked bool, err erro
 		return false, wrapDisk(err)
 	}
 	var tmp string
-	if books, err := e.localBooks(ctx); err == nil && books[s.SHA] != "" {
-		if tmp, err = copyChecked(books[s.SHA], dir, s.SHA, e.advance); err == nil {
+	places, err := store.Read[[][2]string](ctx, e.st, "syncbooks.paths", map[string]any{"sha": s.SHA})
+	if have := bookFile(places); err == nil && have != "" {
+		if tmp, err = copyChecked(have, dir, s.SHA, e.advance); err == nil {
 			linked = true
 		} else {
 			tmp = ""
@@ -666,10 +424,13 @@ func (e *Engine) fetchFile(ctx context.Context, s shared) (linked bool, err erro
 		os.Remove(final)
 		return false, err
 	}
-	if err := e.setFreed(ctx, s.ID, false); err != nil {
-		return false, err
-	}
-	return linked, e.st.PutSyncFile(ctx, store.SyncFile{FileID: s.ID, SHA256: s.SHA, Size: s.Size, Origin: "synced", LocalFileID: fid})
+	return linked, e.got(ctx, s, 0, fid)
+}
+
+// got records that sync has put a shared file on this device.
+func (e *Engine) got(ctx context.Context, s shared, mtime int64, fileID string) error {
+	return e.st.WriteCommand(ctx, "syncbooks.got", map[string]any{"file_id": s.ID, "sha": s.SHA, "size": s.Size,
+		"mtime": mtime, "origin": "synced", "local_file_id": fileID}, nil)
 }
 
 func (e *Engine) fetchModule(ctx context.Context, s shared) error {
@@ -692,7 +453,7 @@ func (e *Engine) fetchModule(ctx context.Context, s shared) error {
 	if st, err := os.Stat(final); err == nil {
 		mtime = st.ModTime().UnixMilli()
 	}
-	return e.st.PutSyncFile(ctx, store.SyncFile{FileID: s.ID, SHA256: s.SHA, Size: s.Size, MTime: mtime, Origin: "synced"})
+	return e.got(ctx, s, mtime, "")
 }
 
 // copyChecked copies a local file into dir as a temporary file, checking that it is the file the
@@ -743,99 +504,60 @@ func copyChecked(src, dir, sha string, advance func(int64)) (string, error) {
 // removeDeleted takes files off this device that were deleted on another: modules, and books sync
 // itself put here. A file the person added themselves is never deleted by sync.
 func (e *Engine) removeDeleted(ctx context.Context, res *BlobResult) error {
-	all, err := e.shared(ctx)
+	dead, err := store.Read[[]struct {
+		FileID      string     `json:"file_id"`
+		Kind        string     `json:"kind"`
+		Module      string     `json:"module"`
+		LocalFileID string     `json:"local_file_id"`
+		Path        *[2]string `json:"path"`
+	}](ctx, e.st, "syncbooks.dead", nil)
 	if err != nil {
 		return err
 	}
-	recs, err := e.st.SyncFiles(ctx)
-	if err != nil {
-		return err
-	}
-	for _, r := range recs {
-		s, ok := all[r.FileID]
-		if !ok || s.live() {
-			continue
-		}
-		if s.Kind == "module" {
-			if moduleIDRE.MatchString(s.ModuleID) && e.Local.ModulesDir != "" {
+	for _, d := range dead {
+		var gone string // the book's file row, if it went
+		if d.Kind == "module" {
+			if moduleIDRE.MatchString(d.Module) && e.Local.ModulesDir != "" {
 				if e.Local.ReleaseModule != nil {
-					e.Local.ReleaseModule(s.ModuleID)
+					e.Local.ReleaseModule(d.Module)
 				}
-				if err := os.Remove(e.modulePath(s.ModuleID)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				if err := os.Remove(e.modulePath(d.Module)); err != nil && !errors.Is(err, os.ErrNotExist) {
 					continue // in use: try again next time
 				}
 				res.Removed++
 			}
-		} else if r.Origin == "synced" && r.LocalFileID != "" {
-			var dir, rel string
-			err := e.st.QueryRow(ctx, `SELECT l.path_on_volume, f.rel_path FROM files f JOIN library_folders l ON l.id = f.folder_id
-				WHERE f.id = ? AND f.deleted_at IS NULL`, r.LocalFileID).Scan(&dir, &rel)
-			if err == nil {
-				if err := os.Remove(filepath.Join(dir, filepath.FromSlash(rel))); err != nil && !errors.Is(err, os.ErrNotExist) {
-					continue
-				}
-				if err := e.st.Write(ctx, "sync.book.remove", func(tx *store.Tx) error {
-					return tx.Delete("files", store.ByID(r.LocalFileID))
-				}); err != nil {
-					return err
-				}
-				res.Removed++
-			} else if !errors.Is(err, sql.ErrNoRows) {
-				return err
+		} else if d.Path != nil {
+			if err := os.Remove(filepath.Join(d.Path[0], filepath.FromSlash(d.Path[1]))); err != nil && !errors.Is(err, os.ErrNotExist) {
+				continue
 			}
+			gone = d.LocalFileID
+			res.Removed++
 		}
-		if err := e.st.DeleteSyncFile(ctx, r.FileID); err != nil {
+		if err := e.removed(ctx, "sync.book.remove", d.FileID, gone); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// collectBlobs removes blobs no device uses any more: every file that names the blob is deleted (or
-// its book is) and has been for longer than the grace period, which keeps the bin able to restore
-// a book. A blob this library has never heard of is left alone: it may be another device's upload
-// that has not been announced yet.
+// removed records that a file of sync's has left this device.
+func (e *Engine) removed(ctx context.Context, command, fileID, localFileID string) error {
+	return e.st.WriteCommandAs(ctx, command, "syncbooks.removed",
+		map[string]any{"file_id": fileID, "local_file_id": localFileID}, nil)
+}
+
+// collectBlobs removes blobs no device uses any more, after the grace period, which keeps the bin able to restore a book.
 func (e *Engine) collectBlobs(ctx context.Context, res *BlobResult) error {
-	all, err := e.shared(ctx)
-	if err != nil {
-		return err
-	}
 	have, err := e.blobsInFolder(ctx)
 	if err != nil {
 		return err
 	}
-	type use struct {
-		live  bool
-		since int64
+	shas, err := store.Read[[]string](ctx, e.st, "syncbooks.collect",
+		map[string]any{"have": keys(have), "grace": e.BlobGrace.Milliseconds(), "now": e.Now().UnixMilli()})
+	if err != nil {
+		return err
 	}
-	uses := map[string]*use{}
-	for _, s := range all {
-		u := uses[s.SHA]
-		if u == nil {
-			u = &use{}
-			uses[s.SHA] = u
-		}
-		if s.live() {
-			u.live = true
-		} else {
-			u.since = max(u.since, s.deadSince())
-		}
-	}
-	grace := e.BlobGrace
-	if grace < 0 {
-		grace = 0
-	}
-	now := e.Now().UnixMilli()
-	shas := make([]string, 0, len(have))
-	for sha := range have {
-		shas = append(shas, sha)
-	}
-	sort.Strings(shas)
 	for _, sha := range shas {
-		u := uses[sha]
-		if u == nil || u.live || now-u.since < grace.Milliseconds() {
-			continue
-		}
 		if err := e.removeBlob(ctx, sha); err != nil {
 			return err
 		}
@@ -844,21 +566,25 @@ func (e *Engine) collectBlobs(ctx context.Context, res *BlobResult) error {
 	return nil
 }
 
+func keys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
+
 // Stats counts the shared books and modules, and how many are on this device.
 func (e *Engine) Stats(ctx context.Context) (FileStats, error) {
 	st := FileStats{Mode: e.BooksMode(ctx)}
-	all, err := e.shared(ctx)
+	all, err := e.state(ctx, "")
 	if err != nil {
 		return st, err
 	}
-	for _, s := range liveSorted(all) {
+	for _, s := range all.Files {
 		st.Files++
 		st.Bytes += s.Size
-		ok, err := e.present(ctx, s)
-		if err != nil {
-			return st, err
-		}
-		if ok {
+		if s.Present {
 			st.OnDevice++
 		} else {
 			st.RemoteOnly++
@@ -884,36 +610,19 @@ func (e *Engine) EnsureBook(ctx context.Context, itemID string) (Fetched, error)
 	e.fmu.Lock()
 	defer e.fmu.Unlock()
 	var f Fetched
-	all, err := e.shared(ctx)
+	all, err := e.state(ctx, itemID)
 	if err != nil {
 		return f, err
 	}
 	var todo []shared
 	var total int64
-	rows := 0
-	for _, s := range liveSorted(all) {
-		if s.Kind != "book" || s.ItemID != itemID {
-			continue
-		}
-		rows++
-		ok, err := e.present(ctx, s)
-		if err != nil {
-			return f, err
-		}
-		if !ok {
+	for _, s := range all.Files {
+		if !s.Present {
 			todo = append(todo, s)
 			total += s.Size
 		}
 	}
-	if rows == 0 {
-		var n int
-		if err := e.st.QueryRow(ctx, `SELECT COUNT(*) FROM files WHERE item_id = ? AND deleted_at IS NULL`, itemID).Scan(&n); err != nil {
-			return f, err
-		}
-		if n > 0 {
-			f.OnDevice = true
-			return f, nil
-		}
+	if len(all.Files) == 0 && !all.HasFiles {
 		return f, ErrNotShared
 	}
 	if len(todo) == 0 {
@@ -949,16 +658,14 @@ func (e *Engine) FetchAll(ctx context.Context) (BlobResult, error) {
 	e.fmu.Lock()
 	defer e.fmu.Unlock()
 	var res BlobResult
-	all, err := e.shared(ctx)
+	all, err := e.state(ctx, "")
 	if err != nil {
 		return res, err
 	}
 	var todo []shared
 	var total int64
-	for _, s := range liveSorted(all) {
-		if ok, err := e.present(ctx, s); err != nil {
-			return res, err
-		} else if !ok {
+	for _, s := range all.Files {
+		if !s.Present {
 			todo = append(todo, s)
 			total += s.Size
 		}
