@@ -283,6 +283,12 @@ terms. Chats are kept in memory only, until you quit, unless you press "Save as 
 
 ## Plugin: Zotero (T40a, a plugin since T55a)
 
+**Sign in with Zotero** (on the plugin's card) is a button that gets you a key without making one by hand. OpenGlossa
+asks `https://www.zotero.org/oauth/request` for a temporary token, opens zotero.org in your browser for you to approve,
+waits on an address on this computer (`127.0.0.1`) for the browser to come back, and asks
+`https://www.zotero.org/oauth/access` for the key. It asks only to **read** your own library: no notes, no groups, no
+changes. The key is kept in your system keychain. Nothing is sent until you press the button.
+
 The Zotero plugin ships with OpenGlossa (ADR 0017): turn it on in Settings → Plugins (it is off until you do). Its card
 says what it asks for in plain words. Once on, it offers the sources in your Zotero library to the citation picker
 (Insert → Citation, or `/cite`). It only **reads** from Zotero, and it cannot change anything in OpenGlossa.
@@ -292,7 +298,7 @@ Two places can answer, tried in this order:
 1. **The Zotero app on this computer.** Requests go to `http://localhost:23119/api/users/0/...` and never leave
    this computer. Zotero answers only after you tick "Allow other applications on this computer to
    communicate with Zotero" in its Settings → Advanced.
-2. **zotero.org**, only if you saved a Zotero key (in the plugin's card) and the app could not be reached. Requests are
+2. **zotero.org**, only if you saved a Zotero key (by signing in, or pasted into the plugin's card) and the app could not be reached. Requests are
    HTTPS `GET`s to `https://api.zotero.org` with the headers `Zotero-API-Key: <your key>`, `Zotero-API-Version: 3` and
    `User-Agent: Glossa`, and no cookies. Zotero sees your IP address, your key (so which account), and what you ask for:
    the page of your library or collection you open, your search words, and the keys of items you cite or check.

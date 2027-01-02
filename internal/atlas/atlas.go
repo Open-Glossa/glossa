@@ -4,13 +4,8 @@ package atlas
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"errors"
-	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
@@ -18,6 +13,7 @@ import (
 	_ "github.com/Perlsowisdom/glossa/internal/sqldriver"
 
 	"github.com/Perlsowisdom/glossa/internal/corecmd"
+	"github.com/Perlsowisdom/glossa/internal/coretask"
 )
 
 // source is where the data is fetched from: a fixed commit, so the files match their checksums.
@@ -47,7 +43,6 @@ type Service struct {
 	Dir   string // atlas/ in the data folder
 	Base  string
 	Files []file
-	HTTP  *http.Client
 	mu    sync.Mutex // one install or removal at a time
 }
 
@@ -87,36 +82,12 @@ func (s *Service) install(ctx context.Context) error {
 	return os.Rename(db, s.path())
 }
 
+// download has the core fetch one file and check it (core/src/atlas.rs).
 func (s *Service) download(ctx context.Context, f file, dest string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.Base+f.Name, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("User-Agent", "Glossa")
-	resp, err := s.HTTP.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("download %s: %s", f.Name, resp.Status)
-	}
-	out, err := os.Create(dest)
-	if err != nil {
-		return err
-	}
-	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(out, h), io.LimitReader(resp.Body, f.Size+1))
-	if cerr := out.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return err
-	}
-	if n != f.Size || hex.EncodeToString(h.Sum(nil)) != f.SHA256 {
-		return fmt.Errorf("download %s: not the expected file; nothing was kept", f.Name)
-	}
-	return nil
+	_, err := coretask.Run(ctx, map[string]any{
+		"work": "atlas_file", "url": s.Base + f.Name, "path": dest, "limit": f.Size, "sha": f.SHA256,
+	}, nil, nil, nil)
+	return err
 }
 
 // build makes the database from the downloaded tables in dir; the core reads them (core/src/atlas.rs).

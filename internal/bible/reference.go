@@ -2,11 +2,9 @@ package bible
 
 import (
 	"context"
-	"regexp"
-	"slices"
-	"sort"
 	"strings"
 
+	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
@@ -86,109 +84,31 @@ type ForPassageResult struct {
 	CrossRefs    []CrossRef   `json:"cross_references"`
 }
 
+// call runs one of these commands in the Rust core (core/src/bible/reference.rs).
+func call[T any](ctx context.Context, c cmds, op string, params any) (T, error) {
+	var out struct {
+		Result  *T `json:"result"`
+		Failure struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"failure"`
+	}
+	var zero T
+	if err := ctx.Err(); err != nil {
+		return zero, err
+	}
+	err := biblecore.Call(map[string]any{"op": op, "dir": c.l.dir, "query": params}, &out)
+	switch {
+	case err != nil:
+		return zero, err
+	case out.Result != nil:
+		return *out.Result, nil
+	}
+	return zero, command.Errorf(out.Failure.Code, "%s", out.Failure.Message)
+}
+
 func (c cmds) forPassage(ctx context.Context, _ *command.Env, p ForPassageParams) (ForPassageResult, error) {
-	r, err := parseRef(p.Ref)
-	if err != nil {
-		return ForPassageResult{}, err
-	}
-	base := system(p.Versification)
-	out := ForPassageResult{Ref: r.String(), Commentaries: []Commentary{}, CrossRefs: []CrossRef{}}
-	works, err := c.modulesOf(p.Modules, KindCommentary, KindCrossRef)
-	if err != nil {
-		return out, err
-	}
-	refs := crossRefs{byKey: map[string]int{}}
-	for _, m := range works {
-		vs, err := m.Read(ctx, m.ToModuleRange(ctx, r, base))
-		if err != nil {
-			return out, err
-		}
-		if m.Kind == KindCrossRef {
-			for _, v := range vs {
-				refs.add(m.FromModule(ctx, v.ID, base), v.Markup, m.ID, false)
-			}
-			continue
-		}
-		com := Commentary{Module: m.ID, Name: m.Name, Attribution: m.Licence.AttributionLine(), Entries: []RefEntry{}}
-		for _, v := range vs {
-			e := RefEntry{ID: v.ID, Ref: refString(v.ID, v.End), Text: v.Text, Markup: v.Markup}
-			if v.End != v.ID {
-				e.End = v.End
-			}
-			com.Entries = append(com.Entries, e)
-		}
-		if len(com.Entries) > 0 {
-			out.Commentaries = append(out.Commentaries, com)
-		}
-	}
-	if p.Notes == nil || *p.Notes {
-		bibles, err := c.modulesOf(nil, KindBible)
-		if err != nil {
-			return out, err
-		}
-		for _, m := range bibles {
-			vs, err := m.Read(ctx, m.ToModuleRange(ctx, r, base))
-			if err != nil {
-				return out, err
-			}
-			for _, v := range vs {
-				refs.add(m.FromModule(ctx, v.ID, base), v.Markup, m.ID, true)
-			}
-		}
-	}
-	out.CrossRefs = refs.list()
-	return out, nil
-}
-
-var (
-	noteRe = regexp.MustCompile(`(?s)<x>(.*?)</x>`)
-	refRe  = regexp.MustCompile(`<r o="([^"]+)">([^<]*)</r>`)
-)
-
-type crossRefs struct {
-	byKey map[string]int
-	items []CrossRef
-}
-
-// add collects the <r> targets of markup: all of them for a cross-reference set, those inside
-// cross-reference notes for a Bible.
-func (c *crossRefs) add(from verse.ID, markup, module string, notesOnly bool) {
-	parts := []string{markup}
-	if notesOnly {
-		parts = nil
-		for _, m := range noteRe.FindAllStringSubmatch(markup, -1) {
-			parts = append(parts, m[1])
-		}
-	}
-	for _, part := range parts {
-		for _, m := range refRe.FindAllStringSubmatch(part, -1) {
-			to := m[1]
-			key := from.OSIS() + ">" + to
-			if i, ok := c.byKey[key]; ok {
-				if !slices.Contains(c.items[i].Sources, module) {
-					c.items[i].Sources = append(c.items[i].Sources, module)
-				}
-				continue
-			}
-			toRef := strings.TrimSpace(unescape(m[2]))
-			if id, err := osisVerse(to); err == nil && (toRef == "" || strings.ContainsAny(toRef, "<>")) {
-				toRef = id.String()
-			}
-			c.byKey[key] = len(c.items)
-			c.items = append(c.items, CrossRef{From: from, FromRef: from.String(), To: to, ToRef: toRef, Sources: []string{module}})
-		}
-	}
-}
-
-func (c *crossRefs) list() []CrossRef {
-	out := append([]CrossRef{}, c.items...)
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].From != out[j].From {
-			return out[i].From < out[j].From
-		}
-		return len(out[i].Sources) > len(out[j].Sources)
-	})
-	return out
+	return call[ForPassageResult](ctx, c, "for_passage", p)
 }
 
 type LookupParams struct {
@@ -209,74 +129,7 @@ type LookupEntry struct {
 }
 
 func (c cmds) lookup(ctx context.Context, _ *command.Env, p LookupParams) ([]LookupEntry, error) {
-	strong := ""
-	if p.Strong != "" {
-		if strong = normStrong(p.Strong); strong == "" {
-			return nil, command.Errorf("bad_params", "strong must look like H7225 or G26")
-		}
-	} else if strings.TrimSpace(p.Word) == "" && strings.TrimSpace(p.English) == "" {
-		return nil, command.Errorf("bad_params", "lexicon.lookup: strong, word or english is required")
-	}
-	if p.Limit <= 0 {
-		p.Limit = 20
-	}
-	mods, err := c.modulesOf(p.Modules, KindLexicon, KindDictionary)
-	if err != nil {
-		return nil, err
-	}
-	sort.SliceStable(mods, func(i, j int) bool { return mods[i].Kind == KindLexicon && mods[j].Kind != KindLexicon })
-	out := []LookupEntry{}
-	for _, m := range mods {
-		english := strong == "" && strings.TrimSpace(p.Word) == ""
-		if (strong != "" || english) && m.Kind != KindLexicon {
-			continue
-		}
-		var hs []Headword
-		if english {
-			hs, err = m.LookupEnglish(ctx, p.English, p.Limit)
-		} else if p.Prefix && strong == "" {
-			hs, err = m.LookupPrefix(ctx, p.Word, p.Limit)
-		} else {
-			hs, err = m.Lookup(ctx, strong, p.Word, p.Limit)
-		}
-		if err != nil {
-			return nil, command.Errorf("failed", "%s: %v", m.ID, err)
-		}
-		for _, h := range hs {
-			out = append(out, LookupEntry{Module: m.ID, Kind: m.Kind, Name: m.Name, Attribution: m.Licence.AttributionLine(), Headword: h})
-		}
-	}
-	for i := range out {
-		if err := c.followLink(ctx, mods, &out[i]); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
-}
-
-// followLink resolves an entry that only points to a headword ("@LINK ἀγαπάω"). Some SWORD lexicons
-// are just such an index from Strong's numbers into a companion lexicon, so the headword is looked
-// up in every installed lexicon and dictionary. Without a match the entry reads "See ἀγαπάω".
-func (c cmds) followLink(ctx context.Context, mods []*Module, e *LookupEntry) error {
-	target, ok := strings.CutPrefix(strings.TrimSpace(e.Text), "@LINK")
-	if !ok {
-		return nil
-	}
-	target = strings.TrimSpace(target)
-	for _, m := range mods {
-		hs, err := m.Lookup(ctx, "", target, 1)
-		if err != nil {
-			return command.Errorf("failed", "%s: %v", m.ID, err)
-		}
-		if len(hs) == 1 && !strings.HasPrefix(strings.TrimSpace(hs[0].Text), "@LINK") {
-			strong := e.Strong
-			*e = LookupEntry{Module: m.ID, Kind: m.Kind, Name: m.Name, Attribution: m.Licence.AttributionLine(), Headword: hs[0]}
-			e.Strong = strong
-			return nil
-		}
-	}
-	e.Lemma, e.Text, e.Markup = target, "See "+target+".", "See "+target+"."
-	return nil
+	return call[[]LookupEntry](ctx, c, "lexicon_lookup", p)
 }
 
 type WordStudyParams struct {
@@ -310,84 +163,7 @@ type WordStudyResult struct {
 }
 
 func (c cmds) wordStudy(ctx context.Context, _ *command.Env, p WordStudyParams) (WordStudyResult, error) {
-	n := normStrong(p.Strong)
-	if n == "" {
-		return WordStudyResult{}, command.Errorf("bad_params", "strong must look like H7225 or G26")
-	}
-	if p.Limit <= 0 {
-		p.Limit = 50
-	}
-	r := verse.Range{Start: 0, End: 999_999_999}
-	if p.Ref != "" {
-		var err error
-		if r, err = parseRef(p.Ref); err != nil {
-			return WordStudyResult{}, err
-		}
-	}
-	base := system(p.Versification)
-	mods, err := c.modulesOf(p.Modules, KindBible)
-	if err != nil {
-		return WordStudyResult{}, err
-	}
-	out := WordStudyResult{Strong: n, Bibles: []WordStudyModule{}}
-	for _, m := range mods {
-		scope := r
-		if p.Ref != "" {
-			scope = m.ToModuleRange(ctx, r, base)
-		}
-		ws, err := studyModule(ctx, m, n, scope, base, p.Limit)
-		if err != nil {
-			return out, command.Errorf("failed", "%s: %v", m.ID, err)
-		}
-		if ws.Verses > 0 {
-			out.Occurrences += ws.Occurrences
-			out.Bibles = append(out.Bibles, ws)
-		}
-	}
-	return out, nil
-}
-
-func studyModule(ctx context.Context, m *Module, number string, r verse.Range, base verse.System, limit int) (WordStudyModule, error) {
-	ws := WordStudyModule{Module: m.ID, Name: m.Name, Renderings: []Rendering{}}
-	var verses []struct {
-		ID    verse.ID `json:"id"`
-		Texts []string `json:"texts"` // each tagged word, lower-cased
-	}
-	err := m.query(ctx, map[string]any{"op": "renderings", "number": number, "start": r.Start, "end": r.End}, &verses)
-	if err != nil {
-		return ws, err
-	}
-	byText := map[string]*Rendering{}
-	for _, v := range verses {
-		ws.Verses++
-		for _, text := range v.Texts {
-			if text == "" {
-				text = "(untranslated)"
-			}
-			ws.Occurrences++
-			rd := byText[text]
-			if rd == nil {
-				rd = &Rendering{Text: text, Refs: []string{}, IDs: []int{}}
-				byText[text] = rd
-			}
-			rd.Count++
-			if len(rd.Refs) < limit && (len(rd.IDs) == 0 || rd.IDs[len(rd.IDs)-1] != int(v.ID)) {
-				e := m.FromModule(ctx, v.ID, base)
-				rd.Refs = append(rd.Refs, e.String())
-				rd.IDs = append(rd.IDs, int(e))
-			}
-		}
-	}
-	for _, rd := range byText {
-		ws.Renderings = append(ws.Renderings, *rd)
-	}
-	sort.Slice(ws.Renderings, func(i, j int) bool {
-		if ws.Renderings[i].Count != ws.Renderings[j].Count {
-			return ws.Renderings[i].Count > ws.Renderings[j].Count
-		}
-		return ws.Renderings[i].Text < ws.Renderings[j].Text
-	})
-	return ws, nil
+	return call[WordStudyResult](ctx, c, "word_study", p)
 }
 
 var unescape = strings.NewReplacer("&amp;", "&", "&lt;", "<", "&gt;", ">", "&quot;", `"`).Replace
