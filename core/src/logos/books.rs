@@ -14,18 +14,18 @@ static YEAR: LazyLock<Regex> =
 /// One book as the catalogue describes it (logosimport.LibraryBook).
 #[derive(Serialize)]
 pub struct Book {
-    resource_id: String,
-    title: String,
-    abbreviation: String,
-    authors: String,
+    pub resource_id: String,
+    pub title: String,
+    pub abbreviation: String,
+    pub authors: String,
     #[serde(rename = "type")]
-    kind: String,
-    published: String,
-    edition: String,
-    languages: String,
-    rights: String,
-    public_domain: bool,
-    pd_basis: &'static str,
+    pub kind: String,
+    pub published: String,
+    pub edition: String,
+    pub languages: String,
+    pub rights: String,
+    pub public_domain: bool,
+    pub pd_basis: &'static str,
 }
 
 /// Whether the catalogue clearly marks a book public domain, and on what: "rights" or "date".
