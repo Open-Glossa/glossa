@@ -23,6 +23,8 @@ percent-encoding = "2"
 unicode-normalization = "0.1"
 csv = "1.4.0"
 bzip2 = "0.6"
+# SWORD repositories' mods.d.tar.gz (MIT or Apache-2.0).
+tar = { version = "0.4", default-features = false }
 # Interleaf's reader of .leaf files. Pinned, so that what a file means changes only when we choose.
 interleaf-core = "=0.20.3"
 # The plugin engine: QuickJS (MIT), built from the C source the crate carries.

@@ -1,7 +1,6 @@
 package repos
 
 import (
-	"bytes"
 	"context"
 	"sort"
 	"strings"
@@ -113,7 +112,7 @@ func (s *Service) refresh(ctx context.Context, only string) error {
 
 	if only == "" {
 		if data, err := s.get(ctx, s.masterURL, maxCatalogue); err == nil {
-			list = mergeSources(list, parseMasterList(bytes.NewReader(data)))
+			list = mergeSources(list, parseMasterList(data))
 		} else if ctx.Err() != nil {
 			return ctx.Err()
 		}
