@@ -142,8 +142,7 @@ func (m *Manager) load(id string) (entry, error) {
 }
 
 func (m *Manager) save(e entry) error {
-	b, _ := json.MarshalIndent(e.State, "", "  ")
-	return os.WriteFile(filepath.Join(e.Dir, "install.json"), b, 0o644)
+	return askInto(new(any), "files.save", e.Dir, e.State)
 }
 
 // installed lists the installed plugins, ordered by name.
@@ -359,29 +358,14 @@ func (m *Manager) runtime(env *command.Env, id string) (*Runtime, error) {
 	return rt, nil
 }
 
-// allOffFile remembers, next to the plugins, that the person turned every plugin off at once. Each plugin's own
-// switch is left alone, so turning them back on puts everything as it was.
-func (m *Manager) allOffFile() string { return filepath.Join(m.dir, "all-off") }
-
 // AllOff says whether every plugin and theme is turned off at once. While it is, no plugin code runs and no theme
 // is applied.
 func (m *Manager) AllOff() bool {
-	_, err := os.Stat(m.allOffFile())
-	return err == nil
+	var off bool
+	return askInto(&off, "files.allOff", m.dir) == nil && off
 }
 
-func (m *Manager) setAllOff(off bool) error {
-	if !off {
-		if err := os.Remove(m.allOffFile()); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		return nil
-	}
-	if err := os.MkdirAll(m.dir, 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(m.allOffFile(), []byte("1"), 0o644)
-}
+func (m *Manager) setAllOff(off bool) error { return askInto(new(any), "files.setAllOff", m.dir, off) }
 
 // stop closes a plugin's runtime.
 func (m *Manager) stop(id string) {
