@@ -23,8 +23,16 @@ async function chooseLayout(t, which) {
   await page.evaluate(() => { location.hash = "#reader"; });
   if (!(await page.locator(".aa-btn:visible").count())) await t.showMode("Reader");
   await page.locator(".aa-btn:visible").first().click();
-  await page.getByRole("radiogroup", { name: "Books" }).locator("label", { hasText: which }).click();
-  await page.keyboard.press("Escape");
+  const books = page.getByRole("radiogroup", { name: "Books" });
+  // The popover has the Books row only with a book on screen; Settings → Reading always has it.
+  const here = (await books.count()) > 0;
+  if (!here) {
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => { location.hash = "#settings/reading"; });
+  }
+  await books.locator("label", { hasText: which }).click();
+  if (here) await page.keyboard.press("Escape");
+  else await page.evaluate(() => { location.hash = "#reader"; });
   await page.waitForTimeout(200);
 }
 

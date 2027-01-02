@@ -108,7 +108,7 @@ export default [
       t.assert.ok(await offer.locator(".il-tagged-pick").count() > 0, "the installed Bibles with Strong's numbers are listed");
       t.assert.ok(await page.evaluate(() => document.activeElement?.classList.contains("il-tagged-pick")), "the offer has the keyboard");
       const get = offer.locator(".il-get");
-      t.assert.equal((await get.textContent()).trim(), "Get the Hebrew and Greek interlinear data (STEPBible, CC BY 4.0)");
+      t.assert.equal((await get.textContent()).trim(), "Get the Hebrew and Greek texts");
       await t.shot();
       // The offer goes to the install flow of Get Bibles, which asks for the size and licence first.
       await get.click();
@@ -152,7 +152,7 @@ export default [
       await open(t, mods.find((m) => !m.interlinear && !m.tagged)?.id ?? "netfree", "#passage/Gen.1");
       let item = await paneMenuItem(page, "Interlinear");
       t.assert.equal(await item.isDisabled(), true);
-      t.assert.match(await item.textContent(), /needs one Bible with Strong's numbers/);
+      t.assert.match(await item.textContent(), /needs Strong's numbers/);
       await page.keyboard.press("Escape");
 
       await open(t, "tahot", "#passage/Gen.1");
