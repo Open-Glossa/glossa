@@ -10,6 +10,7 @@ mod ffi;
 mod gospels;
 mod helloao;
 mod import;
+mod install;
 mod language;
 mod leaf;
 mod lexicon;

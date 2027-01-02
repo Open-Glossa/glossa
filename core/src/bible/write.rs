@@ -1,4 +1,5 @@
 //! Making a module file: one SQLite file per Bible or dataset (docs/modules.md).
+use super::builder;
 use super::dict::Headword;
 use super::study::fold;
 use rusqlite::{Connection, params};
@@ -11,20 +12,20 @@ pub const FORMAT: i64 = 1;
 /// The module table's one row.
 #[derive(Deserialize)]
 pub struct Meta {
-    id: String,
-    kind: String,
-    name: String,
-    abbreviation: String,
-    language: String,
-    versification: String,
+    pub id: String,
+    pub kind: String,
+    pub name: String,
+    pub abbreviation: String,
+    pub language: String,
+    pub versification: String,
     /// The licence in JSON.
-    licence: String,
-    source: String,
-    version: String,
+    pub licence: String,
+    pub source: String,
+    pub version: String,
     /// The OSIS IDs of the books present, with spaces between.
-    books: String,
-    verse_count: i64,
-    created_at: i64,
+    pub books: String,
+    pub verse_count: i64,
+    pub created_at: i64,
 }
 
 #[derive(Deserialize)]
@@ -42,9 +43,9 @@ pub struct Verse {
 /// One row of a full versification table: this module's verse is the system's verse.
 #[derive(Deserialize)]
 pub struct Mapping {
-    system: String,
-    module: i64,
-    system_id: i64,
+    pub system: String,
+    pub module: i64,
+    pub system_id: i64,
 }
 
 /// One part of a module. A whole Bible sent at once takes more memory than a phone has to spare, so
@@ -86,6 +87,33 @@ pub fn write(path: &str, part: &Part) -> Result<(), String> {
     fill(&tx, part).map_err(fail)?;
     tx.commit().map_err(fail)?;
     c.close().map_err(|(_, e)| fail(e))
+}
+
+/// Makes the module file at path from what an importer read, all at once.
+pub fn create(
+    path: &str,
+    meta: Meta,
+    verses: Vec<builder::Verse>,
+    maps: Vec<Mapping>,
+) -> Result<(), String> {
+    let verses = verses
+        .into_iter()
+        .map(|v| Verse {
+            id: v.id,
+            end: v.end,
+            text: v.text,
+            markup: v.markup,
+            strongs: Some(v.strongs),
+        })
+        .collect();
+    let part = Part {
+        meta: Some(meta),
+        verses: Some(verses),
+        maps: Some(maps),
+        headwords: None,
+        last: true,
+    };
+    write(path, &part)
 }
 
 fn insert_meta(c: &Connection, m: &Meta) -> rusqlite::Result<()> {

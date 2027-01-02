@@ -4,37 +4,10 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"os"
 
 	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
-	"github.com/Perlsowisdom/glossa/internal/verse"
 )
-
-// coreDoc reads source files in the Rust core (core/src/bible), which gathers them into one Doc.
-func coreDoc(files []string, format string) (*Doc, error) {
-	return coreVerses(map[string]any{"op": "import", "files": files, "format": format}, nil)
-}
-
-// coreVerses runs a request that makes verses.
-func coreVerses(request any, data []byte) (*Doc, error) {
-	var r struct {
-		Name     string
-		Language string
-		Warnings []string
-		Verses   []struct {
-			ID, End      verse.ID
-			Text, Markup string
-			Strongs      []string
-		}
-	}
-	if err := biblecore.CallData(request, data, &r); err != nil {
-		return nil, err
-	}
-	d := &Doc{Name: r.Name, Language: r.Language, Warnings: r.Warnings}
-	for _, v := range r.Verses {
-		d.Verses = append(d.Verses, Verse{ID: v.ID, End: v.End, Text: v.Text, Markup: v.Markup, Strongs: v.Strongs})
-	}
-	return d, nil
-}
 
 // readFiles reads source files one after another, with each one's length, for a core request.
 func readFiles(files []io.Reader) ([]byte, []int, error) {
@@ -50,17 +23,42 @@ func readFiles(files []io.Reader) ([]byte, []int, error) {
 	return all.Bytes(), sizes, nil
 }
 
-// finishCore runs a request that makes verses and installs them.
-func (l *Library) finishCore(ctx context.Context, o InstallOptions, request any, data []byte) (Meta, []string, error) {
+// finishCore reads a source and installs it as a module, both in the Rust core (core/src/bible/install.rs): the
+// verses never come through Go.
+func (l *Library) finishCore(ctx context.Context, o InstallOptions, source any, data []byte) (Meta, []string, error) {
+	// One import writes at a time, since two of the same module would write the same file.
+	l.installing.Lock()
+	defer l.installing.Unlock()
 	if err := ctx.Err(); err != nil {
 		return Meta{}, nil, err
 	}
-	d, err := coreVerses(request, data)
+	var r struct {
+		Meta     Meta     `json:"meta"`
+		Written  string   `json:"written"`
+		Warnings []string `json:"warnings"`
+	}
+	err := biblecore.CallData(map[string]any{"op": "install", "from": source, "options": map[string]any{
+		"dir": l.dir, "kind": o.Kind, "path": o.Path, "id": o.ID, "name": o.Name, "abbreviation": o.Abbreviation,
+		"language": o.Language, "versification": o.Versification, "source": o.Source, "version": o.Version,
+		"licence": o.Licence, "mapping_file": o.MappingFile, "mappings": o.Mappings, "replace": o.Replace,
+	}}, data, &r)
 	if err != nil {
 		return Meta{}, nil, err
 	}
-	if err := ctx.Err(); err != nil {
-		return Meta{}, nil, err
+	// The new file takes the old one's place only once nothing has the old one open.
+	err = l.closed(r.Meta.ID, func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		path := l.path(r.Meta.ID)
+		if err := release(path); err != nil {
+			return err
+		}
+		return os.Rename(r.Written, path)
+	})
+	if err != nil {
+		os.Remove(r.Written)
+		return Meta{}, r.Warnings, err
 	}
-	return l.finish(ctx, o, d)
+	return r.Meta, r.Warnings, nil
 }

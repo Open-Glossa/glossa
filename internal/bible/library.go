@@ -1,7 +1,6 @@
 package bible
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -22,9 +21,10 @@ var ErrNoModule = errors.New("bible: no such module")
 
 // Library is a folder of module files. Modules open on first use and stay open until removed.
 type Library struct {
-	dir  string
-	mu   sync.Mutex
-	open map[string]*Module
+	installing sync.Mutex // held while a module is read in and written
+	dir        string
+	mu         sync.Mutex
+	open       map[string]*Module
 }
 
 func NewLibrary(dir string) *Library { return &Library{dir: dir, open: map[string]*Module{}} }
@@ -128,37 +128,11 @@ func (l *Library) Install(ctx context.Context, o InstallOptions) (Meta, []string
 		defer os.RemoveAll(dir)
 		o.Path = contentDir(dir)
 	}
-	d, err := importPath(o.Path, o.Format)
+	files, err := sourceFiles(o.Path)
 	if err != nil {
 		return Meta{}, nil, err
 	}
-	return l.finish(ctx, o, d)
-}
-
-// finish turns what an importer collected into an installed module.
-func (l *Library) finish(ctx context.Context, o InstallOptions, d *Doc) (Meta, []string, error) {
-	if o.Kind == KindCommentary || o.Kind == KindCrossRef {
-		d.Verses = joinRepeats(d.Verses)
-	}
-	if len(d.Verses) == 0 {
-		return Meta{}, d.Warnings, fmt.Errorf("bible: no verses found in %s", o.Path)
-	}
-	m, err := o.meta(d)
-	if err != nil {
-		return Meta{}, d.Warnings, err
-	}
-	maps := o.Mappings
-	if o.MappingFile != "" {
-		more, err := readMapping(o.MappingFile)
-		if err != nil {
-			return Meta{}, d.Warnings, err
-		}
-		maps = append(maps, more...)
-	}
-	if err := l.place(ctx, m, d.Verses, maps, o.Replace); err != nil {
-		return Meta{}, d.Warnings, err
-	}
-	return m, d.Warnings, nil
+	return l.finishCore(ctx, o, map[string]any{"op": "import", "files": files, "format": o.Format}, nil)
 }
 
 func (l *Library) place(ctx context.Context, m Meta, verses []Verse, maps []Mapping, replace bool) error {
@@ -255,8 +229,8 @@ func booksOf(verses []Verse) []string {
 	return out
 }
 
-// importPath reads a file or every source file in a folder.
-func importPath(path, format string) (*Doc, error) {
+// sourceFiles is a file, or every source file in a folder.
+func sourceFiles(path string) ([]string, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -277,7 +251,7 @@ func importPath(path, format string) (*Doc, error) {
 			return nil, fmt.Errorf("bible: no OSIS, USFM or USX files in %s", path)
 		}
 	}
-	return coreDoc(files, format)
+	return files, nil
 }
 
 // detect guesses a file's format from its extension and, for XML, its root element, as coreDoc does.
@@ -300,35 +274,6 @@ func detect(name string, data []byte) string {
 		return "osis"
 	}
 	return ""
-}
-
-// readMapping reads a versification table: lines "system<TAB>module ref<TAB>system ref", with OSIS
-// references. Blank lines and lines starting with # are ignored.
-func readMapping(path string) ([]Mapping, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	var out []Mapping
-	sc := bufio.NewScanner(f)
-	for n := 1; sc.Scan(); n++ {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || line[0] == '#' {
-			continue
-		}
-		p := strings.Split(line, "\t")
-		if len(p) != 3 {
-			return nil, fmt.Errorf("bible: %s line %d: want 3 tab-separated fields", filepath.Base(path), n)
-		}
-		mod, err1 := osisVerse(p[1])
-		sys, err2 := osisVerse(p[2])
-		if err := errors.Join(err1, err2); err != nil {
-			return nil, fmt.Errorf("bible: %s line %d: %v", filepath.Base(path), n, err)
-		}
-		out = append(out, Mapping{System: verse.System(strings.ToLower(p[0])), Module: mod, SystemID: sys})
-	}
-	return out, sc.Err()
 }
 
 // Release closes an open module without deleting its file, so the file can be replaced.

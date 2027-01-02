@@ -186,21 +186,3 @@ var stepBooks = map[string]string{
 	"1Ch": "1Chr", "2Ch": "2Chr", "1Sa": "1Sam", "2Sa": "2Sam", "Jos": "Josh", "Num": "Num",
 	"Lev": "Lev", "Gen": "Gen", "Col": "Col", "Eph": "Eph", "Gal": "Gal", "Heb": "Heb",
 }
-
-// joinRepeats makes one entry of consecutive verses with the same text, as commentaries store a
-// note on several verses once per verse.
-func joinRepeats(vs []Verse) []Verse {
-	var out []Verse
-	for _, v := range vs {
-		if n := len(out); n > 0 {
-			last := &out[n-1]
-			if last.Markup == v.Markup && v.ID.Book() == last.ID.Book() && v.ID.Chapter() == last.End.Chapter() &&
-				v.ID.Verse() == last.End.Verse()+1 {
-				last.End = v.End
-				continue
-			}
-		}
-		out = append(out, v)
-	}
-	return out
-}

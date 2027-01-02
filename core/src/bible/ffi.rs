@@ -1,8 +1,8 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
 use super::{
-    catalogue, dict, entries, fathers, gospels, helloao, import, language, leaf, lexicon, library,
-    module, reference, speakers, study, sword, tables, write,
+    builder, catalogue, dict, entries, fathers, gospels, helloao, import, install, language, leaf,
+    lexicon, library, module, reference, speakers, study, sword, tables, write,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -56,10 +56,11 @@ impl<T> From<Result<T, library::Failure>> for Reply<T> {
     }
 }
 
+/// What a module is made from.
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
-enum Request {
-    /// Reads source files into one set of verses.
+enum Source {
+    /// Source files, read into one set of verses.
     Import {
         files: Vec<String>,
         /// osis, usfm or usx; empty to detect from each file.
@@ -70,25 +71,51 @@ enum Request {
         markup: String,
         entries: Vec<entries::Entry>,
     },
+    /// STEPBible tagged texts: the data is the files one after another, sizes their lengths.
+    Step { sizes: Vec<usize> },
+    /// MACULA tables, as Step.
+    Macula { sizes: Vec<usize>, hebrew: bool },
+    /// The Berean Standard Bible tables, in the data.
+    Bsb,
+    /// A cross-reference list, in the data.
+    CrossReferences { per_verse: usize },
+}
+
+impl Source {
+    fn read(self, data: &[u8]) -> Result<builder::Doc, String> {
+        Ok(match self {
+            Source::Import { files, format } => import::files(&files, &format)?,
+            Source::Entries { markup, entries } => entries::verses(&markup, &entries)?,
+            Source::Step { sizes } => {
+                let files = split(data, &sizes)?;
+                let files: Vec<&str> = files.iter().map(Cow::as_ref).collect();
+                tables::step(&files)
+            }
+            Source::Macula { sizes, hebrew } => {
+                let files = split(data, &sizes)?;
+                let files: Vec<&str> = files.iter().map(Cow::as_ref).collect();
+                tables::macula(&files, hebrew)
+            }
+            Source::Bsb => tables::bsb(&String::from_utf8_lossy(data)),
+            Source::CrossReferences { per_verse } => {
+                tables::cross_references(&String::from_utf8_lossy(data), per_verse)
+            }
+        })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+enum Request {
+    /// Reads a source and writes it as a module file.
+    Install {
+        from: Source,
+        options: install::Options,
+    },
     /// Dictionary entries.
     Definitions {
         source_type: String,
         entries: Vec<String>,
-    },
-    /// STEPBible tagged texts: the data is the files one after another, sizes their lengths.
-    Step {
-        sizes: Vec<usize>,
-    },
-    /// MACULA tables, as Step.
-    Macula {
-        sizes: Vec<usize>,
-        hebrew: bool,
-    },
-    /// The Berean Standard Bible tables, in the data.
-    Bsb,
-    /// A cross-reference list, in the data.
-    CrossReferences {
-        per_verse: usize,
     },
     ModuleOpen {
         path: String,
@@ -311,7 +338,6 @@ fn split<'a>(data: &'a [u8], sizes: &[usize]) -> Result<Vec<Cow<'a, str>>, Strin
 
 fn run(request: &[u8], data: &[u8]) -> Result<String, String> {
     match serde_json::from_slice(request).map_err(|e| e.to_string())? {
-        Request::Import { files, format } => value(import::files(&files, &format)?),
         Request::ModuleOpen { path } => value(module::open(path)?),
         Request::ModuleRelease { path } => {
             module::release(&path);
@@ -433,26 +459,11 @@ fn run(request: &[u8], data: &[u8]) -> Result<String, String> {
         Request::Speakers { q, start, end } => value(speakers::list(&q, start, end)),
         Request::Speaker { name } => value(speakers::lookup(&name)?),
         Request::SpeakerSays { name, spans } => value(speakers::says(&name, &spans)),
-        Request::Entries { markup, entries } => value(entries::verses(&markup, &entries)?),
+        Request::Install { from, options } => value(install::install(options, from.read(data)?)?),
         Request::Definitions {
             source_type,
             entries,
         } => value(entries::definitions(&source_type, &entries)),
-        Request::Step { sizes } => {
-            let files = split(data, &sizes)?;
-            let files: Vec<&str> = files.iter().map(Cow::as_ref).collect();
-            value(tables::step(&files))
-        }
-        Request::Macula { sizes, hebrew } => {
-            let files = split(data, &sizes)?;
-            let files: Vec<&str> = files.iter().map(Cow::as_ref).collect();
-            value(tables::macula(&files, hebrew))
-        }
-        Request::Bsb => value(tables::bsb(&String::from_utf8_lossy(data))),
-        Request::CrossReferences { per_verse } => value(tables::cross_references(
-            &String::from_utf8_lossy(data),
-            per_verse,
-        )),
         Request::SwordCheck(m) => value(sword::check(&m)?),
         Request::SwordWalk(m) => value(sword::walk(&m)?),
         Request::SwordDict(m) => value(sword::walk_dict(&m)?),

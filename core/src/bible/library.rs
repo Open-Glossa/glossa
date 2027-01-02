@@ -22,7 +22,7 @@ impl From<String> for Failure {
     }
 }
 
-fn valid_id(id: &str) -> bool {
+pub fn valid_id(id: &str) -> bool {
     let b = id.as_bytes();
     let plain = |c: &u8| c.is_ascii_lowercase() || c.is_ascii_digit();
     b.len() <= 64
