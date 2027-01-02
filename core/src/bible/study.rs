@@ -690,8 +690,8 @@ static TAGGED: LazyLock<Regex> =
 /// A verse that has a Strong's number, and how each word tagged with it reads.
 #[derive(Serialize)]
 pub struct Rendered {
-    id: i64,
-    texts: Vec<String>,
+    pub(super) id: i64,
+    pub(super) texts: Vec<String>,
 }
 
 /// The verses tagged with number, or with it and a letter suffix.

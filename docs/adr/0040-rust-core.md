@@ -28,7 +28,8 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   the Gospel parallels, with their data.
 - Also still in Go for Bibles, and still to move: the licence an imported Bible's own files state; writing to the library of installed modules and most `bible.*`
   commands (listing and reading them, `bible.modules`, `bible.read`, `bible.parallel` and `bible.search`, are in
-  `core/src/bible/library.rs`), which go through the command registry the whole app shares. Cancelling a request no longer stops a Bible search that is already running; those searches
+  `core/src/bible/library.rs`, and `reference.for_passage`, `lexicon.lookup` and `word.study` in
+  `core/src/bible/reference.rs`), which go through the command registry the whole app shares. Cancelling a request no longer stops a Bible search that is already running; those searches
   take milliseconds.
 - Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
   Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).

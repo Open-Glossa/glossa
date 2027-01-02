@@ -18,6 +18,7 @@ mod module;
 mod morph;
 mod numbering;
 mod osis;
+mod reference;
 mod speakers;
 mod study;
 mod sword;
