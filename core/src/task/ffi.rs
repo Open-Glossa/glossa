@@ -46,6 +46,11 @@ fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
             Ok(f.body)
         }));
     }
+    if spec.work == "atlas_file" {
+        return Some(Task::new(move |h| {
+            crate::atlas::download(h, spec.url, PathBuf::from(spec.path), spec.limit, spec.sha)
+        }));
+    }
     if spec.work.starts_with("cite_") {
         return crate::commands::style_task(&spec.work, spec.params);
     }

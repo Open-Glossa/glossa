@@ -30,7 +30,7 @@ func newService(t *testing.T) (*Service, *command.Registry) {
 		w.Write([]byte(fake[strings.TrimPrefix(r.URL.Path, "/")]))
 	}))
 	t.Cleanup(srv.Close)
-	s := &Service{Dir: t.TempDir(), Base: srv.URL + "/", HTTP: srv.Client()}
+	s := &Service{Dir: t.TempDir(), Base: srv.URL + "/"}
 	for name, body := range fake {
 		sum := sha256.Sum256([]byte(body))
 		s.Files = append(s.Files, file{name, int64(len(body)), hex.EncodeToString(sum[:])})
