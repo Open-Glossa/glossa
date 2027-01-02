@@ -89,6 +89,7 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 - Putting a plugin's files in place is the core's: copying a folder or unzipping it, installing and removing, a
   plugin's saved state, and the switch that turns all of them off. The web version's core works on the same files
   as the Go program.
+- So is what the code checker says about a plugin's handlers and its calls to glossa.
 
 ## Consequences
 
