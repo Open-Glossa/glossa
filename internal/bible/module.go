@@ -255,18 +255,6 @@ type Hit struct {
 	Maybe   bool     `json:"maybe,omitempty" desc:"With speaker: translations differ on whether these are that person's words"`
 }
 
-// Match is the forgiving FTS5 query for words typed in mode (package fuzzy).
-func (m *Module) Match(ctx context.Context, q, mode string) (string, error) {
-	var out string
-	err := m.query(ctx, map[string]any{"op": "module_match", "q": q, "mode": mode}, &out)
-	return out, err
-}
-
-// Search runs an FTS5 query within r, best matches first.
-func (m *Module) Search(ctx context.Context, match string, r verse.Range, limit int) ([]Hit, error) {
-	return m.hits(ctx, map[string]any{"op": "module_search", "query": match, "start": r.Start, "end": r.End, "limit": limit})
-}
-
 // SearchStrong finds verses tagged with a Strong's number within r.
 func (m *Module) SearchStrong(ctx context.Context, number string, r verse.Range, limit int) ([]Hit, error) {
 	return m.hits(ctx, map[string]any{"op": "module_search_strong", "number": number, "start": r.Start, "end": r.End, "limit": limit})

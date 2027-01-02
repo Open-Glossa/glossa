@@ -328,13 +328,13 @@ pub fn matching(handle: u64, q: &str, mode: &str) -> Result<String, String> {
 
 #[derive(Serialize)]
 pub struct Hit {
-    id: i64,
-    end: i64,
+    pub(super) id: i64,
+    pub(super) end: i64,
     #[serde(rename = "ref")]
-    reference: String,
-    text: String,
-    snippet: String,
-    score: f64,
+    pub(super) reference: String,
+    pub(super) text: String,
+    pub(super) snippet: String,
+    pub(super) score: f64,
 }
 
 fn hit(r: &Row) -> rusqlite::Result<Hit> {

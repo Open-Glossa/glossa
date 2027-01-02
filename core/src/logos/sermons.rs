@@ -346,7 +346,7 @@ fn map(found: &mut Found, d: Document, blocks: &[Row]) {
         folder
     };
     found.items.push(Item {
-        kind: "sermon",
+        kind: "sermon".into(),
         key,
         changed: d.modified,
         title: if data.title.is_empty() {

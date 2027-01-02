@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
-	"github.com/Perlsowisdom/glossa/internal/connect/csljson"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -134,8 +133,8 @@ func (r *Resolver) bibles(ctx context.Context, env *command.Env) []bibleModule {
 }
 
 type liveEntry struct {
-	Key  string       `json:"key"`
-	Item csljson.Item `json:"item"`
+	Key  string          `json:"key"`
+	Item json.RawMessage `json:"item"`
 }
 
 type livePlugin struct {
@@ -154,7 +153,7 @@ func (r *Resolver) askPlugins(ctx context.Context, env *command.Env, query strin
 			notes = append(notes, messageOf(failure(p, err)))
 		}
 		for _, e := range page.Entries {
-			l.Entries = append(l.Entries, liveEntry{e.Key, e.Item})
+			l.Entries = append(l.Entries, liveEntry{e.Key, json.RawMessage(e.CSL)})
 		}
 		out = append(out, l)
 	}
@@ -247,7 +246,7 @@ func (r *Resolver) Resolve(ctx context.Context, env *command.Env, keys []string)
 func (r *Resolver) askItem(ctx context.Context, env *command.Env, key string) Item {
 	if p := r.provider(ctx, env, prefixOf(key)); p != nil {
 		if e, _, err := r.fetchItem(ctx, env, p, idOf(key)); err == nil {
-			return Item{Key: key, CSL: toMap(e.Item, key)}
+			return Item{Key: key, CSL: toMap(e.CSL)}
 		}
 	}
 	return Item{Key: key, Gone: "this source was not kept and the program it came from is not available"}
@@ -322,12 +321,10 @@ func (r *Resolver) Describe(ctx context.Context, env *command.Env, key string) (
 	return s, ""
 }
 
-// toMap is an item as the engine takes it: a map with the source's key as its id.
-func toMap(it csljson.Item, key string) map[string]any {
-	raw, _ := json.Marshal(it)
+// toMap is a checked item as the engine takes it.
+func toMap(csl string) map[string]any {
 	var m map[string]any
-	_ = json.Unmarshal(raw, &m)
-	m["id"] = key
+	_ = json.Unmarshal([]byte(csl), &m)
 	return m
 }
 

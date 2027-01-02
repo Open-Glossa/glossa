@@ -2,11 +2,7 @@ package logosimport
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"slices"
-	"sort"
-	"unicode"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 )
@@ -47,12 +43,6 @@ func (s *service) find(_ context.Context, _ *command.Env, p FindParams) (FindRes
 		return FindResult{}, nil
 	}
 	return FindResult{Found: true, Folder: src.Root}, nil
-}
-
-// KindLabels are the plain names the interface shows for each kind.
-var KindLabels = map[Kind]string{
-	KindNote: "Notes", KindHighlight: "Highlights", KindClipping: "Clippings", KindPassageList: "Passage lists",
-	KindWordList: "Word lists", KindPrayerList: "Prayer lists", KindReadingPlan: "Reading plans", KindSermon: "Sermons",
 }
 
 // Sample is one thing shown in the preview.
@@ -119,13 +109,6 @@ func (s *service) preview(ctx context.Context, env *command.Env, p PreviewParams
 	if err != nil {
 		return PreviewResult{}, err
 	}
-	var log map[string]logRow
-	if env.Store != nil {
-		if log, err = loadLog(ctx, env); err != nil {
-			return PreviewResult{}, err
-		}
-	}
-	out := buildPreview(res, root, log)
 	// Verse quotes need the same Bible installed in Glossa; say now which are missing.
 	var mods []bibleMod
 	loaded := false
@@ -150,101 +133,8 @@ func (s *service) preview(ctx context.Context, env *command.Env, p PreviewParams
 			}
 		}
 	}
-	for text, n := range missing {
-		out.Notes = append(out.Notes, noteLine(text, n))
-	}
-	sort.Strings(out.Notes)
-	return out, nil
-}
-
-const sampleCount = 5
-
-func buildPreview(res *Result, root string, log map[string]logRow) PreviewResult {
-	out := PreviewResult{Source: root, Kinds: []KindCount{}, Unmapped: []UnmappedGroup{}, Notes: []string{}}
-	counts := map[Kind]*KindCount{}
-	for _, k := range Kinds {
-		counts[k] = &KindCount{Kind: k, Label: KindLabels[k], Samples: []Sample{}}
-	}
-	folders := map[string]bool{}
-	for _, it := range res.Items {
-		c := counts[it.Kind]
-		c.Found++
-		status := "new"
-		if row, ok := log[logKey(string(it.Kind), it.Key)]; ok {
-			status = "imported"
-			if row.changed != it.Changed {
-				status = "changed"
-			}
-		}
-		switch status {
-		case "new":
-			c.New++
-			if it.Folder != "" && log[logKey("folder", it.Folder)].objID == "" {
-				folders[it.Folder] = true
-			}
-		case "changed":
-			c.Changed++
-		default:
-			c.Imported++
-		}
-		if len(c.Samples) < sampleCount {
-			c.Samples = append(c.Samples, Sample{Title: it.Title, Text: it.Sample, Status: status})
-		}
-	}
-	for _, k := range Kinds {
-		if c := counts[k]; c.Found > 0 || hasUnmapped(res, k) {
-			out.Kinds = append(out.Kinds, *c)
-		}
-	}
-	out.Folders = len(folders)
-	out.Unmapped = groupUnmapped(res.Unmapped)
-	for text, n := range res.Notes {
-		out.Notes = append(out.Notes, noteLine(text, n))
-	}
-	sort.Strings(out.Notes)
-	return out
-}
-
-func hasUnmapped(res *Result, k Kind) bool {
-	for _, u := range res.Unmapped {
-		if u.Kind == k {
-			return true
-		}
-	}
-	return false
-}
-
-// groupUnmapped counts what was left out by kind and reason, biggest first, with a few examples.
-func groupUnmapped(list []Unmapped) []UnmappedGroup {
-	idx := map[string]int{}
-	out := []UnmappedGroup{}
-	for _, u := range list {
-		k := string(u.Kind) + "\x00" + u.Reason
-		i, ok := idx[k]
-		if !ok {
-			i = len(out)
-			idx[k] = i
-			out = append(out, UnmappedGroup{Kind: u.Kind, Label: KindLabels[u.Kind], Reason: u.Reason})
-		}
-		out[i].Count++
-		if u.Title != "" && len(out[i].Examples) < 5 && !slices.Contains(out[i].Examples, u.Title) {
-			out[i].Examples = append(out[i].Examples, u.Title)
-		}
-	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Count > out[j].Count })
-	return out
-}
-
-func marshal(v any) string {
-	b, _ := json.Marshal(v)
-	return string(b)
-}
-
-// noteLine writes a note with how many it applies to: "Highlights that ... (3)".
-func noteLine(text string, n int) string {
-	r := []rune(text)
-	if len(r) > 0 {
-		r[0] = unicode.ToUpper(r[0])
-	}
-	return fmt.Sprintf("%s (%d)", string(r), n)
+	// The core counts what is there against what was imported before.
+	var out PreviewResult
+	err = inCore(ctx, env, "logos.preview", false, map[string]any{"found": res, "source": root, "library": env.Store != nil, "notes": missing}, &out)
+	return out, err
 }

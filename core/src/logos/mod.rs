@@ -9,11 +9,12 @@ mod notes;
 pub mod refs;
 pub mod richtext;
 mod sermons;
+pub mod source;
 
 use crate::verse::Range;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OptionalExtension, Row};
-use serde::Serialize;
+use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
@@ -29,17 +30,17 @@ pub(crate) fn fail(e: rusqlite::Error) -> String {
 
 // The names below are those of the Go types these are decoded into, which have no JSON tags.
 
-#[derive(Serialize)]
-#[serde(rename_all = "PascalCase")]
+#[derive(Serialize, Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct Folder {
     pub key: String,
     pub name: String,
 }
 
-#[derive(Serialize, Default)]
-#[serde(rename_all = "PascalCase")]
+#[derive(Serialize, Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct Item {
-    pub kind: &'static str,
+    pub kind: String,
     /// Stable Logos ID (with the kind), used to skip it next time.
     pub key: String,
     /// When it last changed in Logos, as Logos wrote it.
@@ -51,15 +52,18 @@ pub struct Item {
     pub highlight: Option<Highlight>,
     pub list: Option<List>,
     pub plan: Option<Plan>,
+    /// Go writes the sermons; here only their folders matter.
+    #[serde(skip_deserializing)]
     pub sermon: Option<sermons::Sermon>,
 }
 
-#[derive(Serialize, Default)]
-#[serde(rename_all = "PascalCase")]
+#[derive(Serialize, Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct Note {
     pub title: String,
     /// Markdown.
     pub body: String,
+    #[serde(deserialize_with = "nullable")]
     pub tags: Vec<String>,
     pub verses: Option<Verses>,
     /// UTC milliseconds; 0 if unknown.
@@ -68,7 +72,7 @@ pub struct Note {
 }
 
 /// A verse.Range, which has JSON tags.
-#[derive(Serialize, Clone, Copy)]
+#[derive(Serialize, Deserialize, Clone, Copy, Default)]
 pub struct Verses {
     pub start: i64,
     pub end: i64,
@@ -83,28 +87,29 @@ impl From<Range> for Verses {
     }
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "PascalCase")]
+#[derive(Serialize, Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct Highlight {
     pub range: Verses,
-    pub style: &'static str,
+    pub style: String,
     pub original_style: String,
     pub created: i64,
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "PascalCase")]
+#[derive(Serialize, Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct List {
     /// verses or words
-    pub kind: &'static str,
+    pub kind: String,
     pub name: String,
+    #[serde(deserialize_with = "nullable")]
     pub entries: Vec<ListEntry>,
     pub created: i64,
     pub updated: i64,
 }
 
-#[derive(Serialize, Default)]
-#[serde(rename_all = "PascalCase")]
+#[derive(Serialize, Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct ListEntry {
     pub verses: Option<Verses>,
     pub word: String,
@@ -113,38 +118,52 @@ pub struct ListEntry {
     pub note: String,
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "PascalCase")]
+#[derive(Serialize, Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct Plan {
     pub name: String,
     /// ISO date of the first day.
     pub start: String,
     /// Each day's Bible passages.
+    #[serde(deserialize_with = "nullable")]
     pub days: Vec<Vec<String>>,
     /// 1-based days marked read.
+    #[serde(deserialize_with = "nullable")]
     pub done: Vec<usize>,
     /// Each day's date in Logos.
+    #[serde(deserialize_with = "nullable")]
     pub dates: Vec<String>,
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "PascalCase")]
-struct Unmapped {
-    kind: &'static str,
-    key: String,
-    title: String,
-    reason: String,
+#[derive(Serialize, Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+pub struct Unmapped {
+    pub kind: String,
+    pub key: String,
+    pub title: String,
+    pub reason: String,
 }
 
 /// Everything read from one Logos data folder.
-#[derive(Serialize, Default)]
-#[serde(rename_all = "PascalCase")]
+#[derive(Serialize, Deserialize, Default)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct Found {
-    folders: Vec<Folder>,
-    items: Vec<Item>,
-    unmapped: Vec<Unmapped>,
+    #[serde(deserialize_with = "nullable")]
+    pub folders: Vec<Folder>,
+    #[serde(deserialize_with = "nullable")]
+    pub items: Vec<Item>,
+    #[serde(deserialize_with = "nullable")]
+    pub unmapped: Vec<Unmapped>,
     /// Things worth telling the user that are not failures, with how often each applies.
-    notes: BTreeMap<String, i64>,
+    #[serde(deserialize_with = "nullable")]
+    pub notes: BTreeMap<String, i64>,
+}
+
+/// A value Go wrote as null is the empty one.
+pub fn nullable<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(
+    d: D,
+) -> Result<T, D::Error> {
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
 }
 
 impl Found {
@@ -154,7 +173,7 @@ impl Found {
 
     fn skip(&mut self, kind: &'static str, key: &str, title: &str, reason: impl Into<String>) {
         self.unmapped.push(Unmapped {
-            kind,
+            kind: kind.into(),
             key: key.into(),
             title: title.into(),
             reason: reason.into(),
@@ -312,7 +331,7 @@ fn first_words(s: &str, n: usize) -> String {
 }
 
 /// Adds a tag as OpenGlossa keeps tags: lower case, single spaces, no commas, once, in order.
-fn add_tag(tags: &mut Vec<String>, tag: &str) {
+pub fn add_tag(tags: &mut Vec<String>, tag: &str) {
     let tag = tag.replace(',', " ");
     let tag = tag
         .split_whitespace()
@@ -326,7 +345,7 @@ fn add_tag(tags: &mut Vec<String>, tag: &str) {
 }
 
 /// A time as Logos writes it ("2024-02-16T11:22:49-05:00" or "...Z") in UTC milliseconds, or 0.
-fn millis(s: &str) -> i64 {
+pub fn millis(s: &str) -> i64 {
     parse_time(s).unwrap_or(0)
 }
 
