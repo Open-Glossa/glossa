@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Perlsowisdom/glossa/internal/leafengine"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 )
 
@@ -86,35 +85,17 @@ chain "Thread"
 	if _, err := c.install(ctx, nil, InstallParams{Path: dir}); err == nil {
 		t.Error("installed twice without replace")
 	}
-	engine, err := leafengine.Open(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer engine.Close()
-	if _, err := parseLeaf(engine, "v11n lxx\nby source:tester\n"); err == nil {
+	write("lxx.leaf", "v11n lxx\nby source:tester\n")
+	if _, err := c.install(ctx, nil, InstallParams{Path: filepath.Join(dir, "lxx.leaf")}); err == nil {
 		t.Error("another verse numbering was accepted")
 	}
-	f, err := parseLeaf(engine, "\ufeffv11n eng\r\nby source:tester\r\n@ROM.1.1\r\n  note:\r\n    Yes.\r\n")
-	if err != nil || len(f.notes) != 1 || f.left[leftOther] != 0 {
-		t.Errorf("Windows file: %+v %v", f, err)
+	write("windows.leaf", "\ufeffv11n eng\r\nby source:tester\r\n@ROM.1.1\r\n  note:\r\n    Yes.\r\n")
+	res, err = c.install(ctx, nil, InstallParams{Path: filepath.Join(dir, "windows.leaf")})
+	if err != nil || len(res.Warnings) != 0 {
+		t.Errorf("Windows file: %+v %v", res, err)
 	}
 	write("bad.leaf", "@ROM.1.1\n  note:\n    Whose?\n")
 	if _, err := c.install(ctx, nil, InstallParams{Path: filepath.Join(dir, "bad.leaf")}); err == nil {
 		t.Error("a file with no by line was installed")
-	}
-}
-
-func TestParseLeafRef(t *testing.T) {
-	for in, want := range map[string]string{
-		"ROM": "Romans 1-16", "PSA.51": "Psalms 51", "ROM.5-8": "Romans 5-8", "ROM.8.1-4": "Romans 8:1-4",
-		"ISA.52.13-53.12": "Isaiah 52:13-53:12", "WIS.2.23": "Wisdom of Solomon 2:23", "Rom 8:15": "Romans 8:15", "XYZ.1": "",
-	} {
-		got := ""
-		if r, ok := parseLeafRef(in); ok {
-			got = r.String()
-		}
-		if got != want {
-			t.Errorf("%s: %q, want %q", in, got, want)
-		}
 	}
 }

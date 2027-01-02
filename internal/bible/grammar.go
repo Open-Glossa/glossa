@@ -86,91 +86,31 @@ type GrammarResult struct {
 	Hits    []GrammarHit `json:"hits" desc:"The first verses, in Bible order"`
 }
 
+// parsing is the grammar asked of a word, in the names the core reads out of a word's code
+// (core/src/bible/morph.rs).
+type parsing struct {
+	POS    string `json:"pos,omitempty"`
+	Stem   string `json:"stem,omitempty"`
+	Tense  string `json:"tense,omitempty"`
+	Voice  string `json:"voice,omitempty"`
+	Mood   string `json:"mood,omitempty"`
+	Form   string `json:"form,omitempty"`
+	Person string `json:"person,omitempty"`
+	Gender string `json:"gender,omitempty"`
+	Number string `json:"number,omitempty"`
+	Case   string `json:"wcase,omitempty"`
+	State  string `json:"state,omitempty"`
+}
+
 // grammarQuery is what a word must be to match.
 type grammarQuery struct {
 	want    parsing
-	grammar bool
-	lemma   string            // folded; "" when the word was given by number
-	strongs map[string]bool   // base Strong's numbers that are the word
-	testamt int               // -1 both, 0 Old, 1 New: where a match can be
-	folded  map[string]string // lemmas already folded: a text repeats them thousands of times
+	lemma   string          // folded; "" when the word was given by number
+	strongs map[string]bool // base Strong's numbers that are the word
+	testamt int             // -1 both, 0 Old, 1 New: where a match can be
 }
 
 func (q grammarQuery) word() bool { return q.lemma != "" || len(q.strongs) > 0 }
-
-// parts lists where in a word the query fits: nowhere, the whole word (-1), or each part of it that does.
-func (q grammarQuery) parts(w markupWord) []int {
-	if q.word() && !q.sameWord(w) {
-		return nil
-	}
-	var out []int
-	if q.grammar {
-		for i, p := range parseMorph(w.attrs["m"]) {
-			if q.fits(p) {
-				out = append(out, i)
-			}
-		}
-		return out
-	}
-	// A number can be one part's: the article's, say, in a word that is the article and a noun.
-	for i, n := range strings.Split(w.attrs["p"], "/") {
-		if q.strongs[baseStrong(normStrong(n))] {
-			out = append(out, i)
-		}
-	}
-	if len(out) == 0 {
-		out = []int{-1}
-	}
-	return out
-}
-
-// parsed says a word's grammar in words.
-func parsed(w markupWord) string {
-	parts := parseMorph(w.attrs["m"])
-	said := make([]string, len(parts))
-	for i, p := range parts {
-		said[i] = p.String()
-	}
-	return strings.Join(said, " + ")
-}
-
-func (q grammarQuery) sameWord(w markupWord) bool {
-	if q.lemma != "" && q.fold(w.attrs["l"]) == q.lemma {
-		return true
-	}
-	// Each of a tagged English word's numbers, and each part of a Hebrew word: a number finds the prefixes too.
-	for _, n := range append(strings.Fields(w.attrs["s"]), strings.Split(w.attrs["p"], "/")...) {
-		if q.strongs[baseStrong(normStrong(n))] {
-			return true
-		}
-	}
-	return false
-}
-
-func (q grammarQuery) fold(s string) string {
-	f, ok := q.folded[s]
-	if !ok {
-		f = fold(s)
-		q.folded[s] = f
-	}
-	return f
-}
-
-// fits says whether one part of a word has every feature asked for.
-func (q grammarQuery) fits(p parsing) bool {
-	w := q.want
-	// A suffix's person and number are not the word's own: they count only when suffixes are asked for.
-	if p.pos == "suffix" && w.pos != "suffix" {
-		return false
-	}
-	for _, f := range [][2]string{{w.pos, p.pos}, {w.stem, p.stem}, {w.tense, p.tense}, {w.voice, p.voice}, {w.mood, p.mood},
-		{w.form, p.form}, {w.person, p.person}, {w.gender, p.gender}, {w.number, p.number}, {w.wcase, p.wcase}, {w.state, p.state}} {
-		if f[0] != "" && f[0] != f[1] {
-			return false
-		}
-	}
-	return true
-}
 
 // grammarPhrase is the words asked for, and where each is from the one before.
 type grammarPhrase struct {
@@ -213,96 +153,21 @@ func (c cmds) grammarPhrase(ctx context.Context, p GrammarParams) (grammarPhrase
 	return out, nil
 }
 
-// wordAt is one place a word of the phrase can be: a word of the verse and, in a Hebrew word with prefixes or
-// suffixes, which part of it (-1 for the whole word).
-type wordAt struct{ word, part int }
-
-// follows says whether at may be the next word of a phrase, after the ones already placed. Two words of a phrase
-// share a word of the text only when they are different parts of it.
-func follows(where string, at wordAt, placed []wordAt) bool {
-	for _, p := range placed {
-		if p.word == at.word && (p.part < 0 || at.part < 0 || p.part == at.part) {
-			return false
-		}
-	}
-	prev := placed[len(placed)-1]
-	later := at.word > prev.word || at.word == prev.word && at.part > prev.part
-	switch where {
-	case "next":
-		return later && at.word-prev.word <= 1
-	case "near":
-		return later && at.word-prev.word <= 5
-	case "after":
-		return later
-	}
-	return true
-}
-
-// find returns the words of a verse that make up the phrase, and how many times it is there.
-func (ph grammarPhrase) find(words []markupWord) (used []bool, count int) {
-	places := make([][]wordAt, len(ph.words))
-	for t, q := range ph.words {
-		for i, w := range words {
-			for _, part := range q.parts(w) {
-				places[t] = append(places[t], wordAt{i, part})
-			}
-		}
-		if len(places[t]) == 0 {
-			return nil, 0
-		}
-	}
-	var placed []wordAt
-	var rest func(t int) bool
-	rest = func(t int) bool {
-		if t == len(places) {
-			return true
-		}
-		for _, at := range places[t] {
-			if !follows(ph.where[t], at, placed) {
-				continue
-			}
-			placed = append(placed, at)
-			if rest(t + 1) {
-				return true
-			}
-			placed = placed[:len(placed)-1]
-		}
-		return false
-	}
-	used = make([]bool, len(words))
-	last := -1
-	for _, at := range places[0] {
-		if at.word == last {
-			continue
-		}
-		placed = append(placed[:0], at)
-		if !rest(1) {
-			continue
-		}
-		last = at.word
-		count++
-		for _, p := range placed {
-			used[p.word] = true
-		}
-	}
-	return used, count
-}
-
 func (c cmds) grammarQuery(ctx context.Context, p WordQuery) (grammarQuery, error) {
 	low := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
-	q := grammarQuery{testamt: -1, strongs: map[string]bool{}, folded: map[string]string{}, want: parsing{pos: low(p.POS), stem: low(p.Stem), tense: low(p.Tense),
-		voice: low(p.Voice), mood: low(p.Mood), form: low(p.Form), person: low(p.Person), gender: low(p.Gender),
-		number: low(p.Number), wcase: low(p.Case), state: low(p.State)}}
-	q.grammar = q.want != parsing{}
+	q := grammarQuery{testamt: -1, strongs: map[string]bool{}, want: parsing{POS: low(p.POS), Stem: low(p.Stem), Tense: low(p.Tense),
+		Voice: low(p.Voice), Mood: low(p.Mood), Form: low(p.Form), Person: low(p.Person), Gender: low(p.Gender),
+		Number: low(p.Number), Case: low(p.Case), State: low(p.State)}}
+	grammar := q.want != parsing{}
 	// Tense, voice, mood and case are only Greek's; stem, verb form and state only Hebrew's and Aramaic's.
-	if w := q.want; w.tense+w.voice+w.mood+w.wcase != "" {
+	if w := q.want; w.Tense+w.Voice+w.Mood+w.Case != "" {
 		q.testamt = 1
-	} else if w.stem+w.form+w.state != "" {
+	} else if w.Stem+w.Form+w.State != "" {
 		q.testamt = 0
 	}
 	word := strings.TrimSpace(p.Word)
 	if word == "" {
-		if !q.grammar {
+		if !grammar {
 			return q, command.Errorf("bad_params", "bible.grammar: give a word or some grammar to find")
 		}
 		return q, nil
@@ -348,33 +213,9 @@ func (c cmds) grammarQuery(ctx context.Context, p WordQuery) (grammarQuery, erro
 
 // byTranslit lists the Strong's numbers of the entries transliterated as word, ignoring accents and marks.
 func (m *Module) byTranslit(ctx context.Context, word string) ([]string, error) {
-	rows, err := m.db.QueryContext(ctx, `SELECT strong, translit FROM entries WHERE strong != '' AND translit != ''`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	want := plainLatin(word)
 	var out []string
-	for rows.Next() {
-		var strong, translit string
-		if err := rows.Scan(&strong, &translit); err != nil {
-			return nil, err
-		}
-		if plainLatin(translit) == want {
-			out = append(out, strong)
-		}
-	}
-	return out, rows.Err()
-}
-
-// plainLatin drops the accents, length marks and syllable dots of a transliteration.
-func plainLatin(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) && unicode.Is(unicode.Latin, r) {
-			return r
-		}
-		return -1
-	}, fold(s))
+	err := m.query(ctx, map[string]any{"op": "by_translit", "word": word}, &out)
+	return out, err
 }
 
 func testamentOfStrong(n string) int {
@@ -499,62 +340,31 @@ func (c cmds) grammar(ctx context.Context, _ *command.Env, p GrammarParams) (Gra
 }
 
 // grammarSearch adds one module's matches to out. It keeps up to limit verses of this module; every match is counted.
+// The Rust core reads the verses (core/src/bible/study.rs).
 func (m *Module) grammarSearch(ctx context.Context, ph grammarPhrase, r verse.Range, limit int, out *GrammarResult, books map[int]int) error {
-	rows, err := m.db.QueryContext(ctx, `SELECT id, text, markup FROM verses WHERE id <= ? AND end_id >= ? ORDER BY id`,
-		int64(r.End), int64(r.Start))
+	words := make([]map[string]any, len(ph.words))
+	for i, q := range ph.words {
+		strongs := slices.AppendSeq([]string{}, maps.Keys(q.strongs))
+		words[i] = map[string]any{"lemma": q.lemma, "strongs": strongs, "want": q.want, "where": ph.where[i]}
+	}
+	var found struct {
+		Words  int          `json:"words"`
+		Verses int          `json:"verses"`
+		Books  map[int]int  `json:"books"`
+		Hits   []GrammarHit `json:"hits"`
+	}
+	err := m.query(ctx, map[string]any{"op": "grammar", "words": words, "start": r.Start, "end": r.End, "limit": limit}, &found)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	kept := 0
-	for rows.Next() {
-		var id verse.ID
-		var text, markup string
-		if err := rows.Scan(&id, &text, &markup); err != nil {
-			return err
-		}
-		words := wordsOf(markup)
-		marked, count := ph.find(words)
-		if count == 0 {
-			continue
-		}
-		var found []GrammarWord
-		for i, w := range words {
-			if marked[i] {
-				found = append(found, GrammarWord{Word: w.text, Lemma: w.attrs["l"], Strong: w.attrs["s"], Morph: w.attrs["m"],
-					Parsing: parsed(w), Gloss: w.attrs["g"]})
-			}
-		}
-		out.Words += count
-		out.Verses++
-		books[id.Book()] += count
-		if kept < limit {
-			kept++
-			out.Hits = append(out.Hits, GrammarHit{Module: m.ID, ID: id, Ref: id.String(), Text: text,
-				Snippet: markWords(text, words, marked), Words: found})
-		}
+	out.Words += found.Words
+	out.Verses += found.Verses
+	for b, n := range found.Books {
+		books[b] += n
 	}
-	return rows.Err()
-}
-
-// markWords wraps the marked words of a verse in <mark></mark>, finding each word in the text in order. A word the
-// text does not have (one only the SBL edition has is in the markup alone) is passed over.
-func markWords(text string, words []markupWord, marked []bool) string {
-	var b strings.Builder
-	done, from := 0, 0
-	for i, w := range words {
-		at := strings.Index(text[from:], w.text)
-		if at < 0 || w.text == "" {
-			continue
-		}
-		start := from + at
-		from = start + len(w.text)
-		if marked[i] {
-			b.WriteString(text[done:start])
-			b.WriteString("<mark>" + w.text + "</mark>")
-			done = from
-		}
+	for _, h := range found.Hits {
+		h.Module = m.ID
+		out.Hits = append(out.Hits, h)
 	}
-	b.WriteString(text[done:])
-	return b.String()
+	return nil
 }

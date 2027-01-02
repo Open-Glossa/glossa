@@ -7,35 +7,6 @@ import (
 	"testing"
 )
 
-func TestParseMorph(t *testing.T) {
-	said := func(code string) string {
-		var out []string
-		for _, p := range parseMorph(code) {
-			out = append(out, p.String())
-		}
-		return strings.Join(out, " + ")
-	}
-	for code, want := range map[string]string{
-		"V-2AAP-NSM":         "verb aorist active participle nominative masculine singular",
-		"V-AOI-3S-ATT":       "verb aorist passive indicative third person singular",
-		"robinson:V-PAM-2P":  "verb present active imperative second person plural",
-		"P-1GS":              "pronoun first person genitive singular",
-		"CONJ + G1565=D-APM": "conjunction + pronoun accusative masculine plural",
-		"HR/Ncfsa":           "preposition + noun feminine singular absolute",
-		"Hc/Vqw3ms":          "conjunction + verb qal sequential imperfect third person masculine singular",
-		"HTd/Vhrmpa":         "article + verb hiphil participle masculine plural absolute",
-		"HR/Vqcc":            "preposition + verb qal infinitive construct",
-		"AVqp3mp":            "verb peal perfect third person masculine plural",
-		"oshm:HNcmsc/Sp3ms":  "noun masculine singular construct + suffix third person masculine singular",
-		"strongMorph:TH8804": "",
-		"packard:V-AAI-3S":   "",
-	} {
-		if got := said(code); got != want {
-			t.Errorf("%s: %q, want %q", code, got, want)
-		}
-	}
-}
-
 func TestGrammarSearch(t *testing.T) {
 	lib := NewLibrary(t.TempDir())
 	t.Cleanup(lib.Close)

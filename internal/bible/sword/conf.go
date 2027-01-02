@@ -8,13 +8,12 @@
 package sword
 
 import (
-	"bufio"
-	"errors"
-	"fmt"
 	"io"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
 )
 
 // Conf is a module's .conf file: its name and every key with its values in file order.
@@ -23,79 +22,22 @@ type Conf struct {
 	fields map[string][]string
 }
 
-var validName = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
-
-// keys whose values may continue on the next line after a trailing backslash.
-var continued = map[string]bool{
-	"About": true, "Copyright": true, "CopyrightNotes": true, "CopyrightContactName": true,
-	"CopyrightContactNotes": true, "CopyrightContactAddress": true, "DistributionNotes": true,
-	"TextSource": true, "UnlockInfo": true,
-}
-
 // ParseConf reads a .conf file. The first line that is not blank or a comment must be the
-// [ModName] section header. Repeated keys keep every value.
+// [ModName] section header. Repeated keys keep every value. The Rust core reads it
+// (core/src/bible/sword/conf.rs).
 func ParseConf(r io.Reader) (Conf, error) {
-	c := Conf{fields: map[string][]string{}}
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 64<<10), 4<<20)
-	var key string // key whose value continues on the next line
-	for sc.Scan() {
-		line := strings.TrimRight(sc.Text(), "\r")
-		if key != "" {
-			vals := c.fields[key]
-			more, cont := cutContinuation(line)
-			vals[len(vals)-1] += "\n" + more
-			if !cont {
-				key = ""
-			}
-			continue
-		}
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		if c.Name == "" {
-			name, ok := strings.CutPrefix(trimmed, "[")
-			name, ok2 := strings.CutSuffix(name, "]")
-			if !ok || !ok2 || !validName.MatchString(name) {
-				return c, fmt.Errorf("sword: conf must start with [ModName], found %q", trimmed)
-			}
-			c.Name = name
-			continue
-		}
-		k, v, ok := strings.Cut(line, "=")
-		if !ok {
-			continue
-		}
-		k = strings.TrimSpace(k)
-		v, cont := cutContinuation(strings.TrimSpace(v))
-		c.fields[k] = append(c.fields[k], v)
-		if cont && continued[baseKey(k)] {
-			key = k
-		}
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return Conf{}, err
 	}
-	if err := sc.Err(); err != nil {
-		return c, err
+	var out struct {
+		Name   string              `json:"name"`
+		Fields map[string][]string `json:"fields"`
 	}
-	if c.Name == "" {
-		return c, errors.New("sword: empty conf file")
+	if err := biblecore.CallData(map[string]any{"op": "sword_conf"}, data, &out); err != nil {
+		return Conf{}, err
 	}
-	return c, nil
-}
-
-func cutContinuation(s string) (string, bool) {
-	if strings.HasSuffix(s, `\`) && !strings.HasSuffix(s, `\\`) {
-		return strings.TrimSuffix(s, `\`), true
-	}
-	return s, false
-}
-
-// baseKey drops a locale suffix such as "_fr" from a key.
-func baseKey(k string) string {
-	if i := strings.IndexByte(k, '_'); i > 0 && !strings.HasPrefix(k, "History") {
-		return k[:i]
-	}
-	return k
+	return Conf{Name: out.Name, fields: out.Fields}, nil
 }
 
 // Get returns a key's first value, or "".
