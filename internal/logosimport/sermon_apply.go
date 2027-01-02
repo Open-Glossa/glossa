@@ -7,7 +7,6 @@ import (
 	"unicode"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
-	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
 // bibleMod is an installed Bible, as much as is needed to match a Logos Bible to it.
@@ -107,64 +106,19 @@ func sermonPoints(d *SermonData) []map[string]any {
 	return out
 }
 
-type docID struct {
-	ID string `json:"id"`
-}
-
-func (s *service) applySermon(ctx context.Context, env *command.Env, r *importRun, log map[string]logRow, it Item, folderID string, prev logRow, seen bool) (string, error) {
+// applySermon writes a sermon's text and has the core make its document, or change the one made by
+// an earlier import.
+func (s *service) applySermon(ctx context.Context, env *command.Env, r *importRun, it Item, folderID string) (string, error) {
 	d := it.Sermon
 	if !r.biblesLoaded {
 		r.bibles, r.biblesLoaded = s.installedBibles(ctx, env), true
 	}
-	body := s.sermonBody(ctx, env, r.bibles, d, r.notes)
-	passages := d.Passages
-	if passages == nil {
-		passages = []string{}
+	var done struct {
+		Outcome string `json:"outcome"`
 	}
-	kind := string(it.Kind)
-	if seen {
-		params := map[string]any{"id": prev.objID, "title": d.Title, "passages": passages, "points": sermonPoints(d),
-			"body": body, "preached_on": d.PreachedOn, "theme": d.Theme}
-		if err := s.call(ctx, env, "document.update", params, nil); err != nil {
-			return "", err
-		}
-		if folderID != "" {
-			if err := s.call(ctx, env, "document.move", map[string]any{"id": prev.objID, "folder_id": folderID}, nil); err != nil {
-				return "", err
-			}
-		}
-		if d.Updated > 0 {
-			err := env.Store.Write(ctx, "logos.import", func(tx *store.Tx) error {
-				return tx.Update("documents", store.ByID(prev.objID), store.Row{"updated_at": d.Updated})
-			})
-			if err != nil {
-				return "", err
-			}
-		}
-		if err := s.writeLog(ctx, env, log, kind, it.Key, it.Changed, "documents", prev.objID, prev.runID, ""); err != nil {
-			return "", err
-		}
-		return "updated", nil
-	}
-	params := map[string]any{"kind": "sermon", "title": d.Title, "passages": passages, "points": sermonPoints(d), "body": body,
-		"preached_on": d.PreachedOn, "theme": d.Theme}
-	if folderID != "" {
-		params["folder_id"] = folderID
-	}
-	var doc docID
-	if err := s.call(ctx, env, "document.create", params, &doc); err != nil {
-		return "", err
-	}
-	if d.Updated > 0 { // keep the date Logos has
-		err := env.Store.Write(ctx, "logos.import", func(tx *store.Tx) error {
-			return tx.Update("documents", store.ByID(doc.ID), store.Row{"created_at": d.Updated, "updated_at": d.Updated})
-		})
-		if err != nil {
-			return "", err
-		}
-	}
-	if err := s.writeLog(ctx, env, log, kind, it.Key, it.Changed, "documents", doc.ID, r.id, ""); err != nil {
-		return "", err
-	}
-	return "created", nil
+	err := inCore(ctx, env, "logos.sermon", true, map[string]any{"run_id": r.id, "key": it.Key, "changed": it.Changed,
+		"folder_id": folderID, "title": d.Title, "passages": d.Passages, "points": sermonPoints(d),
+		"body": s.sermonBody(ctx, env, r.bibles, d, r.notes), "preached_on": d.PreachedOn, "theme": d.Theme,
+		"updated": d.Updated}, &done)
+	return done.Outcome, err
 }

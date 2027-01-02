@@ -1,9 +1,9 @@
 //! logos.*: what was read from the user's Logos data (core/src/logos) kept in the library, and the
-//! list of books in their Logos library. Go copies the files, and writes the sermons, whose
-//! documents are still its own.
+//! list of books in their Logos library. Go copies the files, and writes the text of sermons,
+//! whose verse quotes come from the Bibles it still reads.
 
 use super::tx::{Tx, by_id, int, nullable, row, string, text};
-use super::{Error, Res, bad_params, not_found, params};
+use super::{Error, Res, bad_params, documents, not_found, params};
 use crate::bookmatch::{self, Book, FreeItem};
 use crate::logos::{self, Found, Item, Verses, add_tag};
 use crate::store::{Row, Val};
@@ -35,6 +35,7 @@ pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
     match name {
         "logos.preview" => preview(tx, params(p)?),
         "logos.import" => import(tx, params(p)?),
+        "logos.sermon" => sermon(tx, params(p)?),
         "logos.import.finish" => finish(tx, params(p)?),
         "logos.runs" => runs(tx),
         "logos.undo" => undo(tx, params(p)?),
@@ -290,7 +291,8 @@ struct Run {
     today: String,
 }
 
-/// Brings in everything but the sermons, whose folders it makes and names for Go to use. Each
+/// Brings in everything but the sermons, whose folders it makes, and names those that are new or
+/// changed for Go to write the text of. Each
 /// thing is kept or not as a whole: one that fails is reported and leaves nothing behind.
 fn import(tx: &mut Tx, p: Import) -> Res {
     let mut run = Run {
@@ -342,6 +344,9 @@ fn import(tx: &mut Tx, p: Import) -> Res {
         })
         .and_then(|folder| {
             if it.kind == "sermon" {
+                if unchanged(tx, &run, it) {
+                    return Ok(Some(Outcome::Skipped));
+                }
                 sermons.push(json!({"key": it.key, "folder_id": folder}));
                 return Ok(None);
             }
@@ -363,6 +368,96 @@ fn import(tx: &mut Tx, p: Import) -> Res {
     }
     Ok(json!({"run_id": run.id, "kinds": kinds, "folders": made,
         "failures": failures, "sermons": sermons}))
+}
+
+/// Whether it was imported before and is left as it is: unchanged in Logos since, or deleted
+/// here, which is not undone.
+fn unchanged(tx: &Tx, run: &Run, it: &Item) -> bool {
+    let at = (it.kind.clone(), it.key.clone());
+    run.log
+        .get(&at)
+        .is_some_and(|l| !live(tx, &l.object_type, &l.object_id) || l.changed == it.changed)
+}
+
+/// A sermon of an import, its text written.
+#[derive(Deserialize)]
+struct Sermon {
+    run_id: String,
+    key: String,
+    changed: String,
+    folder_id: String,
+    title: String,
+    #[serde(default, deserialize_with = "logos::nullable")]
+    passages: Vec<String>,
+    #[serde(default, deserialize_with = "logos::nullable")]
+    points: Vec<documents::Point>,
+    body: String,
+    preached_on: String,
+    theme: String,
+    /// When Logos last changed it, or 0.
+    updated: i64,
+}
+
+/// Makes the document a sermon becomes, or changes the one made before, and records it. The dates
+/// Logos has are kept.
+fn sermon(tx: &mut Tx, p: Sermon) -> Res {
+    let at = ("sermon".to_string(), p.key);
+    let before = load_log(tx)?.remove(&at);
+    let dated = (p.updated > 0).then_some(p.updated);
+    let (outcome, object_id, run_id) = match &before {
+        Some(l) => {
+            documents::update(
+                tx,
+                documents::Update {
+                    id: l.object_id.clone(),
+                    title: Some(p.title),
+                    passages: Some(p.passages),
+                    points: Some(p.points),
+                    body: Some(p.body),
+                    preached_on: Some(p.preached_on),
+                    theme: Some(p.theme),
+                    updated_at: dated,
+                    ..Default::default()
+                },
+            )?;
+            if !p.folder_id.is_empty() {
+                let to = documents::Move {
+                    id: l.object_id.clone(),
+                    folder_id: p.folder_id,
+                };
+                documents::move_to(tx, to)?;
+            }
+            ("updated", l.object_id.clone(), l.run_id.clone())
+        }
+        None => {
+            let made = documents::create(
+                tx,
+                documents::Create {
+                    kind: "sermon".into(),
+                    title: p.title,
+                    passages: Some(p.passages),
+                    points: Some(p.points),
+                    body: p.body,
+                    preached_on: p.preached_on,
+                    theme: p.theme,
+                    folder_id: p.folder_id,
+                    created_at: dated,
+                    updated_at: dated,
+                    ..Default::default()
+                },
+            )?;
+            let id = made["id"].as_str().unwrap_or_default().to_string();
+            ("created", id, p.run_id)
+        }
+    };
+    let logged = Logged {
+        changed: p.changed,
+        object_type: "documents".into(),
+        object_id,
+        run_id,
+    };
+    put_log(tx, &at.0, &at.1, &logged, "", before.is_some())?;
+    Ok(json!({"outcome": outcome}))
 }
 
 /// Does f, and undoes what it wrote if it fails.
@@ -410,13 +505,10 @@ fn ensure_folder(
 /// Brings one item in: made if new, changed if it changed in Logos since, else left alone.
 fn apply(tx: &mut Tx, run: &mut Run, it: &Item, folder: &str) -> Res<Outcome> {
     let at = (it.kind.clone(), it.key.clone());
-    let before = run.log.get(&at).cloned();
-    if let Some(l) = &before {
-        // Deleted here since: it is not brought back.
-        if !live(tx, &l.object_type, &l.object_id) || l.changed == it.changed {
-            return Ok(Outcome::Skipped);
-        }
+    if unchanged(tx, run, it) {
+        return Ok(Outcome::Skipped);
     }
+    let before = run.log.get(&at).cloned();
     let before = before.as_ref();
     let (object_type, object_id, detail) = if let Some(h) = &it.highlight {
         let detail = super::stored(&json!({"original_style": h.original_style}))?;
