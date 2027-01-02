@@ -3,7 +3,6 @@ package plugin
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -18,10 +17,7 @@ import (
 // readingCommands are the commands glossa.reading reaches.
 var readingCommands = map[string]bool{"book.place": true, "book.set_place": true, "book.reading_sessions": true}
 
-const (
-	maxSessionsListed = 5000
-	maxCFILen         = 2000
-)
+const ()
 
 type actorKey struct{}
 
@@ -31,82 +27,6 @@ func withActor(ctx context.Context, plugin string) context.Context {
 }
 
 func actorOf(ctx context.Context) string { p, _ := ctx.Value(actorKey{}).(string); return p }
-
-// readingPlace is the plugin's view of a place: the format, the chapter or page counted from 0, a CFI for an EPUB, and when the
-// place was saved. Glossa's own paragraph number stays inside Glossa.
-func readingPlace(bookID string, v any) any {
-	o := obj(v)
-	if o["saved"] != true {
-		return nil
-	}
-	out := map[string]any{"bookId": bookID, "format": o["format"], "updatedAt": o["updated_at"]}
-	for from, to := range map[string]string{"spine": "spine", "cfi": "cfi", "page": "page"} {
-		if o[from] != nil {
-			out[to] = o[from]
-		}
-	}
-	return out
-}
-
-// readingPosition is glossa.reading.position: where the book is saved to open, or null for a book never opened.
-func (r *Runtime) readingPosition(ctx context.Context, bookID string) (any, error) {
-	v, err := r.runItem(ctx, "book.place", map[string]any{"item_id": bookID})
-	if err != nil {
-		return nil, err
-	}
-	return readingPlace(bookID, v), nil
-}
-
-// readingSetPosition is glossa.reading.setPosition. The move is the reader's own book.set_position, so it is in the change history
-// like any move. askedAt is when the plugin asked: the reader follows a move only when the person has not moved since.
-func (r *Runtime) readingSetPosition(ctx context.Context, bookID string, place map[string]any, askedAt int64) (any, error) {
-	p := map[string]any{"item_id": bookID, "asked_at": askedAt}
-	for k, v := range place {
-		switch k {
-		case "spine", "page":
-			n, ok := v.(float64)
-			if !ok || n < 0 || n != float64(int(n)) || n > 1e7 {
-				return nil, fmt.Errorf("%s is a whole number from 0", k)
-			}
-			p[k] = int(n)
-		case "cfi":
-			s, ok := v.(string)
-			if !ok || len(s) > maxCFILen {
-				return nil, fmt.Errorf("cfi is text of up to %d characters", maxCFILen)
-			}
-			p[k] = s
-		default:
-			return nil, fmt.Errorf("%q is not part of a place (use spine, cfi or page)", k)
-		}
-	}
-	v, err := r.runItem(withActor(ctx, r.m.ID), "book.set_place", p)
-	if err != nil {
-		return nil, err
-	}
-	return readingPlace(bookID, v), nil
-}
-
-// readingSessions is glossa.reading.sessions: the sessions that ended at or after since, oldest first.
-func (r *Runtime) readingSessions(ctx context.Context, opts map[string]any) (any, error) {
-	p := map[string]any{}
-	if n, ok := opts["since"].(float64); ok && n > 0 {
-		p["since"] = int64(n)
-	}
-	if n, ok := opts["limit"].(float64); ok && n >= 1 {
-		p["limit"] = int(min(n, maxSessionsListed))
-	}
-	v, err := r.runItem(ctx, "book.reading_sessions", p)
-	if err != nil {
-		return nil, err
-	}
-	list, _ := v.([]any)
-	out := make([]map[string]any, 0, len(list))
-	for _, e := range list {
-		s := obj(e)
-		out = append(out, map[string]any{"id": s["id"], "bookId": s["item_id"], "start": s["started_at"], "end": s["ended_at"], "seconds": s["seconds"]})
-	}
-	return out, nil
-}
 
 // readingChanged: telling the plugins ---------------------------------------------------------------------------------
 

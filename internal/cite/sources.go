@@ -2,17 +2,12 @@ package cite
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"sort"
 	"strings"
-	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/connect/csljson"
-	"github.com/Perlsowisdom/glossa/internal/csl"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -58,8 +53,9 @@ func idOf(key string) string { return key[strings.Index(key, ":")+1:] }
 
 func prefixOf(key string) string { return key[:strings.Index(key, ":")] }
 
-// Resolver finds sources and renders citations. It reaches the library, the Bibles and Zotero
-// through the command registry, the same way the interface does.
+// Resolver finds sources and renders citations. The search and the library's and kept sources are the
+// Rust core's (core/src/commands/cite); Go hands it what Go still holds, the installed Bibles, reached
+// through the command registry, and what the plugins answer.
 type Resolver struct {
 	reg        *command.Registry
 	userStyles string
@@ -100,239 +96,67 @@ func (r *Resolver) Search(ctx context.Context, env *command.Env, query string, l
 	}
 	query = strings.TrimSpace(query)
 	res := SearchResult{Sources: []Source{}}
-	res.Sources = append(res.Sources, r.searchBibles(ctx, env, query)...)
-	res.Sources = append(res.Sources, r.searchManual(ctx, env, query, limit)...)
-	res.Sources = append(res.Sources, r.searchLibrary(ctx, env, query, limit)...)
-	z, notes := r.searchPlugins(ctx, env, query, limit)
-	res.Sources = append(res.Sources, z...)
-	res.Notes = append(res.Notes, notes...)
+	plugins, notes := r.askPlugins(ctx, env, query, limit)
+	params := map[string]any{"query": query, "limit": limit, "bibles": r.bibles(ctx, env), "plugins": plugins, "no_library": !hasLibrary(env)}
+	found, err := core[[]Source](ctx, env, "cite.find", params)
+	if err != nil {
+		notes = append(notes, messageOf(err))
+	}
+	res.Sources = append(res.Sources, found...)
+	res.Notes = notes
 	return res
 }
 
-func words(q string) []string { return strings.Fields(strings.ToLower(q)) }
+func hasLibrary(env *command.Env) bool { return env != nil && env.Store != nil }
 
-func matches(ws []string, hay ...string) bool {
-	h := strings.ToLower(strings.Join(hay, " "))
-	for _, w := range ws {
-		if !strings.Contains(h, w) {
-			return false
-		}
+// core reads from the Rust core, which is told when no library is open (no_library).
+func core[T any](ctx context.Context, env *command.Env, name string, params any) (T, error) {
+	if !hasLibrary(env) {
+		return store.Pure[T](name, params)
 	}
-	return true
+	return store.Read[T](ctx, env.Store, name, params)
 }
 
-func (r *Resolver) searchBibles(ctx context.Context, env *command.Env, query string) []Source {
-	var mods []struct {
-		ID           string `json:"id"`
-		Kind         string `json:"kind"`
-		Name         string `json:"name"`
-		Abbreviation string `json:"abbreviation"`
-		Language     string `json:"language"`
-	}
-	if err := r.run(ctx, env, "bible.modules", map[string]any{}, &mods); err != nil {
-		return nil
-	}
-	ws := words(query)
-	var out []Source
-	for _, m := range mods {
-		if m.Kind != "" && m.Kind != "bible" {
-			continue
-		}
-		if !matches(ws, m.Name, m.Abbreviation, m.ID, "bible") {
-			continue
-		}
-		title := m.Name
-		if title == "" {
-			title = m.Abbreviation
-		}
-		detail := "Bible version"
-		if m.Abbreviation != "" {
-			detail = m.Abbreviation + " · Bible version"
-		}
-		out = append(out, Source{Key: "bible:" + m.ID, Kind: KindBible, Title: title, Detail: detail})
-	}
-	return out
+type bibleModule struct {
+	ID           string `json:"id"`
+	Kind         string `json:"kind"`
+	Name         string `json:"name"`
+	Abbreviation string `json:"abbreviation"`
 }
 
-func (r *Resolver) searchLibrary(ctx context.Context, env *command.Env, query string, limit int) []Source {
-	seen := map[string]bool{}
-	var out []Source
-	for _, p := range []map[string]any{{"text": query, "limit": limit}, {"author": query, "limit": limit}} {
-		if query == "" && len(out) > 0 {
-			break
-		}
-		var got struct {
-			Items []struct {
-				ID      string   `json:"id"`
-				Kind    string   `json:"kind"`
-				Title   string   `json:"title"`
-				Year    int      `json:"year"`
-				Authors []string `json:"authors"`
-			} `json:"items"`
-		}
-		if err := r.run(ctx, env, "library.items", p, &got); err != nil {
-			return out
-		}
-		for _, it := range got.Items {
-			if seen[it.ID] || it.Kind == "bible" {
-				continue
-			}
-			seen[it.ID] = true
-			out = append(out, Source{Key: "lib:" + it.ID, Kind: KindLibrary, Title: it.Title, Detail: detail(strings.Join(it.Authors, " and "), it.Year)})
-		}
-		if query == "" {
-			break
-		}
+// bibles lists the installed modules; none when they cannot be listed.
+func (r *Resolver) bibles(ctx context.Context, env *command.Env) []bibleModule {
+	mods := []bibleModule{}
+	if err := r.run(ctx, env, "bible.modules", map[string]any{}, &mods); err != nil || mods == nil {
+		return []bibleModule{}
 	}
-	if len(out) > limit {
-		out = out[:limit]
-	}
-	return out
+	return mods
 }
 
-func detail(authors string, year int) string {
-	var parts []string
-	if authors != "" {
-		parts = append(parts, authors)
-	}
-	if year > 0 {
-		parts = append(parts, fmt.Sprint(year))
-	}
-	return strings.Join(parts, " · ")
+type liveEntry struct {
+	Key  string       `json:"key"`
+	Item csljson.Item `json:"item"`
 }
 
-type keptRow struct {
-	key, conn, title string
-	item             csljson.Item
+type livePlugin struct {
+	Prefix  string      `json:"prefix"`
+	Entries []liveEntry `json:"entries"`
 }
 
-func (r *Resolver) kept(ctx context.Context, env *command.Env, conn string) []keptRow {
-	if env == nil || env.Store == nil {
-		return nil
-	}
-	rows, err := env.Store.Query(ctx, `SELECT id, connection, title, csl_json FROM cite_items WHERE connection = ? ORDER BY title COLLATE NOCASE`, conn)
-	if err != nil {
-		return nil
-	}
-	defer rows.Close()
-	var out []keptRow
-	for rows.Next() {
-		var k keptRow
-		var raw string
-		if rows.Scan(&k.key, &k.conn, &k.title, &raw) != nil || json.Unmarshal([]byte(raw), &k.item) != nil {
-			continue
-		}
-		out = append(out, k)
-	}
-	return out
-}
-
-func authorsOf(it csljson.Item) string {
-	var fam []string
-	for _, n := range it.Creators() {
-		switch {
-		case n.Literal != "":
-			fam = append(fam, n.Literal)
-		case n.Family != "":
-			fam = append(fam, n.Family)
-		}
-	}
-	switch len(fam) {
-	case 0:
-		return ""
-	case 1:
-		return fam[0]
-	case 2:
-		return fam[0] + " and " + fam[1]
-	}
-	return fam[0] + " et al."
-}
-
-func (r *Resolver) searchManual(ctx context.Context, env *command.Env, query string, limit int) []Source {
-	ws := words(query)
-	var out []Source
-	for _, k := range r.kept(ctx, env, "manual") {
-		if !matches(ws, k.item.Title, authorsOf(k.item)) {
-			continue
-		}
-		out = append(out, Source{Key: k.key, Kind: KindManual, Title: k.title, Detail: detail(authorsOf(k.item), k.item.Year())})
-		if len(out) == limit {
-			break
-		}
-	}
-	return out
-}
-
-// keptPrefixes are the sources of items whose kept copies are listed: Zotero's always (documents cite it, and its copies
-// stay when it is off), each plugin that is on, and any other plugin a copy was kept from.
-func (r *Resolver) keptPrefixes(ctx context.Context, env *command.Env, ps []Provider) []string {
-	out := []string{"zotero"}
-	seen := map[string]bool{"zotero": true}
-	add := func(id string) {
-		if !seen[id] && !ReservedPrefix(id) {
-			seen[id] = true
-			out = append(out, id)
-		}
-	}
-	for _, p := range ps {
-		add(p.ID())
-	}
-	if env != nil && env.Store != nil {
-		if rows, err := env.Store.Query(ctx, `SELECT DISTINCT connection FROM cite_items ORDER BY connection`); err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var c string
-				if rows.Scan(&c) == nil {
-					add(c)
-				}
-			}
-		}
-	}
-	return out
-}
-
-func sourceOf(prefix, key, title, detail string, kept bool) Source {
-	k := prefix + ":" + key
-	return Source{Key: k, Kind: KindOf(k), Title: title, Detail: detail, Kept: kept}
-}
-
-// searchPlugins lists the sources plugins offer when they are on, and the kept copies otherwise, so a source cited
-// before can be cited again with its plugin off. The note says, in plain words, what could not be reached.
-func (r *Resolver) searchPlugins(ctx context.Context, env *command.Env, query string, limit int) ([]Source, []string) {
-	ps := r.providers(ctx, env)
-	byID := map[string]Provider{}
-	for _, p := range ps {
-		byID[p.ID()] = p
-	}
-	ws := words(query)
-	var out []Source
+// askPlugins asks each plugin that is on for its sources. The note says, in plain words, what could not be reached.
+func (r *Resolver) askPlugins(ctx context.Context, env *command.Env, query string, limit int) ([]livePlugin, []string) {
+	out := []livePlugin{}
 	var notes []string
-	for _, prefix := range r.keptPrefixes(ctx, env, ps) {
-		keptKeys := map[string]bool{}
-		have := map[string]bool{}
-		for _, k := range r.kept(ctx, env, prefix) {
-			keptKeys[k.key] = true
-			if matches(ws, k.item.Title, authorsOf(k.item), fmt.Sprint(k.item.Year())) {
-				have[k.key] = true
-				out = append(out, sourceOf(prefix, idOf(k.key), k.title, detail(authorsOf(k.item), k.item.Year()), true))
-			}
-		}
-		p := byID[prefix]
-		if p == nil {
-			continue
-		}
+	for _, p := range r.providers(ctx, env) {
+		l := livePlugin{Prefix: p.ID(), Entries: []liveEntry{}}
 		page, err := r.listItems(ctx, env, p, query, "", 0, limit)
 		if err != nil {
 			notes = append(notes, messageOf(failure(p, err)))
-			continue
 		}
 		for _, e := range page.Entries {
-			key := prefix + ":" + e.Key
-			if have[key] {
-				continue
-			}
-			out = append(out, sourceOf(prefix, e.Key, e.Item.Title, detail(authorsOf(e.Item), e.Item.Year()), keptKeys[key]))
+			l.Entries = append(l.Entries, liveEntry{e.Key, e.Item})
 		}
+		out = append(out, l)
 	}
 	return out, notes
 }
@@ -388,94 +212,45 @@ type BibleVersion struct {
 // Resolve finds each key's source. A source that cannot be found has Gone set, so a document with a
 // removed book or an unreachable Zotero item still renders the rest.
 func (r *Resolver) Resolve(ctx context.Context, env *command.Env, keys []string) map[string]Item {
-	out := map[string]Item{}
-	var mods []struct {
-		ID           string `json:"id"`
-		Name         string `json:"name"`
-		Abbreviation string `json:"abbreviation"`
-	}
-	haveMods := false
+	mods := []bibleModule{}
 	for _, key := range keys {
-		if _, done := out[key]; done {
-			continue
+		if KindOf(key) == KindBible {
+			mods = r.bibles(ctx, env)
+			break
 		}
-		switch KindOf(key) {
-		case KindBible:
-			if !haveMods {
-				_ = r.run(ctx, env, "bible.modules", map[string]any{}, &mods)
-				haveMods = true
+	}
+	if len(keys) == 0 {
+		return map[string]Item{}
+	}
+	got, err := core[map[string]struct {
+		CSL   map[string]any
+		Bible *BibleVersion
+		Gone  string
+		Ask   bool // not kept here: ask the plugin it came from
+	}](ctx, env, "cite.resolve", map[string]any{"keys": keys, "bibles": mods, "no_library": !hasLibrary(env)})
+	out := map[string]Item{}
+	for _, key := range keys {
+		if err != nil {
+			out[key] = Item{Key: key, Gone: err.Error()}
+		} else if g := got[key]; g.Ask {
+			if _, done := out[key]; !done {
+				out[key] = r.askItem(ctx, env, key)
 			}
-			it := Item{Key: key, Gone: "this Bible is not installed"}
-			for _, m := range mods {
-				if m.ID == idOf(key) {
-					abbr := m.Abbreviation
-					if abbr == "" {
-						abbr = strings.ToUpper(m.ID)
-					}
-					it = Item{Key: key, Bible: &BibleVersion{Abbreviation: abbr, Name: m.Name}}
-				}
-			}
-			out[key] = it
-		case KindLibrary:
-			out[key] = r.libraryItem(ctx, env, key)
-		case KindZotero, KindManual:
-			out[key] = r.keptItem(ctx, env, key)
-		default:
-			out[key] = Item{Key: key, Gone: "unknown kind of source"}
+		} else {
+			out[key] = Item{Key: key, CSL: g.CSL, Bible: g.Bible, Gone: g.Gone}
 		}
 	}
 	return out
 }
 
-func (r *Resolver) keptItem(ctx context.Context, env *command.Env, key string) Item {
-	if env != nil && env.Store != nil {
-		var raw string
-		err := env.Store.QueryRow(ctx, `SELECT csl_json FROM cite_items WHERE id = ?`, key).Scan(&raw)
-		if err == nil {
-			var m map[string]any
-			if json.Unmarshal([]byte(raw), &m) == nil {
-				m["id"] = key
-				return Item{Key: key, CSL: m}
-			}
-		} else if !errors.Is(err, sql.ErrNoRows) {
-			return Item{Key: key, Gone: err.Error()}
+// askItem asks a plugin for a source that has no kept copy.
+func (r *Resolver) askItem(ctx context.Context, env *command.Env, key string) Item {
+	if p := r.provider(ctx, env, prefixOf(key)); p != nil {
+		if e, _, err := r.fetchItem(ctx, env, p, idOf(key)); err == nil {
+			return Item{Key: key, CSL: toMap(e.Item, key)}
 		}
 	}
-	if KindOf(key) == KindZotero {
-		if p := r.provider(ctx, env, prefixOf(key)); p != nil {
-			if e, _, err := r.fetchItem(ctx, env, p, idOf(key)); err == nil {
-				return Item{Key: key, CSL: toMap(e.Item, key)}
-			}
-		}
-		return Item{Key: key, Gone: "this source was not kept and the program it came from is not available"}
-	}
-	return Item{Key: key, Gone: "this entry is gone"}
-}
-
-// libraryItem makes a library book's CSL-JSON from its catalogue details.
-func (r *Resolver) libraryItem(ctx context.Context, env *command.Env, key string) Item {
-	var it struct {
-		Title     string `json:"title"`
-		Subtitle  string `json:"subtitle"`
-		Year      int    `json:"year"`
-		Publisher string `json:"publisher"`
-		Series    string `json:"series"`
-		SeriesNo  string `json:"series_no"`
-		ISBN      string `json:"isbn"`
-		Language  string `json:"language"`
-		People    []struct {
-			Name string `json:"name"`
-			Role string `json:"role"`
-		} `json:"people"`
-	}
-	if err := r.run(ctx, env, "library.item", map[string]any{"id": idOf(key)}, &it); err != nil {
-		return Item{Key: key, Gone: "this book is no longer in the library"}
-	}
-	var m map[string]any
-	if err := csl.AskCite("book", nil, map[string]any{"key": key, "book": it}, &m); err != nil {
-		return Item{Key: key, Gone: err.Error()}
-	}
-	return Item{Key: key, CSL: m}
+	return Item{Key: key, Gone: "this source was not kept and the program it came from is not available"}
 }
 
 // Manual entries -----------------------------------------------------------------------------
@@ -501,57 +276,21 @@ type Manual struct {
 
 // SaveManual makes or changes a manual entry and returns its source.
 func SaveManual(ctx context.Context, env *command.Env, m Manual) (Source, error) {
-	if env == nil || env.Store == nil {
+	if !hasLibrary(env) {
 		return Source{}, command.Errorf("unavailable", "keeping a source needs an open library")
 	}
-	if strings.TrimSpace(m.Title) == "" {
-		return Source{}, command.Errorf("bad_params", "a source needs a title")
-	}
-	key := m.ID
-	if key != "" && KindOf(key) != KindManual {
-		return Source{}, command.Errorf("bad_params", "only manual entries can be changed here")
-	}
-	isNew := key == ""
-	if isNew {
-		key = "manual:" + store.NewID()
-	}
-	var entry map[string]any
-	if err := csl.AskCite("manual", nil, map[string]any{"key": key, "entry": m}, &entry); err != nil {
-		return Source{}, err
-	}
-	raw, err := json.Marshal(entry)
-	if err != nil {
-		return Source{}, err
-	}
-	err = env.Store.Write(ctx, "cite.manual.save", func(tx *store.Tx) error {
-		k := store.Row{"id": key}
-		if !isNew {
-			if _, err := tx.Get("cite_items", k); errors.Is(err, store.ErrNotFound) {
-				return command.Errorf("not_found", "no manual entry %s", key)
-			} else if err != nil {
-				return err
-			}
-			return tx.Update("cite_items", k, store.Row{"csl_json": string(raw), "title": strings.TrimSpace(m.Title), "cached_at": time.Now().UnixMilli()})
-		}
-		return tx.Create("cite_items", store.Row{"id": key, "connection": "manual", "item_key": idOf(key),
-			"csl_json": string(raw), "title": strings.TrimSpace(m.Title), "cached_at": time.Now().UnixMilli()})
-	})
-	if err != nil {
-		return Source{}, err
-	}
-	var it csljson.Item
-	_ = json.Unmarshal(raw, &it)
-	return Source{Key: key, Kind: KindManual, Title: strings.TrimSpace(m.Title), Detail: detail(authorsOf(it), it.Year())}, nil
+	return store.Write[Source](ctx, env.Store, "cite.manual.save", m)
 }
 
 // ManualEntries lists the manual entries, by title.
 func ManualEntries(ctx context.Context, env *command.Env) []Source {
 	out := []Source{}
-	r := &Resolver{}
-	for _, k := range r.kept(ctx, env, "manual") {
-		out = append(out, Source{Key: k.key, Kind: KindManual, Title: k.title, Detail: detail(authorsOf(k.item), k.item.Year())})
+	if !hasLibrary(env) {
+		return out
 	}
-	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].Title) < strings.ToLower(out[j].Title) })
+	if got, err := store.Read[[]Source](ctx, env.Store, "cite.manual.list", struct{}{}); err == nil {
+		out = append(out, got...)
+	}
 	return out
 }
 
@@ -573,10 +312,12 @@ func (r *Resolver) Describe(ctx context.Context, env *command.Env, key string) (
 			s.Title = it.Bible.Abbreviation
 		}
 	default:
-		raw, _ := json.Marshal(it.CSL)
-		var c csljson.Item
-		_ = json.Unmarshal(raw, &c)
-		s.Title, s.Detail = c.Title, detail(authorsOf(c), c.Year())
+		d, err := store.Pure[struct{ Title, Detail string }]("cite.describe", it.CSL)
+		if err != nil {
+			s.Title = "Missing source"
+			return s, err.Error()
+		}
+		s.Title, s.Detail = d.Title, d.Detail
 	}
 	return s, ""
 }

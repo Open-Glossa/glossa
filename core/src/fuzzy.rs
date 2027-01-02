@@ -7,7 +7,7 @@ const MAX_FORMS: usize = 24;
 const MAX_SPELLING: usize = 4;
 const SCAN_ROWS: usize = 50000;
 
-fn words(q: &str) -> Vec<&str> {
+pub fn words(q: &str) -> Vec<&str> {
     q.split(|c: char| !c.is_alphanumeric() && !is_combining_mark(c))
         .filter(|w| !w.is_empty())
         .collect()
@@ -34,12 +34,21 @@ pub fn exact(q: &str, mode: &str) -> String {
 }
 
 pub fn matching(c: &Connection, q: &str, mode: &str) -> Res<String> {
+    matching_by(&mut |p, n| terms(c, p, n), q, mode)
+}
+
+/// matching for an index whose words are read another way.
+pub fn matching_by<E>(
+    terms: &mut dyn FnMut(&str, usize) -> Result<Vec<String>, E>,
+    q: &str,
+    mode: &str,
+) -> Result<String, E> {
     if mode == "phrase" || mode == "fts" {
         return Ok(exact(q, mode));
     }
     let mut out = vec![];
     for w in words(q) {
-        let t: Vec<String> = expand(c, w)?.iter().map(|t| quote(t)).collect();
+        let t: Vec<String> = expand(terms, w)?.iter().map(|t| quote(t)).collect();
         out.push(format!("({})", t.join(" OR ")));
     }
     Ok(join(out, mode))
@@ -59,7 +68,11 @@ fn prefix(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
-fn expand(c: &Connection, w: &str) -> Res<Vec<String>> {
+/// The index words w stands for; terms(p, n) lists up to n of the index's words beginning with p.
+pub fn expand<E>(
+    terms: &mut dyn FnMut(&str, usize) -> Result<Vec<String>, E>,
+    w: &str,
+) -> Result<Vec<String>, E> {
     let folded: String = w.nfd().filter(|c| !is_combining_mark(*c)).nfc().collect();
     let w = folded
         .trim_matches(|c: char| !c.is_alphanumeric())
@@ -70,7 +83,7 @@ fn expand(c: &Connection, w: &str) -> Res<Vec<String>> {
     let st = stem(&w);
     let mut out = vec![w.clone()];
     let mut known = false;
-    for t in terms(c, &prefix(&st, st.chars().count()), MAX_FORMS * 8)? {
+    for t in terms(&prefix(&st, st.chars().count()), MAX_FORMS * 8)? {
         if t == w {
             known = true
         } else if stem(&t) == st && out.len() < MAX_FORMS && !out.contains(&t) {
@@ -81,7 +94,7 @@ fn expand(c: &Connection, w: &str) -> Res<Vec<String>> {
     if known || out.len() > 1 || n < 3 {
         return Ok(out);
     }
-    for t in terms(c, &w, MAX_FORMS)? {
+    for t in terms(&w, MAX_FORMS)? {
         if !out.contains(&t) {
             out.push(t)
         }
@@ -90,7 +103,7 @@ fn expand(c: &Connection, w: &str) -> Res<Vec<String>> {
         return Ok(out);
     }
     let (mut best, mut limit) = (vec![], if n >= 8 { 2 } else { 1 });
-    for t in terms(c, &prefix(&w, 1), SCAN_ROWS)? {
+    for t in terms(&prefix(&w, 1), SCAN_ROWS)? {
         let d = distance(&w, &t, limit);
         if d > limit {
             continue;

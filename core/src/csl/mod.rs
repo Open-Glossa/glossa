@@ -21,3 +21,10 @@ mod sorting;
 mod style;
 mod text;
 mod xml;
+
+pub(crate) use cite::{Book, Manual};
+
+/// What a style file says about itself, or why it cannot be used.
+pub(crate) fn style_meta(xml: &str) -> Result<style::Style, String> {
+    style::Style::load(xml)
+}
