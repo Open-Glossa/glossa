@@ -4,21 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"regexp"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
-	"github.com/Perlsowisdom/glossa/internal/connect/csljson"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
 // A source can come from a plugin that asked for the cite permission (ADR 0017, T55a addendum). The plugin only
 // answers questions: it lists and searches its sources, names its collections, and gives one source as CSL-JSON. The
 // core keeps everything else: the engine, the styles, the kept copies in cite_items, the picker and the [@prefix:key]
-// syntax. A source's prefix is the plugin's id. Every item a plugin returns goes through csljson.Sanitize before it is
+// syntax. A source's prefix is the plugin's id. Every item a plugin returns goes through the core's check before it is
 // kept or drawn, and a plugin has no way to write to cite_items.
 
 // CorePrefixes are the prefixes the core uses for its own sources. No plugin may use one as its id.
@@ -134,40 +131,19 @@ type (
 	}
 )
 
-// wireItem is an item as a plugin answers.
-type wireItem struct {
-	Key string          `json:"key"`
-	CSL json.RawMessage `json:"csl"`
+// Entry is one source of a plugin, after the core has checked it.
+type Entry struct {
+	Key, Title string
+	CSL        string // the CSL-JSON text, as it is kept
 }
 
-// Entry is one source of a plugin, after its CSL-JSON has been checked.
-type Entry struct {
-	Key  string
-	Item csljson.Item
+// What a plugin answers is read and checked by the core (core/src/commands/cite/answers.rs): only what comes out of
+// it is kept or drawn.
+func read[T any](name, prefix, key string, raw json.RawMessage) (T, error) {
+	return store.Pure[T](name, map[string]any{"prefix": prefix, "key": key, "raw": raw})
 }
 
 var sourceKeyRe = regexp.MustCompile(`^[A-Za-z0-9_](?:[A-Za-z0-9_.-]{0,62}[A-Za-z0-9_])?$`)
-
-// check turns what a plugin said about one source into an Entry whose id is "<prefix>:<key>", or says why it cannot.
-func check(prefix string, w wireItem) (Entry, error) {
-	if !sourceKeyRe.MatchString(w.Key) {
-		return Entry{}, fmt.Errorf("it sent a source with a key OpenGlossa cannot use")
-	}
-	it, err := csljson.Sanitize(w.CSL)
-	if err != nil {
-		return Entry{}, err
-	}
-	it.ID = prefix + ":" + w.Key
-	it.Title = strings.TrimSpace(it.Title)
-	return Entry{Key: w.Key, Item: it}, nil
-}
-
-func decode(raw json.RawMessage, out any) error {
-	if err := json.Unmarshal(raw, out); err != nil {
-		return errors.New("it answered in a way OpenGlossa could not read")
-	}
-	return nil
-}
 
 func (r *Resolver) ask(ctx context.Context, env *command.Env, p Provider, call any) (json.RawMessage, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTime)
@@ -179,13 +155,10 @@ func (r *Resolver) ask(ctx context.Context, env *command.Env, p Provider, call a
 type ItemsPage struct {
 	Entries   []Entry
 	Total     int // -1 when the plugin did not say
-	NextStart int // 0 on the last page
+	NextStart int `json:"next_start"` // 0 on the last page
 	Version   int
 	Via       string
 }
-
-// maxPage is the most sources one answer may carry.
-const maxPage = 100
 
 // listItems asks a plugin for a page of its sources, or those that match words in the query.
 func (r *Resolver) listItems(ctx context.Context, env *command.Env, p Provider, query, collection string, start, limit int) (ItemsPage, error) {
@@ -193,37 +166,7 @@ func (r *Resolver) listItems(ctx context.Context, env *command.Env, p Provider, 
 	if err != nil {
 		return ItemsPage{}, err
 	}
-	var rep struct {
-		Items     []wireItem `json:"items"`
-		Total     *int       `json:"total"`
-		NextStart int        `json:"nextStart"`
-		Version   int        `json:"version"`
-		Via       string     `json:"via"`
-	}
-	if err := decode(raw, &rep); err != nil {
-		return ItemsPage{}, err
-	}
-	page := ItemsPage{Total: -1, NextStart: rep.NextStart, Version: rep.Version, Via: oneLine(rep.Via, 80)}
-	if rep.Total != nil {
-		page.Total = *rep.Total
-	}
-	for i, w := range rep.Items {
-		if i >= maxPage {
-			break
-		}
-		if e, err := check(p.ID(), w); err == nil {
-			page.Entries = append(page.Entries, e) // an item that fails the check is left out; the rest are fine
-		}
-	}
-	return page, nil
-}
-
-func oneLine(s string, n int) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > n {
-		return string(r[:n])
-	}
-	return s
+	return read[ItemsPage]("cite.answer.items", p.ID(), "", raw)
 }
 
 // fetchItem asks a plugin for one source.
@@ -232,22 +175,17 @@ func (r *Resolver) fetchItem(ctx context.Context, env *command.Env, p Provider, 
 	if err != nil {
 		return Entry{}, 0, err
 	}
-	var rep struct {
-		CSL     json.RawMessage `json:"csl"`
-		Version int             `json:"version"`
-	}
-	if err := decode(raw, &rep); err != nil {
-		return Entry{}, 0, err
-	}
-	e, err := check(p.ID(), wireItem{Key: key, CSL: rep.CSL})
-	return e, rep.Version, err
+	got, err := read[struct {
+		Entry   Entry
+		Version int
+	}]("cite.answer.item", p.ID(), key, raw)
+	return got.Entry, got.Version, err
 }
 
 // Kept copies -----------------------------------------------------------------------------------
 
 type keptCopy struct {
 	Key     string
-	Item    csljson.Item
 	Version int
 }
 
@@ -257,22 +195,7 @@ func keptVersions(ctx context.Context, env *command.Env, prefix string) ([]keptC
 	if !hasLibrary(env) {
 		return nil, nil
 	}
-	rows, err := store.Read[[]struct {
-		Key     string
-		CSL     json.RawMessage
-		Version int
-	}](ctx, env.Store, "cite.kept_versions", map[string]any{"prefix": prefix})
-	if err != nil {
-		return nil, err
-	}
-	var out []keptCopy
-	for _, row := range rows {
-		k := keptCopy{Key: row.Key, Version: row.Version}
-		if json.Unmarshal(row.CSL, &k.Item) == nil {
-			out = append(out, k)
-		}
-	}
-	return out, nil
+	return store.Read[[]keptCopy](ctx, env.Store, "cite.kept_versions", map[string]any{"prefix": prefix})
 }
 
 func hasKept(ctx context.Context, env *command.Env, id string) bool {
@@ -283,18 +206,14 @@ func hasKept(ctx context.Context, env *command.Env, id string) bool {
 	return err == nil && has
 }
 
-// keepCopy keeps a copy of a source in cite_items and reports whether the kept copy changed. Only an item that has
-// been through csljson.Sanitize is handed to the core to write.
+// keepCopy keeps a copy of a source in cite_items and reports whether the kept copy changed. Only an entry the core
+// has checked is handed to it to write.
 func keepCopy(ctx context.Context, env *command.Env, prefix string, e Entry, version int) (bool, error) {
 	if !hasLibrary(env) {
 		return false, command.Errorf("unavailable", "keeping a copy needs an open library")
 	}
-	raw, err := json.Marshal(e.Item)
-	if err != nil {
-		return false, err
-	}
 	got, err := store.Write[struct{ Changed bool }](ctx, env.Store, "cite.keep",
-		map[string]any{"prefix": prefix, "key": e.Key, "csl": string(raw), "title": e.Item.Title, "version": version})
+		map[string]any{"prefix": prefix, "key": e.Key, "csl": e.CSL, "title": e.Title, "version": version})
 	return got.Changed, err
 }
 
@@ -344,26 +263,22 @@ func (r *Resolver) refreshOne(ctx context.Context, env *command.Env, p Provider,
 		if err != nil {
 			return failure(p, err)
 		}
-		var rep struct {
-			NotModified bool       `json:"notModified"`
-			Version     int        `json:"version"`
-			Items       []wireItem `json:"items"`
-			Via         string     `json:"via"`
-		}
-		if err := decode(raw, &rep); err != nil {
+		rep, err := read[struct {
+			NotModified bool `json:"not_modified"`
+			Version     int
+			Entries     []Entry
+			Via         string
+		}]("cite.answer.changed", p.ID(), "", raw)
+		if err != nil {
 			return failure(p, err)
 		}
-		res.Via = oneLine(rep.Via, 80)
+		res.Via = rep.Via
 		if rep.NotModified {
 			res.Unchanged += len(batch)
 			continue
 		}
 		have := map[string]bool{}
-		for _, w := range rep.Items {
-			e, err := check(p.ID(), w)
-			if err != nil {
-				continue
-			}
+		for _, e := range rep.Entries {
 			have[e.Key] = true
 			changed, err := keepCopy(ctx, env, p.ID(), e, rep.Version)
 			if err != nil {

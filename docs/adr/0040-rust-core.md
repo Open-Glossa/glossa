@@ -43,10 +43,10 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 
 - Citing is in Rust (`core/src/csl/cite`): the citation syntax in Markdown, SBL passages, the CSL-JSON of library books
   and typed entries, and the rendering of a document's citations. `internal/cite` still registers the commands.
-- Finding sources and the downloaded styles are in Rust (`core/src/commands/cite`): the search, what a key names, typed
-  entries, the kept copies, the chosen style, and what is done with the styles repository's answers. Searching and
-  downloading styles are tasks (`core/src/task`). Go still hands in the installed Bibles and what the plugins answer,
-  until the Bible library and the plugin host move.
+- Finding sources, reading and checking a plugin's answers, and the downloaded styles are in Rust
+  (`core/src/commands/cite`): the search, what a key names, typed entries, the kept copies, the chosen style, and what is
+  done with the styles repository's answers. Searching and downloading styles are tasks (`core/src/task`). Go still
+  hands in the installed Bibles and what the plugins answer, until the Bible library and the plugin host move.
 
 - Sync's large files (books, modules, pictures) are in Rust (`core/src/sync`): cutting them into sealed pieces,
   putting them together again and checking them. The synced copy may be a folder or a sync plugin, which Go still
