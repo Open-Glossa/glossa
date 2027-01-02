@@ -256,7 +256,7 @@ function zoteroKeyRow(f: CardField, hint: string | undefined, input: HTMLInputEl
   const draw = () => {
     clear(controls);
     if (zoteroWaiting) {
-      controls.append(h("button", { type: "button", class: "primary", disabled: true }, "Waiting for your browser…"),
+      controls.append(h("button", { type: "button", class: "primary waiting-sign-in", disabled: true }, "Waiting for your browser…"),
         button("Cancel", () => void run("plugin.signin.cancel", { id: "zotero" }).catch(() => undefined)));
     } else controls.append(button("Sign in with Zotero", signIn, { class: "primary" }), input, keep);
   };

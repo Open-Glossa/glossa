@@ -2748,3 +2748,6 @@ button.link.danger-link { color: var(--bad); }
   border-radius: var(--radius-xs); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .lect-dialog .lect-day { display: flex; flex-direction: column; gap: var(--space-2); }
 .lect-reading { display: flex; align-items: center; gap: var(--space-2); }
+
+/* A long waiting label wraps inside a narrow card. */
+.waiting-sign-in { max-width: 100%; white-space: normal; }
