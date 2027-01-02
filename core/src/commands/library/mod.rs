@@ -12,6 +12,8 @@ mod item;
 mod licences;
 mod scan;
 
+pub(super) use item::{item, items};
+
 use super::tx::{Tx, text};
 use super::{Res, not_found};
 use crate::store::Val;
