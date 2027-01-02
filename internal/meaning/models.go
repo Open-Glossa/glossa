@@ -2,7 +2,6 @@ package meaning
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -50,14 +49,16 @@ func levelOf(dir string, models []Model) string {
 
 // download has the core fetch m from base into dir, keeping it only when its size and SHA-256 match.
 func download(ctx context.Context, base, dir string, m Model) error {
-	_, err := coretask.Run(ctx, map[string]any{"work": "download", "url": base + m.File,
-		"dir": filepath.Join(dir, m.File), "sha": m.SHA256, "limit": m.Size}, nil, nil, nil)
-	var fault *coretask.Fault
-	if errors.As(err, &fault) && fault.Code == "mismatch" {
-		return errors.New("the downloaded model is not the expected file; nothing was kept")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
 	}
-	if err != nil {
+	dest := filepath.Join(dir, m.File)
+	part := dest + ".part"
+	defer os.Remove(part) // a no-op once renamed
+	// The map data's download does exactly this check (core/src/atlas.rs).
+	if _, err := coretask.Run(ctx, map[string]any{"work": "atlas_file", "url": base + m.File,
+		"path": part, "limit": m.Size, "sha": m.SHA256}, nil, nil, nil); err != nil {
 		return fmt.Errorf("download %s: %w", m.File, err)
 	}
-	return nil
+	return os.Rename(part, dest)
 }

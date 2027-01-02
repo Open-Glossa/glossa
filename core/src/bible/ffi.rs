@@ -2,7 +2,7 @@
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
 use super::{
     catalogue, dict, entries, fathers, gospels, helloao, import, language, leaf, lexicon, library,
-    module, speakers, study, sword, tables, write,
+    module, reference, speakers, study, sword, tables, write,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -34,6 +34,28 @@ fn value<T: Serialize>(v: T) -> Result<String, String> {
 }
 
 /// One request, named by its "op".
+#[derive(Deserialize)]
+struct ModuleId {
+    module: String,
+}
+
+/// A command's result, or why it failed.
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Reply<T> {
+    Result(T),
+    Failure(library::Failure),
+}
+
+impl<T> From<Result<T, library::Failure>> for Reply<T> {
+    fn from(r: Result<T, library::Failure>) -> Self {
+        match r {
+            Ok(result) => Reply::Result(result),
+            Err(failure) => Reply::Failure(failure),
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 enum Request {
@@ -92,6 +114,33 @@ enum Request {
     Search {
         dir: String,
         query: library::Query,
+    },
+    /// reference.for_passage, or why not.
+    ForPassage {
+        dir: String,
+        query: reference::ForPassage,
+    },
+    /// lexicon.lookup, or why not.
+    LexiconLookup {
+        dir: String,
+        query: reference::Lookup,
+    },
+    /// word.study, or why not.
+    WordStudy {
+        dir: String,
+        query: reference::WordStudy,
+    },
+    TextSize {
+        dir: String,
+        query: ModuleId,
+    },
+    Remove {
+        dir: String,
+        query: ModuleId,
+    },
+    SetLicence {
+        dir: String,
+        query: library::SetLicence,
     },
     ModuleClose {
         handle: u64,
@@ -153,12 +202,6 @@ enum Request {
         start: i64,
         end: i64,
     },
-    Renderings {
-        handle: u64,
-        number: String,
-        start: i64,
-        end: i64,
-    },
     /// Dictionary entries by Strong's number or folded word.
     Lookup {
         handle: u64,
@@ -166,11 +209,6 @@ enum Request {
         word: String,
         prefix: bool,
         limit: i64,
-    },
-    LookupEnglish {
-        handle: u64,
-        english: String,
-        limit: usize,
     },
     ByTranslit {
         handle: u64,
@@ -294,6 +332,22 @@ fn run(request: &[u8], data: &[u8]) -> Result<String, String> {
             Ok(search) => value(json!({"search": search})),
             Err(failure) => value(json!({"failure": failure})),
         },
+        Request::ForPassage { dir, query } => {
+            value(Reply::from(reference::for_passage(&dir, &query)))
+        }
+        Request::LexiconLookup { dir, query } => {
+            value(Reply::from(reference::lookup(&dir, &query)))
+        }
+        Request::WordStudy { dir, query } => {
+            value(Reply::from(reference::word_study(&dir, &query)))
+        }
+        Request::TextSize { dir, query } => {
+            value(Reply::from(library::text_size(&dir, &query.module)))
+        }
+        Request::Remove { dir, query } => value(Reply::from(library::remove(&dir, &query.module))),
+        Request::SetLicence { dir, query } => {
+            value(Reply::from(library::set_licence(&dir, &query)))
+        }
         Request::ModuleClose { handle } => {
             module::close(handle);
             value(())
@@ -343,12 +397,6 @@ fn run(request: &[u8], data: &[u8]) -> Result<String, String> {
         Request::StrongCounts { handle, start, end } => {
             value(study::strong_counts(handle, start, end)?)
         }
-        Request::Renderings {
-            handle,
-            number,
-            start,
-            end,
-        } => value(study::renderings(handle, &number, start, end)?),
         Request::Lookup {
             handle,
             strong,
@@ -356,11 +404,6 @@ fn run(request: &[u8], data: &[u8]) -> Result<String, String> {
             prefix,
             limit,
         } => value(dict::lookup(handle, &strong, &word, prefix, limit)?),
-        Request::LookupEnglish {
-            handle,
-            english,
-            limit,
-        } => value(dict::english(handle, &english, limit)?),
         Request::ByTranslit { handle, word } => value(dict::by_translit(handle, &word)?),
         Request::HelloaoUsfm => value(helloao::convert(data)?),
         Request::Bdb { sizes } => match &split(data, &sizes)?[..] {

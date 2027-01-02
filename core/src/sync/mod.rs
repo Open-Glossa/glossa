@@ -2,3 +2,4 @@
 //! a task (crate::task) that stops whenever it needs a file in the synced copy.
 
 pub mod blob;
+pub mod folder;

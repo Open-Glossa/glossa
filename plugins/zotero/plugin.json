@@ -1,7 +1,7 @@
 {
   "id": "zotero",
   "name": "Zotero",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "OpenGlossa",
   "licence": "Apache-2.0",
   "minGlossa": "0.7.0",
@@ -17,7 +17,7 @@
         "id": "key",
         "type": "secret",
         "label": "Zotero key",
-        "help": "Only needed without the Zotero app. Make one at zotero.org/settings/keys with read access to your library. It is saved in your system keychain."
+        "help": "Only needed when the Zotero app isn't open. Saved in your system keychain."
       },
       { "id": "last", "type": "text", "label": "What the last check said", "hidden": true }
     ],

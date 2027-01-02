@@ -3,10 +3,10 @@
 
 use super::{Ask, Cancel, Fault, Reply, Step, Task};
 use crate::sync::blob::{self, Key, Source};
+use crate::sync::folder;
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Deserialize)]
 struct Spec {
@@ -25,6 +25,9 @@ struct Spec {
     limit: i64,
     #[serde(default)]
     url: String,
+    /// What the work on the change files works on.
+    #[serde(default, flatten)]
+    folder: folder::Spec,
     /// What a command's own work is given (core/src/commands).
     #[serde(default)]
     params: serde_json::Value,
@@ -43,25 +46,18 @@ fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
             Ok(f.body)
         }));
     }
-    // A file kept only when its size and SHA-256 are the ones expected: sha, limit bytes, at dir.
-    if spec.work == "download" {
-        return Some(Task::new(async move |h| {
-            let max = usize::try_from(spec.limit).unwrap_or(0);
-            let f = h.fetch_at_most(spec.url, Vec::new(), max).await?;
-            if !(200..300).contains(&f.status) {
-                return Err(Fault::new(
-                    "net",
-                    format!("the server answered {}", f.status),
-                ));
-            }
-            keep(&PathBuf::from(spec.dir), &f.body, &spec.sha, spec.limit)?;
-            Ok(Vec::new())
+    if spec.work == "atlas_file" {
+        return Some(Task::new(move |h| {
+            crate::atlas::download(h, spec.url, PathBuf::from(spec.path), spec.limit, spec.sha)
         }));
     }
     if spec.work.starts_with("cite_") {
         return crate::commands::style_task(&spec.work, spec.params);
     }
     let key = key?;
+    if spec.work.starts_with("folder.") {
+        return folder::start(&spec.work, key, &spec.folder, data);
+    }
     let sha = spec.sha;
     Some(match spec.work.as_str() {
         "put" if (1..=blob::MAX_CHUNK).contains(&spec.chunk) => {
@@ -99,26 +95,6 @@ fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
     })
 }
 
-fn keep(path: &Path, data: &[u8], sha: &str, size: i64) -> Result<(), Fault> {
-    let sum: String = Sha256::digest(data)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    if data.len() as i64 != size || sum != sha {
-        return Err(Fault::new("mismatch", "the file is not the expected one"));
-    }
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(Fault::io)?;
-    }
-    let mut part = path.as_os_str().to_owned();
-    part.push(".part");
-    let written = std::fs::write(&part, data).and_then(|()| std::fs::rename(&part, path));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&part);
-    }
-    written.map_err(Fault::io)
-}
-
 fn bytes<'a>(p: *const u8, len: usize) -> &'a [u8] {
     if p.is_null() || len == 0 {
         return &[];
@@ -140,6 +116,8 @@ fn frame(step: Step) -> Vec<u8> {
             let what = serde_json::json!({"headers": headers, "max": max});
             (6, url, what.to_string().into_bytes())
         }
+        Step::Ask(Ask::Replace(from, to)) => (7, from, to.into_bytes()),
+        Step::Ask(Ask::RemoveAll(dir)) => (8, dir, Vec::new()),
         Step::Done(Ok(result)) => (0, String::new(), result),
         Step::Done(Err(f)) => (255, f.code.to_string(), f.detail.into_bytes()),
     };

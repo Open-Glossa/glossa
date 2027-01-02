@@ -3,8 +3,6 @@ package bible
 import (
 	"bufio"
 	"context"
-	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -82,61 +80,15 @@ func (l *Library) List() ([]Meta, error) {
 	return out, nil
 }
 
-// Remove closes and deletes a module file.
-func (l *Library) Remove(id string) error {
-	if _, err := l.Get(id); err != nil {
-		return err
-	}
+// closed closes a module and keeps it closed while f changes its file.
+func (l *Library) closed(id string, f func() error) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if m, ok := l.open[id]; ok {
 		m.Close()
 		delete(l.open, id)
 	}
-	if err := release(l.path(id)); err != nil {
-		return err
-	}
-	return os.Remove(l.path(id))
-}
-
-// SetLicence records a new licence in an installed module.
-func (l *Library) SetLicence(ctx context.Context, id string, lic licence.Licence) (Meta, error) {
-	if _, err := l.Get(id); err != nil {
-		return Meta{}, err
-	}
-	b, err := json.Marshal(lic)
-	if err != nil {
-		return Meta{}, err
-	}
-	l.mu.Lock()
-	if m, ok := l.open[id]; ok {
-		m.Close()
-		delete(l.open, id)
-	}
-	if err = release(l.path(id)); err != nil {
-		l.mu.Unlock()
-		return Meta{}, err
-	}
-	err = updateLicence(ctx, l.path(id), string(b))
-	l.mu.Unlock()
-	if err != nil {
-		return Meta{}, err
-	}
-	m, err := l.Get(id)
-	if err != nil {
-		return Meta{}, err
-	}
-	return m.Meta, nil
-}
-
-func updateLicence(ctx context.Context, path, lic string) error {
-	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path))
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	_, err = db.ExecContext(ctx, `UPDATE module SET licence = ?`, lic)
-	return err
+	return f()
 }
 
 // Close closes every open module.

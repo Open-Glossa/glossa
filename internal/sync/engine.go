@@ -16,9 +16,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"sort"
-	"strconv"
-	"strings"
 	gosync "sync"
 	"time"
 
@@ -218,65 +215,51 @@ type fetched struct {
 	body fileBody
 }
 
+// devFiles is what one device has in the folder (core/src/sync/folder.rs).
 type devFiles struct {
 	changes map[uint64]bool
-	snaps   []uint64
+	snaps   []uint64 // in rising order
 	maxSeq  uint64
 	bytes   int64
 }
 
+func (d *devFiles) UnmarshalJSON(raw []byte) error {
+	var got struct {
+		Changes []uint64 `json:"changes"`
+		Snaps   []uint64 `json:"snaps"`
+		MaxSeq  uint64   `json:"max_seq"`
+		Bytes   int64    `json:"bytes"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		return err
+	}
+	*d = devFiles{changes: map[uint64]bool{}, snaps: got.Snaps, maxSeq: got.MaxSeq, bytes: got.Bytes}
+	for _, n := range got.Changes {
+		d.changes[n] = true
+	}
+	return nil
+}
+
+// folder runs a piece of work on the change files and reads its answer into out, which may be nil.
+func (e *Engine) folder(ctx context.Context, spec taskSpec, data []byte, out any) error {
+	raw, err := e.run(ctx, spec, data, nil)
+	if err != nil || out == nil {
+		return err
+	}
+	return json.Unmarshal(raw, out)
+}
+
 func (e *Engine) listDevice(ctx context.Context, dev string) (devFiles, error) {
-	es, err := e.t.List(ctx, dev)
-	if err != nil {
-		return devFiles{}, err
-	}
-	d := devFiles{changes: map[uint64]bool{}}
-	for _, en := range es {
-		if en.Dir {
-			continue
-		}
-		var n uint64
-		if m := changeRE.FindStringSubmatch(en.Name); m != nil {
-			n, _ = strconv.ParseUint(m[1], 10, 64)
-			d.changes[n] = true
-			d.maxSeq = max(d.maxSeq, n)
-		} else if m := snapRE.FindStringSubmatch(en.Name); m != nil {
-			n, _ = strconv.ParseUint(m[1], 10, 64)
-			d.snaps = append(d.snaps, n)
-		} else {
-			continue
-		}
-		d.bytes += en.Size
-	}
-	sort.Slice(d.snaps, func(i, j int) bool { return d.snaps[i] < d.snaps[j] })
-	return d, nil
+	var d devFiles
+	err := e.folder(ctx, taskSpec{Work: "folder.files", Device: dev}, nil, &d)
+	return d, err
 }
 
-func (e *Engine) forgotten(ctx context.Context) (map[string]bool, error) {
-	es, err := e.t.List(ctx, forgottenDir)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]bool{}
-	for _, en := range es {
-		out[en.Name] = true
-	}
-	return out, nil
-}
-
+// devices lists the devices with a directory in the folder, the forgotten ones too.
 func (e *Engine) devices(ctx context.Context) ([]string, error) {
-	es, err := e.t.List(ctx, "")
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, en := range es {
-		if en.Dir && deviceRE.MatchString(en.Name) {
-			out = append(out, en.Name)
-		}
-	}
-	sort.Strings(out)
-	return out, nil
+	var look [2][]string // the forgotten, the devices
+	err := e.folder(ctx, taskSpec{Work: "folder.look"}, nil, &look)
+	return look[1], err
 }
 
 func (e *Engine) cursor(ctx context.Context, dev string) (uint64, error) {
@@ -289,98 +272,39 @@ func (e *Engine) cursor(ctx context.Context, dev string) (uint64, error) {
 	return n, nil
 }
 
-// plan lists, in order, the files this device has not applied yet. A device that is new to
-// another's folder starts from its newest snapshot; one that is behind a compaction jumps to it.
-func (e *Engine) plan(ctx context.Context) ([]unit, error) {
-	forgotten, err := e.forgotten(ctx)
+// fetch reads, in order, the files this device has not applied yet. A device that is new to another's folder starts from its
+// newest snapshot; one that is behind a compaction jumps to it. All of them are read and checked, or none is given.
+func (e *Engine) fetch(ctx context.Context) ([]fetched, error) {
+	schema, err := e.st.SchemaVersion()
 	if err != nil {
 		return nil, err
-	}
-	if forgotten[e.st.Device()] {
-		return nil, ErrForgotten
 	}
 	devs, err := e.devices(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []unit
+	cursors := map[string]uint64{}
 	for _, dev := range devs {
-		if forgotten[dev] {
-			continue
-		}
-		files, err := e.listDevice(ctx, dev)
-		if err != nil {
+		if cursors[dev], err = e.cursor(ctx, dev); err != nil {
 			return nil, err
-		}
-		cur, err := e.cursor(ctx, dev)
-		if err != nil {
-			return nil, err
-		}
-		covering := func(next uint64) (uint64, bool) {
-			for i := len(files.snaps) - 1; i >= 0; i-- {
-				if files.snaps[i] >= next {
-					return files.snaps[i], true
-				}
-			}
-			return 0, false
-		}
-		next := cur + 1
-		if cur == 0 && len(files.snaps) > 0 {
-			top := files.snaps[len(files.snaps)-1]
-			out = append(out, unit{dev, top, true})
-			next = top + 1
-		}
-		for {
-			if files.changes[next] {
-				out = append(out, unit{dev, next, false})
-				next++
-				continue
-			}
-			if through, ok := covering(next); ok {
-				out = append(out, unit{dev, through, true})
-				next = through + 1
-				continue
-			}
-			if files.maxSeq >= next {
-				return nil, fmt.Errorf("%w: %s/%s", ErrMissingFile, dev, changeName(next))
-			}
-			break
 		}
 	}
-	return out, nil
-}
-
-func (e *Engine) fetch(ctx context.Context, units []unit) ([]fetched, error) {
-	schema, err := e.st.SchemaVersion()
-	if err != nil {
+	var files []struct {
+		Device   string          `json:"device"`
+		Seq      uint64          `json:"seq"`
+		Snapshot bool            `json:"snapshot"`
+		Body     json.RawMessage `json:"body"`
+	}
+	spec := taskSpec{Work: "folder.fetch", Device: e.st.Device(), Schema: schema, Cursors: cursors}
+	if err := e.folder(ctx, spec, nil, &files); err != nil {
 		return nil, err
 	}
 	var out []fetched
-	for _, u := range units {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		raw, err := e.t.Read(ctx, u.name())
-		if errors.Is(err, ErrNotExist) {
-			return nil, fmt.Errorf("%w: %s", ErrMissingFile, u.name())
-		}
-		if err != nil {
-			return nil, err
-		}
-		kind := byte(kindChange)
-		if u.snapshot {
-			kind = kindSnapshot
-		}
-		plain, err := open(e.key, raw, kind, u.device, u.seq)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s", err, u.name())
-		}
+	for _, f := range files {
+		u := unit{f.Device, f.Seq, f.Snapshot}
 		var b fileBody
-		if err := json.Unmarshal(plain, &b); err != nil || b.Device != u.device || b.Seq != u.seq {
+		if err := json.Unmarshal(f.Body, &b); err != nil {
 			return nil, fmt.Errorf("%w: %s", ErrCorrupt, u.name())
-		}
-		if b.Format > formatVersion || b.Schema > schema {
-			return nil, fmt.Errorf("%w: %s", ErrNewerVersion, u.name())
 		}
 		out = append(out, fetched{u, b})
 	}
@@ -397,11 +321,7 @@ type pullInfo struct {
 // pull applies every new file in one transaction, or, with dryRun, only works out what that would do.
 func (e *Engine) pull(ctx context.Context, dryRun bool) (pullInfo, error) {
 	info := pullInfo{names: map[string]string{}}
-	units, err := e.plan(ctx)
-	if err != nil {
-		return info, err
-	}
-	files, err := e.fetch(ctx, units)
+	files, err := e.fetch(ctx)
 	if err != nil {
 		return info, err
 	}
@@ -661,7 +581,7 @@ func (e *Engine) push(ctx context.Context) (changes, files int, purge bool, err 
 		top++
 		body := fileBody{Format: formatVersion, Kind: "change", Device: self, DeviceName: name, Seq: top,
 			Schema: schema, Created: e.Now().UnixMilli(), Changes: cs}
-		if err := e.writeFile(ctx, kindChange, body, changeName(top)); err != nil {
+		if err := e.writeChange(ctx, body); err != nil {
 			return changes, files, purge, err
 		}
 		exported = cs[len(cs)-1].HLC
@@ -679,23 +599,20 @@ func (e *Engine) push(ctx context.Context) (changes, files int, purge bool, err 
 	}
 }
 
-func (e *Engine) writeFile(ctx context.Context, kind byte, body fileBody, name string) error {
+func (e *Engine) writeChange(ctx context.Context, body fileBody) error {
 	plain, err := json.Marshal(body)
 	if err != nil {
 		return err
 	}
-	data, err := seal(e.key, kind, body.Device, body.Seq, plain)
-	if err != nil {
-		return err
-	}
-	return e.t.Create(ctx, body.Device+"/"+name, data)
+	return e.folder(ctx, taskSpec{Work: "folder.write", Device: body.Device, Seq: body.Seq}, plain, nil)
 }
 
-// joinedName is the file a device writes when it joins, before it has any change to send.
-const joinedName = "joined"
-
-// joinedTmpName is where a replacement marker is written before it is renamed over the old one.
-const joinedTmpName = "joined.new"
+// joinedName is the file a device writes when it joins, before it has any change to send; joinedTmpName is where a new one
+// is written before it is renamed over the old one (core/src/sync/folder.rs names them the same).
+const (
+	joinedName    = "joined"
+	joinedTmpName = "joined.new"
+)
 
 // Join leaves a small encrypted marker in this device's folder, so the other devices list it (and can
 // forget it) as soon as it has joined, not only after its first change file. Doing it again is harmless,
@@ -708,75 +625,23 @@ func (e *Engine) Join(ctx context.Context) error {
 
 func (e *Engine) join(ctx context.Context) error {
 	self := e.st.Device()
-	forgotten, err := e.forgotten(ctx)
-	if err != nil || forgotten[self] {
-		return err
-	}
-	e.cleanMarkerTemps(ctx, self)
 	name, _ := e.st.DeviceName(ctx, self)
-	had, ok := e.readJoined(ctx, self)
-	if ok && had == name {
-		return nil // already there under the current name: nothing to write
-	}
 	schema, err := e.st.SchemaVersion()
 	if err != nil {
 		return err
 	}
-	body := fileBody{Format: formatVersion, Kind: "join", Device: self, DeviceName: name, Schema: schema,
-		Created: e.Now().UnixMilli(), Changes: []store.Change{}}
-	if !ok {
-		if err := e.writeFile(ctx, kindJoin, body, joinedName); err != nil && !errors.Is(err, ErrExists) {
-			return err
-		}
-		return nil
-	}
-	// Renamed since it joined: the new marker is written under a temporary name and renamed over the old
-	// one, so another device listing the folder always finds a marker.
-	if err := e.writeFile(ctx, kindJoin, body, joinedTmpName); err != nil {
-		return err
-	}
-	if err := e.t.Replace(ctx, self+"/"+joinedTmpName, self+"/"+joinedName); err != nil {
-		_ = e.t.Remove(ctx, self+"/"+joinedTmpName)
-		return err
-	}
-	return nil
-}
-
-// cleanMarkerTemps removes temporary files a crashed write left in this device's folder. Listings
-// ignore them anyway.
-func (e *Engine) cleanMarkerTemps(ctx context.Context, self string) {
-	es, err := e.t.List(ctx, self)
+	plain, err := json.Marshal(fileBody{Format: formatVersion, Kind: "join", Device: self, DeviceName: name, Schema: schema,
+		Created: e.Now().UnixMilli(), Changes: []store.Change{}})
 	if err != nil {
-		return
+		return err
 	}
-	for _, en := range es {
-		if !en.Dir && (en.Name == joinedTmpName || strings.HasPrefix(en.Name, ".tmp-")) {
-			_ = e.t.Remove(ctx, self+"/"+en.Name)
-		}
-	}
+	return e.folder(ctx, taskSpec{Work: "folder.join", Device: self, Name: name}, plain, nil)
 }
 
 // joinedAs reads the name a device gave when it joined; empty if it left no marker or it cannot be read.
 func (e *Engine) joinedAs(ctx context.Context, dev string) string {
-	name, _ := e.readJoined(ctx, dev)
-	return name
-}
-
-// readJoined reads a device's marker: its name, and whether a readable marker exists.
-func (e *Engine) readJoined(ctx context.Context, dev string) (string, bool) {
-	raw, err := e.t.Read(ctx, dev+"/"+joinedName)
-	if err != nil {
-		return "", false
-	}
-	plain, err := open(e.key, raw, kindJoin, dev, 0)
-	if err != nil {
-		return "", false
-	}
-	var b fileBody
-	if json.Unmarshal(plain, &b) != nil || b.Device != dev {
-		return "", false
-	}
-	return b.DeviceName, true
+	name, _ := e.run(ctx, taskSpec{Work: "folder.joined_as", Device: dev}, nil, nil)
+	return string(name)
 }
 
 // Compact writes a snapshot of everything this device knows and removes this device's older change
@@ -818,27 +683,11 @@ func (e *Engine) compact(ctx context.Context) error {
 	}
 	body := fileBody{Format: formatVersion, Kind: "snapshot", Device: self, DeviceName: names[self], Seq: through,
 		Schema: schema, Created: e.Now().UnixMilli(), Devices: names, Changes: cs}
-	if err := e.t.Remove(ctx, self+"/"+snapName(through)); err != nil {
+	plain, err := json.Marshal(body)
+	if err != nil {
 		return err
 	}
-	if err := e.writeFile(ctx, kindSnapshot, body, snapName(through)); err != nil {
-		return err
-	}
-	for seq := range own.changes {
-		if seq <= through {
-			if err := e.t.Remove(ctx, self+"/"+changeName(seq)); err != nil {
-				return err
-			}
-		}
-	}
-	for _, s := range own.snaps {
-		if s < through {
-			if err := e.t.Remove(ctx, self+"/"+snapName(s)); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	return e.folder(ctx, taskSpec{Work: "folder.compact", Device: self, Seq: through}, plain, nil)
 }
 
 // DeviceInfo describes a device that has written to the folder.
@@ -859,48 +708,32 @@ type Usage struct {
 
 // Devices lists the devices that have written to the folder, and the space used.
 func (e *Engine) Devices(ctx context.Context) (Usage, error) {
-	var u Usage
-	forgotten, err := e.forgotten(ctx)
-	if err != nil {
-		return u, err
-	}
-	devs, err := e.devices(ctx)
-	if err != nil {
-		return u, err
-	}
 	names, _ := e.st.Devices(ctx)
-	for _, d := range devs {
-		if forgotten[d] {
-			continue
+	spec := taskSpec{Work: "folder.usage"}
+	for id, name := range names {
+		if name != "" {
+			spec.Named = append(spec.Named, id)
 		}
-		f, err := e.listDevice(ctx, d)
-		if err != nil {
-			return u, err
-		}
-		name := names[d]
-		if name == "" {
-			name = e.joinedAs(ctx, d)
-		}
-		u.Devices = append(u.Devices, DeviceInfo{ID: d, Name: orID(name, d), Self: d == e.st.Device(),
-			Files: len(f.changes) + len(f.snaps), Bytes: f.bytes})
-		u.Bytes += f.bytes
 	}
-	top, err := e.t.List(ctx, "")
-	if err != nil {
+	var got struct {
+		Devices []struct {
+			ID    string `json:"id"`
+			Name  string `json:"name"`
+			Files int    `json:"files"`
+			Bytes int64  `json:"bytes"`
+		} `json:"devices"`
+		Bytes     int64 `json:"bytes"`
+		BlobBytes int64 `json:"blob_bytes"`
+	}
+	var u Usage
+	if err := e.folder(ctx, spec, nil, &got); err != nil {
 		return u, err
 	}
-	for _, en := range top {
-		if !en.Dir {
-			u.Bytes += en.Size
-		}
-		if en.Dir && en.Name == "blobs" {
-			sub, _ := e.t.List(ctx, "blobs")
-			for _, s := range sub {
-				u.Bytes += s.Size
-				u.BlobBytes += s.Size
-			}
-		}
+	for _, d := range got.Devices {
+		name := orID(names[d.ID], d.Name)
+		u.Devices = append(u.Devices, DeviceInfo{ID: d.ID, Name: orID(name, d.ID), Self: d.ID == e.st.Device(), Files: d.Files, Bytes: d.Bytes})
 	}
+	u.Bytes, u.BlobBytes = got.Bytes, got.BlobBytes
 	return u, nil
 }
 
@@ -916,10 +749,7 @@ func (e *Engine) Forget(ctx context.Context, device string) error {
 	if !deviceRE.MatchString(device) {
 		return fmt.Errorf("%q is not a device ID", device)
 	}
-	if err := e.t.Create(ctx, forgottenDir+"/"+device, []byte("forgotten")); err != nil && !errors.Is(err, ErrExists) {
-		return err
-	}
-	if err := e.t.RemoveAll(ctx, device); err != nil {
+	if err := e.folder(ctx, taskSpec{Work: "folder.forget", Device: device}, nil, nil); err != nil {
 		return err
 	}
 	return e.dropHoldings(ctx, device)

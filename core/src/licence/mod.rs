@@ -21,7 +21,7 @@ const UNKNOWN: &str = "unknown";
 
 const FROM_FILE: &str = "file";
 const BY_DEFAULT: &str = "default";
-const BY_USER: &str = "user";
+pub(crate) const BY_USER: &str = "user";
 
 fn no(v: &f64) -> bool {
     *v == 0.0

@@ -2,12 +2,15 @@
 //! Bible Metadata tables, and reading it. Go downloads the tables and opens the database.
 
 use crate::books::{BOOKS, Book};
+use crate::task::{Fault, Host};
 use crate::verse;
 use regex::Regex;
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 const SCHEMA: &str = "
 CREATE TABLE event (id INTEGER PRIMARY KEY, title TEXT NOT NULL, fold TEXT NOT NULL, year INTEGER NOT NULL,
@@ -544,4 +547,39 @@ pub fn show(c: &Connection, id: &str) -> Res<Detail> {
     )?
     .events;
     Ok(d)
+}
+
+/// Downloads one file of the data to path, and keeps it only when its size and SHA-256 are the ones
+/// expected (internal/atlas knows them).
+pub(crate) async fn download(
+    host: Host,
+    url: String,
+    path: PathBuf,
+    size: i64,
+    sha: String,
+) -> Result<Vec<u8>, Fault> {
+    let name = path
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let agent = ("User-Agent".to_string(), "Glossa".to_string());
+    let most = usize::try_from(size).unwrap_or_default();
+    let got = host.fetch_at_most(url, vec![agent], most).await?;
+    if got.status != 200 {
+        return Err(Fault::new(
+            "net",
+            format!("download {name}: the server answered {}", got.status),
+        ));
+    }
+    let sum: String = Sha256::digest(&got.body)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    if i64::try_from(got.body.len()) != Ok(size) || sum != sha {
+        return Err(Fault::new(
+            "net",
+            format!("download {name}: not the expected file; nothing was kept"),
+        ));
+    }
+    std::fs::write(path, got.body).map_err(Fault::io)?;
+    Ok(Vec::new())
 }

@@ -7,13 +7,12 @@ package audio
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"net/url"
 	"slices"
 	"strings"
 	"sync"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/corecmd"
 )
 
 // Provider is a plugin that offers recordings. The plugin host supplies them (see SetProviders).
@@ -56,14 +55,6 @@ func providers(ctx context.Context, env *command.Env, r *command.Registry) []Pro
 	return p(ctx, env)
 }
 
-// Limits on what one plugin may list.
-const (
-	maxSources  = 500
-	maxSourceID = 100
-	maxName     = 120
-	maxCredit   = 600
-)
-
 // Source is one recording a plugin offers. Key is what audio.chapter takes as source: "plugin:id".
 type Source struct {
 	Key    string `json:"key"`
@@ -91,6 +82,7 @@ func listSources(ctx context.Context, env *command.Env, r *command.Registry) Sou
 	out := Sources{Sources: []Source{}}
 	for _, p := range providers(ctx, env, r) {
 		raw, err := p.Call(ctx, env, sourcesCall{Type: "sources"})
+		// The core reads the answer (core/src/command/audio.rs).
 		var reply struct {
 			Sources []struct {
 				ID   string `json:"id"`
@@ -99,23 +91,17 @@ func listSources(ctx context.Context, env *command.Env, r *command.Registry) Sou
 			Problem string `json:"problem"`
 		}
 		if err == nil {
-			err = json.Unmarshal(raw, &reply)
+			err = corecmd.Pure("core.audio.sources", map[string]any{"reply": raw}, &reply)
 		}
 		if err != nil {
 			out.Problems = append(out.Problems, p.Name()+": "+err.Error())
 			continue
 		}
 		if reply.Problem != "" {
-			out.Problems = append(out.Problems, p.Name()+": "+clip(reply.Problem, maxCredit))
+			out.Problems = append(out.Problems, p.Name()+": "+reply.Problem)
 		}
-		for i, s := range reply.Sources {
-			if i == maxSources {
-				break
-			}
-			if s.ID == "" || len(s.ID) > maxSourceID || s.Name == "" {
-				continue
-			}
-			out.Sources = append(out.Sources, Source{Key: p.ID() + ":" + s.ID, Name: clip(s.Name, maxName), Plugin: p.Name()})
+		for _, s := range reply.Sources {
+			out.Sources = append(out.Sources, Source{Key: p.ID() + ":" + s.ID, Name: s.Name, Plugin: p.Name()})
 		}
 	}
 	return out
@@ -134,38 +120,26 @@ func pluginChapter(ctx context.Context, env *command.Env, r *command.Registry, k
 	if err != nil {
 		return "", "", command.Errorf("failed", "%s: %v", p.Name(), err)
 	}
-	var reply struct {
-		URL         string `json:"url"`
-		Attribution string `json:"attribution"`
-	}
-	if err := json.Unmarshal(raw, &reply); err != nil || reply.URL == "" {
+	reply, err := readRecording(raw, p.Hosts())
+	if err != nil || reply.URL == "" {
 		return "", "", command.Errorf("not_found", "%s has no recording of this chapter", p.Name())
 	}
-	if err := checkAddress(reply.URL, p.Hosts()); err != nil {
-		return "", "", command.Errorf("failed", "%s: %v", p.Name(), err)
+	if reply.Refused != "" {
+		return "", "", command.Errorf("failed", "%s: %s", p.Name(), reply.Refused)
 	}
-	return reply.URL, clip(reply.Attribution, maxCredit), nil
+	return reply.URL, reply.Attribution, nil
 }
 
-// checkAddress allows only https, with no user name or port, on a host the plugin declared.
-func checkAddress(address string, hosts []string) error {
-	u, err := url.Parse(address)
-	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
-		return fmt.Errorf("the recording's address is not a plain https address")
-	}
-	h := strings.ToLower(u.Hostname())
-	for _, allowed := range hosts {
-		if suffix, ok := strings.CutPrefix(allowed, "*"); ok && strings.HasSuffix(h, suffix) || h == allowed {
-			return nil
-		}
-	}
-	return fmt.Errorf("the recording is on %s, which the plugin did not say it would use", h)
+// recording is what the core takes from a plugin's answer about one chapter. Refused says why the
+// address is not one to play: only https, with no user name or port, on a host the plugin declared.
+type recording struct {
+	URL         string `json:"url"`
+	Attribution string `json:"attribution"`
+	Refused     string `json:"refused"`
 }
 
-func clip(s string, max int) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > max {
-		return string(r[:max]) + "…"
-	}
-	return s
+func readRecording(reply json.RawMessage, hosts []string) (recording, error) {
+	var out recording
+	err := corecmd.Pure("core.audio.chapter", map[string]any{"reply": reply, "hosts": hosts}, &out)
+	return out, err
 }

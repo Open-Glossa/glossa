@@ -2,9 +2,9 @@
 //! them. The Go app registers the commands (internal/bible/commands.go); the rest of the core
 //! calls these.
 use super::module::{self, Meta, Opened};
-use super::{builder, numbering, speakers};
+use super::{builder, numbering, speakers, write};
 use crate::fuzzy;
-use crate::licence::Licence;
+use crate::licence::{self, Licence};
 use crate::verse::{self, Range};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -70,6 +70,111 @@ pub fn list(dir: &str, kind: &str) -> Result<Vec<Meta>, String> {
     }
     out.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(out)
+}
+
+#[derive(Serialize)]
+pub struct TextSize {
+    /// Characters in the module's verses and entries.
+    chars: i64,
+}
+
+/// bible.text_size.
+pub fn text_size(dir: &str, id: &str) -> Result<TextSize, Failure> {
+    let m = get(dir, id)?;
+    let verses = module::text_chars(m.handle)?;
+    let entries: i64 = module::get(m.handle)?.with(|c| {
+        c.query_row(
+            "SELECT COALESCE(SUM(length(text)), 0) FROM entries",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())
+    })?;
+    Ok(TextSize {
+        chars: verses + entries,
+    })
+}
+
+/// bible.remove.
+pub fn remove(dir: &str, id: &str) -> Result<bool, Failure> {
+    get(dir, id)?;
+    let path = path(dir, id);
+    module::release(&path.to_string_lossy());
+    std::fs::remove_file(&path).map_err(|e| format!("remove {}: {e}", path.display()))?;
+    Ok(true)
+}
+
+/// The parameters of bible.set_licence.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct SetLicence {
+    pub module: String,
+    /// The kind of licence; empty to change only the AI rule or cap.
+    pub r#type: String,
+    pub spdx: String,
+    pub rights_holder: String,
+    pub licence_url: String,
+    pub attribution: String,
+    pub share_allowed: Option<bool>,
+    pub ai_use: String,
+    pub ai_permission: bool,
+    pub ai_cap_percent: f64,
+    pub ai_cap_days: i64,
+    /// The date, to record with a permission: the caller knows the local one.
+    pub today: String,
+}
+
+/// The licence the user states, which keeps the AI rule and cap the work has.
+fn stated(q: &SetLicence, now: &Licence) -> Result<Licence, Failure> {
+    let mut l = licence::defaults(&q.r#type, &q.spdx)
+        .map_err(|e| bad_params(format!("{e}; for other open licences use type open_other")))?;
+    l.rights_holder = q.rights_holder.clone();
+    l.url = q.licence_url.clone();
+    l.attribution = q.attribution.clone();
+    if let Some(share) = q.share_allowed {
+        l.share_allowed = share;
+    }
+    l.confirmed_by_user = true;
+    l.origin = licence::BY_USER.into();
+    l.ai_use = now.ai_use.clone();
+    l.ai_words = now.ai_words.clone();
+    l.ai_confirmed = now.ai_confirmed.clone();
+    l.ai_cap_percent = now.ai_cap_percent;
+    l.ai_cap_days = now.ai_cap_days;
+    l.ai_cap_confirmed = now.ai_cap_confirmed.clone();
+    Ok(l)
+}
+
+/// bible.set_licence: records a new licence in an installed module.
+pub fn set_licence(dir: &str, q: &SetLicence) -> Result<Meta, Failure> {
+    let current = get(dir, &q.module)?.meta.licence;
+    let cap = q.ai_cap_percent != 0.0 || q.ai_cap_days != 0;
+    let mut l = if !q.r#type.is_empty() {
+        stated(q, &current)?
+    } else if !q.ai_use.is_empty() || cap {
+        current
+    } else {
+        return Err(bad_params("give a type, or ai_use, or an AI cap"));
+    };
+    if !q.ai_use.is_empty() {
+        l = l
+            .with_ai(&q.ai_use, q.ai_permission, &q.today, true)
+            .map_err(bad_params)?;
+    }
+    if cap {
+        l = l
+            .with_ai_cap(q.ai_cap_percent, q.ai_cap_days, q.ai_permission, &q.today)
+            .map_err(bad_params)?;
+    }
+    let path = path(dir, &q.module);
+    let path = path.to_string_lossy();
+    module::release(&path);
+    let json = serde_json::to_string(&l).map_err(|e| e.to_string())?;
+    let c = write::open(&path)?;
+    c.execute("UPDATE module SET licence = ?", [json])
+        .map_err(|e| e.to_string())?;
+    c.close().map_err(|(_, e)| e.to_string())?;
+    Ok(get(dir, &q.module)?.meta)
 }
 
 /// A reference, or a bare book name as the whole book, or a run of whole books ("Rom–Gal").
