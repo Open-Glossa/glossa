@@ -9,26 +9,6 @@ func it(source, id, name, abbr, lang string) Item {
 	return Item{Source: source, SourceName: source, ID: id, Name: name, Abbreviation: abbr, Language: lang, Kind: "bible"}
 }
 
-func TestNormAbbr(t *testing.T) {
-	for _, c := range []struct{ in, lang, want string }{
-		{"engKJV", "en", "kjv"},
-		{"ENG-KJV", "en", "kjv"},
-		{"eng_kjv", "en", "kjv"},
-		{"KJV", "en", "kjv"},
-		{"kjv", "en-US", "kjv"},
-		{"ESV", "es", "esv"},      // not the Spanish code
-		{"ENG", "en", "eng"},      // nothing left to keep
-		{"engwebp", "en", "webp"}, // a different translation from WEB
-		{"spaRV1909", "es", "rv1909"},
-		{"grcSBLGNT", "grc", "sblgnt"},
-		{"N.T. Wright", "en", "ntwright"},
-	} {
-		if got := normAbbr(c.in, c.lang); got != c.want {
-			t.Errorf("normAbbr(%q, %q) = %q, want %q", c.in, c.lang, got, c.want)
-		}
-	}
-}
-
 func TestMarkDuplicates(t *testing.T) {
 	order := []string{"helloao", "crosswire", "stepbible", "ebible"}
 	items := []Item{

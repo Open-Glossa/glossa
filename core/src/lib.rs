@@ -37,6 +37,7 @@ mod signin;
 #[cfg(not(target_os = "wasi"))]
 mod sources;
 mod store;
+mod sync;
 mod theme;
 mod unzip;
 mod verse;

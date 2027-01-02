@@ -453,7 +453,7 @@ func TestLicenceMapping(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		m := swordLicence(c)
+		m := bible.SwordLicence(c)
 		if m.Licence.Type != want.typ || m.Licence.SPDX != want.spdx || m.Clear != want.clear || m.Licence.Share != want.share {
 			t.Errorf("%q: %+v clear=%v", dl, m.Licence, m.Clear)
 		}
@@ -470,7 +470,7 @@ func TestLicenceMapping(t *testing.T) {
 }
 
 func TestMasterListAndVersions(t *testing.T) {
-	got := parseMasterList(bytes.NewReader(readFixture(t, "masterRepoList.conf")))
+	got := parseMasterList(readFixture(t, "masterRepoList.conf"))
 	if len(got) == 0 || got[0].ID != "crosswire" || got[0].URL != "https://crosswire.org/ftpmirror/pub/sword/raw" {
 		t.Fatalf("master list: %+v", got)
 	}

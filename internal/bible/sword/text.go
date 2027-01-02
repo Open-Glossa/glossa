@@ -2,7 +2,6 @@ package sword
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
@@ -29,47 +28,20 @@ var testaments = [2]string{"ot", "nt"}
 // ErrLocked is returned for enciphered modules.
 var ErrLocked = errors.New("sword: the module is locked; it needs the publisher's unlock key")
 
-// Supported reports whether Glossa can read a module, and why not.
+// Supported reports whether Glossa can read a module, and why not. The Rust core decides
+// (core/src/bible/sword/conf.rs).
 func Supported(c Conf) error {
-	if c.Locked() {
+	var why string
+	if err := biblecore.Call(map[string]any{"op": "sword_supported", "conf": c}, &why); err != nil {
+		return err
+	}
+	switch {
+	case why == "":
+		return nil
+	case c.Locked():
 		return ErrLocked
 	}
-	drv := strings.ToLower(c.Driver())
-	d, verseKeyed := drivers[drv]
-	ld, dict := ldDrivers[drv]
-	if !verseKeyed && !dict {
-		return fmt.Errorf("sword: %s modules (%s) cannot be read yet", c.Kind(), c.Driver())
-	}
-	if d.compressed || ld.compressed {
-		switch strings.ToUpper(c.Get("CompressType")) {
-		case "ZIP", "BZIP2":
-		case "", "LZSS", "XZ":
-			return fmt.Errorf("sword: %s compression cannot be read yet", firstNonEmpty(c.Get("CompressType"), "LZSS"))
-		default:
-			return fmt.Errorf("sword: unknown compression %q", c.Get("CompressType"))
-		}
-	}
-	switch strings.ToUpper(c.Get("Encoding")) {
-	case "", "UTF-8", "LATIN-1":
-	default:
-		return fmt.Errorf("sword: %s text encoding cannot be read", c.Get("Encoding"))
-	}
-	switch strings.ToLower(c.Get("SourceType")) {
-	case "", "plaintext", "osis", "thml", "gbf":
-	case "tei":
-		if !dict {
-			return fmt.Errorf("sword: TEI markup cannot be read in %s modules", c.Kind())
-		}
-	default:
-		return fmt.Errorf("sword: %s markup cannot be read", c.Get("SourceType"))
-	}
-	if !verseKeyed {
-		return nil
-	}
-	if _, ok := LookupVersification(c.Get("Versification")); !ok {
-		return fmt.Errorf("sword: the %s verse numbering is not supported yet", c.Get("Versification"))
-	}
-	return nil
+	return errors.New(why)
 }
 
 func firstNonEmpty(a, b string) string {

@@ -10,7 +10,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -186,22 +185,8 @@ func (e *Engine) dropHoldings(ctx context.Context, device string) error {
 
 // verifyBlob reads the whole of a stored file back and checks it, writing nothing.
 func (e *Engine) verifyBlob(ctx context.Context, sha string) error {
-	raw, err := e.t.Read(ctx, blobManifestName(sha))
-	if errors.Is(err, ErrNotExist) {
-		return ErrMissingFile
-	}
-	if err != nil {
-		return err
-	}
-	plain, err := open(e.key, raw, kindBlobManifest, sha, 0)
-	if err != nil {
-		return err
-	}
-	var man blobManifest
-	if err := json.Unmarshal(plain, &man); err != nil || !man.valid(sha) {
-		return ErrCorrupt
-	}
-	return e.readBlob(ctx, sha, man, io.Discard, func(int64) {})
+	_, err := e.run(ctx, taskSpec{Work: "verify", SHA: sha}, nil, nil)
+	return err
 }
 
 type syncedCopy struct {

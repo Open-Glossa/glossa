@@ -1,8 +1,8 @@
 //! The C interface for Bibles (internal/bible/biblecore). Replies are JSON,
 //! {"ok": ...} or {"err": "..."}, freed with gc_free.
 use super::{
-    dict, entries, fathers, gospels, helloao, import, leaf, lexicon, module, speakers, study,
-    sword, tables, write,
+    catalogue, dict, entries, fathers, gospels, helloao, import, language, leaf, lexicon, module,
+    speakers, study, sword, tables, write,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -183,6 +183,32 @@ enum Request {
     },
     /// A module's .conf file, in the data.
     SwordConf,
+    /// The licence a module's .conf states.
+    SwordLicence {
+        conf: sword::Conf,
+    },
+    /// Whether the module can be read, and why not.
+    SwordSupported {
+        conf: sword::Conf,
+    },
+    /// A source's catalogue, in the data.
+    Catalogue {
+        source: catalogue::Source,
+    },
+    /// CrossWire's list of repositories, in the data.
+    MasterList,
+    /// The items a more preferred source also offers.
+    Duplicates {
+        items: Vec<catalogue::Listed>,
+        order: Vec<String>,
+    },
+    /// A language code's tag and English name.
+    Language {
+        code: String,
+        name: String,
+    },
+    /// The Creative Commons licence a copyright page, in the data, links to.
+    CcFromPage,
     /// Rewrites an entry's excerpt records, keeping the translators allowed.
     Excerpts {
         entry: String,
@@ -329,6 +355,13 @@ fn run(request: &[u8], data: &[u8]) -> Result<String, String> {
             value(())
         }
         Request::SwordConf => value(sword::parse_conf(&String::from_utf8_lossy(data))?),
+        Request::SwordLicence { conf } => value(catalogue::sword_licence(&conf)),
+        Request::SwordSupported { conf } => value(sword::supported(&conf).err()),
+        Request::Catalogue { source } => value(catalogue::parse(&source, data)?),
+        Request::MasterList => value(catalogue::master_list(&String::from_utf8_lossy(data))),
+        Request::Duplicates { items, order } => value(catalogue::duplicates(&items, &order)),
+        Request::Language { code, name } => value(language::describe(&code, &name)),
+        Request::CcFromPage => value(catalogue::cc_from_page(&String::from_utf8_lossy(data))),
         Request::Excerpts { entry, keep } => value(fathers::label(&entry, keep.as_deref())),
         Request::Translators => value(fathers::translators(data)?),
         Request::LeafConvert { files } => value(leaf::convert(&files)?),
