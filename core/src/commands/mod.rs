@@ -13,6 +13,7 @@ mod folder;
 mod highlights;
 mod library;
 mod lists;
+mod notes;
 mod picture;
 mod plan;
 mod plugins;
@@ -112,6 +113,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "plugin" => plugins::run(tx, name, p),
         "reading" => reading::run(tx, name, p),
         "list" => lists::run(tx, name, p),
+        "note" => notes::run(tx, name, p),
         "highlight" | "ink" => highlights::run(tx, name, p),
         "exchange" => exchange::run(tx, name, p),
         "library" | "collection" | "facet" => library::run(tx, name, p),
