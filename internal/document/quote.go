@@ -15,7 +15,6 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command/core"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 	"github.com/Perlsowisdom/glossa/internal/reader"
-	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
 // A quotation from a Bible whose licence limits exports may be at most this many characters per
@@ -136,22 +135,7 @@ func (s *service) deliver(ctx context.Context, env *command.Env, p QuoteParams, 
 		res.Allowed, res.Quote = true, text
 		return res, nil
 	}
-	err := env.Store.Write(ctx, "document.quote", func(tx *store.Tx) error {
-		cur, err := live(tx, p.ID)
-		if err != nil {
-			return err
-		}
-		body, _ := cur["body_md"].(string)
-		body = strings.TrimRight(body, "\n ")
-		if body != "" {
-			body += "\n\n"
-		}
-		return tx.Update("documents", store.ByID(p.ID), store.Row{"body_md": body + text, "updated_at": bumped(cur)})
-	})
-	if err != nil {
-		return QuoteResult{}, err
-	}
-	d, err := get(ctx, env, p.ID)
+	d, err := write[Document](ctx, env, "document.quote", map[string]any{"id": p.ID, "text": text})
 	if err != nil {
 		return QuoteResult{}, err
 	}
