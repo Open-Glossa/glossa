@@ -6,13 +6,11 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
 	"github.com/Perlsowisdom/glossa/internal/command"
-	"github.com/Perlsowisdom/glossa/internal/fuzzy"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
@@ -344,144 +342,37 @@ type SearchParams struct {
 	Speaker       string   `json:"speaker,omitempty" desc:"Only verses where this person speaks, e.g. \"Jesus\" (bible.speakers lists the names); without query, all of them in Bible order"`
 }
 
+// search searches in the Rust core (core/src/bible/library.rs).
 func (c cmds) search(ctx context.Context, _ *command.Env, p SearchParams) ([]Hit, error) {
-	if strings.TrimSpace(p.Query) == "" && p.Strong == "" && strings.TrimSpace(p.Speaker) == "" {
-		return nil, command.Errorf("bad_params", "bible.search: query, strong or speaker is required")
+	var out struct {
+		Search *struct {
+			Hits    []Hit `json:"hits"`
+			Skipped []struct {
+				Module  string `json:"module"`
+				Message string `json:"message"`
+			} `json:"skipped"`
+		} `json:"search"`
+		Failure struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"failure"`
 	}
-	var who string
-	if strings.TrimSpace(p.Speaker) != "" {
-		var err error
-		if who, err = lookupSpeaker(p.Speaker); err != nil {
-			return nil, err
-		}
-	}
-	if p.Limit <= 0 {
-		p.Limit = 50
-	}
-	r := verse.Range{Start: 0, End: 999_999_999}
-	if p.Ref != "" {
-		var err error
-		if r, err = parseRef(p.Ref); err != nil {
-			return nil, err
-		}
-	}
-	ids, err := c.searchModules(p.Modules)
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	hits := []Hit{}
-	var failed error
-	searched := 0
-	for _, id := range ids {
-		h, err := c.searchModule(ctx, id, p, who, r)
-		if err != nil {
-			// With several Bibles, one that cannot be searched is left out (and noted in the log); the
-			// others still answer. A search that fails everywhere fails.
-			if len(ids) > 1 {
-				slog.Warn("bible.search: module skipped", "module", id, "error", err)
-				failed = err
-				continue
-			}
-			return nil, err
-		}
-		searched++
-		hits = append(hits, h...)
-	}
-	if searched == 0 && failed != nil {
-		return nil, failed
-	}
-	sort.SliceStable(hits, func(i, j int) bool {
-		if hits[i].Maybe != hits[j].Maybe {
-			return hits[j].Maybe
-		}
-		if strings.TrimSpace(p.Query) == "" && p.Strong == "" {
-			return hits[i].ID < hits[j].ID // everything someone said, in Bible order
-		}
-		return hits[i].Score > hits[j].Score
-	})
-	if len(hits) > p.Limit {
-		hits = hits[:p.Limit]
-	}
-	return hits, nil
-}
-
-// searchModule searches one module; a module that is missing or cannot be read is an error of its own.
-func (c cmds) searchModule(ctx context.Context, id string, p SearchParams, who string, r verse.Range) ([]Hit, error) {
-	m, err := c.module(id)
-	if err != nil {
+	err := biblecore.Call(map[string]any{"op": "search", "dir": c.l.dir, "query": p}, &out)
+	switch {
+	case err != nil:
 		return nil, err
-	}
-	limit := p.Limit
-	if who != "" {
-		p.Limit = 1_000_000 // the speaker is picked out of every match
-	}
-	h, err := searchOne(ctx, m, p, c.scope(ctx, m, r, p))
-	if err != nil {
-		return nil, command.Errorf("bad_params", "bible.search: %v", err)
-	}
-	if who != "" {
-		if h, err = spokenHits(ctx, m, who, h); err != nil {
-			return nil, err
+	case out.Search != nil:
+		for _, s := range out.Search.Skipped {
+			slog.Warn("bible.search: module skipped", "module", s.Module, "error", s.Message)
 		}
-		h = h[:min(len(h), limit)]
+		return out.Search.Hits, nil
+	case out.Failure.Code != "":
+		return nil, command.Errorf(out.Failure.Code, "%s", out.Failure.Message)
 	}
-	return h, nil
-}
-
-func (c cmds) scope(ctx context.Context, m *Module, r verse.Range, p SearchParams) verse.Range {
-	if p.Ref == "" {
-		return r
-	}
-	return m.ToModuleRange(ctx, r, system(p.Versification))
-}
-
-func searchOne(ctx context.Context, m *Module, p SearchParams, r verse.Range) ([]Hit, error) {
-	if p.Strong == "" && strings.TrimSpace(p.Query) == "" {
-		verses, err := m.Read(ctx, r)
-		if err != nil {
-			return nil, err
-		}
-		hits := make([]Hit, len(verses))
-		for i, v := range verses {
-			hits[i] = Hit{Module: m.ID, ID: v.ID, Text: v.Text}
-			if v.End != v.ID {
-				hits[i].End = v.End
-			}
-			hits[i].Ref = refString(v.ID, hits[i].End)
-		}
-		return hits, nil
-	}
-	if p.Strong != "" {
-		n := normStrong(p.Strong)
-		if n == "" {
-			return nil, errors.New("strong must look like H7225 or G26")
-		}
-		return m.SearchStrong(ctx, n, r, p.Limit)
-	}
-	match := fuzzy.Exact(p.Query, p.Mode)
-	if !p.Exact {
-		var err error
-		if match, err = m.Match(ctx, p.Query, p.Mode); err != nil {
-			return nil, err
-		}
-	}
-	return m.Search(ctx, match, r, p.Limit)
-}
-
-func (c cmds) searchModules(ids []string) ([]string, error) {
-	if len(ids) > 0 {
-		return ids, nil
-	}
-	all, err := c.l.List()
-	if err != nil {
-		return nil, err
-	}
-	for _, m := range all {
-		if m.Kind == KindBible {
-			ids = append(ids, m.ID)
-		}
-	}
-	return ids, nil
+	return nil, errors.New(out.Failure.Message)
 }
 
 // TextSizeResult is the length of a module's text.
