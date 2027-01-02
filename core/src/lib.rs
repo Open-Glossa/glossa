@@ -31,6 +31,7 @@ mod net;
 mod netrules;
 mod plugin_books;
 mod plugin_check;
+mod plugin_files;
 mod plugin_items;
 mod reader;
 mod refs;

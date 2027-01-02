@@ -3,8 +3,6 @@ package csl
 import (
 	"encoding/json"
 	"fmt"
-
-	"github.com/Perlsowisdom/glossa/internal/connect/csljson"
 )
 
 // CiteItem is one cited source inside a cluster.
@@ -108,15 +106,6 @@ type Item struct {
 // NewItem makes an empty item.
 func NewItem(id, typ string) *Item {
 	return &Item{ID: id, Type: typ, Vars: map[string]string{}, Names: map[string][]Name{}, Dates: map[string]*Date{}}
-}
-
-// ItemFromCSLJSON converts the connections' item type to the engine's.
-func ItemFromCSLJSON(it csljson.Item) (*Item, error) {
-	b, err := json.Marshal(it)
-	if err != nil {
-		return nil, err
-	}
-	return ParseItem(b)
 }
 
 // ParseItems reads a CSL-JSON array of items.

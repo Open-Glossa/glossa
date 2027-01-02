@@ -187,6 +187,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_first_name_finds_the_one_person() {
+        for (name, want) in [
+            ("peter", "Peter (Simon)"),
+            ("Solomon", "Solomon, king"),
+            ("John", "John"),
+        ] {
+            assert_eq!(lookup(name), Ok(want), "{name}");
+        }
+    }
+
+    #[test]
     fn letters_are_their_writers() {
         assert!(says("Paul", &[(45_008_028, 45_008_028)])[0].0);
         assert!(!says("Paul", &[(58_011_001, 58_011_001)])[0].0);

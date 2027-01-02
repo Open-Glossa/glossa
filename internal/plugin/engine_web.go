@@ -271,17 +271,3 @@ func corePluginCheck(request []byte) string {
 	defer m.Free()
 	return webcore.Take(webcore.Call("gc_plugin_check", m.Bytes(request), len(request)))
 }
-
-// corePluginUnzip asks the core to unpack a plugin's zip (core/src/unzip.rs).
-func corePluginUnzip(zip []byte) []byte {
-	var m webcore.Memory
-	defer m.Free()
-	size := m.Alloc(4)
-	p := webcore.Call("gc_plugin_unzip", m.Bytes(zip), len(zip), size)
-	if p == 0 {
-		return nil
-	}
-	n := webcore.Pointer(size)
-	defer webcore.Call("gc_sealed_free", p, n)
-	return webcore.Read(p, n)
-}

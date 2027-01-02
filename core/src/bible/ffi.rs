@@ -88,6 +88,11 @@ enum Request {
         base: String,
         markup: bool,
     },
+    /// bible.search, or why not.
+    Search {
+        dir: String,
+        query: library::Query,
+    },
     ModuleClose {
         handle: u64,
     },
@@ -103,18 +108,6 @@ enum Request {
         other: String,
         versification: String,
         from_other: bool,
-    },
-    ModuleMatch {
-        handle: u64,
-        q: String,
-        mode: String,
-    },
-    ModuleSearch {
-        handle: u64,
-        query: String,
-        start: i64,
-        end: i64,
-        limit: i64,
     },
     ModuleSearchStrong {
         handle: u64,
@@ -297,6 +290,10 @@ fn run(request: &[u8], data: &[u8]) -> Result<String, String> {
             Ok(read) => value(json!({"read": read})),
             Err(failure) => value(json!({"failure": failure})),
         },
+        Request::Search { dir, query } => match library::search(&dir, &query) {
+            Ok(search) => value(json!({"search": search})),
+            Err(failure) => value(json!({"failure": failure})),
+        },
         Request::ModuleClose { handle } => {
             module::close(handle);
             value(())
@@ -315,14 +312,6 @@ fn run(request: &[u8], data: &[u8]) -> Result<String, String> {
             &versification,
             from_other,
         )?),
-        Request::ModuleMatch { handle, q, mode } => value(module::matching(handle, &q, &mode)?),
-        Request::ModuleSearch {
-            handle,
-            query,
-            start,
-            end,
-            limit,
-        } => value(module::search(handle, &query, start, end, limit)?),
         Request::ModuleSearchStrong {
             handle,
             number,

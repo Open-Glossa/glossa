@@ -49,8 +49,11 @@ func TestFetchReply(t *testing.T) {
 		w.Write([]byte(r.Header.Get("X-Key")))
 	}))
 	defer s.Close()
-	status, body := fetch(context.Background(), s.URL, []byte(`[["X-Key","abc"]]`))
+	status, body := fetch(context.Background(), s.URL, []byte(`{"headers":[["X-Key","abc"]],"max":null}`))
 	if status != OK || binary.LittleEndian.Uint32(body) != 418 || binary.LittleEndian.Uint64(body[4:]) != 3 || !bytes.Equal(body[12:], []byte("abc")) {
+		t.Fatal(status, body)
+	}
+	if status, body = fetch(context.Background(), s.URL, []byte(`{"headers":[["X-Key","abc"]],"max":1}`)); status != OK || string(body[12:]) != "ab" {
 		t.Fatal(status, body)
 	}
 }

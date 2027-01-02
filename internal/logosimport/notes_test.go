@@ -188,6 +188,7 @@ func TestSnapshotLeavesLogosAlone(t *testing.T) {
 	if _, err := db.Exec(`DELETE FROM Notes`); err == nil {
 		t.Error("the copy accepted a write")
 	}
+	db.Close()
 	snap.Close()
 	after, _ := os.ReadFile(path)
 	if !bytes.Equal(before, after) {

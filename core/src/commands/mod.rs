@@ -14,6 +14,7 @@ mod folder;
 mod highlights;
 mod library;
 mod lists;
+pub(crate) mod logos;
 mod notes;
 mod picture;
 mod plan;
@@ -23,6 +24,7 @@ pub(crate) mod reference;
 mod tx;
 
 use crate::store::sql::Conn;
+pub(crate) use cite::style_task;
 use rusqlite::ffi::sqlite3;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -117,6 +119,7 @@ fn dispatch(tx: &mut Tx, name: &str, p: Json) -> Res {
         "plugin" => plugins::run(tx, name, p),
         "reading" => reading::run(tx, name, p),
         "list" => lists::run(tx, name, p),
+        "logos" => logos::run(tx, name, p),
         "document" => documents::run(tx, name, p),
         "note" => notes::run(tx, name, p),
         "highlight" | "ink" => highlights::run(tx, name, p),

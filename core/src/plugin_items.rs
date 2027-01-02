@@ -603,6 +603,7 @@ pub fn run(name: &str, args: &[Json], ran: &[Ran]) -> Result<Json, Stop> {
         }
         "text.bookOptions" => plugin_books::book_options(arg(0)),
         "ui.open" => plugin_books::open_request(arg(0)),
+        name if name.starts_with("files.") => crate::plugin_files::run(name, args),
         _ => refused("that is not something a plugin may do"),
     }
 }

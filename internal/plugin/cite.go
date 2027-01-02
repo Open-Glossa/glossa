@@ -13,7 +13,7 @@ import (
 // A plugin with the cite permission offers sources to the citation engine (T55a). It registers one handler, cite(call), and
 // answers the questions in docs/glossa.d.ts: a page of its sources (or those that match a search), its collections, one source
 // as CSL-JSON, and whether sources changed. It is only ever asked; it cannot keep, change or render anything. The core checks
-// every item it sends (csljson.Sanitize) before it keeps or draws it.
+// every item it sends (core/src/commands/cite/answers.rs) before it keeps or draws it.
 
 // maxCiteReply is the most one answer may carry, in bytes.
 const maxCiteReply = 8 << 20

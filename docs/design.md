@@ -3,6 +3,69 @@
 For every screen, desktop and phone. Follow Apple's Human Interface Guidelines. Where Apple gives no number,
 use the ones here. If two rules clash, pick the one that is easier to use and read.
 
+The design lead (`.claude/agents/design-lead.md`) applies these rules and decides what they don't cover.
+
+## Judgement
+
+Drawn from the books the owner chose (see Sources), in our own words. The specific rules further down win where
+they say something different.
+
+**Start from the task**
+
+- Say what the person is there to do in one sentence before drawing the screen. Put that first and make it the
+  most prominent thing.
+- Design for someone in a hurry who is interrupted and reads nothing: they scan, take the first thing that looks
+  right, and learn by trying.
+- Design for the ordinary reader. The expert's precise control sits one step away.
+- Include the steps before and after the main one: how they got here, and what they want next.
+- Ask why something exists before changing it. A fix goes where the fault is: a wrong feature, a wrong order of
+  steps, a wrong layout or only wrong paint.
+- Arrange things by how readers think of them, never by how the code or a file stores them.
+
+**Make it simpler, in this order**
+
+1. Remove: words, choices, controls and decoration that don't help the task. A request for a feature is not yet
+   a reason to show it. Removing a feature is the owner's call.
+2. Group: a few groups with clear edges, by what people do, not by how the code stores it.
+3. Tuck away: rare things go behind one well-named step, in the same place every time. The app never rearranges
+   itself to guess what someone wants.
+4. Move the work to the app: pick a good default, remember the last choice, accept input however it is typed.
+
+Anything new should also take something away if it can. The phone can still do everything the computer can:
+what is used often or in a hurry is close, the rest a few clear taps away.
+
+**Make it obvious**
+
+- Nothing leaves the person wondering where they are, what can be tapped or what a word means. The chosen thing
+  is clearly chosen. A page's title matches what was tapped to get there.
+- What can be tapped looks it without hovering. Don't remove the edge or fill that shows it just to look clean.
+- Size, weight and space show importance. Only one thing stands out. If everything is highlighted, nothing is.
+- Related things sit close and look alike; different things look clearly different, not slightly. Line things up.
+- Use the usual control and place. Invent only when the new way is clearly better.
+- Let people see choices rather than remember them. Label an icon unless everyone knows it.
+- One word for one thing, the reader's word. Put the telling word first in a label or list row.
+- A control sits by what it changes and is laid out the same way round. One control does one job; a mode looks
+  different from normal.
+- A list has one clear order a reader would expect: Bible order, name, date or most used. The most important
+  choice goes first, or last.
+- Each step should make sense from the one before. That matters more than counting taps.
+
+**Keep people safe and in control**
+
+- Prevent the mistake rather than explain it: offer only what can work.
+- Prefer undo to "Are you sure?". Confirm only what can't be undone, and say what will happen.
+- Every action shows it worked, at once, where the person is looking.
+- Don't interrupt. A notice waits for a quiet moment and never covers what someone is using.
+- A default is what most people want. Warnings are rare, or nobody reads them.
+- A finished task says what happened and offers the next step, such as opening what was just made.
+- Dragging and swiping are shortcuts. The same thing can also be done with a button or menu and the keyboard.
+
+**Judge the built screen**
+
+- Squint at it: the eye should land on the main thing, then move in one clear path. If it bounces, it's busy.
+- Looks matter: a tidy, attractive screen is felt to be easier. Ugly is a fault.
+- Watching a person try it beats arguing about it.
+
 ## Spacing
 
 4px grid. Use only these for padding, margin and gap. Borders and small nudges may use 1px or 2px.
@@ -142,7 +205,8 @@ at each step. A screen is not done if:
 - it takes a step, a choice or a long pointer trip the app could have saved;
 - it shows an id, a code or an error where a person expects words.
 
-Fix what you find before merging. Ask only when the fix is a real choice about what the app does.
+Fix what you find before merging. The design lead gives the verdict; the owner is asked only about what the app
+is or does.
 
 ## Accessibility
 
@@ -150,6 +214,8 @@ Fix what you find before merging. Ask only when the fix is a real choice about w
 - Tick box and switch edges: 3:1.
 - Don't rely on colour alone. A chosen chip gets a tick. The current page gets a filled shape.
 - Every keyboard control shows a focus ring.
+- Everything works by keyboard. Every field has a label, headings are real headings in order, and a picture that
+  carries meaning has text for screen readers.
 - Every button reacts when it is tapped or pressed.
 - Hover looks are for a mouse only. A phone keeps them on whatever was last tapped (the build does this, `hovergate.ts`).
 - Try each screen with very long names, long web addresses, large text and a 320px screen. Nothing runs off the side or is cut short without a way to see it.
@@ -171,6 +237,10 @@ The owner chose these. Keep them even where they're off the scale.
 
 ## Sources
 
+- Steve Krug, *Don't Make Me Think, Revisited*
+- Giles Colborne, *Simple and Usable*
+- Jesse James Garrett, *The Elements of User Experience*
+- Lidwell, Holden and Butler, *Universal Principles of Design*
 - [Apple HIG](https://developer.apple.com/design/human-interface-guidelines)
 - [Fluent 2 layout](https://fluent2.microsoft.design/layout)
 - [Ant Design grid](https://ant.design/components/grid)
