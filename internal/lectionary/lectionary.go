@@ -5,7 +5,6 @@ package lectionary
 import (
 	"context"
 	"encoding/json"
-	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -54,14 +53,6 @@ func providers(ctx context.Context, env *command.Env, r *command.Registry) []Pro
 	}
 	return p(ctx, env)
 }
-
-// Limits on what one plugin may send.
-const (
-	maxSources = 200
-	maxDays    = 1600 // more than a year of a daily office with three services
-	maxPerDay  = 40
-	maxText    = 160
-)
 
 // Source is one lectionary a plugin offers. Key is what lectionary.days takes as source: "plugin:id".
 type Source struct {
@@ -135,38 +126,32 @@ func (s *service) sources(ctx context.Context, env *command.Env, _ struct{}) (So
 	out := Sources{On: len(list) > 0, Sources: []Source{}}
 	for _, p := range list {
 		raw, err := p.Call(ctx, env, sourcesCall{Type: "sources"})
+		// The core reads the answer (core/src/command/lectionary.rs).
 		var reply struct {
 			Sources []struct {
 				ID   string `json:"id"`
 				Name string `json:"name"`
 			} `json:"sources"`
 			Problem string `json:"problem"`
-			Show    struct {
-				Plans   bool `json:"plans"`
-				Reader  bool `json:"reader"`
-				Sermons bool `json:"sermons"`
-			} `json:"show"`
+			Plans   bool   `json:"plans"`
+			Reader  bool   `json:"reader"`
+			Sermons bool   `json:"sermons"`
 		}
 		if err == nil {
-			err = json.Unmarshal(raw, &reply)
+			err = corecmd.Pure("core.lectionary.sources", map[string]any{"reply": raw}, &reply)
 		}
 		if err != nil {
 			out.Problems = append(out.Problems, p.Name()+": "+err.Error())
 			continue
 		}
-		out.Plans = out.Plans || reply.Show.Plans
-		out.Reader = out.Reader || reply.Show.Reader
-		out.Sermons = out.Sermons || reply.Show.Sermons
+		out.Plans = out.Plans || reply.Plans
+		out.Reader = out.Reader || reply.Reader
+		out.Sermons = out.Sermons || reply.Sermons
 		if reply.Problem != "" {
 			out.Problems = append(out.Problems, p.Name()+": "+reply.Problem)
 		}
-		for i, x := range reply.Sources {
-			if i == maxSources {
-				break
-			}
-			if x.ID != "" && x.Name != "" {
-				out.Sources = append(out.Sources, Source{Key: p.ID() + ":" + x.ID, Name: clip(x.Name)})
-			}
+		for _, x := range reply.Sources {
+			out.Sources = append(out.Sources, Source{Key: p.ID() + ":" + x.ID, Name: x.Name})
 		}
 	}
 	return out, nil
@@ -201,54 +186,27 @@ func (s *service) days(ctx context.Context, env *command.Env, p DaysParams) (Day
 	if err != nil {
 		return Days{}, command.Errorf("failed", "%s: %v", list[i].Name(), err)
 	}
-	var reply struct {
-		Days []struct {
-			Date     string   `json:"date"`
-			Name     string   `json:"name"`
-			Readings []string `json:"readings"`
-		} `json:"days"`
+	var days []struct {
+		Date     string `json:"date"`
+		Name     string `json:"name"`
+		Readings []struct {
+			Text     string        `json:"text"`
+			Passages []verse.Range `json:"passages"`
+		} `json:"readings"`
 	}
-	if err := json.Unmarshal(raw, &reply); err != nil {
+	if err := corecmd.Pure("core.lectionary.days", map[string]any{"reply": raw, "from": p.From, "to": p.To}, &days); err != nil {
 		return Days{}, command.Errorf("failed", "%s sent readings OpenGlossa can't read", list[i].Name())
 	}
-	for _, d := range reply.Days {
-		// Only dates asked for, with a name and something to read.
-		if len(out.Days) == maxDays || d.Date < p.From || d.Date > p.To || d.Name == "" || len(d.Readings) == 0 {
-			continue
-		}
-		day := Day{Date: d.Date, Name: clip(d.Name), Readings: []Reading{}}
-		for k, text := range d.Readings {
-			if k == maxPerDay {
-				break
+	for _, d := range days {
+		day := Day{Date: d.Date, Name: d.Name, Readings: []Reading{}}
+		for _, r := range d.Readings {
+			reading := Reading{Text: r.Text}
+			for _, x := range r.Passages {
+				reading.Passages = append(reading.Passages, core.Ref(x))
 			}
-			text = clip(text)
-			day.Readings = append(day.Readings, Reading{Text: text, Passages: passages(text)})
+			day.Readings = append(day.Readings, reading)
 		}
 		out.Days = append(out.Days, day)
 	}
 	return out, nil
-}
-
-func clip(s string) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > maxText {
-		return string(r[:maxText]) + "…"
-	}
-	return s
-}
-
-// passages reads the verses a reading names, such as "Psalm 80 or 80:1-7" or "Isaiah 1:1-9, 16-20". It
-// takes the first choice and leaves out verses in brackets. A reading it cannot follow gives nothing,
-// and is still shown as the lectionary words it. The core reads it (core/src/lectionary.rs).
-func passages(text string) []core.RefResult {
-	var ranges []verse.Range
-	if err := corecmd.Pure("core.lectionary.passages", map[string]string{"text": text}, &ranges); err != nil {
-		slog.Error("a reading could not be read", "error", err)
-		return nil
-	}
-	var out []core.RefResult
-	for _, r := range ranges {
-		out = append(out, core.Ref(r))
-	}
-	return out
 }

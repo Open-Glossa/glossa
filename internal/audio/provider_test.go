@@ -1,6 +1,9 @@
 package audio
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 // A plugin's recording is streamed only from a host it declared, over https.
 func TestCheckAddress(t *testing.T) {
@@ -15,8 +18,13 @@ func TestCheckAddress(t *testing.T) {
 		"https://audio.example.com.evil.net/a":  false,
 		"file:///etc/passwd":                    false,
 	} {
-		if err := checkAddress(address, hosts); (err == nil) != ok {
-			t.Errorf("%s: %v", address, err)
+		reply, err := json.Marshal(map[string]string{"url": address})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := readRecording(reply, hosts)
+		if err != nil || (got.Refused == "") != ok {
+			t.Errorf("%s: %+v %v", address, got, err)
 		}
 	}
 }
