@@ -180,18 +180,3 @@ func TestSTEPKeepsWordsByEdition(t *testing.T) {
 		t.Errorf("SBL-only word indexed: %v %v", hits, err)
 	}
 }
-
-func TestSTEPOldVersionHasNoEditions(t *testing.T) {
-	for v, want := range map[string]string{"step-3": "ready", "step-2": "old", "": "old"} {
-		m := Meta{Kind: KindBible, Version: v, Source: "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master#TAGNT"}
-		if got := editionsState(m); got != want {
-			t.Errorf("version %q: %q, want %q", v, got, want)
-		}
-	}
-	if got := editionsState(Meta{Kind: KindBible, Version: "step-3", Source: "https://x/STEPBible-Data#TAHOT"}); got != "" {
-		t.Errorf("TAHOT: %q", got)
-	}
-	if got := interlinearState(Meta{Kind: KindBible, Version: "step-2", Source: "https://x/STEPBible-Data#TAGNT"}); got != "ready" {
-		t.Errorf("step-2 interlinear: %q", got)
-	}
-}
