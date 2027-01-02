@@ -108,6 +108,22 @@ impl Tx {
         Ok(table)
     }
 
+    /// A table as core/src/store takes it.
+    pub fn store_table(&mut self, name: &str) -> Res<crate::store::Table> {
+        let t = self.table(name)?;
+        Ok(crate::store::Table {
+            name: name.to_string(),
+            columns: t.columns,
+            pk: t.pk,
+            soft: t.soft,
+        })
+    }
+
+    /// The connection, for core/src/store's merging.
+    pub fn conn(&self) -> &Conn {
+        &self.conn
+    }
+
     /// Runs one request of core/src/store. Missing rows are None.
     fn store(
         &mut self,
