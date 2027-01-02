@@ -46,5 +46,6 @@ if [ -n "${GLOSSA_ANDROID_KEY:-}" ]; then
   "$apksigner" verify --print-certs build/bin/Glossa-android-trial.apk | grep -q "SHA-256 digest: $(cat android/signing-cert.sha256)" ||
     { echo "The APK is not signed with OpenGlossa's key (android/signing-cert.sha256)." >&2; exit 1; }
   echo "Signed with OpenGlossa's key."
+  "$apksigner" verify --print-certs build/bin/Glossa-android-trial.apk | grep "SHA-1 digest" # Google asks for it when registering an Android client
 fi
 ls -lh build/bin/Glossa-android-trial.apk
