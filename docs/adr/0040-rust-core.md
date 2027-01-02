@@ -42,6 +42,11 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   and typed entries, and the rendering of a document's citations. `internal/cite` still registers the commands and finds
   the sources, which are in the library, the Bibles and the plugins, and downloads styles.
 
+- Sync's large files (books, modules, pictures) are in Rust (`core/src/sync`): cutting them into sealed pieces,
+  putting them together again and checking them. The synced copy may be a folder or a sync plugin, which Go still
+  reaches, so the work is a task that stops at each file it needs and `internal/sync/task.go` fetches it. That
+  works the same on the web. The change files, merging them and the sync commands are still in Go.
+
 ## Plugin engine (second stage)
 
 - Plugins run in QuickJS (MIT), through the `rquickjs` crate, in place of goja. Everything the `glossa` object does,
