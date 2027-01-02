@@ -2,7 +2,7 @@
 //! commentaries, headword-keyed dictionaries, and the numberings' english tables. Written from
 //! CrossWire's published documentation and public-domain modules (ADR 0007).
 mod conf;
-pub use conf::parse as parse_conf;
+pub use conf::{Conf, parse as parse_conf, plain_rtf, supported};
 mod dict;
 mod english;
 mod text;

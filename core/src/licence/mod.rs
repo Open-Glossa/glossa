@@ -4,6 +4,7 @@
 
 mod ai;
 mod rights;
+pub use rights::from_rights;
 
 pub use rights::{default, detect};
 
@@ -77,6 +78,14 @@ pub struct Licence {
     pub origin: String,
 }
 
+/// The limit on purchased and unknown items until the user sets their own.
+pub fn personal_limit() -> Limit {
+    Limit {
+        pages: 0,
+        percent: 10.0,
+    }
+}
+
 /// The starting licence the import prompt shows for a type. The user confirms or changes it before
 /// it is saved.
 pub fn defaults(kind_of: &str, spdx: &str) -> Result<Licence, String> {
@@ -100,10 +109,7 @@ pub fn defaults(kind_of: &str, spdx: &str) -> Result<Licence, String> {
         }
         OPEN_OTHER => l.share_allowed = true,
         PERSONAL_PURCHASE | UNKNOWN => {
-            let limit = Limit {
-                pages: 0,
-                percent: 10.0,
-            };
+            let limit = personal_limit();
             (l.print_limit, l.export_limit) = (Some(limit.clone()), Some(limit));
         }
         _ => return Err(format!("licence: unknown type {kind_of:?}")),

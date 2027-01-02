@@ -1,22 +1,11 @@
 package repos
 
 import (
-	"archive/tar"
-	"bufio"
-	"bytes"
-	"compress/gzip"
-	"encoding/csv"
-	"errors"
-	"fmt"
-	"io"
 	"path"
-	"sort"
 	"strconv"
 	"strings"
 
-	"golang.org/x/text/language"
-	"golang.org/x/text/language/display"
-
+	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
 	"github.com/Perlsowisdom/glossa/internal/bible/sword"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 )
@@ -71,191 +60,47 @@ type Item struct {
 	kind     string // the source's kind, set where the item is installed in its own way (KindHelloAO)
 }
 
-// parseMasterList reads CrossWire's masterRepoList.conf: lines "id=Type=Name|host|path" in a
-// [Repos] section. Only HTTPS repositories are used.
-func parseMasterList(r io.Reader) []Source {
+// parsed is an item as the core reads it from a catalogue, with what installing it needs.
+type parsed struct {
+	Item
+	Conf       *sword.Conf `json:"conf"`
+	Base       string      `json:"base"`
+	SourceKind string      `json:"source_kind"`
+}
+
+// parse reads a source's catalogue in the Rust core (core/src/bible/catalogue.rs), its items in ID
+// order.
+func parse(src Source, data []byte) ([]Item, error) {
+	var read []parsed
+	req := map[string]any{"op": "catalogue", "source": map[string]string{"id": src.ID, "name": src.Name, "url": src.URL, "kind": src.Kind}}
+	if err := biblecore.CallData(req, data, &read); err != nil {
+		return nil, err
+	}
+	var out []Item
+	for _, p := range read {
+		it := p.Item
+		it.conf, it.base, it.kind = p.Conf, p.Base, p.SourceKind
+		out = append(out, it)
+	}
+	return out, nil
+}
+
+// parseMasterList reads CrossWire's masterRepoList.conf. Only HTTPS repositories are used.
+func parseMasterList(data []byte) []Source {
 	var out []Source
-	seen := map[string]bool{}
-	sc := bufio.NewScanner(r)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || line[0] == '#' || line[0] == '[' {
-			continue
-		}
-		parts := strings.SplitN(line, "=", 3)
-		if len(parts) != 3 || parts[1] != "HTTPSPackagePreference" {
-			continue
-		}
-		f := strings.Split(parts[2], "|")
-		if len(f) < 3 || f[0] == "" || f[1] == "" || strings.ContainsAny(f[1], "/ ") {
-			continue
-		}
-		id := slug(f[0])
-		if seen[id] || id == "" {
-			continue
-		}
-		seen[id] = true
-		p := "/" + strings.Trim(f[2], "/")
-		out = append(out, Source{ID: id, Name: f[0], Kind: KindSWORD, URL: "https://" + f[1] + p})
+	if err := biblecore.CallData(map[string]any{"op": "master_list"}, data, &out); err != nil {
+		return nil
 	}
 	return out
 }
 
-func slug(s string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(s) {
-		switch {
-		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
-			b.WriteRune(r)
-		case b.Len() > 0 && !strings.HasSuffix(b.String(), "-"):
-			b.WriteByte('-')
-		}
-	}
-	return strings.Trim(b.String(), "-")
-}
-
-// maxConf caps one .conf file in a catalogue archive.
-const maxConf = 1 << 20
-
-// parseSWORD reads a repository's mods.d.tar.gz.
-func parseSWORD(src Source, data []byte) ([]Item, error) {
-	gz, err := gzip.NewReader(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	defer gz.Close()
-	tr := tar.NewReader(gz)
-	var out []Item
-	for {
-		h, err := tr.Next()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return nil, err
-		}
-		if h.Typeflag != tar.TypeReg || !strings.HasSuffix(strings.ToLower(h.Name), ".conf") {
-			continue
-		}
-		body, err := io.ReadAll(io.LimitReader(tr, maxConf))
-		if err != nil {
-			return nil, err
-		}
-		c, err := sword.ParseConf(bytes.NewReader(body))
-		if err != nil {
-			continue // one bad file does not spoil the catalogue
-		}
-		out = append(out, swordItem(src, c))
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out, nil
-}
-
-func swordItem(src Source, c sword.Conf) Item {
-	lic := swordLicence(c)
-	it := Item{Source: src.ID, SourceName: src.Name, ID: c.Name, Name: firstNonEmpty(c.Get("Description"), c.Name),
-		Abbreviation: firstNonEmpty(c.Get("Abbreviation"), c.Name), Kind: c.Kind(), Version: c.Get("Version"),
-		Size: c.Size(), Licence: lic.Licence, LicenceClear: lic.Clear, Rights: lic.Rights, About: c.About(),
-		Locked: c.Locked(), Origin: src.URL + "#" + c.Name, conf: &c, base: src.URL}
-	it.Language, it.LanguageName = lang(c.Get("Lang"), "")
-	if err := sword.Supported(c); err != nil {
-		it.Reason = strings.TrimPrefix(err.Error(), "sword: ")
-	} else if strings.Contains(c.Get("DataPath"), "..") {
-		it.Reason = "its data path leaves the repository"
-	} else {
-		it.Supported = true
-	}
-	return it
-}
-
 // lang normalises a language code ("eng" becomes "en") and names it in English.
 func lang(code, name string) (string, string) {
-	t, err := language.Parse(strings.TrimSpace(code))
-	if err != nil || code == "" {
-		return "und", firstNonEmpty(name, "Unknown language")
+	var out [2]string
+	if err := biblecore.Call(map[string]any{"op": "language", "code": code, "name": name}, &out); err != nil {
+		return "und", name
 	}
-	if name == "" {
-		b, _ := t.Base()
-		name = display.English.Languages().Name(b)
-	}
-	return t.String(), firstNonEmpty(name, t.String())
-}
-
-// eBible.org translations.csv columns used here.
-var ebibleColumns = []string{"languageCode", "translationId", "languageNameInEnglish", "title",
-	"Redistributable", "Copyright", "UpdateDate", "OTverses", "NTverses", "downloadable", "shortTitle", "description"}
-
-// parseEBible reads eBible.org's translations.csv.
-func parseEBible(src Source, data []byte) ([]Item, error) {
-	r := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))))
-	r.FieldsPerRecord = -1
-	head, err := r.Read()
-	if err != nil {
-		return nil, err
-	}
-	col := map[string]int{}
-	for i, h := range head {
-		col[strings.TrimSpace(h)] = i
-	}
-	for _, c := range ebibleColumns {
-		if _, ok := col[c]; !ok {
-			return nil, fmt.Errorf("translations.csv has no %q column", c)
-		}
-	}
-	var out []Item
-	for {
-		rec, err := r.Read()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return nil, err
-		}
-		get := func(name string) string {
-			if i := col[name]; i < len(rec) {
-				return strings.TrimSpace(rec[i])
-			}
-			return ""
-		}
-		if it, ok := ebibleItem(src, get); ok {
-			out = append(out, it)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out, nil
-}
-
-func ebibleItem(src Source, get func(string) string) (Item, bool) {
-	id := get("translationId")
-	if !validItemID(id) {
-		return Item{}, false
-	}
-	verses := atoi(get("OTverses")) + atoi(get("NTverses"))
-	lic := ebibleLicence(get("Copyright"), strings.EqualFold(get("Redistributable"), "true"))
-	it := Item{Source: src.ID, SourceName: src.Name, ID: id, Name: firstNonEmpty(get("title"), id),
-		Abbreviation: abbreviation(get("shortTitle"), id), Kind: "bible", Version: get("UpdateDate"),
-		Licence: lic.Licence, LicenceClear: lic.Clear, Rights: lic.Rights, About: get("description"),
-		Origin: src.URL + "/" + id + "/", base: src.URL}
-	if id == taggedKJV {
-		it.Abbreviation = "KJV" // offered at first start, so its short title would be the first a person reads
-	}
-	it.Language, it.LanguageName = lang(get("languageCode"), get("languageNameInEnglish"))
-	switch {
-	case !strings.EqualFold(get("downloadable"), "true"):
-		it.Reason = "eBible.org does not offer it for download"
-	case verses == 0:
-		it.Reason = "eBible.org lists no verses for it"
-	default:
-		it.Supported = true
-	}
-	return it, true
-}
-
-func abbreviation(short, id string) string {
-	if short != "" && len(short) <= 12 && !strings.Contains(short, " ") {
-		return short
-	}
-	return strings.ToUpper(id)
+	return out[0], out[1]
 }
 
 func validItemID(id string) bool {
