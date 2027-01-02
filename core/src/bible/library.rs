@@ -2,10 +2,11 @@
 //! them. The Go app registers the commands (internal/bible/commands.go); the rest of the core
 //! calls these.
 use super::module::{self, Meta, Opened};
-use super::numbering;
+use super::{builder, numbering, speakers};
+use crate::fuzzy;
 use crate::licence::Licence;
 use crate::verse::{self, Range};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Why a passage could not be read. code is the command's error code, or "" for a fault.
@@ -197,4 +198,233 @@ pub fn read(
         asked: name,
         passage,
     })
+}
+
+/// What to look for: the parameters of bible.search.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct Query {
+    pub query: String,
+    /// all (default), any, phrase or fts.
+    pub mode: String,
+    /// A Strong's number, looked for instead of words.
+    pub strong: String,
+    /// The modules to search; every installed Bible when empty.
+    pub modules: Vec<String>,
+    /// Only verses in this reference.
+    pub r#ref: String,
+    /// The numbering of ref: english (default) or hebrew.
+    pub versification: String,
+    pub limit: i64,
+    /// Only the words as typed, not their other forms and near spellings.
+    pub exact: bool,
+    /// Only verses where this person speaks.
+    pub speaker: String,
+}
+
+#[derive(Serialize)]
+pub struct Found {
+    module: String,
+    id: i64,
+    #[serde(skip_serializing_if = "is_zero")]
+    end: i64,
+    #[serde(rename = "ref")]
+    reference: String,
+    text: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    snippet: String,
+    score: f64,
+    /// Translations differ on whether these are the speaker's words.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    maybe: bool,
+}
+
+/// A Bible that could not be searched while others could.
+#[derive(Serialize)]
+pub struct Skipped {
+    module: String,
+    message: String,
+}
+
+#[derive(Serialize)]
+pub struct Search {
+    hits: Vec<Found>,
+    skipped: Vec<Skipped>,
+}
+
+fn bad_params(message: impl Into<String>) -> Failure {
+    Failure {
+        code: "bad_params",
+        message: message.into(),
+    }
+}
+
+/// Searches one or more Bibles, best matches first. A Bible that cannot be searched is left out
+/// of a search of several; a search that fails everywhere fails.
+pub fn search(dir: &str, q: &Query) -> Result<Search, Failure> {
+    let blank = q.query.trim().is_empty() && q.strong.is_empty();
+    if blank && q.speaker.trim().is_empty() {
+        return Err(bad_params(
+            "bible.search: query, strong or speaker is required",
+        ));
+    }
+    let who = match q.speaker.trim() {
+        "" => None,
+        _ => Some(speakers::lookup(&q.speaker).map_err(bad_params)?),
+    };
+    let limit = if q.limit <= 0 { 50 } else { q.limit };
+    let range = match q.r#ref.as_str() {
+        "" => None,
+        r => Some(parse_ref(r)?),
+    };
+    let ids = if q.modules.is_empty() {
+        list(dir, "bible")?.into_iter().map(|m| m.id).collect()
+    } else {
+        q.modules.clone()
+    };
+    let (mut hits, mut skipped) = (Vec::new(), Vec::new());
+    let (mut searched, mut failed) = (0, None);
+    for id in &ids {
+        match search_module(dir, id, q, who, range, limit) {
+            Ok(found) => {
+                searched += 1;
+                hits.extend(found);
+            }
+            Err(failure) if ids.len() > 1 => {
+                skipped.push(Skipped {
+                    module: id.clone(),
+                    message: failure.message.clone(),
+                });
+                failed = Some(failure);
+            }
+            Err(failure) => return Err(failure),
+        }
+    }
+    if searched == 0
+        && let Some(failure) = failed
+    {
+        return Err(failure);
+    }
+    // Everything someone said comes in Bible order, anything searched for best first.
+    hits.sort_by(|a: &Found, b: &Found| {
+        a.maybe.cmp(&b.maybe).then_with(|| {
+            if blank {
+                a.id.cmp(&b.id)
+            } else {
+                b.score.total_cmp(&a.score)
+            }
+        })
+    });
+    hits.truncate(usize::try_from(limit).unwrap_or_default());
+    Ok(Search { hits, skipped })
+}
+
+fn search_module(
+    dir: &str,
+    id: &str,
+    q: &Query,
+    who: Option<&str>,
+    range: Option<Range>,
+    limit: i64,
+) -> Result<Vec<Found>, Failure> {
+    let m = get(dir, id)?;
+    let versification = &m.meta.versification;
+    let (start, end) = match range {
+        None => (0, 999_999_999),
+        Some(r) => {
+            let base = match q.versification.as_str() {
+                "" => "english".to_string(),
+                v => v.to_lowercase(),
+            };
+            let ends = module::map(m.handle, &[r.start, r.end], &base, versification, true)?;
+            (ends[0], ends[1])
+        }
+    };
+    // The speaker is picked out of every match.
+    let most = if who.is_some() { 1_000_000 } else { limit };
+    let hits =
+        matches(&m, q, start, end, most).map_err(|e| bad_params(format!("bible.search: {e}")))?;
+    let found = hits.into_iter().map(|h| Found {
+        module: m.meta.id.clone(),
+        id: h.id,
+        end: h.end,
+        reference: h.reference,
+        text: h.text,
+        snippet: h.snippet,
+        score: h.score,
+        maybe: false,
+    });
+    let Some(who) = who else {
+        return Ok(found.collect());
+    };
+    let found: Vec<Found> = found.collect();
+    // Who speaks is listed by the english numbering.
+    let ids: Vec<i64> = found
+        .iter()
+        .flat_map(|h| [h.id, if h.end == 0 { h.id } else { h.end }])
+        .collect();
+    let english = module::map(m.handle, &ids, "english", versification, false)?;
+    let spans: Vec<(i64, i64)> = english
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&[a, b]| (a, b))
+        .collect();
+    let said = speakers::says(who, &spans);
+    // Words that may be theirs come after those that are.
+    let (mut kept, mut maybe) = (Vec::new(), Vec::new());
+    for (mut h, (says, certain)) in found.into_iter().zip(said) {
+        if !says {
+            continue;
+        }
+        h.maybe = !certain;
+        if certain {
+            kept.push(h);
+        } else {
+            maybe.push(h);
+        }
+    }
+    kept.append(&mut maybe);
+    kept.truncate(usize::try_from(limit).unwrap_or_default());
+    Ok(kept)
+}
+
+fn matches(
+    m: &Opened,
+    q: &Query,
+    start: i64,
+    end: i64,
+    limit: i64,
+) -> Result<Vec<module::Hit>, String> {
+    if q.strong.is_empty() && q.query.trim().is_empty() {
+        let verses = module::read(m.handle, start, end)?;
+        return Ok(verses
+            .into_iter()
+            .map(|v| {
+                let end = if v.end == v.id { 0 } else { v.end };
+                module::Hit {
+                    id: v.id,
+                    end,
+                    reference: if end == 0 {
+                        numbering::format(v.id)
+                    } else {
+                        numbering::format_range(v.id, end)
+                    },
+                    text: v.text,
+                    snippet: String::new(),
+                    score: 0.0,
+                }
+            })
+            .collect());
+    }
+    if !q.strong.is_empty() {
+        let number = builder::norm_strong(&q.strong).ok_or("strong must look like H7225 or G26")?;
+        return module::search_strong(m.handle, &number, start, end, limit);
+    }
+    let words = if q.exact {
+        fuzzy::exact(&q.query, &q.mode)
+    } else {
+        module::matching(m.handle, &q.query, &q.mode)?
+    };
+    module::search(m.handle, &words, start, end, limit)
 }
