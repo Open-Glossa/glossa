@@ -76,7 +76,7 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 ## Plugin rules
 
 - The rules about plugins are in the Rust core: the checks of `plugin.json`, forms and wording; unpacking a zip; the
-  store's entries; which addresses a plugin or the store may reach; and what to make of each step of a sign-in.
+  store's entries; which addresses a plugin or the store may reach; what to make of each step of a sign-in, its addresses and forms, and the tokens to keep.
 - Go still does the work around them: files, connections, the sign-in's listener and random numbers, and the password
   store. It sends each question to the core as JSON. Addresses are parsed by Go, which connects to them, and the
   core is given the parts, so what is checked is what is connected to.
