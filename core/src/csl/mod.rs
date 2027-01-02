@@ -12,6 +12,7 @@ mod disambig;
 mod eval;
 mod ffi;
 mod item;
+mod library;
 mod locale;
 mod names;
 mod processor;
@@ -23,6 +24,7 @@ mod text;
 mod xml;
 
 pub(crate) use cite::{Book, Manual};
+pub(crate) use library::{find as find_style, is_bundled};
 
 /// What a style file says about itself, or why it cannot be used.
 pub(crate) fn style_meta(xml: &str) -> Result<style::Style, String> {

@@ -13,7 +13,7 @@ pub(crate) use styles::task as style_task;
 use super::library;
 use super::tx::{Tx, nullable, row, string, text};
 use super::{Error, Res, bad_params, not_found, params, stored};
-use crate::csl::{Book, Manual};
+use crate::csl::{Book, Manual, find_style};
 use crate::store::Val;
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
@@ -524,31 +524,89 @@ fn put_setting(tx: &mut Tx, key: &str, value_json: String) -> Res<()> {
     }
 }
 
+/// The style for documents that do not choose one, and for a note or document that does.
+const DEFAULT_KEY: &str = "cite.style";
+const DOC_KEY: &str = "cite.doc_style.";
+/// The style used when neither the document nor Settings names one.
+const DEFAULT_STYLE: &str = "society-of-biblical-literature-fullnote-bibliography";
+
 #[derive(Deserialize)]
-struct SetStyle {
-    key: String,
-    /// Empty to remove the choice.
+struct Style {
+    /// A note's or document's id; empty for the default.
+    #[serde(default)]
+    id: String,
+    /// The folder of added and downloaded styles.
+    dir: String,
+    #[serde(default)]
     style: String,
+    /// No library is open, so nothing has been chosen.
+    #[serde(default)]
+    no_library: bool,
 }
 
-fn set_style(tx: &mut Tx, p: SetStyle) -> Res {
-    if !p.style.is_empty() {
-        put_setting(tx, &p.key, stored(&p.style)?)?;
-    } else if setting(tx, &p.key)?.is_some() {
-        tx.delete("settings", &row([("key", text(p.key))]))?;
+/// The style id chosen under a settings key, or "" when none is.
+fn chosen(tx: &Tx, key: &str) -> String {
+    let raw = setting(tx, key).ok().flatten().unwrap_or_default();
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+/// Which style applies to a note or document: its own choice, else the default, else SBL. A
+/// choice naming a style that has since been removed falls back too.
+fn style(tx: &Tx, p: &Style) -> Res {
+    let usable = |key: String| {
+        if p.no_library {
+            return None;
+        }
+        let id = chosen(tx, &key);
+        find_style(&p.dir, &id).map(|s| (id, s.title))
+    };
+    let default = usable(DEFAULT_KEY.into()).or_else(|| {
+        let title = find_style(&p.dir, DEFAULT_STYLE)?.title;
+        Some((DEFAULT_STYLE.to_string(), title))
+    });
+    let (default, default_title) = default.unwrap_or_else(|| (DEFAULT_STYLE.into(), String::new()));
+    let own = (!p.id.is_empty())
+        .then(|| usable(format!("{DOC_KEY}{}", p.id)))
+        .flatten();
+    let is_own = own.is_some();
+    let (id, title) = own.unwrap_or_else(|| (default.clone(), default_title));
+    let mut out = json!({"style": id, "own": is_own, "default": default});
+    if !title.is_empty() {
+        out["title"] = title.into();
     }
-    Ok(Json::Null)
+    Ok(out)
+}
+
+/// Chooses a note's or document's style, or with no id the default; with an id and no style it
+/// goes back to the default.
+fn set_style(tx: &mut Tx, p: Style) -> Res {
+    if !p.style.is_empty() && find_style(&p.dir, &p.style).is_none() {
+        let why = format!("no citation style {:?} (see csl.styles)", p.style);
+        return Err(not_found(why));
+    }
+    if p.id.is_empty() && p.style.is_empty() {
+        return Err(bad_params("say which style to make the default"));
+    }
+    let key = if p.id.is_empty() {
+        DEFAULT_KEY.to_string()
+    } else if p.id.contains([' ', '/', '\\']) {
+        return Err(bad_params("bad id"));
+    } else {
+        format!("{DOC_KEY}{}", p.id)
+    };
+    if !p.style.is_empty() {
+        put_setting(tx, &key, stored(&p.style)?)?;
+    } else if setting(tx, &key)?.is_some() {
+        tx.delete("settings", &row([("key", text(key))]))?;
+    }
+    style(tx, &p)
 }
 
 pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
     match name {
         // The style chosen under a settings key, or "" when none is.
-        "cite.setting" => {
-            let raw = setting(tx, &params::<Key>(p)?.key)?.unwrap_or_default();
-            Ok(json!(
-                serde_json::from_str::<String>(&raw).unwrap_or_default()
-            ))
-        }
+        "cite.setting" => Ok(json!(chosen(tx, &params::<Key>(p)?.key))),
+        "cite.style" => style(tx, &params(p)?),
         "cite.set_style" => set_style(tx, params(p)?),
         "cite.find" => find(tx, params(p)?),
         "cite.resolve" => resolve(tx, params(p)?),

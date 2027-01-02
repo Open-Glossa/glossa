@@ -2,10 +2,8 @@ package cite
 
 import (
 	"context"
-	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
-	"github.com/Perlsowisdom/glossa/internal/csl"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -160,41 +158,22 @@ func readStyle(ctx context.Context, env *command.Env, key string) (string, error
 	return store.Read[string](ctx, env.Store, "cite.setting", map[string]any{"key": key})
 }
 
-// StyleFor is the style a note or document uses: its own choice, else the default, else SBL. A
-// choice naming a style that has since been removed falls back too.
+// chosenStyle is the style that applies to a note or document (core/src/commands/cite).
+func (r *Resolver) chosenStyle(ctx context.Context, env *command.Env, docID string) (StyleResult, error) {
+	return core[StyleResult](ctx, env, "cite.style", map[string]any{"id": docID, "dir": r.userStyles, "no_library": !hasLibrary(env)})
+}
+
+// StyleFor is the style a note or document uses: its own choice, else the default, else SBL.
 func (r *Resolver) StyleFor(ctx context.Context, env *command.Env, docID string) string {
-	var tries []string
-	if docID != "" {
-		own, _ := readStyle(ctx, env, docStylePrefix+docID)
-		tries = append(tries, own)
+	got, err := r.chosenStyle(ctx, env, docID)
+	if err != nil {
+		return DefaultStyle
 	}
-	def, _ := readStyle(ctx, env, defaultStyleKey)
-	tries = append(tries, def, DefaultStyle)
-	for _, id := range tries {
-		if id == "" {
-			continue
-		}
-		if _, err := csl.StyleByID(r.userStyles, id); err == nil {
-			return id
-		}
-	}
-	return DefaultStyle
+	return got.Style
 }
 
 func (s *service) style(ctx context.Context, env *command.Env, p StyleParams) (StyleResult, error) {
-	def := s.rs.StyleFor(ctx, env, "")
-	res := StyleResult{Default: def, Style: def}
-	if p.ID != "" {
-		if own, _ := readStyle(ctx, env, docStylePrefix+p.ID); own != "" {
-			if _, err := csl.StyleByID(s.rs.userStyles, own); err == nil {
-				res.Style, res.Own = own, true
-			}
-		}
-	}
-	if st, err := csl.StyleByID(s.rs.userStyles, res.Style); err == nil {
-		res.Title = st.Title
-	}
-	return res, nil
+	return s.rs.chosenStyle(ctx, env, p.ID)
 }
 
 // SetStyleParams chooses a style.
@@ -204,25 +183,10 @@ type SetStyleParams struct {
 }
 
 func (s *service) setStyle(ctx context.Context, env *command.Env, p SetStyleParams) (StyleResult, error) {
-	if p.Style != "" {
-		if _, err := csl.StyleByID(s.rs.userStyles, p.Style); err != nil {
-			return StyleResult{}, command.Errorf("not_found", "no citation style %q (see csl.styles)", p.Style)
-		}
+	if !hasLibrary(env) {
+		return StyleResult{}, command.Errorf("unavailable", "this needs an open library")
 	}
-	if p.ID == "" && p.Style == "" {
-		return StyleResult{}, command.Errorf("bad_params", "say which style to make the default")
-	}
-	key := defaultStyleKey
-	if p.ID != "" {
-		if strings.ContainsAny(p.ID, " /\\") {
-			return StyleResult{}, command.Errorf("bad_params", "bad id")
-		}
-		key = docStylePrefix + p.ID
-	}
-	if _, err := store.Write[any](ctx, env.Store, "cite.set_style", map[string]any{"key": key, "style": p.Style}); err != nil {
-		return StyleResult{}, err
-	}
-	return s.style(ctx, env, StyleParams{ID: p.ID})
+	return store.Write[StyleResult](ctx, env.Store, "cite.set_style", map[string]any{"id": p.ID, "style": p.Style, "dir": s.rs.userStyles})
 }
 
 // SourceResult is one source.

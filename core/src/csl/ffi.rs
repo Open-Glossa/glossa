@@ -46,6 +46,19 @@ enum Request {
     Locale {
         xml: String,
     },
+    /// A bundled style or locale file's text, or null.
+    BundledFile {
+        name: String,
+    },
+    /// The style of that id, bundled or in dir, or null.
+    FindStyle {
+        dir: String,
+        id: String,
+    },
+    /// Every style that can be used.
+    Styles {
+        dir: String,
+    },
     Item {
         item: Value,
     },
@@ -114,6 +127,22 @@ fn run(request: &str) -> Result<Value, String> {
         }
         Request::Locale { xml } => Ok(json!({"Lang": Locale::load(&xml)?.lang})),
         Request::Cite { cite } => super::cite::run(*cite),
+        Request::BundledFile { name } => Ok(json!(super::library::bundled_file(&name))),
+        Request::Styles { dir } => Ok(super::library::list(&dir)),
+        Request::FindStyle { dir, id } => {
+            Ok(super::library::find(&dir, &id).map_or(Value::Null, |s| {
+                json!({
+                    "ID": id,
+                    "Title": s.title,
+                    "Class": s.class,
+                    "Version": s.version,
+                    "DefaultLocale": s.default_locale,
+                    "HasBibliography": s.has_bibliography,
+                    "XML": s.xml,
+                    "Parent": s.parent,
+                })
+            }))
+        }
         Request::Item { item } => value(serde_json::to_value(parse_item(&item)?)),
         Request::Citations(d) => value(serde_json::to_value(d.processor()?.0.citations())),
         Request::Bibliography(d) => {

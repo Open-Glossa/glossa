@@ -7,7 +7,7 @@
 use super::{put_setting, setting};
 use crate::commands::tx::Tx;
 use crate::commands::{Error, Res, bad_params, not_found, params};
-use crate::csl::style_meta;
+use crate::csl::{is_bundled, style_meta};
 use crate::task::{Fault, Host, Task};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
@@ -55,13 +55,10 @@ fn failed(message: impl Into<String>) -> Error {
     }
 }
 
-/// Where the styles that are already here are: the ids that come with OpenGlossa, and the folder
-/// of downloaded ones.
+/// Where the added and downloaded styles are.
 #[derive(Deserialize)]
 struct Here {
     dir: String,
-    #[serde(default)]
-    bundled: Vec<String>,
 }
 
 impl Here {
@@ -70,7 +67,7 @@ impl Here {
     }
 
     fn has(&self, id: &str) -> bool {
-        self.bundled.iter().any(|b| b == id) || self.file(id, ".csl").exists()
+        is_bundled(id) || self.file(id, ".csl").exists()
     }
 }
 
@@ -306,7 +303,7 @@ fn remove(p: Remove) -> Res {
     if !is_id(&p.id) {
         return Err(not_an_id(&p.id));
     }
-    if p.here.bundled.contains(&p.id) {
+    if is_bundled(&p.id) {
         return Err(bad_params(
             "The styles that come with OpenGlossa cannot be removed.",
         ));

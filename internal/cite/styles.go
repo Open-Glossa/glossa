@@ -103,10 +103,10 @@ const taskTime = 90 * time.Second
 
 // run does one of the core's style tasks and reads its answer into out.
 func (d *Downloader) run(ctx context.Context, work string, params map[string]any, out any) error {
-	params["list_url"] = d.listURL
+	params["list_url"], params["dir"] = d.listURL, d.userStyles
 	limited, cancel := context.WithTimeout(ctx, taskTime)
 	defer cancel()
-	got, err := coretask.Run(limited, map[string]any{"work": work, "params": d.here(params)}, nil, nil, nil)
+	got, err := coretask.Run(limited, map[string]any{"work": work, "params": params}, nil, nil, nil)
 	var fault *coretask.Fault
 	switch {
 	case err == nil:
@@ -139,12 +139,6 @@ type SearchParams struct {
 type SearchStylesResult struct {
 	Styles []Found `json:"styles"`
 	Total  int     `json:"total"`
-}
-
-// here is params with where the styles already here are: the bundled ones and the downloaded ones' folder.
-func (d *Downloader) here(params map[string]any) map[string]any {
-	params["dir"], params["bundled"] = d.userStyles, csl.BundledIDs()
-	return params
 }
 
 func (d *Downloader) search(ctx context.Context, env *command.Env, p SearchParams) (SearchStylesResult, error) {
@@ -188,5 +182,5 @@ type RemoveParams struct {
 }
 
 func (d *Downloader) remove(_ context.Context, _ *command.Env, p RemoveParams) (struct{}, error) {
-	return store.Pure[struct{}]("cite.styles.remove", d.here(map[string]any{"id": p.ID}))
+	return store.Pure[struct{}]("cite.styles.remove", map[string]any{"id": p.ID, "dir": d.userStyles})
 }
