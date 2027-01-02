@@ -63,16 +63,22 @@ fn fail(e: rusqlite::Error) -> String {
     e.to_string()
 }
 
-/// Adds one part to the module file at path, making the file when the part has the meta row.
-pub fn write(path: &str, part: &Part) -> Result<(), String> {
+/// Opens a module file to change it.
+pub fn open(path: &str) -> Result<Connection, String> {
     #[cfg(not(target_os = "wasi"))]
-    let mut c = Connection::open(path).map_err(fail)?;
+    let c = Connection::open(path).map_err(fail)?;
     #[cfg(target_os = "wasi")]
-    let mut c = {
+    let c = {
         crate::webvfs::register();
         Connection::open_with_flags_and_vfs(path, Default::default(), crate::webvfs::NAME)
             .map_err(fail)?
     };
+    Ok(c)
+}
+
+/// Adds one part to the module file at path, making the file when the part has the meta row.
+pub fn write(path: &str, part: &Part) -> Result<(), String> {
+    let mut c = open(path)?;
     if part.meta.is_some() {
         c.execute_batch(SCHEMA).map_err(fail)?;
     }

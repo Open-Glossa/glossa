@@ -34,6 +34,11 @@ fn value<T: Serialize>(v: T) -> Result<String, String> {
 }
 
 /// One request, named by its "op".
+#[derive(Deserialize)]
+struct ModuleId {
+    module: String,
+}
+
 /// A command's result, or why it failed.
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -124,6 +129,18 @@ enum Request {
     WordStudy {
         dir: String,
         query: reference::WordStudy,
+    },
+    TextSize {
+        dir: String,
+        query: ModuleId,
+    },
+    Remove {
+        dir: String,
+        query: ModuleId,
+    },
+    SetLicence {
+        dir: String,
+        query: library::SetLicence,
     },
     ModuleClose {
         handle: u64,
@@ -323,6 +340,13 @@ fn run(request: &[u8], data: &[u8]) -> Result<String, String> {
         }
         Request::WordStudy { dir, query } => {
             value(Reply::from(reference::word_study(&dir, &query)))
+        }
+        Request::TextSize { dir, query } => {
+            value(Reply::from(library::text_size(&dir, &query.module)))
+        }
+        Request::Remove { dir, query } => value(Reply::from(library::remove(&dir, &query.module))),
+        Request::SetLicence { dir, query } => {
+            value(Reply::from(library::set_licence(&dir, &query)))
         }
         Request::ModuleClose { handle } => {
             module::close(handle);
