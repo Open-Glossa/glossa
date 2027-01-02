@@ -2,18 +2,14 @@ package connect
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"sort"
-	"strings"
 	"sync"
-	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
-	"github.com/Perlsowisdom/glossa/internal/store"
+	"github.com/Perlsowisdom/glossa/internal/corecmd"
 )
 
 // The shared part of keeping a connection in step (T46 part 3, built in T48 so connections only plug in): one
@@ -193,41 +189,22 @@ func (r *Runner) find(id string) (SyncSource, bool) {
 	return SyncSource{}, false
 }
 
-const syncOpenPrefix = "connect.sync_on_open."
+// The settings rows these keep are per device; their work is in the Rust core (core/src/commands/connect.rs).
 
 // onOpen reads the per-device switch "Sync with <name> when Glossa opens". It is on unless turned off.
 func (r *Runner) onOpen(ctx context.Context, env *command.Env, id string, dflt bool) bool {
 	if env == nil || env.Store == nil {
 		return false
 	}
-	var raw string
-	err := env.Store.QueryRow(ctx, `SELECT value_json FROM settings WHERE key = ?`, syncOpenPrefix+id).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) || err != nil {
+	var on *bool
+	if env.Store.ReadCommand(ctx, "connect.on_open.get", map[string]any{"id": id}, &on) != nil || on == nil {
 		return dflt
 	}
-	var v struct {
-		On bool `json:"on"`
-	}
-	if json.Unmarshal([]byte(raw), &v) != nil {
-		return dflt
-	}
-	return v.On
+	return *on
 }
 
 func (r *Runner) setOnOpen(ctx context.Context, env *command.Env, id string, on bool) error {
-	raw, _ := json.Marshal(struct {
-		On bool `json:"on"`
-	}{on})
-	key := syncOpenPrefix + id
-	return env.Store.Write(ctx, "connect.sync.set_on_open", func(tx *store.Tx) error {
-		k := store.Row{"key": key}
-		if _, err := tx.Get("settings", k); errors.Is(err, store.ErrNotFound) {
-			return tx.Create("settings", store.Row{"key": key, "value_json": string(raw)})
-		} else if err != nil {
-			return err
-		}
-		return tx.Update("settings", k, store.Row{"value_json": string(raw)})
-	})
+	return env.Store.WriteCommandAs(ctx, "connect.sync.set_on_open", "connect.on_open.set", map[string]any{"id": id, "on": on}, nil)
 }
 
 // SyncRun is what one sync said.
@@ -243,27 +220,13 @@ type SyncRun struct {
 
 // Summary is the one line a sync ends with.
 func Summary(name string, o SyncOutcome) string {
-	checked := o.Checked
-	if checked < o.UpdatedThere+o.UpdatedHere+len(o.Conflicts) {
-		checked = o.UpdatedThere + o.UpdatedHere + len(o.Conflicts)
+	var line string
+	err := corecmd.Pure("connect.summary", map[string]any{"name": name, "checked": o.Checked, "updatedThere": o.UpdatedThere,
+		"updatedHere": o.UpdatedHere, "conflicts": len(o.Conflicts)}, &line)
+	if err != nil {
+		return "Synced with " + name
 	}
-	var parts []string
-	if o.UpdatedThere > 0 {
-		parts = append(parts, fmt.Sprintf("%d updated there", o.UpdatedThere))
-	}
-	if o.UpdatedHere > 0 {
-		parts = append(parts, fmt.Sprintf("%d updated here", o.UpdatedHere))
-	}
-	if n := len(o.Conflicts); n > 0 {
-		parts = append(parts, fmt.Sprintf("%d needs you", n))
-		if n > 1 {
-			parts[len(parts)-1] = fmt.Sprintf("%d need you", n)
-		}
-	}
-	if len(parts) == 0 {
-		return fmt.Sprintf("Synced %d with %s: nothing had changed", checked, name)
-	}
-	return fmt.Sprintf("Synced %d with %s: %s", checked, name, strings.Join(parts, ", "))
+	return line
 }
 
 // run syncs one source. A second sync with the same connection while one runs is refused, not queued.
@@ -315,26 +278,12 @@ func (r *Runner) run(ctx context.Context, env *command.Env, src SyncSource, reas
 	return res, nil
 }
 
-const syncLastPrefix = "connect.sync_last."
-
 // saveLast remembers when a sync last finished, per device, for "Last synced: …".
 func (r *Runner) saveLast(ctx context.Context, env *command.Env, id string) {
 	if env == nil || env.Store == nil {
 		return
 	}
-	raw, _ := json.Marshal(struct {
-		At int64 `json:"at"`
-	}{time.Now().UnixMilli()})
-	key := syncLastPrefix + id
-	_ = env.Store.Write(ctx, "connect.sync_last", func(tx *store.Tx) error {
-		k := store.Row{"key": key}
-		if _, err := tx.Get("settings", k); errors.Is(err, store.ErrNotFound) {
-			return tx.Create("settings", store.Row{"key": key, "value_json": string(raw)})
-		} else if err != nil {
-			return err
-		}
-		return tx.Update("settings", k, store.Row{"value_json": string(raw)})
-	})
+	_ = env.Store.WriteCommandAs(ctx, "connect.sync_last", "connect.last.set", map[string]any{"id": id}, nil)
 }
 
 // lastAt is when the last sync finished (Unix milliseconds), or 0.
@@ -342,15 +291,9 @@ func (r *Runner) lastAt(ctx context.Context, env *command.Env, id string) int64 
 	if env == nil || env.Store == nil {
 		return 0
 	}
-	var raw string
-	if env.Store.QueryRow(ctx, `SELECT value_json FROM settings WHERE key = ?`, syncLastPrefix+id).Scan(&raw) != nil {
-		return 0
-	}
-	var v struct {
-		At int64 `json:"at"`
-	}
-	_ = json.Unmarshal([]byte(raw), &v)
-	return v.At
+	var at int64
+	_ = env.Store.ReadCommand(ctx, "connect.last.get", map[string]any{"id": id}, &at)
+	return at
 }
 
 // Start runs the sync of each usable connection whose switch is on, once per session. It is for the app to

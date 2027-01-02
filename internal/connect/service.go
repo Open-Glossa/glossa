@@ -2,17 +2,12 @@ package connect
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
 	"errors"
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
-	"github.com/Perlsowisdom/glossa/internal/store"
 )
-
-const settingPrefix = "connect." // settings row "connect.<id>"; per device (see store/remote.go)
 
 // Service keeps each connection's switch (in library.db) and key (in the keychain), and offers
 // the connect.* commands.
@@ -34,26 +29,18 @@ func (s *Service) Registry() *Registry { return s.reg }
 
 func keyName(id string) string { return "connect." + id + ".key" }
 
-type stored struct {
-	Enabled bool `json:"enabled"`
-}
-
 // Config reads a connection's switch and key. A missing library or setting means off.
 func (s *Service) Config(ctx context.Context, env *command.Env, id string) (Config, error) {
 	cfg := Config{}
 	if env != nil && env.Store != nil {
-		var raw string
-		err := env.Store.QueryRow(ctx, `SELECT value_json FROM settings WHERE key = ?`, settingPrefix+id).Scan(&raw)
-		switch {
-		case err == nil:
-			var st stored
-			if err := json.Unmarshal([]byte(raw), &st); err != nil {
-				return cfg, command.Errorf("failed", "the saved setting for %s is damaged", id)
-			}
-			cfg.Enabled = st.Enabled
-		case !errors.Is(err, sql.ErrNoRows):
+		var on *bool
+		if err := env.Store.ReadCommand(ctx, "connect.switch.get", map[string]any{"id": id}, &on); err != nil {
 			return cfg, err
 		}
+		if on == nil {
+			return cfg, command.Errorf("failed", "the saved setting for %s is damaged", id)
+		}
+		cfg.Enabled = *on
 	}
 	key, err := s.secrets.Get(keyName(id))
 	if err != nil && !errors.Is(err, secrets.ErrNotFound) {
@@ -81,20 +68,11 @@ func (s *Service) Require(ctx context.Context, env *command.Env, id string) (Con
 }
 
 func (s *Service) setEnabled(ctx context.Context, env *command.Env, id string, on bool) error {
-	raw, _ := json.Marshal(stored{Enabled: on})
 	name := "connect.disable"
 	if on {
 		name = "connect.enable"
 	}
-	return env.Store.Write(ctx, name, func(tx *store.Tx) error {
-		k := store.Row{"key": settingPrefix + id}
-		if _, err := tx.Get("settings", k); errors.Is(err, store.ErrNotFound) {
-			return tx.Create("settings", store.Row{"key": settingPrefix + id, "value_json": string(raw)})
-		} else if err != nil {
-			return err
-		}
-		return tx.Update("settings", k, store.Row{"value_json": string(raw)})
-	})
+	return env.Store.WriteCommandAs(ctx, name, "connect.switch.set", map[string]any{"id": id, "on": on}, nil)
 }
 
 // Register adds the connect.* commands and returns the service, so connections' own commands can
