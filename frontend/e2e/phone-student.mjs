@@ -255,7 +255,7 @@ export const steps = [
       await page.wait(".cite-bib-entry", { text: "Whitfield" });
       await host.shot("paper");
       await page.tap(".page-more");
-      await page.tap(".popover button", { text: "^Print or save" });
+      await page.tap(".popover button", { text: "^Save as…" });
       await page.tap("dialog[open] button", { text: "^Word$", exact: true });
       await host.save(page);
       await page.wait("dialog[open]", { text: "Saved Word" });

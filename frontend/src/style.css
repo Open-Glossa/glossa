@@ -879,13 +879,25 @@ details.more > summary { cursor: pointer; color: var(--accent); }
 
 /* Reading plans */
 .plan-block { margin: var(--space-1) 0; }
-.plan-block + .plan-block { border-top: 1px solid var(--line); padding-top: var(--space-1); }
+.today-body .plan-block + .plan-block { border-top: 1px solid var(--line); padding-top: var(--space-1); }
 .plan-day { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: center; margin: var(--space-1) 0; }
 .plan-when { color: var(--muted); font-size: var(--text-s); min-width: 7rem; }
 .plan-readings { display: inline-flex; flex-wrap: wrap; gap: 2px var(--space-3); }
 .plan-catchup { background: var(--warn-bg); border-radius: var(--radius-s); padding: var(--space-1) var(--space-3); margin: var(--space-1) 0; }
-.plan-catchup p { margin: 2px 0 var(--space-1); }
-.plan progress { width: 100%; height: 10px; }
+.plan-catchup .plan-day { display: grid; grid-template-columns: auto 1fr; justify-items: start; gap: var(--space-1) var(--space-2); margin: var(--space-1) 0 var(--space-4); }
+.plan-catchup .plan-day > button { grid-column: 1 / -1; }
+.plan-catchup .plan-when { min-width: 0; }
+.plan progress { width: 100%; height: var(--space-2); appearance: none; border: 0; border-radius: var(--radius-full); overflow: hidden; background: var(--line); }
+.plan progress::-webkit-progress-bar { background: var(--line); }
+.plan progress::-webkit-progress-value { background: var(--accent); }
+.plan-head { display: flex; align-items: center; gap: var(--space-2); }
+.plan-head h3 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.plan-today .plan-when { flex-basis: 100%; }
+.plan-today .plan-readings { flex-basis: 100%; font-size: var(--text-l); }
+.plan-catchup summary { cursor: pointer; line-height: var(--control-m); }
+.plan-days .plan-date { white-space: nowrap; }
+.timeline-back { margin-bottom: var(--space-2); }
+.report-actions { display: flex; gap: var(--space-2); }
 .plan-days { width: 100%; border-collapse: collapse; margin-top: var(--space-2); font-size: var(--text-m); }
 .plan-days th, .plan-days td { text-align: left; padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--line); }
 .plan-days tr.done td { color: var(--muted); }

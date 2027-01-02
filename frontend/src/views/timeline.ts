@@ -24,9 +24,15 @@ export function timelineView() {
   let limit = PAGE;
   let turn = 0; // only the newest search is shown
 
-  const el = h("div", { class: "view timeline" }, h("h1", {}, "Timeline"), msg.el, body);
+  const title = h("h1", {}, "Timeline");
+  const el = h("div", { class: "view timeline" }, title, msg.el, body);
+  const back = button("Back to reading", () => { back.hidden = true; navigate("reader"); }, { class: "timeline-back" });
+  back.hidden = true;
+  el.prepend(back);
 
   async function show() {
+    back.hidden = !asked && back.hidden;
+    title.textContent = back.hidden ? "Timeline" : "People, places and events"; // the way in
     if (asked) {
       ref = asked;
       asked = "";

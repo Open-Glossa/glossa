@@ -17,8 +17,8 @@ import { closePopover, popoverOpen, togglePopover } from "../popover";
 import { bookZoom, currentLayout, setBookZoom, setLayout } from "../booklayout";
 import { ReadingPrefs, SPACINGS, TEXT_SIZES, focusing, gridButtonPlace, stepSize } from "../shellwords";
 import { navigate, onPrefs, prefs, setPrefs, state } from "../state";
-import { onPhone } from "../phone";
-import { RailTool, setRailTools } from "../shell/railtools";
+import { onPhone, saveLabel } from "../phone";
+import { MoreEntry, RailTool, setRailTools } from "../shell/railtools";
 import { openReport } from "./report";
 import { sidebar } from "./sidebar";
 
@@ -67,17 +67,32 @@ export function readerView() {
   function gridPresets(anchor: HTMLElement) {
     openGridPresets(anchor);
   }
+  // What More holds, in two groups: tools for the passage, then output and reading plans. A phone lists
+  // them in its Menu (shell/phonebar.ts), which has the passage report as a row of its own.
+  function moreGroups(anchor: HTMLElement): MoreEntry[][] {
+    const canPrint = !!grid.selectedView()?.menu?.print;
+    const passage: (MoreEntry | null)[] = [
+      onPhone() ? null : { icon: "report", label: "Passage report", run: () => { if (state.parsed) openReport("passage", state.parsed.osis); } },
+      { icon: "notes", label: "Notes on this passage", run: () => side.notesHere() },
+      { icon: "clock", label: "People, places and events", run: () => { if (state.parsed) showTimelineFor(state.parsed.display); } },
+      audioAvailable() ? { icon: "headphones", label: "Listen to a recording", run: () => { closePopover(); listen(); } } : null,
+    ];
+    const other: (MoreEntry | null)[] = [
+      { icon: "plan", label: "Reading plans", run: () => navigate("plans") },
+      { icon: "print", label: saveLabel(), run: () => print(), off: canPrint ? undefined : NOTHING_TO_PRINT },
+      gridButtonPlace(prefs.reading.mode, prefs.rail) === "toolbar" ? { icon: "grid", label: "Grid presets", run: () => { closePopover(); queueMicrotask(() => gridPresets(anchor)); } } : null,
+    ];
+    return [passage, other].map((g) => g.filter((e) => !!e));
+  }
   function more(anchor: HTMLElement, onClose: () => void) {
-    togglePopover(anchor, () => h("div", { class: "menu-list" },
-      // A phone's Menu has the report as a row of its own (shell/phonebar.ts).
-      onPhone() ? null : button("Passage report", () => state.parsed && openReport("passage", state.parsed.osis),
-        { title: "Everything your library holds about this passage, in one place" }),
-      button("Notes on this passage", () => side.notesHere()),
-      audioAvailable() ? button("Listen to a recording", () => { closePopover(); listen(); }) : null,
-      button("People, places and events", () => state.parsed && showTimelineFor(state.parsed.display)),
-      printItem(),
-      gridButtonPlace(prefs.reading.mode, prefs.rail) === "toolbar" ? button("Grid presets", () => { closePopover(); queueMicrotask(() => gridPresets(anchor)); }) : null,
-      button("Reading plans", () => navigate("plans"))), { label: "More", side: "right", menu: true, onClose });
+    togglePopover(anchor, () => h("div", { class: "menu-list" }, moreGroups(anchor).flatMap((group, i) => [
+      i ? h("hr", { class: "menu-sep" }) : null,
+      ...group.flatMap((e) => {
+        const b = button("", e.run, { disabled: !!e.off, title: e.off ?? null });
+        b.append(icon(e.icon), e.label);
+        return e.off ? [b, h("p", { class: "hint menu-hint" }, e.off)] : [b];
+      }),
+    ])), { label: "More", side: "right", menu: true, onClose });
   }
   // railTools says which tools the rail offers for the mode and the selected pane. Focus has none.
   function railTools(): RailTool[] {
@@ -98,7 +113,7 @@ export function readerView() {
     if (audioAvailable() && !onPhone() && grid.selectedKind() === "bible") {
       list.push({ id: "listen", group: "find", icon: "headphones", label: "Listen", run: listen });
     }
-    list.push({ id: "more", group: "layout", icon: "more", label: "More", popup: "menu", run: more });
+    list.push({ id: "more", group: "layout", icon: "more", label: "More", popup: "menu", run: more, entries: () => moreGroups(document.body).flat() });
     return list;
   }
   function syncTools() {
@@ -112,17 +127,7 @@ export function readerView() {
   afterCommand(audioChanged);
   queueMicrotask(audioChanged);
 
-  // Print or save in ⋯ is there but off, with the reason, when the selected pane has nothing to print.
-  function printItem(): HTMLElement {
-    const can = !!grid.selectedView()?.menu?.print;
-    const b = button("Print or save…", () => print(), { title: can ? "Print, or save as PDF, Word, a web page or Markdown" : NOTHING_TO_PRINT });
-    if (!can) {
-      b.disabled = true;
-      return h("div", {}, b, h("p", { class: "hint menu-hint" }, NOTHING_TO_PRINT));
-    }
-    return b;
-  }
-  // print is Print or save for the selected pane (also Ctrl+P); with nothing to print it says so.
+  // print is Print or save (Save as, where there is no printing) for the selected pane (also Ctrl+P); with nothing to print it says so.
   function print() {
     const p = grid.selectedView()?.menu?.print;
     if (p) p();

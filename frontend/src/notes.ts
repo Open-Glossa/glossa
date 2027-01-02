@@ -78,6 +78,7 @@ export function notesPanel(opts: NotesOptions) {
     const [pinned, groups] = await Promise.all([loadPinned(), q ? searchGroups(q) : relatedFor(focus)]);
     if (n !== seq || page) return;
     caption.textContent = q ? "Notes found" : captionFor(focus);
+    caption.hidden = !q && !pinned.length && !groups.some((g) => g.notes.length); // the empty panel names the passage itself
     drawList(pinned, q ? groups : withoutPinned(groups, new Set(pins)), q ? h("p", { class: "side-empty" }, "No note has those words.")
       : h("div", { class: "side-empty" }, emptyState("notes", emptyTitle(focus), "Write what you notice.", button("New note", () => open(), { class: "primary" }))));
   }

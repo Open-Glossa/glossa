@@ -1,10 +1,12 @@
 // Plans: the reading plans you follow (today's reading, catching up, progress), and a short form to
 // start a new one. Everything beyond the plan and the start date is under More options.
 
+import { saveLabel } from "../phone";
 import { documentsBack } from "../documentkinds";
 import { icon } from "../icons";
-import { emptyState } from "../work";
-import { printExportButton } from "../printexport";
+import { actionMenu, emptyState, moreButton } from "../work";
+import { openExport } from "../printexport";
+import { closePopover } from "../popover";
 import { ItemSummary, Message, run } from "../api";
 import { button, clear, field, h, select } from "../dom";
 import { binned } from "../deletenotice";
@@ -35,8 +37,9 @@ export function plansView() {
   let books: ItemSummary[] = [];
   let readings: { key: string; name: string }[] = []; // the lectionaries a plan can follow
   let open: string | null = null; // the plan whose days are listed
+  let none = false; // there are no plans yet
 
-  const newBtn = h("button", { type: "button", class: "primary new-btn" }, icon("plus"), h("span", {}, "New"));
+  const newBtn = h("button", { type: "button", class: "new-btn" }, icon("plus"), h("span", {}, "New"));
   const startSection = h("section", { "aria-label": "Start a plan", hidden: true }, h("h2", {}, "Start a plan"), startBox);
   const el = h("div", { class: "view work-view plans-view" },
     h("div", { class: "work-head" }, documentsBack(), h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Reading plans")), newBtn),
@@ -45,7 +48,8 @@ export function plansView() {
   // The form for a new plan shows when New is pressed; its button is then the main one.
   function showForm(on: boolean) {
     startSection.hidden = !on;
-    newBtn.hidden = on;
+    newBtn.hidden = on || none;
+    void refresh(); // while the form is open, its button is the main one
   }
   function startNew() {
     showForm(true);
@@ -83,27 +87,35 @@ export function plansView() {
     ]);
     if (!plans) return;
     const stands = new Map((today ?? []).map((t) => [t.plan.id, t]));
+    none = plans.length === 0;
+    newBtn.hidden = none || !startSection.hidden; // with no plans, the empty page has the one button
+    // One button stands out: "Mark done" on the first plan with today still to read.
+    const first = plans.find((p) => { const d = stands.get(p.id)?.today; return d && !d.done; });
     clear(list, plans.length === 0
-      ? emptyState("plan", "No reading plans yet", "Select New to start one.")
-      : plans.map((p) => planCard(p, stands.get(p.id))));
+      ? emptyState("plan", "No reading plans yet", "Pick one and read a little each day.", button("Start a plan", startNew, { class: "primary" }))
+      : plans.map((p) => planCard(p, stands.get(p.id), p === first)));
   }
 
-  function planCard(p: PlanInfo, t: TodayInfo | undefined): HTMLElement {
+  function planCard(p: PlanInfo, t: TodayInfo | undefined, lead: boolean): HTMLElement {
     const days = h("div", {});
+    const menu = moreButton(`More for ${p.name}`, (anchor) => actionMenu(anchor, `More for ${p.name}`, [
+      [open === p.id ? "Hide days" : "Show all days", () => { closePopover(); void toggleDays(p); }],
+      p.behind === 0 && !p.finished && p.template !== "dated" ? ["Reschedule from today", () => { closePopover(); void reschedule(p); }] : null,
+      [saveLabel(), () => { closePopover(); openExport({ title: p.name, sources: [{ kind: "plan", id: p.id }] }); }],
+      "-",
+      ["Delete", () => { closePopover(); void remove(p); }, "danger"],
+    ]));
+    // Today comes first; how far along the plan is follows it; everything else is under ⋯.
     const card = h("article", { class: "card plan", "aria-label": p.name },
-      h("div", { class: "row between" },
+      h("div", { class: "plan-head" },
         h("h3", {}, p.name),
-        p.behind > 0 ? h("span", { class: "badge warn" }, `${p.behind} behind`) : p.finished ? h("span", { class: "badge ok" }, "Finished") : null),
+        p.behind > 0 ? h("span", { class: "badge warn" }, `${p.behind} behind`) : p.finished ? h("span", { class: "badge ok" }, "Finished") : null,
+        menu),
+      t ? todayBlock(t, { msg, changed: dayChanged, headline: false, quiet: !lead || !startSection.hidden }) : null,
       h("progress", { max: p.days, value: p.days_done, "aria-label": `${p.name}: ${progressText(p)}` }),
       h("p", { class: "hint" }, progressText(p), p.finish || p.finished ? " · " : "", finishText(p),
         p.weekdays.length < 7 ? ` · reads ${p.weekdays.join(", ")}` : ""),
-      t ? todayBlock(t, { msg, changed: dayChanged, headline: false, quiet: true }) : null,
-      h("div", { class: "row wrap" },
-        button(open === p.id ? "Hide days" : "Show all days", () => toggleDays(p), { "aria-expanded": String(open === p.id) }),
-        p.behind === 0 && !p.finished && p.template !== "dated" ? button("Reschedule from today", () => reschedule(p), { title: "Spread the days not yet read over the coming days, starting today" }) : null,
-        printExportButton(() => ({ title: p.name, sources: [{ kind: "plan", id: p.id }] })),
-        h("span", { class: "spacer" }),
-        button("Delete", () => remove(p), { class: "danger", "aria-label": `Delete ${p.name}` })),
+      open === p.id ? button("Hide days", () => toggleDays(p), { "aria-expanded": "true" }) : null,
       days);
     if (open === p.id) void fillDays(p, days);
     return card;
@@ -121,7 +133,7 @@ export function plansView() {
       h("caption", { class: "sr-only" }, `Days of ${p.name}`),
       h("thead", {}, h("tr", {}, ["Day", "Date", "Reading", "Done"].map((c) => h("th", { scope: "col" }, c)))),
       h("tbody", {}, ds.map((d) => h("tr", { class: d.done ? "done" : "" },
-        h("td", {}, String(d.day)), h("td", {}, friendlyDate(d.date)),
+        h("td", {}, String(d.day)), h("td", { class: "plan-date" }, friendlyDate(d.date)),
         h("td", {}, d.readings.map((r) => button(r.ref, () => void msg.attempt(() => openReading(r)), { class: "link", title: `Open ${readingText(d)}` }))),
         h("td", {}, h("input", {
           type: "checkbox", class: "tick-input", checked: d.done, "aria-label": `Day ${d.day}, ${readingText(d)}: read`,
@@ -151,7 +163,7 @@ export function plansView() {
   // Starting a plan ---------------------------------------------------------------------------------
 
   function renderStart() {
-    const choice = select([...templates.map((t): [string, string] => [t.id, `${t.name} (${t.days} days)`]), ...readings.map((r): [string, string] => [LECTIONARY + r.key, `Lectionary: ${r.name}`]),
+    const choice = select([...templates.map((t): [string, string] => [t.id, t.name]), ...readings.map((r): [string, string] => [LECTIONARY + r.key, `Lectionary: ${r.name}`]),
       ...(readings.length ? [] : [[TURN_ON, "Follow a church lectionary…"] as [string, string]]), [OWN, "Your own plan…"]],
       templates[0]?.id ?? OWN, { "aria-describedby": "plan-about" });
     const about = h("p", { class: "hint", id: "plan-about", "aria-live": "polite" });
@@ -182,7 +194,7 @@ export function plansView() {
       const t = templates.find((x) => x.id === choice.value);
       const follows = choice.value.startsWith(LECTIONARY);
       about.textContent = follows ? "A year of its appointed readings, each on its own date."
-        : t ? `${t.description} ${t.rule}` : "Choose books or passages, and how long you want to take.";
+        : t ? `${t.days} days. ${t.description}` : "Choose books or passages, and how long you want to take.";
       more.hidden = follows; // the lectionary sets the days
       ownField.hidden = !mine();
       byHandField.hidden = !mine();
@@ -190,7 +202,7 @@ export function plansView() {
       nameField.hidden = false;
     }
     const byHandField = field("Or list the days by hand", byHand, "One day a line; separate readings with a semicolon. Used instead of the box above.");
-    const nameField = field("Name", name, "Optional.");
+    const nameField = field("Name (optional)", name);
     const bookBox = h("div", { class: "field" },
       h("strong", {}, "Library books"),
       h("div", { class: "row wrap" }, bookSel, from, to, button("Add", addPart)),

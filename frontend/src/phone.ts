@@ -17,6 +17,11 @@ export function inPhoneApp(): boolean {
   return !!(phone || web);
 }
 
+// saveLabel names the export command: a phone and the web version cannot print, so they only offer to save.
+export function saveLabel(): string {
+  return inPhoneApp() ? "Save as…" : "Print or save…";
+}
+
 // inWebApp says whether this is the web version (web.ts).
 export function inWebApp(): boolean {
   return typeof document !== "undefined" && !!document.documentElement.dataset.web;

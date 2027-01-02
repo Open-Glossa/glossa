@@ -5,7 +5,7 @@
 
 import { documentsBack } from "../documentkinds";
 import { newSermon, openNewMenu } from "../documentsnew";
-import { onPhone } from "../phone";
+import { onPhone, saveLabel } from "../phone";
 import { Message, Note, run } from "../api";
 import { binned, offerUndo } from "../deletenotice";
 import { docChip, tagAdder } from "../docpage";
@@ -262,7 +262,7 @@ export function notesSectionView() {
       ["Open in Study", open],
       ["Move to folder…", () => moveMenu(b, msg, item)],
       ["History", () => void drawer.open(n)],
-      ["Print or save…", () => openExport({ title: noteName(n), sources: [{ kind: "note", id: n.id }] })],
+      [saveLabel(), () => openExport({ title: noteName(n), sources: [{ kind: "note", id: n.id }] })],
       canShare() ? ["Share…", () => void shareNote(n.id, noteName(n))] : null,
       "-",
       ["Delete", () => void deleteNote(msg, n, () => workChanged()), "danger"],
@@ -287,7 +287,7 @@ export function notesSectionView() {
       ["Open in Study", open],
       ["Edit outline and text", () => navigate(`sermons/${d.id}`)],
       ["Move to folder…", () => moveMenu(b, msg, item)],
-      ["Print or save…", () => openExport({ title: name, sources: [{ kind: "document", id: d.id }] })],
+      [saveLabel(), () => openExport({ title: name, sources: [{ kind: "document", id: d.id }] })],
       "-",
       ["Delete", () => void deleteSermon(msg, d), "danger"],
     ]),

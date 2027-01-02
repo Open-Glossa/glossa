@@ -364,6 +364,8 @@
   .grid-find { display: none !important; } /* a phone has it in the pane menu, where there is room */
   .popover .pop-row { min-height: var(--control-touch); }
   .privacy-more summary { white-space: normal; }
+  .plan-catchup summary { line-height: var(--control-touch); }
+  .plan-days th:first-child, .plan-days td:first-child { display: none; } /* the date says which day */
 }
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference), (max-device-width: 900px) and (min-device-aspect-ratio: 79/100) and (max-device-aspect-ratio: 5/4) and (pointer: coarse) and (prefers-reduced-motion: no-preference), (max-device-height: 500px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
   .popover.sheet { animation: phone-rise .22s cubic-bezier(.2, .8, .2, 1); }
