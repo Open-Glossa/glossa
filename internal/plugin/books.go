@@ -1,17 +1,13 @@
 package plugin
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 )
@@ -31,17 +27,17 @@ var maxAddBytes = int64(maxHeldFile)
 
 // NewBook is a book a plugin wants added.
 type NewBook struct {
-	Name      string // the file's name, with its extension; the extension says the format
-	Data      []byte
-	Title     string
-	Subtitle  string
-	Authors   []string
-	Publisher string
-	ISBN      string
-	Series    string
-	SeriesNo  string
-	Language  string
-	Year      int
+	Name      string   `json:"name"` // the file's name, with its extension; the extension says the format
+	Data      []byte   `json:"-"`
+	Title     string   `json:"title"`
+	Subtitle  string   `json:"subtitle"`
+	Authors   []string `json:"authors"`
+	Publisher string   `json:"publisher"`
+	ISBN      string   `json:"isbn"`
+	Series    string   `json:"series"`
+	SeriesNo  string   `json:"seriesNo"`
+	Language  string   `json:"language"`
+	Year      int      `json:"year"`
 }
 
 // AddedBook says what happened. Added is false when the library already had this exact file; ID is the library book either way.
@@ -50,26 +46,16 @@ type AddedBook struct {
 	Added bool
 }
 
-var addFormats = map[string]string{".epub": "epub", ".pdf": "pdf", ".docx": "docx", ".html": "html", ".htm": "html", ".xhtml": "html",
-	".md": "md", ".markdown": "md", ".txt": "txt"}
-
 // booksAdd is the plugin-facing call. in is what the plugin gave; the file is the bytes behind its handle.
 func (r *Runtime) booksAdd(ctx context.Context, in map[string]any, file []byte) (any, error) {
 	if r.svc.Books == nil {
 		return nil, errors.New("there is no library open")
 	}
-	b := NewBook{Name: str(in["name"]), Data: file, Title: str(in["title"]), Subtitle: str(in["subtitle"]), Publisher: str(in["publisher"]),
-		ISBN: str(in["isbn"]), Series: str(in["series"]), SeriesNo: str(in["seriesNo"]), Language: str(in["language"])}
-	if n, ok := in["year"].(float64); ok && n >= 1 && n <= 3000 {
-		b.Year = int(n)
+	var b NewBook
+	if err := askInto(&b, "books.new", in); err != nil {
+		return nil, err
 	}
-	if list, ok := in["authors"].([]any); ok {
-		for _, a := range list {
-			if s := strings.TrimSpace(str(a)); s != "" && len(b.Authors) < 20 {
-				b.Authors = append(b.Authors, s)
-			}
-		}
-	}
+	b.Data = file
 	got, err := r.svc.Books.Add(ctx, b)
 	if err != nil {
 		return nil, err
@@ -77,48 +63,17 @@ func (r *Runtime) booksAdd(ctx context.Context, in map[string]any, file []byte) 
 	return map[string]any{"bookId": got.ID, "added": got.Added, "alreadyThere": !got.Added}, nil
 }
 
-// cleanBookName keeps a plain file name: no folders, no characters a file system refuses, up to 120 characters before the extension.
-func cleanBookName(name string) (string, string, error) {
-	name = strings.TrimSpace(name)
-	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
-		name = name[i+1:]
+// askInto is askCore for a question that takes no command, read into out.
+func askInto(out any, name string, args ...any) error {
+	v, err := askCore(nil, name, args...)
+	if err != nil {
+		return err
 	}
-	ext := strings.ToLower(filepath.Ext(name))
-	format, ok := addFormats[ext]
-	if !ok {
-		return "", "", errors.New("that is not a kind of book OpenGlossa can read (EPUB, PDF, Word, HTML, Markdown or plain text)")
+	data, err := json.Marshal(v)
+	if err != nil {
+		return err
 	}
-	stem := strings.TrimSuffix(name, filepath.Ext(name))
-	var sb strings.Builder
-	for _, c := range stem {
-		switch {
-		case c < 32, strings.ContainsRune(`<>:"/\|?*`, c):
-			sb.WriteRune(' ')
-		default:
-			sb.WriteRune(c)
-		}
-	}
-	stem = strings.Join(strings.Fields(sb.String()), " ")
-	if r := []rune(stem); len(r) > 120 {
-		stem = strings.TrimSpace(string(r[:120]))
-	}
-	stem = strings.Trim(stem, ". ")
-	if stem == "" {
-		stem = "book"
-	}
-	return stem + ext, format, nil
-}
-
-// looksLike says whether the bytes are what the format says: a zip for EPUB and Word, "%PDF-" for PDF, text for the rest.
-func looksLike(format string, data []byte) bool {
-	switch format {
-	case "epub", "docx":
-		return bytes.HasPrefix(data, []byte("PK\x03\x04"))
-	case "pdf":
-		head := data[:min(len(data), 1024)]
-		return bytes.Contains(head, []byte("%PDF-"))
-	}
-	return utf8.Valid(data[:min(len(data), 4096)]) && !bytes.Contains(data[:min(len(data), 4096)], []byte{0})
+	return json.Unmarshal(data, out)
 }
 
 // registryBooks adds books through the library's own commands.
@@ -155,17 +110,9 @@ func (b registryBooks) Add(ctx context.Context, nb NewBook) (AddedBook, error) {
 	if b.env == nil || b.env.Store == nil {
 		return AddedBook{}, errors.New("there is no library open")
 	}
-	name, format, err := cleanBookName(nb.Name)
-	if err != nil {
+	var name string
+	if err := askInto(&name, "books.check", nb.Name, nb.Data[:min(len(nb.Data), 4096)], len(nb.Data), maxAddBytes); err != nil {
 		return AddedBook{}, err
-	}
-	switch {
-	case len(nb.Data) == 0:
-		return AddedBook{}, errors.New("that file is empty")
-	case int64(len(nb.Data)) > maxAddBytes:
-		return AddedBook{}, fmt.Errorf("that book is bigger than %d MB, which is the most a plugin can add", maxAddBytes>>20)
-	case !looksLike(format, nb.Data):
-		return AddedBook{}, fmt.Errorf("that file is not really %s", strings.ToUpper(format))
 	}
 	sum := sha256.Sum256(nb.Data)
 	hash := hex.EncodeToString(sum[:])
@@ -225,26 +172,8 @@ func (b registryBooks) bookWith(ctx context.Context, hash string) (string, error
 
 // describe puts the details the plugin gave on the book this call added. It never fails the add: the book is in either way.
 func (b registryBooks) describe(ctx context.Context, id string, nb NewBook) {
-	p := map[string]any{"id": id}
-	set := func(key, v string) {
-		if v = strings.TrimSpace(v); v != "" && len(v) <= 300 {
-			p[key] = v
-		}
-	}
-	set("title", nb.Title)
-	set("subtitle", nb.Subtitle)
-	set("publisher", nb.Publisher)
-	set("isbn", nb.ISBN)
-	set("series", nb.Series)
-	set("series_no", nb.SeriesNo)
-	set("language", nb.Language)
-	if nb.Year > 0 {
-		p["year"] = nb.Year
-	}
-	if len(nb.Authors) > 0 {
-		p["authors"] = nb.Authors
-	}
-	if len(p) > 1 {
+	var p map[string]any
+	if askInto(&p, "books.describe", id, nb) == nil && p != nil {
 		_ = b.run(ctx, "library.update_item", p, nil)
 	}
 }

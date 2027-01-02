@@ -4,10 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"regexp"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/picture"
@@ -27,9 +24,6 @@ type Text interface {
 	// Book reads one section of a book (section from 1), or, when query is set, the best matches for it inside the book.
 	Book(ctx context.Context, bookID string, section int, query string) (map[string]any, error)
 }
-
-// maxTextChars is the most text one call gives a plugin, whatever the licence allows.
-const maxTextChars = 60000
 
 var bookIDRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,80}$`)
 
@@ -54,200 +48,55 @@ func plainFail(err error) error {
 	return err
 }
 
-// run runs a command and returns its result, as a tree of plain values, after the gate.
-func (t registryText) run(ctx context.Context, id string, params map[string]any) (map[string]any, error) {
+// run runs a command and returns its result, as plain values, after the gate. The list of Bibles holds no text and
+// is not gated.
+func (t registryText) run(ctx context.Context, id string, raw json.RawMessage) (any, error) {
+	switch id {
+	case "bible.modules", "bible.read", "book.section", "search.query":
+	default:
+		return nil, errors.New("that is not something a plugin may do")
+	}
 	if t.gate == nil || t.reg == nil {
 		return nil, errors.New("reading text is not available here")
-	}
-	raw, err := json.Marshal(params)
-	if err != nil {
-		return nil, err
 	}
 	res, err := t.reg.Run(ctx, t.env, id, raw)
 	if err != nil {
 		return nil, plainFail(err)
 	}
-	gated, err := t.gate(ctx, id, raw, res)
-	if err != nil {
-		return nil, plainFail(err)
+	if id != "bible.modules" {
+		gated, err := t.gate(ctx, id, raw, res)
+		if err != nil {
+			return nil, plainFail(err)
+		}
+		res = picture.Redact(gated)
 	}
-	back, err := json.Marshal(picture.Redact(gated))
+	back, err := json.Marshal(res)
 	if err != nil {
 		return nil, err
 	}
-	var tree map[string]any
+	var tree any
 	if err := json.Unmarshal(back, &tree); err != nil {
-		// a list (search hits) is wrapped
-		var list []any
-		if json.Unmarshal(back, &list) != nil {
-			return nil, err
-		}
-		tree = map[string]any{"list": list}
+		return nil, err
 	}
 	return tree, nil
 }
 
-type bibleInfo struct {
-	ID           string `json:"id"`
-	Abbreviation string `json:"abbreviation"`
-	Licence      struct {
-		Store bool `json:"store_allowed"`
-	} `json:"licence"`
-}
-
-// pickBible finds the Bible asked for (by id or abbreviation), or, with none asked for, the first one a copy may be kept of, as the
-// MCP server's default is.
-func (t registryText) pickBible(ctx context.Context, want string) (bibleInfo, error) {
-	var out []bibleInfo
-	if t.gate == nil || t.reg == nil {
-		return bibleInfo{}, errors.New("reading text is not available here")
-	}
-	res, err := t.reg.Run(ctx, t.env, "bible.modules", []byte(`{"kind":"bible"}`))
+// ask is askCore for a call that reads text.
+func (t registryText) ask(ctx context.Context, name string, args ...any) (map[string]any, error) {
+	v, err := askCore(func(cmd string, params json.RawMessage) (any, error) { return t.run(ctx, cmd, params) }, name, args...)
 	if err != nil {
-		return bibleInfo{}, plainFail(err)
+		return nil, err
 	}
-	raw, _ := json.Marshal(res)
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return bibleInfo{}, err
-	}
-	if want != "" {
-		for _, m := range out {
-			if strings.EqualFold(m.ID, want) || strings.EqualFold(m.Abbreviation, want) {
-				return m, nil
-			}
-		}
-		return bibleInfo{}, fmt.Errorf("you have no Bible called %q", want)
-	}
-	for _, m := range out {
-		if m.Licence.Store {
-			return m, nil
-		}
-	}
-	if len(out) > 0 {
-		return out[0], nil
-	}
-	return bibleInfo{}, errors.New("no Bibles are installed")
+	out, _ := v.(map[string]any)
+	return out, nil
 }
 
 func (t registryText) Passage(ctx context.Context, ref, bible string) (map[string]any, error) {
-	ref = strings.TrimSpace(ref)
-	if ref == "" || len(ref) > 200 {
-		return nil, errors.New("a passage needs a reference such as \"John 3:16\"")
-	}
-	if len(bible) > 80 {
-		return nil, errors.New("that is not the name of a Bible")
-	}
-	m, err := t.pickBible(ctx, bible)
-	if err != nil {
-		return nil, err
-	}
-	tree, err := t.run(ctx, "bible.read", map[string]any{"module": m.ID, "ref": ref})
-	if err != nil {
-		return nil, err
-	}
-	var verses []any
-	var parts []string
-	for _, v := range sliceOf(tree["verses"]) {
-		vm := obj(v)
-		if s := strings.TrimSpace(str(vm["text"])); s != "" {
-			verses = append(verses, map[string]any{"ref": str(vm["ref"]), "text": s})
-			parts = append(parts, s)
-		}
-	}
-	text, notice := strings.Join(parts, "\n"), str(tree["notice"])
-	if text == "" && notice != "" {
-		return nil, errors.New(notice)
-	}
-	if verses == nil {
-		verses = []any{}
-	}
-	out := map[string]any{"ref": firstNonEmpty(str(tree["ref"]), ref), "bible": firstNonEmpty(m.Abbreviation, m.ID), "text": text, "verses": verses}
-	if a := str(tree["attribution"]); a != "" {
-		out["attribution"] = a
-	}
-	capText(out, notice)
-	return out, nil
+	return t.ask(ctx, "text.passage", ref, bible)
 }
 
 func (t registryText) Book(ctx context.Context, id string, section int, query string) (map[string]any, error) {
-	if !bookIDRe.MatchString(id) {
-		return nil, errors.New("that is not a book id")
-	}
-	if query = strings.TrimSpace(query); query != "" {
-		return t.bookSearch(ctx, id, query)
-	}
-	tree, err := t.run(ctx, "book.section", map[string]any{"item_id": id, "section": max(section, 1)})
-	if err != nil {
-		return nil, err
-	}
-	text, notice := strings.TrimSpace(str(tree["text"])), str(tree["notice"])
-	if text == "" && notice != "" {
-		return nil, errors.New(notice)
-	}
-	out := map[string]any{"bookId": id, "title": str(tree["title"]), "section": tree["section"], "sections": tree["sections"], "text": text}
-	capText(out, notice)
-	return out, nil
-}
-
-func (t registryText) bookSearch(ctx context.Context, id, query string) (map[string]any, error) {
-	if len(query) > 300 {
-		return nil, errors.New("a search is up to 300 characters")
-	}
-	tree, err := t.run(ctx, "search.query", map[string]any{"query": query, "item_ids": []string{id}, "limit": 5})
-	if err != nil {
-		return nil, err
-	}
-	hits := []any{}
-	var notice string
-	for _, h := range sliceOf(tree["hits"]) {
-		hm := obj(h)
-		notice = firstNonEmpty(notice, str(hm["notice"]))
-		if s := strings.TrimSpace(str(hm["snippet"])); s != "" {
-			hits = append(hits, map[string]any{"heading": str(hm["heading"]), "text": s})
-		}
-	}
-	if len(hits) == 0 && notice != "" {
-		return nil, errors.New(notice)
-	}
-	out := map[string]any{"bookId": id, "hits": hits}
-	capText(out, notice)
-	return out, nil
-}
-
-func sliceOf(v any) []any { s, _ := v.([]any); return s }
-
-// capText sets the notice, and shortens the text (or the hits' text, together) to maxTextChars.
-func capText(out map[string]any, notice string) {
-	left := maxTextChars
-	cut := func(s string) string {
-		if n := utf8.RuneCountInString(s); n > left {
-			notice = firstNonEmpty(notice, "Shortened: a plugin gets up to 60,000 characters at a time.")
-			s = strings.TrimSpace(string([]rune(s)[:max(left, 0)])) + " …"
-			left = 0
-			return s
-		}
-		left -= utf8.RuneCountInString(s)
-		return s
-	}
-	if s, ok := out["text"].(string); ok {
-		out["text"] = cut(s)
-	}
-	left = maxTextChars // the verses repeat the text: each has its own allowance
-	if verses, ok := out["verses"].([]any); ok {
-		for _, v := range verses {
-			vm := obj(v)
-			vm["text"] = cut(str(vm["text"]))
-		}
-	}
-	if hits, ok := out["hits"].([]any); ok {
-		for _, h := range hits {
-			hm := obj(h)
-			hm["text"] = cut(str(hm["text"]))
-		}
-	}
-	if notice != "" {
-		out["notice"] = notice
-	}
+	return t.ask(ctx, "text.book", id, section, query)
 }
 
 // textPassage is glossa.text.passage. It runs off the plugin's goroutine.
@@ -263,61 +112,17 @@ func (r *Runtime) textBook(ctx context.Context, id string, opts map[string]any) 
 	if r.svc.Text == nil {
 		return nil, errors.New("reading text is not available here")
 	}
-	section := 0
-	if v, ok := opts["section"]; ok {
-		n, isNum := v.(float64)
-		if !isNum || n < 1 || n > 1e6 || n != float64(int(n)) {
-			return nil, errors.New("the section is a whole number from 1")
-		}
-		section = int(n)
+	var o struct {
+		Section int    `json:"section"`
+		Query   string `json:"query"`
 	}
-	query := str(opts["query"])
-	if section > 0 && strings.TrimSpace(query) != "" {
-		return nil, errors.New("give a section or a query, not both")
+	if err := askInto(&o, "text.bookOptions", opts); err != nil {
+		return nil, err
 	}
-	return r.svc.Text.Book(ctx, id, section, query)
+	return r.svc.Text.Book(ctx, id, o.Section, o.Query)
 }
 
 // glossa.ui.open ------------------------------------------------------------------------------------------------------------------
-
-// openPlaceKeys are the ways a plugin may say where in a book to open it: the same as the local API takes.
-var openPlaceKeys = map[string]bool{"file": true, "spine": true, "page": true, "para": true, "offset": true}
-
-// openRequest turns a plugin's target into the request the local API's open takes (/v1/open), which checks references and ids.
-func openRequest(t map[string]any) (map[string]any, error) {
-	kind := str(t["kind"])
-	req := map[string]any{"kind": kind}
-	switch kind {
-	case "passage":
-		req["ref"] = t["ref"]
-		if b, ok := t["bible"]; ok {
-			if s, isStr := b.(string); !isStr || len(s) > 80 {
-				return nil, errors.New("bible is the name of one of your Bibles")
-			}
-		}
-	case "book":
-		req["item"] = t["bookId"]
-		if p, ok := t["place"]; ok && p != nil {
-			pm, isMap := p.(map[string]any)
-			if !isMap {
-				return nil, errors.New("place is an object such as { page: 12 }")
-			}
-			for k, v := range pm {
-				if !openPlaceKeys[k] {
-					return nil, fmt.Errorf("place can hold file, spine, page, para or offset, not %q", k)
-				}
-				req[k] = v
-			}
-		}
-	case "note", "sermon":
-		req["id"] = t["id"]
-	case "search":
-		req["query"] = t["query"]
-	default:
-		return nil, errors.New("kind is one of passage, book, note, sermon, search")
-	}
-	return req, nil
-}
 
 // uiOpen is glossa.ui.open. Like ui.dialog it only works while the person is using the plugin (a menu entry, a button, a dialog they
 // answered): a plugin cannot move Glossa's window around on its own.
@@ -326,8 +131,8 @@ func (r *Runtime) uiOpen(call jsCall) jsValue {
 	if r.person() == nil {
 		r.throw("a place can only be opened while the person is using the plugin")
 	}
-	req, err := openRequest(t)
-	if err != nil {
+	var req map[string]any
+	if err := askInto(&req, "ui.open", t); err != nil {
 		r.throw("%s", err.Error())
 	}
 	if r.svc.Open == nil {
