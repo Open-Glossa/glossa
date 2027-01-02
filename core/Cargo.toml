@@ -38,6 +38,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 sha2 = { version = "0.11", default-features = false }
 # Nonces for sealed files and names for temporary ones.
 getrandom = "0.4"
+base64 = "0.23"
 
 # Key derivation on its four lanes at once. The web build has no threads.
 [target.'cfg(not(target_os = "wasi"))'.dependencies]
@@ -47,7 +48,6 @@ rquickjs = { version = "0.15", default-features = false, features = ["std"] }
 # The connections to other services (src/integrations), left out of the web version.
 ring = "0.17"
 httpdate = "1"
-base64 = "0.23"
 # Web requests (src/net.rs). The web version has no use for these: its book sources are left out.
 rustls-native-certs = "0.8.5"
 webpki-root-certs = "1"

@@ -70,7 +70,8 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 - What a plugin sees and changes of notes, sermons, highlights and reading is in the core too. The core runs no
   command itself: it says which one it needs next, Go runs it, having checked it is on the plugin's list, and asks
   again with what came back. The web version then needs no call back into itself.
-- What a plugin can do with books and with Bible text stays in Go for now.
+- So is what a plugin may add to the library, read of Bibles and books, and open. Go still copies the file, runs each
+  command and passes the text through the licence gate before the core sees it.
 
 - Citation formatting (`internal/csl`) is in `core/src/csl`, for the apps and the web version alike. It sorts
   with ICU4X.

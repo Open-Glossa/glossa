@@ -24,10 +24,10 @@ const (
 	maxBodySize = 2 << 20
 )
 
-// askItems does one of glossa.items' or glossa.reading's calls. What commands it takes and what the plugin gets back
-// are decided in the Rust core (core/src/plugin_items.rs), which asks for one command at a time; each runs here,
-// through runItem, which holds the plugin to what it may run.
-func (r *Runtime) askItems(ctx context.Context, name string, args ...any) (any, error) {
+// askCore does one of a plugin's calls. What commands it takes and what the plugin gets back are decided in the Rust
+// core (core/src/plugin_items.rs and plugin_books.rs), which asks for one command at a time; run does each, and holds
+// the plugin to what it may run.
+func askCore(run func(cmd string, params json.RawMessage) (any, error), name string, args ...any) (any, error) {
 	request := coreRequest{Op: "items", Name: name, Args: args}
 	var failures []error
 	// A list of highlights is the longest call: the list, then the notes of up to 20 books.
@@ -49,16 +49,7 @@ func (r *Runtime) askItems(ctx context.Context, name string, args ...any) (any, 
 			}
 			return out, nil
 		}
-		cmd := reply.Call.Command
-		cctx := ctx
-		if cmd == "book.set_place" {
-			cctx = withActor(ctx, r.m.ID)
-		}
-		params, err := goValues(reply.Call.Params)
-		if err != nil {
-			return nil, err
-		}
-		v, err := r.runItem(cctx, cmd, params)
+		v, err := run(reply.Call.Command, reply.Call.Params)
 		failures = append(failures, err)
 		if err != nil {
 			request.Ran = append(request.Ran, map[string]any{"err": err.Error()})
@@ -67,6 +58,21 @@ func (r *Runtime) askItems(ctx context.Context, name string, args ...any) (any, 
 		}
 	}
 	return nil, errors.New("OpenGlossa could not do that")
+}
+
+// askItems is askCore for glossa.items and glossa.reading, whose commands run through runItem.
+func (r *Runtime) askItems(ctx context.Context, name string, args ...any) (any, error) {
+	return askCore(func(cmd string, data json.RawMessage) (any, error) {
+		cctx := ctx
+		if cmd == "book.set_place" {
+			cctx = withActor(ctx, r.m.ID)
+		}
+		params, err := goValues(data)
+		if err != nil {
+			return nil, err
+		}
+		return r.runItem(cctx, cmd, params)
+	}, name, args...)
 }
 
 // runItem runs one allowed command and returns its result as plain JSON values.
