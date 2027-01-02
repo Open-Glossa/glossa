@@ -8,6 +8,8 @@
 mod answers;
 mod styles;
 
+pub(crate) use styles::task as style_task;
+
 use super::library;
 use super::tx::{Tx, nullable, row, string, text};
 use super::{Error, Res, bad_params, not_found, params, stored};

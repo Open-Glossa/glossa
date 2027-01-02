@@ -23,6 +23,7 @@ pub(crate) mod reference;
 mod tx;
 
 use crate::store::sql::Conn;
+pub(crate) use cite::style_task;
 use rusqlite::ffi::sqlite3;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
