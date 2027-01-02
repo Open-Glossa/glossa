@@ -92,19 +92,25 @@ func open(key, data []byte, kind byte, device string, seq uint64) ([]byte, error
 		return nil, fmt.Errorf("sync: a key is %d bytes", keySize)
 	}
 	out, refused := coreOpen(key, data, kind, device, seq)
-	switch refused {
-	case 0:
+	if refused == 0 {
 		return out, nil
-	case 1:
-		return nil, fmt.Errorf("%w: it is too short", ErrCorrupt)
-	case 2:
-		return nil, fmt.Errorf("%w: it is not a OpenGlossa sync file", ErrCorrupt)
-	case 3:
-		return nil, ErrNewerVersion
-	case 4:
-		return nil, fmt.Errorf("%w: unknown format", ErrCorrupt)
 	}
-	return nil, ErrCorrupt
+	return nil, refusedError(refused)
+}
+
+// refusedError is why the core would not open a file.
+func refusedError(refused uint32) error {
+	switch refused {
+	case 1:
+		return fmt.Errorf("%w: it is too short", ErrCorrupt)
+	case 2:
+		return fmt.Errorf("%w: it is not a OpenGlossa sync file", ErrCorrupt)
+	case 3:
+		return ErrNewerVersion
+	case 4:
+		return fmt.Errorf("%w: unknown format", ErrCorrupt)
+	}
+	return ErrCorrupt
 }
 
 // keyDoc is key.json, the one unencrypted file: the salt and cost settings the key is derived with,

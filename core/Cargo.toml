@@ -34,6 +34,8 @@ icu_collator = "2.1"
 unicode-properties = "0.1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 sha2 = { version = "0.11", default-features = false }
+# Nonces for sealed files and names for temporary ones.
+getrandom = "0.4"
 
 # Key derivation on its four lanes at once. The web build has no threads.
 [target.'cfg(not(target_os = "wasi"))'.dependencies]
