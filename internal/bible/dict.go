@@ -2,11 +2,8 @@ package bible
 
 import (
 	"context"
-	"database/sql"
-	"encoding/xml"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"regexp"
 	"strings"
@@ -16,6 +13,7 @@ import (
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
@@ -56,24 +54,6 @@ func fold(s string) string {
 	return out
 }
 
-func insertHeadwords(ctx context.Context, tx *sql.Tx, heads []Headword) error {
-	if len(heads) == 0 {
-		return nil
-	}
-	st, err := tx.PrepareContext(ctx, `INSERT INTO entries VALUES (?,?,?,?,?,?,?,?,?,?)`)
-	if err != nil {
-		return err
-	}
-	defer st.Close()
-	for _, h := range heads {
-		if _, err := st.ExecContext(ctx, h.Key, fold(h.Key), h.Strong, h.Lemma, fold(h.Lemma), h.Translit,
-			h.Morph, h.Gloss, h.Text, h.Markup); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // InstallHeadwords makes a dictionary or lexicon module from its entries.
 func (l *Library) InstallHeadwords(ctx context.Context, o InstallOptions, heads []Headword) (Meta, error) {
 	if len(heads) == 0 {
@@ -82,7 +62,7 @@ func (l *Library) InstallHeadwords(ctx context.Context, o InstallOptions, heads 
 	if o.Kind == "" {
 		o.Kind = KindDictionary
 	}
-	m, err := o.meta(Doc{}, &Doc{})
+	m, err := o.meta(&Doc{})
 	if err != nil {
 		return Meta{}, err
 	}
@@ -136,69 +116,14 @@ func (m *Module) Glosses(ctx context.Context) (map[string]string, error) {
 	return out, rows.Err()
 }
 
+// The Rust core runs the lookups (core/src/bible/dict.rs), following entries that only point to another headword.
 func (m *Module) lookup(ctx context.Context, strong, word string, prefix bool, limit int) ([]Headword, error) {
 	if VerseKeyed(m.Kind) {
 		return nil, nil
 	}
-	var rows *sql.Rows
-	var err error
-	cols := `SELECT key, strong, lemma, translit, morph, gloss, text, markup FROM entries`
-	if strong != "" {
-		base := baseStrong(strong)
-		rows, err = m.db.QueryContext(ctx, cols+` WHERE strong = ? OR strong = ? OR (strong >= ? AND strong < ?)
-			ORDER BY strong = ? DESC, rowid LIMIT ?`, strong, base, base+"A", base+"[", strong, limit)
-	} else if f := fold(word); prefix && f != "" {
-		rows, err = m.db.QueryContext(ctx, cols+` WHERE lemma_fold = ? OR (fold >= ? AND fold < ?)
-			ORDER BY fold != ?, substr(fold, ?, 1) != ' ', length(fold), rowid LIMIT ?`,
-			f, f, f+"\U0010FFFF", f, len([]rune(f))+1, limit)
-	} else {
-		rows, err = m.db.QueryContext(ctx, cols+` WHERE lemma_fold = ? OR fold = ? ORDER BY rowid LIMIT ?`, f, f, limit)
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 	out := []Headword{}
-	for rows.Next() {
-		var h Headword
-		if err := rows.Scan(&h.Key, &h.Strong, &h.Lemma, &h.Translit, &h.Morph, &h.Gloss, &h.Text, &h.Markup); err != nil {
-			return nil, err
-		}
-		out = append(out, h)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows.Close()
-	for i := range out {
-		if err := m.followLink(ctx, &out[i]); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
-}
-
-// followLink replaces an entry that only points to another headword ("@LINK ὁ", as some SWORD
-// lexicons key their Strong's numbers) with that headword's entry, keeping the Strong's number.
-func (m *Module) followLink(ctx context.Context, h *Headword) error {
-	target, ok := strings.CutPrefix(strings.TrimSpace(h.Text), "@LINK")
-	if !ok {
-		return nil
-	}
-	f := fold(strings.TrimSpace(target))
-	var to Headword
-	err := m.db.QueryRowContext(ctx, `SELECT key, lemma, translit, morph, gloss, text, markup FROM entries
-		WHERE (lemma_fold = ? OR fold = ?) AND text NOT LIKE '@LINK%' ORDER BY rowid LIMIT 1`, f, f).
-		Scan(&to.Key, &to.Lemma, &to.Translit, &to.Morph, &to.Gloss, &to.Text, &to.Markup)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	to.Strong = h.Strong
-	*h = to
-	return nil
+	err := m.query(ctx, map[string]any{"op": "lookup", "strong": strong, "word": fold(word), "prefix": prefix, "limit": limit}, &out)
+	return out, err
 }
 
 var strongSuffix = regexp.MustCompile(`^([HG][0-9]+)[A-Za-z]*$`)
@@ -217,111 +142,22 @@ func NormStrong(s string) string { return normStrong(s) }
 
 // DictMarkup converts a dictionary entry in TEI, ThML, OSIS or plain text into Glossa markup,
 // and picks out the headword fields TEI gives (orth, pron, def).
-func DictMarkup(src, sourceType string) Headword {
-	var h Headword
-	b := newBuilder()
-	b.startVerse(1_001_001, 1_001_001)
-	var err error
-	if strings.Contains(src, "<entryFree") || strings.Contains(src, "<orth") {
-		sourceType = "tei"
-	}
-	switch strings.ToLower(sourceType) {
-	case "tei":
-		err = readTEIFragment(src, b, &h)
-	case "thml":
-		err = readThMLFragment(src, b)
-	case "osis":
-		err = readOSISFragment(src, b)
-	default:
-		for i, para := range strings.Split(strings.ReplaceAll(src, "\r", ""), "\n\n") {
-			if i > 0 {
-				b.paragraph()
-			}
-			b.addText(para)
-		}
-	}
-	if err != nil {
-		b.addText(stripTags(src))
-	}
-	b.closeAll()
-	d := b.doc()
-	if len(d.Verses) > 0 {
-		h.Text, h.Markup = d.Verses[0].Text, d.Verses[0].Markup
-	}
-	return h
-}
+func DictMarkup(src, sourceType string) Headword { return dictMarkups([]string{src}, sourceType)[0] }
 
-// readTEIFragment reads the TEI used in dictionary entries: orth (the word; type="trans" is a
-// transliteration), pron, def, ref and lb.
-func readTEIFragment(s string, b *builder, h *Headword) error {
-	d := xml.NewDecoder(strings.NewReader("<entry>" + s + "</entry>"))
-	d.Strict = false
-	d.AutoClose = xml.HTMLAutoClose
-	d.Entity = xml.HTMLEntity
-	var stack []string
-	field := ""
-	for {
-		tok, err := d.Token()
-		if errors.Is(err, io.EOF) {
-			return nil
+// dictMarkups converts many entries at once, in the Rust core (core/src/bible/entries.rs).
+func dictMarkups(entries []string, sourceType string) []Headword {
+	var r []struct{ Lemma, Translit, Text, Markup string }
+	out := make([]Headword, len(entries))
+	// The request is only strings, so this cannot fail short of the core stopping.
+	err := biblecore.Call(map[string]any{"op": "definitions", "source_type": sourceType, "entries": entries}, &r)
+	for i := range out {
+		if err != nil || i >= len(r) {
+			out[i] = Headword{Text: entries[i], Markup: esc(entries[i])}
+			continue
 		}
-		if err != nil {
-			return err
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			tag := ""
-			switch strings.ToLower(t.Name.Local) {
-			case "orth":
-				field = "orth"
-				if get(t, "type") == "trans" {
-					field = "trans"
-				} else if get(t, "type") != "" {
-					field = "skip"
-				}
-			case "pron":
-				field = "pron"
-			case "ref":
-				ref := ""
-				if id, err := osisVerse(get(t, "osisRef")); err == nil {
-					ref = id.OSIS()
-				}
-				b.openSpan("r", attr("o", ref), false, false)
-				tag = "r"
-			case "lb", "p":
-				b.paragraph()
-			}
-			stack = append(stack, tag)
-		case xml.EndElement:
-			switch strings.ToLower(t.Name.Local) {
-			case "orth", "pron":
-				field = ""
-			}
-			if n := len(stack); n > 0 {
-				if stack[n-1] != "" {
-					b.closeSpan(stack[n-1])
-				}
-				stack = stack[:n-1]
-			}
-		case xml.CharData:
-			text := string(t)
-			switch field {
-			case "orth":
-				if h.Lemma == "" {
-					h.Lemma = strings.TrimSpace(text)
-				}
-				continue
-			case "trans":
-				if h.Translit == "" {
-					h.Translit = strings.TrimSpace(text)
-				}
-				continue
-			case "pron", "skip":
-				continue
-			}
-			b.addText(text)
-		}
+		out[i] = Headword{Lemma: r[i].Lemma, Translit: r[i].Translit, Text: r[i].Text, Markup: r[i].Markup}
 	}
+	return out
 }
 
 // STEPRef turns a STEPBible reference such as "Jhn.13.35" into a verse ID.

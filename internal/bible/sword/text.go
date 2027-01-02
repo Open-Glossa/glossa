@@ -1,32 +1,16 @@
 package sword
 
 import (
-	"bytes"
-	"compress/bzip2"
-	"compress/zlib"
-	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"strings"
-	"unicode/utf8"
 
-	"golang.org/x/text/encoding/charmap"
-
+	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
-// Index layouts, all little-endian:
-//
-//	RawText  ot.vss / nt.vss  start u32, size u16   text in ot / nt
-//	RawText4                  start u32, size u32
-//	zText    ot.bzv / nt.bzv  block u32, start u32, size u16   (start and size within the block)
-//	         The b in .bzv/.bzs/.bzz is the block size (BlockType): b book, c chapter, v verse.
-//	zText4                    block u32, start u32, size u32
-//	zText    ot.bzs / nt.bzs  offset u32, size u32, uncompressed size u32   blocks in ot.bzz / nt.bzz
+// The module files themselves are read in the Rust core (core/src/bible/sword).
+
 type driver struct {
 	compressed bool
 	sizeBytes  int // 2 or 4
@@ -38,13 +22,6 @@ var drivers = map[string]driver{
 	// commentaries use the same verse index as Bibles
 	"rawcom": {false, 2}, "rawcom4": {false, 4},
 	"zcom": {true, 2}, "zcom4": {true, 4},
-}
-
-func (d driver) recordSize() int {
-	if d.compressed {
-		return 8 + d.sizeBytes
-	}
-	return 4 + d.sizeBytes
 }
 
 var testaments = [2]string{"ot", "nt"}
@@ -127,12 +104,17 @@ func DataFiles(c Conf) []string {
 
 // Text is a Bible module's files in a folder.
 type Text struct {
-	dir   string
-	conf  Conf
-	drv   driver
-	v11n  *Versification
-	latin bool
-	block string // b, c or v: the block size letter in compressed file names
+	dir  string
+	conf Conf
+	v11n *Versification
+}
+
+// files tells the core where a module's files are and how to read them.
+func (t *Text) files(op string) map[string]any {
+	c := t.conf
+	return map[string]any{"op": op, "dir": t.dir, "driver": c.Driver(), "versification": c.Get("Versification"),
+		"latin": strings.EqualFold(c.Get("Encoding"), "Latin-1"), "bzip2": strings.EqualFold(c.Get("CompressType"), "BZIP2"),
+		"block": blockLetter(c)}
 }
 
 // Open checks a module folder: the module must be supported, and each testament's index must
@@ -142,25 +124,10 @@ func Open(dir string, c Conf) (*Text, error) {
 		return nil, err
 	}
 	v, _ := LookupVersification(c.Get("Versification"))
-	t := &Text{dir: dir, conf: c, drv: drivers[strings.ToLower(c.Driver())], v11n: v,
-		latin: strings.EqualFold(c.Get("Encoding"), "Latin-1"), block: blockLetter(c)}
-	found := false
-	for i := range testaments {
-		n, ok, err := t.entries(i)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			continue
-		}
-		found = true
-		if want := v.Entries(i); n != want {
-			return nil, fmt.Errorf("sword: %s index has %d entries; the %s numbering needs %d",
-				testaments[i], n, v.Name, want)
-		}
-	}
-	if !found {
-		return nil, errors.New("sword: the module folder has no text files")
+	t := &Text{dir: dir, conf: c, v11n: v}
+	var system verse.System
+	if err := biblecore.Call(t.files("sword_check"), &system); err != nil {
+		return nil, err
 	}
 	return t, nil
 }
@@ -168,222 +135,23 @@ func Open(dir string, c Conf) (*Text, error) {
 // System is the Glossa numbering the module's verse IDs are in.
 func (t *Text) System() verse.System { return t.v11n.System }
 
-func (t *Text) indexName(i int) string {
-	if t.drv.compressed {
-		return testaments[i] + "." + t.block + "zv"
-	}
-	return testaments[i] + ".vss"
-}
-
-// entries counts a testament's index entries; ok is false when the testament is absent.
-func (t *Text) entries(i int) (int, bool, error) {
-	info, err := os.Stat(filepath.Join(t.dir, t.indexName(i)))
-	if errors.Is(err, fs.ErrNotExist) {
-		return 0, false, nil
-	}
-	if err != nil {
-		return 0, false, err
-	}
-	// Some modules carry an empty testament: a one-record index and no text. That testament is absent.
-	data := filepath.Join(t.dir, testaments[i])
-	if t.drv.compressed {
-		data += "." + t.block + "zz"
-	}
-	if d, err := os.Stat(data); err == nil && d.Size() == 0 {
-		return 0, false, nil
-	}
-	rs := int64(t.drv.recordSize())
-	if info.Size()%rs != 0 {
-		return 0, false, fmt.Errorf("sword: %s is %d bytes, not a whole number of %d-byte entries",
-			t.indexName(i), info.Size(), rs)
-	}
-	return int(info.Size() / rs), true, nil
-}
-
 // Walk calls emit for every non-empty entry in canonical order.
 func (t *Text) Walk(emit func(id verse.ID, intro bool, markup string) error) error {
-	for i := range testaments {
-		if _, ok, err := t.entries(i); err != nil || !ok {
-			if err != nil {
-				return err
-			}
-			continue
-		}
-		if err := t.walkTestament(i, emit); err != nil {
-			return fmt.Errorf("sword: %s: %w", testaments[i], err)
-		}
+	var entries []struct {
+		ID     verse.ID
+		Intro  bool
+		Markup string
 	}
-	return nil
-}
-
-func (t *Text) walkTestament(i int, emit func(verse.ID, bool, string) error) error {
-	index, err := os.ReadFile(filepath.Join(t.dir, t.indexName(i)))
-	if err != nil {
+	if err := biblecore.Call(t.files("sword_walk"), &entries); err != nil {
 		return err
 	}
-	src, err := t.source(i)
-	if err != nil {
-		return err
-	}
-	defer src.close()
-	rs := t.drv.recordSize()
-	for n, s := range t.v11n.slots(i) {
-		raw, err := src.entry(index[n*rs : (n+1)*rs])
-		if err != nil {
-			return fmt.Errorf("entry %d (%s): %w", n, s.id, err)
-		}
-		text := t.decode(raw)
-		if s.id == 0 || strings.TrimSpace(text) == "" {
-			continue
-		}
-		if err := emit(s.id, s.intro, text); err != nil {
+	for _, e := range entries {
+		if err := emit(e.ID, e.Intro, e.Markup); err != nil {
 			return err
 		}
 	}
 	return nil
 }
-
-func (t *Text) decode(raw []byte) string {
-	if t.latin {
-		out, err := charmap.Windows1252.NewDecoder().Bytes(raw)
-		if err == nil {
-			return string(out)
-		}
-	}
-	if !utf8.Valid(raw) {
-		return strings.ToValidUTF8(string(raw), "�")
-	}
-	return string(raw)
-}
-
-// source reads entry text for one testament.
-type source interface {
-	entry(rec []byte) ([]byte, error)
-	close()
-}
-
-func (t *Text) source(i int) (source, error) {
-	name := filepath.Join(t.dir, testaments[i])
-	if !t.drv.compressed {
-		f, err := os.Open(name)
-		if err != nil {
-			return nil, err
-		}
-		return &rawSource{f: f, sizeBytes: t.drv.sizeBytes}, nil
-	}
-	blocks, err := os.ReadFile(name + "." + t.block + "zs")
-	if err != nil {
-		return nil, err
-	}
-	if len(blocks)%12 != 0 {
-		return nil, fmt.Errorf("%s.%szs is not a whole number of 12-byte entries", testaments[i], t.block)
-	}
-	f, err := os.Open(name + "." + t.block + "zz")
-	if err != nil {
-		return nil, err
-	}
-	return &zSource{f: f, blocks: blocks, sizeBytes: t.drv.sizeBytes, bzip2: strings.EqualFold(t.conf.Get("CompressType"), "BZIP2"), cached: -1}, nil
-}
-
-func size(rec []byte, n int) uint32 {
-	if n == 2 {
-		return uint32(binary.LittleEndian.Uint16(rec))
-	}
-	return binary.LittleEndian.Uint32(rec)
-}
-
-// maxEntry caps one entry, so a damaged index cannot ask for gigabytes.
-const maxEntry = 16 << 20
-
-type rawSource struct {
-	f         *os.File
-	sizeBytes int
-}
-
-func (s *rawSource) entry(rec []byte) ([]byte, error) {
-	start, n := binary.LittleEndian.Uint32(rec), size(rec[4:], s.sizeBytes)
-	if n == 0 {
-		return nil, nil
-	}
-	if n > maxEntry {
-		return nil, fmt.Errorf("entry of %d bytes is too large", n)
-	}
-	buf := make([]byte, n)
-	if _, err := s.f.ReadAt(buf, int64(start)); err != nil {
-		return nil, err
-	}
-	return buf, nil
-}
-
-func (s *rawSource) close() { s.f.Close() }
-
-type zSource struct {
-	f         *os.File
-	blocks    []byte
-	sizeBytes int
-	bzip2     bool
-	cached    int
-	block     []byte
-}
-
-func (s *zSource) entry(rec []byte) ([]byte, error) {
-	b := int(binary.LittleEndian.Uint32(rec))
-	start, n := binary.LittleEndian.Uint32(rec[4:]), size(rec[8:], s.sizeBytes)
-	if n == 0 {
-		return nil, nil
-	}
-	if err := s.load(b); err != nil {
-		return nil, err
-	}
-	end := uint64(start) + uint64(n)
-	if end > uint64(len(s.block)) {
-		return nil, fmt.Errorf("entry runs past the end of block %d", b)
-	}
-	return s.block[start:end], nil
-}
-
-// maxBlock caps a decompressed block.
-const maxBlock = 256 << 20
-
-func (s *zSource) load(b int) error {
-	if b == s.cached {
-		return nil
-	}
-	if b < 0 || (b+1)*12 > len(s.blocks) {
-		return fmt.Errorf("block %d is not in the block index", b)
-	}
-	rec := s.blocks[b*12:]
-	off, n := binary.LittleEndian.Uint32(rec), binary.LittleEndian.Uint32(rec[4:])
-	if n > maxBlock {
-		return fmt.Errorf("block %d is too large", b)
-	}
-	comp := make([]byte, n)
-	if _, err := s.f.ReadAt(comp, int64(off)); err != nil {
-		return fmt.Errorf("block %d: %w", b, err)
-	}
-	var r io.Reader
-	if s.bzip2 {
-		r = bzip2.NewReader(bytes.NewReader(comp))
-	} else {
-		zr, err := zlib.NewReader(bytes.NewReader(comp))
-		if err != nil {
-			return fmt.Errorf("block %d: %w", b, err)
-		}
-		defer zr.Close()
-		r = zr
-	}
-	data, err := io.ReadAll(io.LimitReader(r, maxBlock+1))
-	if err != nil {
-		return fmt.Errorf("block %d: %w", b, err)
-	}
-	if len(data) > maxBlock {
-		return fmt.Errorf("block %d expands too far", b)
-	}
-	s.cached, s.block = b, data
-	return nil
-}
-
-func (s *zSource) close() { s.f.Close() }
 
 // Versification is the module's verse numbering.
 func (t *Text) Versification() *Versification { return t.v11n }

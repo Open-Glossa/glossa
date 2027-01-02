@@ -1,7 +1,7 @@
-// Command gospelsgen writes internal/bible/gospels.tsv, the accounts the Gospels share, from Bible
+// Command gospelsgen writes core/src/bible/gospels.tsv, the accounts the Gospels share, from Bible
 // Ontology's out/gospel-events.jsonl.gz (CC BY 4.0). Run it from internal/bible:
 //
-//	go run ./gospelsgen path/to/gospel-events.jsonl.gz > gospels.tsv
+//	go run ./gospelsgen path/to/gospel-events.jsonl.gz > ../../core/src/bible/gospels.tsv
 package main
 
 import (

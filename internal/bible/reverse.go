@@ -2,11 +2,12 @@ package bible
 
 import (
 	"context"
-	"regexp"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
@@ -73,106 +74,38 @@ type ReverseResult struct {
 	Verses []ReverseVerse `json:"verses"`
 }
 
-var (
-	wordOpen = regexp.MustCompile(`(?s)<w(?: ([^>]*))?>(.*?)</w>`)
-	attrRe   = regexp.MustCompile(`([a-z]+)="([^"]*)"`)
-)
-
-// markupWord is a <w> element read from a verse's markup.
-type markupWord struct {
-	attrs map[string]string
-	text  string
+// taggedWord is a <w> element of a verse's markup, read by the Rust core, with the original words its
+// Strong's numbers match (core/src/bible/study.rs).
+type taggedWord struct {
+	Attrs     map[string]string `json:"attrs"`
+	Originals []Original        `json:"originals"`
 }
 
-var noteTags = []string{"<f", "<x", "<h"}
-
-// notes are the parts of a verse's markup that hold no words of the text: footnotes, cross-references and headings.
-var notes = []*regexp.Regexp{regexp.MustCompile(`(?s)<f(?: [^>]*)?>.*?</f>`), regexp.MustCompile(`(?s)<x(?: [^>]*)?>.*?</x>`), regexp.MustCompile(`(?s)<h(?: [^>]*)?>.*?</h>`)}
-
-// wordsOf lists the <w> words of a verse's markup, in order, leaving out those in notes and headings (the display counts the same way).
-func wordsOf(markup string) []markupWord {
-	var out []markupWord
-	for i, re := range notes {
-		// Most verses have no note or heading: looking for one first saves running the expression over every verse.
-		if strings.Contains(markup, noteTags[i]) {
-			markup = re.ReplaceAllString(markup, "")
-		}
-	}
-	for _, m := range wordOpen.FindAllStringSubmatch(markup, -1) {
-		w := markupWord{attrs: map[string]string{}, text: strings.TrimSpace(unescape(stripTags(m[2])))}
-		for _, a := range attrRe.FindAllStringSubmatch(m[1], -1) {
-			w.attrs[a[1]] = unescape(a[2])
-		}
-		out = append(out, w)
-	}
-	return out
+// versePair is a verse's markup, and the original verse to match its words with, if any.
+type versePair struct {
+	Markup   string  `json:"markup"`
+	Original *string `json:"original"`
 }
 
-// originalKeys are the base numbers an original word answers to: its own and, for a Hebrew word with prefixes, each part's.
-func originalKeys(w markupWord) []string {
-	var keys []string
-	seen := map[string]bool{}
-	add := func(s string) {
-		s = baseStrong(normStrong(s))
-		if s != "" && !seen[s] {
-			seen[s] = true
-			keys = append(keys, s)
+// taggedWords lists the words of each verse, leaving out those in notes and headings (the display
+// counts the same way).
+func taggedWords(ctx context.Context, verses []versePair) ([][]taggedWord, error) {
+	out := make([][]taggedWord, 0, len(verses))
+	// A part at a time: a whole Bible's words in one answer is more memory than a phone has to spare.
+	for part := range slices.Chunk(verses, partRows) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
-	}
-	add(w.attrs["s"])
-	for _, p := range strings.Split(w.attrs["p"], "/") {
-		add(p)
-	}
-	return keys
-}
-
-// matchOriginals pairs each English word's numbers with original words. english and original are the verses' words in
-// order; the result is for each English word (by position) its originals, in the order of the original verse.
-func matchOriginals(english, original []markupWord) [][]Original {
-	queues := map[string][]int{} // base number -> original word indexes, in order
-	for i, w := range original {
-		for _, k := range originalKeys(w) {
-			queues[k] = append(queues[k], i)
+		var got [][]taggedWord
+		if err := biblecore.Call(map[string]any{"op": "words", "verses": part}, &got); err != nil {
+			return nil, err
 		}
-	}
-	used := map[string]int{}
-	out := make([][]Original, len(english))
-	for i, e := range english {
-		var picked []int
-		firstKey := map[int]string{}
-		for _, n := range strings.Fields(e.attrs["s"]) {
-			k := baseStrong(normStrong(n))
-			if k == "" {
-				continue
-			}
-			nth := used[k]
-			used[k]++
-			q := queues[k]
-			if nth >= len(q) {
-				continue
-			}
-			idx := q[nth]
-			if _, dup := firstKey[idx]; !dup {
-				firstKey[idx] = k
-				picked = append(picked, idx)
-			}
+		if len(got) != len(part) {
+			return nil, fmt.Errorf("bible: the core answered for %d of %d verses", len(got), len(part))
 		}
-		sortInts(picked)
-		for _, idx := range picked {
-			o := original[idx]
-			out[i] = append(out[i], Original{Strong: firstKey[idx], Text: o.text, Translit: o.attrs["t"], Lemma: o.attrs["l"],
-				Morph: o.attrs["m"], Gloss: o.attrs["g"], Order: idx + 1})
-		}
+		out = append(out, got...)
 	}
-	return out
-}
-
-func sortInts(a []int) {
-	for i := 1; i < len(a); i++ {
-		for j := i; j > 0 && a[j-1] > a[j]; j-- {
-			a[j-1], a[j] = a[j], a[j-1]
-		}
-	}
+	return out, nil
 }
 
 // OriginalSuffixes are the endings of a module's Source (the dataset's item name after the "#") that mark an installed
@@ -259,17 +192,25 @@ func (c cmds) reverse(ctx context.Context, _ *command.Env, p ReverseParams) (Rev
 		return ReverseResult{}, err
 	}
 	out := ReverseResult{Module: m.ID, Ref: r.String(), Verses: []ReverseVerse{}}
+	plain := make([]versePair, len(vs))
+	for i, v := range vs {
+		plain[i] = versePair{Markup: v.Markup}
+	}
+	words, err := taggedWords(ctx, plain)
+	if err != nil {
+		return ReverseResult{}, err
+	}
 	// The original verses, one query for each text the passage needs, found by the verse's English-numbered ID.
 	type src struct {
 		mod   *Module
-		verse map[verse.ID][]markupWord
+		verse map[verse.ID]string // markup
 	}
 	srcs := map[int]*src{} // by testament: 0 Old, 1 New
 	// A verse whose words carry an alignment (the BSB's, docs/modules.md) needs no original text to be matched against.
 	aligned := map[verse.ID]bool{}
-	for _, v := range vs {
-		for _, w := range wordsOf(v.Markup) {
-			if w.attrs[BSBAttrOrder] != "" {
+	for i, v := range vs {
+		for _, w := range words[i] {
+			if w.Attrs[BSBAttrOrder] != "" {
 				aligned[v.ID] = true
 				break
 			}
@@ -286,7 +227,7 @@ func (c cmds) reverse(ctx context.Context, _ *command.Env, p ReverseParams) (Rev
 		}
 		if srcs[t] == nil {
 			srcs[t] = &src{mod: c.originalModule(eng.Book(), p.preferred(t))}
-			srcs[t].verse = map[verse.ID][]markupWord{}
+			srcs[t].verse = map[verse.ID]string{}
 			if sm := srcs[t].mod; sm != nil {
 				lo, hi := verse.ID(-1), verse.ID(0)
 				for _, w := range vs {
@@ -308,48 +249,51 @@ func (c cmds) reverse(ctx context.Context, _ *command.Env, p ReverseParams) (Rev
 					return out, err
 				}
 				for _, o := range ov {
-					srcs[t].verse[o.ID] = wordsOf(o.Markup)
+					srcs[t].verse[o.ID] = o.Markup
 				}
 			}
 		}
 	}
-	dict := &dictCache{c: c, ctx: ctx, seen: map[string]*Original{}}
-	for _, v := range vs {
+	// The original module of each verse that has one, whose words are then matched.
+	sources := make([]string, len(vs))
+	for i, v := range vs {
 		eng := m.FromModule(ctx, v.ID, verse.English)
 		t := 0
 		if eng.Book() >= 40 {
 			t = 1
 		}
-		rv := ReverseVerse{ID: v.ID, Words: []ReverseWord{}}
-		english := wordsOf(v.Markup)
-		var matched [][]Original
 		if aligned[v.ID] {
-			rv.Original = m.ID
+			sources[i] = m.ID
 		} else if s := srcs[t]; s != nil && s.mod != nil {
-			if ow, ok := s.verse[s.mod.ToModule(ctx, eng, verse.English)]; ok && len(ow) > 0 {
-				rv.Original = s.mod.ID
-				matched = matchOriginals(english, ow)
+			if markup, ok := s.verse[s.mod.ToModule(ctx, eng, verse.English)]; ok && strings.Contains(markup, "<w") {
+				plain[i].Original, sources[i] = &markup, s.mod.ID
 			}
 		}
-		for i, e := range english {
+	}
+	if words, err = taggedWords(ctx, plain); err != nil {
+		return ReverseResult{}, err
+	}
+	dict := &dictCache{c: c, ctx: ctx, seen: map[string]*Original{}}
+	for i, v := range vs {
+		rv := ReverseVerse{ID: v.ID, Original: sources[i], Words: []ReverseWord{}}
+		for j, e := range words[i] {
 			if o, ok := alignedOriginal(e, dict); ok {
-				rv.Words = append(rv.Words, ReverseWord{Index: i, Originals: []Original{o}})
+				rv.Words = append(rv.Words, ReverseWord{Index: j, Originals: []Original{o}})
 				continue
 			}
-			nums := strongsIn(e.attrs["s"])
+			nums := strongsIn(e.Attrs["s"])
 			if len(nums) == 0 {
 				continue // a supplied word, or "and" folded into a Hebrew prefix: nothing to show
 			}
 			os := []Original{}
-			if matched != nil {
-				os = matched[i]
-			}
-			if len(os) == 0 {
+			if len(e.Originals) > 0 {
+				os = e.Originals
+			} else {
 				for _, n := range nums {
 					os = append(os, dict.get(n))
 				}
 			}
-			rv.Words = append(rv.Words, ReverseWord{Index: i, Originals: os})
+			rv.Words = append(rv.Words, ReverseWord{Index: j, Originals: os})
 		}
 		out.Verses = append(out.Verses, rv)
 	}
@@ -358,13 +302,13 @@ func (c cmds) reverse(ctx context.Context, _ *command.Env, p ReverseParams) (Rev
 
 // alignedOriginal reads the original word an English word is aligned with (attributes o, ow, ot, om and s), for a module
 // like the Berean Standard Bible whose words carry one. The lemma and gloss come from an installed Strong's dictionary.
-func alignedOriginal(e markupWord, dict *dictCache) (Original, bool) {
-	n, err := strconv.Atoi(e.attrs[BSBAttrOrder])
+func alignedOriginal(e taggedWord, dict *dictCache) (Original, bool) {
+	n, err := strconv.Atoi(e.Attrs[BSBAttrOrder])
 	if err != nil || n < 1 {
 		return Original{}, false
 	}
-	o := Original{Strong: normStrong(e.attrs["s"]), Text: e.attrs[BSBAttrWord], Translit: e.attrs[BSBAttrTranslit],
-		Morph: e.attrs[BSBAttrMorph], Order: n}
+	o := Original{Strong: normStrong(e.Attrs["s"]), Text: e.Attrs[BSBAttrWord], Translit: e.Attrs[BSBAttrTranslit],
+		Morph: e.Attrs[BSBAttrMorph], Order: n}
 	if o.Strong != "" {
 		d := dict.get(o.Strong)
 		o.Lemma, o.Gloss = d.Lemma, d.Gloss
@@ -442,26 +386,8 @@ func (c cmds) strongCounts(ctx context.Context, _ *command.Env, p StrongCountsPa
 	if err != nil {
 		return StrongCountsResult{}, err
 	}
-	vs, err := m.Read(ctx, m.ToModuleRange(ctx, r, system(p.Versification)))
-	if err != nil {
-		return StrongCountsResult{}, err
-	}
+	scope := m.ToModuleRange(ctx, r, system(p.Versification))
 	out := StrongCountsResult{Module: m.ID, Book: r.String(), Counts: map[string]int{}}
-	for _, v := range vs {
-		for _, w := range wordsOf(v.Markup) {
-			seen := map[string]bool{}
-			for _, n := range strongsIn(w.attrs["s"]) {
-				seen[baseStrong(n)] = true
-			}
-			for _, n := range strings.Split(w.attrs["p"], "/") {
-				if k := baseStrong(normStrong(n)); k != "" {
-					seen[k] = true
-				}
-			}
-			for k := range seen {
-				out.Counts[k]++
-			}
-		}
-	}
-	return out, nil
+	err = m.query(ctx, map[string]any{"op": "strong_counts", "start": scope.Start, "end": scope.End}, &out.Counts)
+	return out, err
 }
