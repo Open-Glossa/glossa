@@ -1,11 +1,13 @@
 //! What cites: the citation as it is written in a document (markdown.rs), SBL passages (sbl.rs),
 //! the CSL-JSON of a library book or a typed entry (sources.rs), and a document's citations and
-//! bibliography (render.rs). internal/cite finds the sources, which are still in Go's library,
-//! Bibles and plugins, and calls this through gc_csl.
+//! bibliography (render.rs). internal/cite calls this through gc_csl; finding the sources is in
+//! core/src/commands/cite.
 mod markdown;
 mod render;
 mod sbl;
 mod sources;
+
+pub(crate) use sources::{Book, Manual};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -28,14 +30,6 @@ pub enum Request {
     Passage {
         text: String,
     },
-    Book {
-        key: String,
-        book: sources::Book,
-    },
-    Manual {
-        key: String,
-        entry: sources::Manual,
-    },
     Render(render::Request),
     Short(render::Request),
 }
@@ -49,8 +43,6 @@ pub fn run(request: Request) -> Result<Value, String> {
         Request::Format { cite } => json!(markdown::format(&cite)),
         Request::Extract { text } => json!(markdown::extract(&text)),
         Request::Passage { text } => json!(sbl::passage(&text)),
-        Request::Book { key, book } => book.csl(&key),
-        Request::Manual { key, entry } => entry.csl(&key),
         Request::Render(r) => r.render()?,
         Request::Short(r) => r.short()?,
     })

@@ -42,6 +42,21 @@ func BundledStyles() []StyleInfo {
 	return out
 }
 
+// BundledIDs lists the short ids of the bundled styles.
+func BundledIDs() []string {
+	ents, err := bundledFS.ReadDir("styles")
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range ents {
+		if id, ok := strings.CutSuffix(e.Name(), ".csl"); ok {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // BundledStyle loads a bundled style by its short id.
 func BundledStyle(id string) (*Style, error) {
 	b, err := bundledFS.ReadFile("styles/" + id + ".csl")
