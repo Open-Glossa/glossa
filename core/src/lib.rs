@@ -33,6 +33,7 @@ mod plugin_books;
 mod plugin_check;
 mod plugin_files;
 mod plugin_items;
+mod plugin_lint;
 mod reader;
 mod refs;
 mod sealed;
