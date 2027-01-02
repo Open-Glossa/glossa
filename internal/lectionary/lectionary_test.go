@@ -3,6 +3,10 @@ package lectionary
 import (
 	"slices"
 	"testing"
+
+	"github.com/Perlsowisdom/glossa/internal/command/core"
+	"github.com/Perlsowisdom/glossa/internal/corecmd"
+	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
 func TestPassages(t *testing.T) {
@@ -19,11 +23,29 @@ func TestPassages(t *testing.T) {
 		"Isaiah 61:10—62:5":           {"Isaiah 61:10-62:5"},
 	} {
 		var got []string
-		for _, r := range passages(text) {
+		for _, r := range passages(t, text) {
 			got = append(got, r.Display)
 		}
 		if !slices.Equal(got, want) {
 			t.Errorf("%q: %v, want %v", text, got, want)
 		}
 	}
+}
+
+// passages is the verses lectionary.days would give for one reading.
+func passages(t *testing.T, text string) []core.RefResult {
+	var days []struct {
+		Readings []struct {
+			Passages []verse.Range `json:"passages"`
+		} `json:"readings"`
+	}
+	sent := map[string]any{"days": []any{map[string]any{"date": "2026-01-01", "name": "x", "readings": []string{text}}}}
+	if err := corecmd.Pure("core.lectionary.days", map[string]any{"reply": sent, "from": "2026-01-01", "to": "2026-01-01"}, &days); err != nil {
+		t.Fatal(err)
+	}
+	var out []core.RefResult
+	for _, r := range days[0].Readings[0].Passages {
+		out = append(out, core.Ref(r))
+	}
+	return out
 }

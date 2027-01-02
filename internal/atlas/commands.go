@@ -3,11 +3,9 @@ package atlas
 import (
 	"context"
 	"errors"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/corecmd"
@@ -16,7 +14,7 @@ import (
 
 // Register adds the atlas commands; the data goes in dataDir/atlas.
 func Register(r *command.Registry, dataDir string) {
-	s := &Service{Dir: filepath.Join(dataDir, "atlas"), Base: source, Files: files, HTTP: &http.Client{Timeout: 5 * time.Minute}}
+	s := &Service{Dir: filepath.Join(dataDir, "atlas"), Base: source, Files: files}
 	s.Register(r)
 }
 
