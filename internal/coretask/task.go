@@ -95,18 +95,22 @@ func Run(ctx context.Context, spec any, key, data []byte, do Handler) ([]byte, e
 	}
 }
 
-// fetch makes the GET the web version's core asked for. headers is a JSON list of name and value pairs.
-func fetch(ctx context.Context, url string, headers []byte) (byte, []byte) {
+// fetch makes the GET the web version's core asked for. what is JSON: the headers, as name and value pairs, and the most
+// bytes of the body the work wants, or null for all of it. One byte more than that is read, so the core sees it was longer.
+func fetch(ctx context.Context, url string, what []byte) (byte, []byte) {
 	failed := func(err error) (byte, []byte) { return Failed, []byte(err.Error()) }
-	var pairs [][2]string
-	if err := json.Unmarshal(headers, &pairs); err != nil {
+	var asked struct {
+		Headers [][2]string
+		Max     *int64
+	}
+	if err := json.Unmarshal(what, &asked); err != nil {
 		return failed(err)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return failed(err)
 	}
-	for _, p := range pairs {
+	for _, p := range asked.Headers {
 		req.Header.Set(p[0], p[1])
 	}
 	res, err := http.DefaultClient.Do(req)
@@ -116,7 +120,11 @@ func fetch(ctx context.Context, url string, headers []byte) (byte, []byte) {
 	defer res.Body.Close()
 	out := binary.LittleEndian.AppendUint32(nil, uint32(res.StatusCode))
 	out = binary.LittleEndian.AppendUint64(out, uint64(res.ContentLength))
-	got, err := io.ReadAll(res.Body)
+	var body io.Reader = res.Body
+	if asked.Max != nil {
+		body = io.LimitReader(res.Body, *asked.Max+1)
+	}
+	got, err := io.ReadAll(body)
 	if err != nil {
 		return failed(err)
 	}

@@ -333,7 +333,7 @@ async fn get(host: &Host, url: String, limit: usize) -> Result<Vec<u8>, Fault> {
         ("Accept", "application/vnd.github+json, text/plain, */*"),
     ];
     let headers = headers.map(|(k, v)| (k.to_string(), v.to_string()));
-    let got = host.fetch(url, headers.into()).await?;
+    let got = host.fetch_at_most(url, headers.into(), limit).await?;
     let (code, message) = match got.status {
         200 if got.body.len() <= limit => return Ok(got.body),
         200 => (
