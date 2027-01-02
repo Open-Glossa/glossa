@@ -167,55 +167,29 @@ func userLicence(p LicenceParams) (licence.Licence, error) {
 	return l, nil
 }
 
+// setLicence changes the licence in the Rust core (core/src/bible/library.rs).
 func (c cmds) setLicence(ctx context.Context, _ *command.Env, p SetLicenceParams) (Meta, error) {
-	if _, err := c.module(p.Module); err != nil {
-		return Meta{}, err
-	}
-	cur, err := c.module(p.Module)
-	if err != nil {
-		return Meta{}, err
-	}
-	var l licence.Licence
-	switch {
-	case p.Type == "" && p.AIUse == "" && p.AICapPercent == 0 && p.AICapDays == 0:
-		return Meta{}, command.Errorf("bad_params", "give a type, or ai_use, or an AI cap")
-	case p.Type == "":
-		l = cur.Licence // only the AI rule or cap changes
-	default:
-		if l, err = userLicence(p.LicenceParams); err != nil {
-			return Meta{}, err
-		}
-		l.AIUse, l.AIWords, l.AIConfirmed = cur.Licence.AIUse, cur.Licence.AIWords, cur.Licence.AIConfirmed
-		l.AICapPercent, l.AICapDays, l.AICapConfirmed = cur.Licence.AICapPercent, cur.Licence.AICapDays, cur.Licence.AICapConfirmed
-	}
-	if p.AIUse != "" {
-		var aerr error
-		if l, aerr = l.WithWorkAI(licence.AIUse(p.AIUse), p.AIPermission, time.Now().Format("2006-01-02")); aerr != nil {
-			return Meta{}, command.Errorf("bad_params", "%v", aerr)
-		}
-	}
-	if p.AICapPercent != 0 || p.AICapDays != 0 {
-		var cerr error
-		if l, cerr = l.WithAICap(p.AICapPercent, p.AICapDays, p.AIPermission, time.Now().Format("2006-01-02")); cerr != nil {
-			return Meta{}, command.Errorf("bad_params", "%v", cerr)
-		}
-	}
-	m, err := c.l.SetLicence(ctx, p.Module, l)
-	if err != nil {
-		return Meta{}, command.Errorf("failed", "%v", err)
-	}
-	return m, nil
+	q := struct {
+		SetLicenceParams
+		Today string `json:"today"`
+	}{p, time.Now().Format("2006-01-02")}
+	var m Meta
+	err := c.l.closed(p.Module, func() (err error) {
+		m, err = call[Meta](ctx, c, "set_licence", q)
+		return err
+	})
+	return m, err
 }
 
 type ModuleParams struct {
 	Module string `json:"module" required:"true" desc:"Module ID from bible.modules"`
 }
 
-func (c cmds) remove(_ context.Context, _ *command.Env, p ModuleParams) (struct{}, error) {
-	if _, err := c.module(p.Module); err != nil {
-		return struct{}{}, err
-	}
-	return struct{}{}, c.l.Remove(p.Module)
+func (c cmds) remove(ctx context.Context, _ *command.Env, p ModuleParams) (struct{}, error) {
+	return struct{}{}, c.l.closed(p.Module, func() error {
+		_, err := call[bool](ctx, c, "remove", p)
+		return err
+	})
 }
 
 // parseRef reads a reference with verse.Parse, or a bare book name as the whole book.
@@ -381,17 +355,5 @@ type TextSizeResult struct {
 }
 
 func (c cmds) textSize(ctx context.Context, _ *command.Env, p ModuleParams) (TextSizeResult, error) {
-	m, err := c.module(p.Module)
-	if err != nil {
-		return TextSizeResult{}, err
-	}
-	n, err := m.TextChars(ctx)
-	if err != nil {
-		return TextSizeResult{}, err
-	}
-	var e int
-	if err := m.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(length(text)), 0) FROM entries`).Scan(&e); err != nil {
-		return TextSizeResult{}, err
-	}
-	return TextSizeResult{Chars: n + e}, nil
+	return call[TextSizeResult](ctx, c, "text_size", p)
 }

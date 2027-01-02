@@ -86,7 +86,10 @@ func TestWriteSTEPFixture(t *testing.T) {
 	old := mod.Meta
 	old.Version, old.Interlinear = "", ""
 	old.CreatedAt = time.Now().Unix()
-	lib.Remove("stepold")
+	lib.Release("stepold")
+	if err := os.Remove(lib.path("stepold")); err != nil {
+		t.Fatal(err)
+	}
 	if err := lib.place(ctx, old, vs, nil, false); err != nil {
 		t.Fatal(err)
 	}
