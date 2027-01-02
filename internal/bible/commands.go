@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Perlsowisdom/glossa/internal/bible/biblecore"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/fuzzy"
 	"github.com/Perlsowisdom/glossa/internal/licence"
@@ -54,18 +55,11 @@ type ModulesParams struct {
 	Kind string `json:"kind,omitempty" enum:"bible,commentary,crossref,dictionary,lexicon,all" desc:"Kind of module (default bible)"`
 }
 
+// modules lists the installed modules in the Rust core (core/src/bible/library.rs).
 func (c cmds) modules(_ context.Context, _ *command.Env, p ModulesParams) ([]Meta, error) {
-	all, err := c.l.List()
-	if err != nil || p.Kind == "all" {
-		return all, err
-	}
 	out := []Meta{}
-	for _, m := range all {
-		if m.Kind == firstNonEmpty(p.Kind, KindBible) {
-			out = append(out, m)
-		}
-	}
-	return out, nil
+	err := biblecore.Call(map[string]any{"op": "modules", "dir": c.l.dir, "kind": firstNonEmpty(p.Kind, KindBible)}, &out)
+	return out, err
 }
 
 type InstallParams struct {
@@ -271,37 +265,36 @@ type Passage struct {
 }
 
 func (c cmds) read(ctx context.Context, _ *command.Env, p ReadParams) (Passage, error) {
-	m, err := c.module(p.Module)
-	if err != nil {
-		return Passage{}, err
-	}
-	r, err := parseRef(p.Ref)
-	if err != nil {
-		return Passage{}, err
-	}
-	return passage(ctx, m, r, "", p.Markup)
+	out, _, err := c.passage(ctx, p.Module, p.Ref, "", p.Markup)
+	return out, err
 }
 
-func passage(ctx context.Context, m *Module, r verse.Range, base verse.System, markup bool) (Passage, error) {
-	vs, err := m.Read(ctx, r)
-	if err != nil {
-		return Passage{}, err
+// passage reads a passage in the Rust core, and also gives the reference as it was asked for. With
+// no base the reference is in the module's own numbering.
+func (c cmds) passage(ctx context.Context, module, ref string, base verse.System, markup bool) (Passage, string, error) {
+	var out struct {
+		Read *struct {
+			Asked   string  `json:"asked"`
+			Passage Passage `json:"passage"`
+		} `json:"read"`
+		Failure struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"failure"`
 	}
-	out := Passage{Module: m.ID, Ref: r.String(), Attribution: m.Licence.AttributionLine(), Verses: []ReadVerse{}}
-	for _, v := range vs {
-		rv := ReadVerse{ID: v.ID, Ref: refString(v.ID, v.End), Text: v.Text}
-		if v.End != v.ID {
-			rv.End = v.End
-		}
-		if markup {
-			rv.Markup = v.Markup
-		}
-		if base != "" {
-			rv.BaseID = m.FromModule(ctx, v.ID, base)
-		}
-		out.Verses = append(out.Verses, rv)
+	if err := ctx.Err(); err != nil {
+		return Passage{}, "", err
 	}
-	return out, nil
+	err := biblecore.Call(map[string]any{"op": "passage", "dir": c.l.dir, "module": module, "ref": ref, "base": base, "markup": markup}, &out)
+	switch {
+	case err != nil:
+		return Passage{}, "", err
+	case out.Read != nil:
+		return out.Read.Passage, out.Read.Asked, nil
+	case out.Failure.Code != "":
+		return Passage{}, "", command.Errorf(out.Failure.Code, "%s", out.Failure.Message)
+	}
+	return Passage{}, "", errors.New(out.Failure.Message)
 }
 
 type ParallelParams struct {
@@ -321,14 +314,9 @@ func (c cmds) parallel(ctx context.Context, _ *command.Env, p ParallelParams) (P
 	if err != nil {
 		return ParallelResult{}, err
 	}
-	base := system(p.Versification)
 	out := ParallelResult{Ref: r.String(), Columns: []Passage{}}
 	for _, id := range p.Modules {
-		m, err := c.module(id)
-		if err != nil {
-			return ParallelResult{}, err
-		}
-		col, err := passage(ctx, m, m.ToModuleRange(ctx, r, base), base, p.Markup)
+		col, _, err := c.passage(ctx, id, p.Ref, system(p.Versification), p.Markup)
 		if err != nil {
 			return ParallelResult{}, err
 		}

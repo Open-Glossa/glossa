@@ -28,6 +28,9 @@ struct Spec {
     /// What the work on the change files works on.
     #[serde(default, flatten)]
     folder: folder::Spec,
+    /// What a command's own work is given (core/src/commands).
+    #[serde(default)]
+    params: serde_json::Value,
 }
 
 fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
@@ -42,6 +45,9 @@ fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
             }
             Ok(f.body)
         }));
+    }
+    if spec.work.starts_with("cite_") {
+        return crate::commands::style_task(&spec.work, spec.params);
     }
     let key = key?;
     if spec.work.starts_with("folder.") {
@@ -101,8 +107,9 @@ fn frame(step: Step) -> Vec<u8> {
         Step::Ask(Ask::Create(name, data)) => (3, name, data),
         Step::Ask(Ask::Remove(name)) => (4, name, Vec::new()),
         Step::Ask(Ask::Advance(n)) => (5, String::new(), n.to_le_bytes().to_vec()),
-        Step::Ask(Ask::Fetch(url, headers)) => {
-            (6, url, serde_json::to_vec(&headers).unwrap_or_default())
+        Step::Ask(Ask::Fetch(url, headers, max)) => {
+            let what = serde_json::json!({"headers": headers, "max": max});
+            (6, url, what.to_string().into_bytes())
         }
         Step::Ask(Ask::Replace(from, to)) => (7, from, to.into_bytes()),
         Step::Ask(Ask::RemoveAll(dir)) => (8, dir, Vec::new()),

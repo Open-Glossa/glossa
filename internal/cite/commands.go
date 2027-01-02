@@ -18,7 +18,6 @@ const (
 func Register(r *command.Registry, userStyles string) *Resolver {
 	rs := NewResolver(r, userStyles)
 	d := NewDownloader(userStyles)
-	r.OnClose(d.Close)
 	s := &service{rs: rs}
 	r.Add(
 		command.Define("cite.sources", "Search what can be cited: library books, installed Bibles, sources from plugins that offer them such as Zotero (when the plugin is on, and the ones kept from earlier citations) and manual entries.", false, s.sources),

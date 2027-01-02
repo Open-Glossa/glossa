@@ -23,8 +23,9 @@ pub enum Ask {
     Remove(String),
     /// That many more plain bytes were handled, for the progress the interface shows.
     Advance(u64),
-    /// One GET. Only the web version's caller is asked this.
-    Fetch(String, Vec<(String, String)>),
+    /// One GET, keeping at most the given size and a byte more. Only the web version's caller is
+    /// asked this.
+    Fetch(String, Vec<(String, String)>, Option<u64>),
     /// Rename a file over another.
     Replace(String, String),
     /// Remove a directory and what is in it.
@@ -195,7 +196,27 @@ impl Host {
     /// One GET, following redirects. Any status is an answer; no reply at all is a fault with code
     /// "net", in the words the interface turns into a plain sentence.
     pub async fn fetch(&self, url: String, headers: Vec<(String, String)>) -> Res<Fetched> {
-        let r = self.ask(Ask::Fetch(url, headers)).await;
+        self.get(url, headers, None).await
+    }
+
+    /// fetch, reading no more of the reply than max bytes and one more, so that a body longer
+    /// than max tells the work the reply was too big without all of it being held.
+    pub async fn fetch_at_most(
+        &self,
+        url: String,
+        headers: Vec<(String, String)>,
+        max: usize,
+    ) -> Res<Fetched> {
+        self.get(url, headers, Some(max as u64)).await
+    }
+
+    async fn get(
+        &self,
+        url: String,
+        headers: Vec<(String, String)>,
+        max: Option<u64>,
+    ) -> Res<Fetched> {
+        let r = self.ask(Ask::Fetch(url, headers, max)).await;
         match r.status {
             OK => Fetched::read(&r.body).ok_or_else(|| Fault::new("net", "request failed")),
             _ => Err(Fault::new(
@@ -270,7 +291,7 @@ impl Task {
     #[cfg(not(target_os = "wasi"))]
     fn own(&self, ask: Ask) -> Result<Reply, Ask> {
         use std::io::Read;
-        let Ask::Fetch(url, headers) = ask else {
+        let Ask::Fetch(url, headers, max) = ask else {
             return Err(ask);
         };
         let headers: Vec<(&str, &str)> = headers
@@ -280,7 +301,9 @@ impl Task {
         let limit = std::time::Duration::from_secs(10 * 60);
         let got = crate::net::fetch(&url, &headers, limit, &self.cancel).and_then(|mut r| {
             let mut body = Vec::new();
-            r.body
+            let keep = max.map_or(u64::MAX, |m| m.saturating_add(1));
+            (&mut r.body)
+                .take(keep)
                 .read_to_end(&mut body)
                 .map_err(|e| format!("GET {url}: request failed: {e}"))?;
             Ok(Fetched {
@@ -311,6 +334,28 @@ impl Task {
 mod tests {
     use super::*;
     use std::io::{Read, Write};
+
+    #[test]
+    fn a_reply_over_the_limit_is_cut_just_past_it() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/x", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut buf = [0; 2048];
+                if stream.read(&mut buf).unwrap_or(0) > 0 {
+                    let _ = stream.write_all(
+                        b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n0123456789",
+                    );
+                }
+            }
+        });
+        let mut task =
+            Task::new(async move |h| Ok(h.fetch_at_most(url, Vec::new(), 4).await?.body));
+        match task.step(Reply::default()) {
+            Step::Done(Ok(body)) => assert_eq!(body, b"01234"),
+            _ => panic!("the caller was asked"),
+        }
+    }
 
     #[test]
     fn a_download_is_done_by_the_core_where_it_can_be() {

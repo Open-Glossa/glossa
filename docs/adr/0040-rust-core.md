@@ -26,8 +26,9 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 - Then writing module files, SWORD settings files, the Church Fathers excerpt headings, and turning `.leaf`
   notes into modules (read by the format's own Rust reader, `interleaf-core`). Also who speaks where, and
   the Gospel parallels, with their data.
-- Also still in Go for Bibles, and still to move: the licence an imported Bible's own files state; the library of installed modules and the `bible.*`
-  commands, which go through the command registry the whole app shares. Cancelling a request no longer stops a Bible search that is already running; those searches
+- Also still in Go for Bibles, and still to move: the licence an imported Bible's own files state; writing to the library of installed modules and most `bible.*`
+  commands (listing and reading them, `bible.modules`, `bible.read` and `bible.parallel`, are in
+  `core/src/bible/library.rs`), which go through the command registry the whole app shares. Cancelling a request no longer stops a Bible search that is already running; those searches
   take milliseconds.
 - Two SQLite libraries in one process lose each other's file locks, so one library opens every database: the
   Rust core's. The Go code keeps using `database/sql`, through a driver that calls it (`internal/sqldriver`).
@@ -43,9 +44,9 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 - Citing is in Rust (`core/src/csl/cite`): the citation syntax in Markdown, SBL passages, the CSL-JSON of library books
   and typed entries, and the rendering of a document's citations. `internal/cite` still registers the commands.
 - Finding sources and the downloaded styles are in Rust (`core/src/commands/cite`): the search, what a key names, typed
-  entries, the kept copies, the chosen style, and what is done with the styles repository's answers. Go still hands in
-  the installed Bibles and what the plugins answer, until the Bible library and the plugin host move. Go also makes the
-  style downloads' HTTP requests, because the web version's core has no network of its own.
+  entries, the kept copies, the chosen style, and what is done with the styles repository's answers. Searching and
+  downloading styles are tasks (`core/src/task`). Go still hands in the installed Bibles and what the plugins answer,
+  until the Bible library and the plugin host move.
 
 - Sync's work in the synced copy is in Rust (`core/src/sync`). For large files (books, modules, pictures): cutting
   them into sealed pieces, putting them together again and checking them. For the change files: which to read and
@@ -78,7 +79,8 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 - What a plugin sees and changes of notes, sermons, highlights and reading is in the core too. The core runs no
   command itself: it says which one it needs next, Go runs it, having checked it is on the plugin's list, and asks
   again with what came back. The web version then needs no call back into itself.
-- What a plugin can do with books and with Bible text stays in Go for now.
+- So is what a plugin may add to the library, read of Bibles and books, and open. Go still copies the file, runs each
+  command and passes the text through the licence gate before the core sees it.
 
 - Citation formatting (`internal/csl`) is in `core/src/csl`, for the apps and the web version alike. It sorts
   with ICU4X.
