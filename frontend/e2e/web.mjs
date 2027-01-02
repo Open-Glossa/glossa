@@ -67,6 +67,7 @@ try {
   assert.deepEqual((await run("bible.modules", { kind: "commentary" })).map((m) => m.id), [leaf.id]);
   assert.match((await run("bible.read", { module: leaf.id, ref: "John 3:16" })).verses[0].text, /Loved/);
   assert.equal((await run("bible.search", { query: "loved", modules: [leaf.id] })).length, 1);
+  assert.equal((await run("reference.for_passage", { ref: "John 3:16", modules: [leaf.id] })).commentaries[0].module, leaf.id);
 
   // Citations are formatted by the Rust core too.
   const cited = await run("csl.render", { style: "apa", items: [{ id: "a", type: "book", title: "Grace", author: [{ family: "Roe", given: "Jane" }], issued: { "date-parts": [[2001]] } }], clusters: [{ cites: [{ item: "a" }] }] });
