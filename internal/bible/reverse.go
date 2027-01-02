@@ -90,15 +90,20 @@ type versePair struct {
 // taggedWords lists the words of each verse, leaving out those in notes and headings (the display
 // counts the same way).
 func taggedWords(ctx context.Context, verses []versePair) ([][]taggedWord, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	var out [][]taggedWord
-	if err := biblecore.Call(map[string]any{"op": "words", "verses": verses}, &out); err != nil {
-		return nil, err
-	}
-	if len(out) != len(verses) {
-		return nil, fmt.Errorf("bible: the core answered for %d of %d verses", len(out), len(verses))
+	out := make([][]taggedWord, 0, len(verses))
+	// A part at a time: a whole Bible's words in one answer is more memory than a phone has to spare.
+	for part := range slices.Chunk(verses, partRows) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var got [][]taggedWord
+		if err := biblecore.Call(map[string]any{"op": "words", "verses": part}, &got); err != nil {
+			return nil, err
+		}
+		if len(got) != len(part) {
+			return nil, fmt.Errorf("bible: the core answered for %d of %d verses", len(got), len(part))
+		}
+		out = append(out, got...)
 	}
 	return out, nil
 }

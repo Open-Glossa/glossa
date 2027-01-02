@@ -55,17 +55,22 @@ func (l *Library) AddWords(ctx context.Context, id string, words map[verse.ID][]
 		}
 		marked[i].Markup = v.Markup
 	}
-	tagged, err := taggedWords(ctx, marked)
-	if err != nil {
-		return Meta{}, err
-	}
-	for i := range vs {
-		var strongs []string
-		for _, w := range tagged[i] {
-			strongs = append(strongs, strongsIn(w.Attrs["s"])...)
+	// Only the numbers are wanted here, so each part's words are let go before the next are read.
+	at := 0
+	for part := range slices.Chunk(marked, partRows) {
+		tagged, err := taggedWords(ctx, part)
+		if err != nil {
+			return Meta{}, err
 		}
-		slices.Sort(strongs)
-		vs[i].Strongs = slices.Compact(strongs)
+		for _, words := range tagged {
+			var strongs []string
+			for _, w := range words {
+				strongs = append(strongs, strongsIn(w.Attrs["s"])...)
+			}
+			slices.Sort(strongs)
+			vs[at].Strongs = slices.Compact(strongs)
+			at++
+		}
 	}
 	if found == 0 || found*10 < wanted*7 {
 		return Meta{}, fmt.Errorf("bible: the word data does not fit %s (%d of %d phrases)", meta.Name, found, wanted)
