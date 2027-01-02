@@ -70,7 +70,10 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 - Go still does the work around them: files, connections, the sign-in's listener and random numbers, and the password
   store. It sends each question to the core as JSON. Addresses are parsed by Go, which connects to them, and the
   core is given the parts, so what is checked is what is connected to.
-- What a plugin can do with the library stays in Go until the library code is in Rust.
+- What a plugin sees and changes of notes, sermons, highlights and reading is in the core too. The core runs no
+  command itself: it says which one it needs next, Go runs it, having checked it is on the plugin's list, and asks
+  again with what came back. The web version then needs no call back into itself.
+- What a plugin can do with books and with Bible text stays in Go for now.
 
 - Citation formatting (`internal/csl`) is in `core/src/csl`, for the apps and the web version alike. It sorts
   with ICU4X.

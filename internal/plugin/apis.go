@@ -107,52 +107,52 @@ func (r *Runtime) installServices() {
 	set("items", "list", func(call jsCall) jsValue {
 		r.need(PermItemsRead, PermItemsWrite)
 		kind, opts := r.argString(call, 0, "The kind"), r.argMap(call, 1)
-		return r.async(func(ctx context.Context) (any, error) { return r.itemsList(ctx, kind, opts) })
+		return r.async(func(ctx context.Context) (any, error) { return r.askItems(ctx, "items.list", kind, opts) })
 	})
 	set("items", "books", func(call jsCall) jsValue {
 		r.need(PermItemsRead, PermItemsWrite)
 		opts := r.argMap(call, 0)
-		return r.async(func(ctx context.Context) (any, error) { return r.booksList(ctx, opts) })
+		return r.async(func(ctx context.Context) (any, error) { return r.askItems(ctx, "items.books", opts) })
 	})
 	set("items", "get", func(call jsCall) jsValue {
 		r.need(PermItemsRead, PermItemsWrite)
 		kind, id := r.argString(call, 0, "The kind"), r.argString(call, 1, "The id")
-		return r.async(func(ctx context.Context) (any, error) { return r.itemsGet(ctx, kind, id) })
+		return r.async(func(ctx context.Context) (any, error) { return r.askItems(ctx, "items.get", kind, id) })
 	})
 	set("items", "create", func(call jsCall) jsValue {
 		r.need(PermItemsWrite)
 		kind, fields := r.argString(call, 0, "The kind"), r.argMap(call, 1)
-		return r.async(func(ctx context.Context) (any, error) { return r.itemsCreate(ctx, kind, fields) })
+		return r.async(func(ctx context.Context) (any, error) { return r.askItems(ctx, "items.create", kind, fields) })
 	})
 	set("items", "update", func(call jsCall) jsValue {
 		r.need(PermItemsWrite)
 		kind, id, fields := r.argString(call, 0, "The kind"), r.argString(call, 1, "The id"), r.argMap(call, 2)
-		return r.async(func(ctx context.Context) (any, error) { return r.itemsUpdate(ctx, kind, id, fields) })
+		return r.async(func(ctx context.Context) (any, error) { return r.askItems(ctx, "items.update", kind, id, fields) })
 	})
 	set("items", "annotations", func(call jsCall) jsValue {
 		r.need(PermItemsRead, PermItemsWrite)
 		opts := r.argMap(call, 0)
-		return r.async(func(ctx context.Context) (any, error) { return r.itemsAnnotations(ctx, opts) })
+		return r.async(func(ctx context.Context) (any, error) { return r.askItems(ctx, "items.annotations", opts) })
 	})
 	set("items", "placeAnnotations", func(call jsCall) jsValue {
 		r.need(PermItemsWrite)
 		data, opts := r.argAny(call, 0), r.argMap(call, 1)
-		return r.async(func(ctx context.Context) (any, error) { return r.itemsPlaceAnnotations(ctx, data, opts) })
+		return r.async(func(ctx context.Context) (any, error) { return r.askItems(ctx, "items.placeAnnotations", data, opts) })
 	})
 	set("items", "changeHighlight", func(call jsCall) jsValue {
 		r.need(PermHighlightsEdit)
 		id, fields := r.argString(call, 0, "The highlight id"), r.argMap(call, 1)
-		return r.async(func(ctx context.Context) (any, error) { return r.itemsChangeHighlight(ctx, id, fields) })
+		return r.async(func(ctx context.Context) (any, error) { return r.askItems(ctx, "items.changeHighlight", id, fields) })
 	})
 	set("items", "binHighlight", func(call jsCall) jsValue {
 		r.need(PermHighlightsEdit)
 		id := r.argString(call, 0, "The highlight id")
-		return r.async(func(ctx context.Context) (any, error) { return r.itemsBinHighlight(ctx, id) })
+		return r.async(func(ctx context.Context) (any, error) { return r.askItems(ctx, "items.binHighlight", id) })
 	})
 	set("items", "passages", func(call jsCall) jsValue {
 		r.need(PermItemsRead, PermItemsWrite)
 		list := r.argAny(call, 0)
-		return r.async(func(ctx context.Context) (any, error) { return itemsPassages(list) })
+		return r.async(func(ctx context.Context) (any, error) { return r.askItems(ctx, "items.passages", list) })
 	})
 
 	set("links", "get", func(call jsCall) jsValue {
@@ -240,17 +240,19 @@ func (r *Runtime) installServices() {
 	set("reading", "position", func(call jsCall) jsValue {
 		r.need(PermReading)
 		id := r.argString(call, 0, "The book id")
-		return r.async(func(ctx context.Context) (any, error) { return r.readingPosition(ctx, id) })
+		return r.async(func(ctx context.Context) (any, error) { return r.askItems(ctx, "reading.position", id) })
 	})
 	set("reading", "setPosition", func(call jsCall) jsValue {
 		r.need(PermReading)
 		id, place, asked := r.argString(call, 0, "The book id"), r.argMap(call, 1), time.Now().UnixMilli()
-		return r.async(func(ctx context.Context) (any, error) { return r.readingSetPosition(ctx, id, place, asked) })
+		return r.async(func(ctx context.Context) (any, error) {
+			return r.askItems(ctx, "reading.setPosition", id, place, asked)
+		})
 	})
 	set("reading", "sessions", func(call jsCall) jsValue {
 		r.need(PermReading)
 		opts := r.argMap(call, 0)
-		return r.async(func(ctx context.Context) (any, error) { return r.readingSessions(ctx, opts) })
+		return r.async(func(ctx context.Context) (any, error) { return r.askItems(ctx, "reading.sessions", opts) })
 	})
 
 	set("net", "fetch", func(call jsCall) jsValue {
