@@ -24,6 +24,9 @@ struct Spec {
     limit: i64,
     #[serde(default)]
     url: String,
+    /// What a command's own work is given (core/src/commands).
+    #[serde(default)]
+    params: serde_json::Value,
 }
 
 fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
@@ -38,6 +41,9 @@ fn start(spec: Spec, key: Option<Key>, data: Vec<u8>) -> Option<Task> {
             }
             Ok(f.body)
         }));
+    }
+    if spec.work.starts_with("cite_") {
+        return crate::commands::style_task(&spec.work, spec.params);
     }
     let key = key?;
     let sha = spec.sha;

@@ -1,16 +1,23 @@
 //! Downloading citation styles from the Citation Style Language project's repository (ADR 0014,
 //! docs/privacy.md): the switch, the list of style names, what is saved and its licence note.
 //!
-//! Nothing here uses the network. internal/cite fetches the addresses this asks for, because the
-//! web version's core has no network of its own.
+//! Searching and downloading are tasks (core/src/task), which internal/cite starts only when the
+//! switch is on.
 
 use super::{put_setting, setting};
 use crate::commands::tx::Tx;
 use crate::commands::{Error, Res, bad_params, not_found, params};
 use crate::csl::style_meta;
+use crate::task::{Fault, Host, Task};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+const MAX_STYLE: usize = 2 << 20;
+const MAX_LIST: usize = 8 << 20;
+const LIST_MAX_AGE: Duration = Duration::from_secs(60 * 60);
 
 /// Under connect. so the switch stays on this device.
 const SWITCH: &str = "connect.csl-styles";
@@ -21,7 +28,7 @@ struct Switch {
     enabled: bool,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 struct Name {
     id: String,
     #[serde(default)]
@@ -83,22 +90,14 @@ struct Entry {
     sha: String,
 }
 
-#[derive(Deserialize)]
-struct Listing {
-    /// GitHub's answer for one folder of the repository.
-    body: String,
-    /// It is the folder of dependent styles.
-    dependent: bool,
-}
-
-/// The style names in one listing, and the name of the dependent styles' folder if it has one.
-fn parse_list(p: Listing) -> Res {
-    let tree: Tree = serde_json::from_str(&p.body)
+/// Adds the style names in GitHub's answer for one folder of the repository, and gives the name of
+/// the dependent styles' folder if it is in it.
+fn parse_list(body: &[u8], dependent: bool, names: &mut Vec<Name>) -> Res<String> {
+    let tree: Tree = serde_json::from_slice(body)
         .map_err(|_| failed("The list of styles could not be read."))?;
     let mut sha = String::new();
-    let mut names = Vec::new();
     for e in tree.tree {
-        if !p.dependent && e.kind == "tree" && e.path == "dependent" {
+        if !dependent && e.kind == "tree" && e.path == "dependent" {
             sha = e.sha;
         } else if e.kind == "blob"
             && let Some(id) = e.path.strip_suffix(".csl")
@@ -106,16 +105,16 @@ fn parse_list(p: Listing) -> Res {
         {
             names.push(Name {
                 id: id.to_string(),
-                dependent: p.dependent,
+                dependent,
             });
         }
     }
-    Ok(json!({"names": names, "dependent_sha": sha}))
+    Ok(sha)
 }
 
 #[derive(Deserialize)]
 struct Find {
-    names: Vec<Name>,
+    list_url: String,
     query: String,
     #[serde(default)]
     limit: i64,
@@ -132,7 +131,7 @@ fn pretty(id: &str) -> String {
 }
 
 /// The styles whose names have every word: independent first, then shorter, then by letter.
-fn find(p: Find) -> Res {
+fn find(p: &Find, names: &[Name]) -> Res {
     let words = super::words(&p.query.replace('-', " "));
     if words.is_empty() {
         return Err(bad_params("type some words of the style's name"));
@@ -142,8 +141,7 @@ fn find(p: Find) -> Res {
     } else {
         p.limit as usize
     };
-    let mut hits: Vec<&Name> = p
-        .names
+    let mut hits: Vec<&Name> = names
         .iter()
         .filter(|n| super::matches(&words, &[&n.id.replace('-', " ")]))
         .collect();
@@ -159,25 +157,18 @@ fn find(p: Find) -> Res {
     Ok(json!({"styles": styles, "total": hits.len()}))
 }
 
-#[derive(Deserialize)]
-struct Locate {
-    names: Vec<Name>,
-    id: String,
-}
-
 /// A style's file in the repository.
-fn locate(p: Locate) -> Res {
-    if !is_id(&p.id) {
-        return Err(not_an_id(&p.id));
+fn locate(names: &[Name], id: &str) -> Res<String> {
+    if !is_id(id) {
+        return Err(not_an_id(id));
     }
-    let Some(n) = p.names.iter().find(|n| n.id == p.id) else {
-        let id = &p.id;
+    let Some(n) = names.iter().find(|n| n.id == id) else {
         return Err(not_found(format!(
             "There is no style {id:?} in the styles repository."
         )));
     };
     let folder = if n.dependent { "dependent/" } else { "" };
-    Ok(json!(format!("{folder}{}.csl", p.id)))
+    Ok(format!("{folder}{id}.csl"))
 }
 
 /// The parts of a style's <info> its licence note repeats.
@@ -256,15 +247,11 @@ fn licence_note(id: &str, info: &Info, from: &str, today: &str) -> String {
     out + "The style file next to this note is unchanged from the Citation Style Language project's repository, https://github.com/citation-style-language/styles.\n"
 }
 
-#[derive(Deserialize)]
-struct Save {
+/// A style file as it was fetched.
+struct Fetched {
     id: String,
-    /// The style file as it was fetched, and from where, on what day.
-    body: String,
     from: String,
-    today: String,
-    #[serde(flatten)]
-    here: Here,
+    body: String,
 }
 
 fn write_atomic(path: &Path, data: &[u8]) -> Res<()> {
@@ -279,7 +266,7 @@ fn write_atomic(path: &Path, data: &[u8]) -> Res<()> {
 
 /// Saves a fetched style and its licence note, unless it follows a style that has to be fetched
 /// and saved first.
-fn save(p: Save) -> Res {
+fn save(p: &Fetched, here: &Here, today: &str) -> Res {
     if !is_id(&p.id) {
         return Err(not_an_id(&p.id));
     }
@@ -297,14 +284,14 @@ fn save(p: Save) -> Res {
                 p.id
             )));
         }
-        if !p.here.has(parent) {
+        if !here.has(parent) {
             return Ok(json!({"need_parent": parent}));
         }
     }
-    std::fs::create_dir_all(&p.here.dir).map_err(|e| failed(e.to_string()))?;
-    write_atomic(&p.here.file(&p.id, ".csl"), p.body.as_bytes())?;
-    let note = licence_note(&p.id, &info(&p.body), &p.from, &p.today);
-    write_atomic(&p.here.file(&p.id, ".licence.txt"), note.as_bytes())?;
+    std::fs::create_dir_all(&here.dir).map_err(|e| failed(e.to_string()))?;
+    write_atomic(&here.file(&p.id, ".csl"), p.body.as_bytes())?;
+    let note = licence_note(&p.id, &info(&p.body), &p.from, today);
+    write_atomic(&here.file(&p.id, ".licence.txt"), note.as_bytes())?;
     Ok(json!({"title": style.title, "class": style.class, "parent": parent, "licence": note}))
 }
 
@@ -335,6 +322,135 @@ fn remove(p: Remove) -> Res {
     Ok(json!({}))
 }
 
+fn fault(e: Error) -> Fault {
+    Fault::new(e.code, e.message)
+}
+
+/// One of the repository's pages, at most limit bytes of it.
+async fn get(host: &Host, url: String, limit: usize) -> Result<Vec<u8>, Fault> {
+    let headers = [
+        ("User-Agent", "Glossa"),
+        ("Accept", "application/vnd.github+json, text/plain, */*"),
+    ];
+    let headers = headers.map(|(k, v)| (k.to_string(), v.to_string()));
+    let got = host.fetch(url, headers.into()).await?;
+    let (code, message) = match got.status {
+        200 if got.body.len() <= limit => return Ok(got.body),
+        200 => (
+            "failed",
+            "The answer was larger than expected, so it was not used.".to_string(),
+        ),
+        404 => (
+            "not_found",
+            "That style is not in the styles repository.".to_string(),
+        ),
+        403 | 429 => (
+            "unavailable",
+            "The styles site is asking for a pause (too many requests). Try again in a while."
+                .to_string(),
+        ),
+        status => (
+            "unavailable",
+            format!("The styles site answered with an error ({status}). Try again later."),
+        ),
+    };
+    Err(Fault::new(code, message))
+}
+
+/// The list last read, from where and when.
+static NAMES: Mutex<Option<(String, Instant, Vec<Name>)>> = Mutex::new(None);
+
+/// Every style's name, read again after an hour.
+async fn names(host: &Host, list_url: &str) -> Result<Vec<Name>, Fault> {
+    if let Some((url, at, names)) = &*NAMES.lock().unwrap_or_else(|e| e.into_inner())
+        && url == list_url
+        && at.elapsed() < LIST_MAX_AGE
+    {
+        return Ok(names.clone());
+    }
+    let mut out = Vec::new();
+    let root = get(host, format!("{list_url}master"), MAX_LIST).await?;
+    let dependent = parse_list(&root, false, &mut out).map_err(fault)?;
+    if !dependent.is_empty() {
+        let body = get(host, format!("{list_url}{dependent}"), MAX_LIST).await?;
+        parse_list(&body, true, &mut out).map_err(fault)?;
+    }
+    *NAMES.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some((list_url.to_string(), Instant::now(), out.clone()));
+    Ok(out)
+}
+
+#[derive(Deserialize)]
+struct Download {
+    list_url: String,
+    raw_url: String,
+    id: String,
+    today: String,
+    #[serde(flatten)]
+    here: Here,
+}
+
+/// Fetches a style and saves it, fetching and saving first the style it follows when that one is
+/// not here.
+async fn download(host: &Host, p: Download) -> Result<Json, Fault> {
+    let names = names(host, &p.list_url).await?;
+    let mut path = locate(&names, &p.id).map_err(fault)?;
+    let mut id = p.id.clone();
+    // The styles fetched and not yet saved: each follows the one after it.
+    let mut waiting: Vec<Fetched> = Vec::new();
+    loop {
+        if waiting.len() > 2 {
+            let why = format!("The style {id:?} follows too many other styles.");
+            return Err(Fault::new("failed", why));
+        }
+        let from = format!("{}{path}", p.raw_url);
+        let body = get(host, from.clone(), MAX_STYLE).await?;
+        let body = String::from_utf8(body).map_err(|_| {
+            let why =
+                "That file is not a usable style (it is not UTF-8 text), so it was not saved.";
+            Fault::new("failed", why)
+        })?;
+        waiting.push(Fetched { id, from, body });
+        loop {
+            let Some(last) = waiting.last() else {
+                return Err(Fault::new("failed", "Nothing was downloaded."));
+            };
+            let saved = save(last, &p.here, &p.today).map_err(fault)?;
+            if let Some(parent) = saved["need_parent"].as_str() {
+                id = parent.to_string();
+                path = format!("{parent}.csl");
+                break;
+            }
+            waiting.pop();
+            if waiting.is_empty() {
+                return Ok(saved);
+            }
+        }
+    }
+}
+
+fn result(v: Json) -> Result<Vec<u8>, Fault> {
+    serde_json::to_vec(&v).map_err(|e| Fault::new("io", e.to_string()))
+}
+
+/// The task called work, or None if it is not one of these or params do not fit it.
+pub fn task(work: &str, params: Json) -> Option<Task> {
+    Some(match work {
+        "cite_styles_search" => {
+            let p: Find = serde_json::from_value(params).ok()?;
+            Task::new(async move |host| {
+                let names = names(&host, &p.list_url).await?;
+                result(find(&p, &names).map_err(fault)?)
+            })
+        }
+        "cite_styles_download" => {
+            let p: Download = serde_json::from_value(params).ok()?;
+            Task::new(async move |host| result(download(&host, p).await?))
+        }
+        _ => return None,
+    })
+}
+
 pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
     match name {
         "cite.styles.online" => {
@@ -347,10 +463,6 @@ pub fn run(tx: &mut Tx, name: &str, p: Json) -> Res {
             put_setting(tx, SWITCH, crate::commands::stored(&Switch { enabled })?)?;
             Ok(Json::Null)
         }
-        "cite.styles.parse_list" => parse_list(params(p)?),
-        "cite.styles.find" => find(params(p)?),
-        "cite.styles.locate" => locate(params(p)?),
-        "cite.styles.save" => save(params(p)?),
         "cite.styles.remove" => remove(params(p)?),
         _ => Err(Error::from(format!("core: no command {name}"))),
     }
