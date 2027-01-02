@@ -49,6 +49,8 @@ func Register(r *command.Registry, dir string, s secrets.Store, builtin fs.FS) *
 		command.Define("plugin.set_setting", "Change one field of a plugin's settings card.", false, m.setSetting),
 		command.Define("plugin.set_secret", "Save a plugin's key in the system keychain. It is never shown again.", false, m.setSecret),
 		command.Define("plugin.clear_secret", "Remove a plugin's key from the system keychain.", false, m.clearSecret),
+		command.Define("plugin.signin.start", "Sign in to Zotero in the web browser and save the read-only key it gives as the Zotero plugin's key. Waits for the person; plugin.signin.cancel stops it.", false, m.signInStart),
+		command.Define("plugin.signin.cancel", "Stop a plugin sign-in that is waiting on the web browser.", false, m.signInCancel),
 		command.Define("plugin.menu", "List the menu entries plugins add in one place (note, sermon, highlight, book, work or library) that can be used now.", false, m.menu),
 		command.Define("plugin.invoke", "Run a plugin's menu entry or button. It returns what the plugin said (notices), or a question it wants the person to answer (answer it with plugin.reply).", false, m.invoke),
 		command.Define("plugin.reply", "Answer a question a plugin asked, or close it without answering.", false, m.reply),

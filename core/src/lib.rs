@@ -29,6 +29,8 @@ mod manifest;
 #[cfg(not(target_os = "wasi"))]
 mod net;
 mod netrules;
+#[cfg(not(target_os = "wasi"))]
+mod oauth1;
 mod plugin_books;
 mod plugin_check;
 mod plugin_files;
