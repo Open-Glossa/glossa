@@ -61,7 +61,7 @@ export function readerView() {
 
   // The rail's tools --------------------------------------------------------------------------------
   function readingSettings(anchor: HTMLElement, onClose: () => void) {
-    togglePopover(anchor, () => readingControls(), { label: "Reading settings", side: "right", onClose });
+    togglePopover(anchor, () => readingControls(showsBook()), { label: "Reading settings", side: "right", onClose });
   }
   // Grid presets on the rail (the default); when "Grid presets on the rail" is off they are in More.
   function gridPresets(anchor: HTMLElement) {
@@ -198,8 +198,9 @@ export function readerView() {
   return { el, show, print, focus: () => grid.focus() };
 }
 
-// readingControls are the Read mode settings, in the Aa popover and in Settings → Reading.
-export function readingControls(): HTMLElement {
+// readingControls are the Read mode settings, in the Aa popover and in Settings → Reading. The popover leaves out the
+// rows about books and PDFs while there is no book on screen (book false).
+export function readingControls(book = true): HTMLElement {
   const size = h("output", { "aria-live": "polite", class: "size-out" }, `${prefs.reading.size}%`);
   const set = (patch: Partial<ReadingPrefs>) => {
     setPrefs({ reading: { ...prefs.reading, ...patch } });
@@ -222,7 +223,7 @@ export function readingControls(): HTMLElement {
     choice("width", "Line length", undefined, [["narrow", "Comfortable"], ["wide", "Full width"]]),
     choice("spacing", "Line spacing", undefined, [["tight", "Tight"], ["normal", "Normal"], ["loose", "Loose"]]),
     choice("theme", "Page", "Read mode's own page colour.", [["auto", "App"], ["light", "Light"], ["sepia", "Sepia"], ["dark", "Dark"]]),
-    settingRow("Books", "Scroll flows a book from start to end with no page turning. Kept on this device.", segmented({ label: "Books", value: currentLayout(), small: true,
+    !book ? null : settingRow("Books", "Scroll flows a book from start to end with no page turning. Kept on this device.", segmented({ label: "Books", value: currentLayout(), small: true,
       options: [["pages", "Pages"], ["scroll", "Scroll"]], onChange: (v) => setLayout(v) })),
-    settingRow("PDF zoom", "How large a PDF's pages are drawn. Kept on this device.", zoom));
+    !book ? null : settingRow("PDF zoom", "How large a PDF's pages are drawn. Kept on this device.", zoom));
 }

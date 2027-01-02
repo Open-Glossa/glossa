@@ -106,7 +106,7 @@ export function passagePanel(deps: { notes: ReturnType<typeof notesPanel>; highl
   // repeated is the overview's line about them: the three most repeated, or how to get what counting needs.
   function repeated(r: Repeats | Error | null): HTMLElement | null {
     if (!r) return null;
-    if (r instanceof Error) return needsText(r, hebrew());
+    if (r instanceof Error) return needsText(r, hebrew(), true);
     if (!r.words.length) return null;
     return item(r.words.slice(0, 3).map((w) => `${wordName(w)} ${w.count}×`).join(", "),
       r.words.slice(0, 3).map((w) => w.gloss).join(", "), () => show("repeats"));

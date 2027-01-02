@@ -102,8 +102,8 @@ export function bibleDoc(host: DocHost): DocView {
     void loadBooks();
     togglePopover(anchor, () => h("div", { class: "pop-body" },
       h("h2", { class: "pop-title" }, "Bibles to show"),
-      h("p", { class: "hint" }, onPhone() ? "Tap a Bible to read it. Tap ＋ to read it beside the others, and ✓ to take it away again." : "Click a Bible to read it. Press ＋ to read it beside the others, and ✓ to take it away again."),
-      picker, bookBox), { label: "Bibles to show", side: "below" });
+      modules.length > 1 ? h("p", { class: "hint" }, onPhone() ? "Tap ＋ to read Bibles side by side." : "Press ＋ to read Bibles side by side.") : null,
+      picker, button("Get more Bibles", () => { closePopover(); location.hash = "#bibles"; }, { class: "link" }), bookBox), { label: "Bibles to show", side: "below" });
   };
   const loadBooks = async () => {
     const bs = await bibleTypedBooks();
@@ -800,7 +800,7 @@ export function bibleDoc(host: DocHost): DocView {
           : `Interlinear for this passage needs the ${here.what} text from STEPBible, which is not installed.`;
     const dialog = h("div", { class: "il-offer-dialog" });
     const cell = h("div", { class: "il-offer-cell", "aria-live": "polite" });
-    const get = button(stay ? "Get the Hebrew and Greek for word order and grammar (STEPBible, CC BY 4.0)" : `Get the ${what} interlinear data (STEPBible, CC BY 4.0)`,
+    const get = button(stay || what === "Hebrew and Greek" ? "Get the Hebrew and Greek texts" : `Get the ${what} text`,
       () => void getOriginals(items, get, dialog, cell, stay), { class: "primary il-get" });
     const pick = tagged.length ? h("div", { class: "row il-tagged" },
       tagged.map((m) => button(`Read ${m.abbreviation || m.name}`, () => useOriginal(m.id), { class: "il-tagged-pick", "data-m": m.id, title: `${m.name}: its words carry Strong's numbers` }))) : null;

@@ -25,14 +25,15 @@ export function fetchRepeats(ref: string): Promise<Repeats> {
   return run<Repeats>("bible.repeats", { ref });
 }
 
-// needsText offers the Greek or Hebrew text the counting reads, when that is what is missing.
-export function needsText(error: unknown, hebrew: boolean): HTMLElement {
+// needsText offers the Greek or Hebrew text the counting reads, when that is what is missing. With quiet the offer is a
+// link, for a place that already has its one main button.
+export function needsText(error: unknown, hebrew: boolean, quiet = false): HTMLElement {
   const message = error instanceof Error ? error.message : String(error);
   const language = hebrew ? "Hebrew" : "Greek";
   // Not having the text yet is where everyone starts, so it is said plainly, not as an error.
   if (!/Hebrew or Greek text/.test(message)) return h("div", {}, h("p", { class: "hint" }, message));
   return h("div", {}, h("p", { class: "hint" }, `Counting words needs a ${language} text.`),
-    button(`Get a ${language} text`, () => getMore("bible", hebrew ? "TAHOT" : "TAGNT", true), { class: "primary" }));
+    button(`Get a ${language} text`, () => getMore("bible", hebrew ? "TAHOT" : "TAGNT", true), { class: quiet ? "link passage-get" : "primary" }));
 }
 
 export function repeatsView(r: Repeats, go: (ref: string) => void, study: (w: RepeatedWord) => void): HTMLElement {
