@@ -100,7 +100,7 @@ export function openExport(req: ExportRequest) {
   const printBtn = button("Open PDF to print", () => doPrint(), { class: "primary", title: "Makes a PDF and opens it in your PDF viewer, where you print it" });
   // A PDF is set in the computer's own fonts, which a web page cannot read.
   const saves = FORMATS.filter((f) => !(inWebApp() && f.id === "pdf")).map((f) => button(f.label, () => doSave(f.id), { title: `Save as ${f.label}` }));
-  const head = h("div", { class: "row between" }, h("h2", { id: "ex-title" }, `${inPhoneApp() ? "Save" : "Print or save"}: ${req.title}`),
+  const head = h("div", { class: "row between" }, h("h2", { id: "ex-title" }, `Print or save: ${req.title}`),
     button("Close", () => dlg.close(), { "aria-label": "Close" }));
   dlg.append(head, msg.el,
     // A phone cannot open the PDF to print it from here; it saves the file, and prints from whatever opens it.

@@ -27,12 +27,14 @@ function readingButtons(d: DayInfo, plan: string, stay: boolean, msg: Message): 
       { class: "link", title: `Open ${r.ref}`, "aria-label": `Open ${r.ref} from ${plan}` })));
 }
 
+const catching = new Set<string>(); // plans whose missed days are unfolded
+
 export interface BlockOptions {
   msg: Message;
   changed: () => void;
   stay?: boolean; // true in the Reader
   headline?: boolean; // show the plan's name
-  quiet?: boolean; // "Mark done" is not the main button (the plans page has New)
+  quiet?: boolean; // "Mark done" is not the main button
 }
 
 // todayBlock shows one plan's reading for today and anything to catch up on.
@@ -52,14 +54,18 @@ export function todayBlock(t: TodayInfo, o: BlockOptions): HTMLElement {
   if (o.headline !== false) {
     parts.push(h("div", { class: "row between" }, h("strong", {}, name), h("span", { class: "hint" }, statusText(t))));
   }
+  let catchUp: HTMLElement | null = null;
   if (t.missed.length > 0) {
-    parts.push(h("div", { class: "plan-catchup", role: "group", "aria-label": `Catch up on ${name}` },
-      h("p", {}, h("strong", {}, "Catch up. "), behindText(t.missed.length)),
+    // Folded until asked for, so today's reading is what is seen; it stays open while days are marked.
+    const fold = h("details", { class: "plan-catchup", "aria-label": `Catch up on ${name}`, open: catching.has(t.plan.id) },
+      h("summary", {}, h("strong", {}, "Catch up"), " ", behindText(t.missed.length)),
       t.missed.map((d) => row(d, friendlyDate(d.date), true)),
       h("div", { class: "row wrap" },
         button("Mark all as read", () => mark(t.missed.map((d) => d.day))),
         t.plan.template === "dated" ? null : button("Reschedule from today", () => act(() => run("plan.reschedule", { plan_id: t.plan.id })),
-          { title: "Spread the days not yet read over the coming days, starting today" }))));
+          { title: "Spread the days not yet read over the coming days, starting today" })));
+    fold.addEventListener("toggle", () => { if (fold.open) catching.add(t.plan.id); else catching.delete(t.plan.id); });
+    catchUp = fold;
   }
   if (t.today) {
     const d = t.today;
@@ -72,6 +78,7 @@ export function todayBlock(t: TodayInfo, o: BlockOptions): HTMLElement {
   } else if (t.next) {
     parts.push(row(t.next, `Next, ${friendlyDate(t.next.date)}`, false));
   }
+  parts.push(catchUp);
   return h("div", { class: "plan-block" }, parts);
 }
 

@@ -133,10 +133,17 @@ export function phoneBar(hooks: PhoneHooks) {
     const order = ["aa", "find", "more"];
     const rank = (t: RailTool) => { const i = order.indexOf(t.id); return i < 0 ? order.length - 1 : i; };
     const tile = (ic: string, label: string, run: () => void) => row(icon(ic), label, run);
-    const rows = [...mine].sort((a, b) => rank(a) - rank(b)).map((t) => row(t.icon ? icon(t.icon) : h("span", { class: "rail-aa", "aria-hidden": "true" }, t.glyph ?? ""),
-      t.id === "more" ? "More for this passage…" : t.id === "find" ? "Find on this page" : t.label, () => t.run(menu, () => {})));
+    // What More holds on a computer is listed here row by row, so nothing is a sheet behind a sheet.
+    const rows = [...mine].sort((a, b) => rank(a) - rank(b)).flatMap((t) => t.entries
+      ? t.entries().map((e) => {
+        const r = row(icon(e.icon), e.label, e.run);
+        r.disabled = !!e.off;
+        return r;
+      })
+      : [row(t.icon ? icon(t.icon) : h("span", { class: "rail-aa", "aria-hidden": "true" }, t.glyph ?? ""),
+        t.id === "find" ? "Find on this page" : t.label, () => t.run(menu, () => {}))]);
     const passage = state.parsed?.osis;
-    if (mine.length && passage) rows.splice(Math.max(0, mine.length - 1), 0, row(icon("report"), "Passage report", () => openReport("passage", passage)));
+    if (mine.length && passage) rows.splice(mine.filter((t) => !t.entries).length, 0, row(icon("report"), "Passage report", () => openReport("passage", passage)));
     if (mine.length && paneMenu) rows.push(row(icon("more"), "More for this tab…", () => paneMenu.click()));
     if (sync) rows.push(row(icon("sync"), sync.label, () => hooks.settings("sync")));
     return h("div", { class: "menu-list" },

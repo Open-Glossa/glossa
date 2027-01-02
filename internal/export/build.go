@@ -543,7 +543,10 @@ func (bd *builder) passage(src Source) ([]draft, error) {
 	} else {
 		for i, col := range res.Columns {
 			o := owners[i]
-			d := draft{piece: Piece{Title: res.Ref + " · " + o.name, Subtitle: bd.moduleName(col.Module)}, owners: []*owner{o}}
+			d := draft{piece: Piece{Title: res.Ref, Subtitle: bd.moduleName(col.Module)}, owners: []*owner{o}}
+			if len(res.Columns) > 1 { // the heading says which Bible this is
+				d.piece.Title += " · " + o.name
+			}
 			if o.credit != "" {
 				d.piece.Credits = []string{o.credit}
 			}
