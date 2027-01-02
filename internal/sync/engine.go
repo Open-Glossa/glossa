@@ -262,177 +262,55 @@ func (e *Engine) devices(ctx context.Context) ([]string, error) {
 	return look[1], err
 }
 
-func (e *Engine) cursor(ctx context.Context, dev string) (uint64, error) {
-	v, ok, err := e.st.SyncState(ctx, stateAppliedP+dev)
-	if err != nil || !ok {
-		return 0, err
-	}
-	var n uint64
-	fmt.Sscan(v, &n)
-	return n, nil
-}
-
-// fetch reads, in order, the files this device has not applied yet. A device that is new to another's folder starts from its
-// newest snapshot; one that is behind a compaction jumps to it. All of them are read and checked, or none is given.
-func (e *Engine) fetch(ctx context.Context) ([]fetched, error) {
-	schema, err := e.st.SchemaVersion()
-	if err != nil {
-		return nil, err
-	}
+// fetch reads, in order, the files this device has not applied yet, as core/src/sync gives them. A device that is
+// new to another's folder starts from its newest snapshot; one that is behind a compaction jumps to it. All of them
+// are read and checked, or none is given.
+func (e *Engine) fetch(ctx context.Context) (json.RawMessage, error) {
 	devs, err := e.devices(ctx)
 	if err != nil {
 		return nil, err
 	}
-	cursors := map[string]uint64{}
-	for _, dev := range devs {
-		if cursors[dev], err = e.cursor(ctx, dev); err != nil {
-			return nil, err
-		}
+	var applied struct {
+		Schema  int               `json:"schema"`
+		Cursors map[string]uint64 `json:"cursors"`
 	}
-	var files []struct {
-		Device   string          `json:"device"`
-		Seq      uint64          `json:"seq"`
-		Snapshot bool            `json:"snapshot"`
-		Body     json.RawMessage `json:"body"`
-	}
-	spec := taskSpec{Work: "folder.fetch", Device: e.st.Device(), Schema: schema, Cursors: cursors}
-	if err := e.folder(ctx, spec, nil, &files); err != nil {
+	if err := e.st.ReadCommand(ctx, "sync.applied", map[string]any{"devices": devs}, &applied); err != nil {
 		return nil, err
 	}
-	var out []fetched
-	for _, f := range files {
-		u := unit{f.Device, f.Seq, f.Snapshot}
-		var b fileBody
-		if err := json.Unmarshal(f.Body, &b); err != nil {
-			return nil, fmt.Errorf("%w: %s", ErrCorrupt, u.name())
-		}
-		out = append(out, fetched{u, b})
-	}
-	return out, nil
+	var files json.RawMessage
+	spec := taskSpec{Work: "folder.fetch", Device: e.st.Device(), Schema: applied.Schema, Cursors: applied.Cursors}
+	err = e.folder(ctx, spec, nil, &files)
+	return files, err
 }
 
 type pullInfo struct {
-	sum    Summary
-	counts map[string]int // after merge, when asked for
-	inFold map[string]int
-	names  map[string]string // other devices in the files, by ID
+	Sum    Summary           `json:"sum"`
+	Counts map[string]int    `json:"counts"`    // after merge, when asked for
+	InFold map[string]int    `json:"in_folder"` // objects the files hold
+	Names  map[string]string `json:"names"`     // other devices in the files, by ID
+	MaxHLC string            `json:"max_hlc"`
 }
 
 // pull applies every new file in one transaction, or, with dryRun, only works out what that would do.
 func (e *Engine) pull(ctx context.Context, dryRun bool) (pullInfo, error) {
-	info := pullInfo{names: map[string]string{}}
+	var info pullInfo
 	files, err := e.fetch(ctx)
 	if err != nil {
 		return info, err
 	}
-	self := e.st.Device()
-	now := e.Now().UnixMilli()
-	var maxHLC, maxOwn string
-	created, gone := map[string]bool{}, map[string]bool{}
-	err = e.st.ApplyRemote(ctx, dryRun, func(r *store.Remote) error {
-		for _, f := range files {
-			info.names[f.device] = orID(f.body.DeviceName, f.device)
-			if err := r.EnsureDevice(f.device, orID(f.body.DeviceName, f.device)); err != nil {
-				return err
-			}
-			for id, name := range f.body.Devices {
-				if err := r.EnsureDevice(id, orID(name, id)); err != nil {
-					return err
-				}
-			}
-			for _, c := range f.body.Changes {
-				if !f.snapshot && c.Device != f.device {
-					return fmt.Errorf("%w: %s", ErrCorrupt, f.name())
-				}
-				if ms, ok := hlcMillis(c.HLC); !ok {
-					return fmt.Errorf("%w: %s", ErrCorrupt, f.name())
-				} else if ms > now+maxClockAhead.Milliseconds() {
-					return fmt.Errorf("%w (%s)", ErrClockSkew, orID(f.body.DeviceName, f.device))
-				}
-				if err := r.EnsureDevice(c.Device, c.Device); err != nil {
-					return err
-				}
-				if store.PerDevice(c.ObjectType, c.ObjectID) {
-					continue // another device's paths and settings are not ours to apply
-				}
-				key := c.ObjectType + "\x00" + c.ObjectID
-				switch {
-				case c.Op == "create":
-					created[key] = true
-				case c.Op == "delete":
-					gone[key] = true
-				}
-				ins, err := r.Insert(c)
-				if err != nil {
-					return fmt.Errorf("%w: %s: %v", ErrCorrupt, f.name(), err)
-				}
-				if ins {
-					info.sum.Changes++
-				}
-				maxHLC = maxStr(maxHLC, c.HLC)
-				if c.Device == self {
-					maxOwn = maxStr(maxOwn, c.HLC)
-				}
-			}
+	params := map[string]any{"files": files, "now": e.Now().UnixMilli(), "dry_run": dryRun, "device": e.st.Device()}
+	if err := e.st.MergeCommand(ctx, "sync.merge", dryRun, params, &info); err != nil {
+		var ce *store.CoreError
+		switch {
+		case errors.As(err, &ce) && ce.Code == "corrupt":
+			err = fmt.Errorf("%w: %s", ErrCorrupt, ce.Message)
+		case errors.As(err, &ce) && ce.Code == "clock_skew":
+			err = fmt.Errorf("%w (%s)", ErrClockSkew, ce.Message)
 		}
-		merged, err := r.Materialize(textFields)
-		if err != nil {
-			return err
-		}
-		for _, m := range merged {
-			switch m.Outcome {
-			case store.Created:
-				info.sum.Created++
-			case store.Updated:
-				info.sum.Updated++
-			case store.Deleted:
-				info.sum.Deleted++
-			case store.Purged:
-				info.sum.Purged++
-			}
-			for _, c := range m.Conflicts {
-				if c.New {
-					info.sum.Conflicts++
-				}
-			}
-		}
-		if dryRun {
-			if info.counts, err = r.Counts(); err != nil {
-				return err
-			}
-			return nil
-		}
-		last := map[string]uint64{}
-		for _, f := range files {
-			last[f.device] = max(last[f.device], f.seq)
-		}
-		for dev, seq := range last {
-			if err := r.SetState(stateAppliedP+dev, fmt.Sprint(seq)); err != nil {
-				return err
-			}
-		}
-		if maxOwn != "" {
-			old, _, err := r.State(stateExported)
-			if err != nil {
-				return err
-			}
-			if maxOwn > old {
-				return r.SetState(stateExported, maxOwn)
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return info, err
+		return pullInfo{}, err
 	}
-	info.inFold = map[string]int{}
-	for k := range created {
-		if !gone[k] {
-			info.inFold[k[:indexNUL(k)]]++
-		}
-	}
-	if !dryRun && maxHLC != "" {
-		_ = e.st.ObserveClock(maxHLC)
+	if !dryRun && info.MaxHLC != "" {
+		_ = e.st.ObserveClock(info.MaxHLC)
 	}
 	return info, nil
 }
@@ -454,11 +332,11 @@ func (e *Engine) Preview(ctx context.Context) (Preview, error) {
 	if err != nil {
 		return p, err
 	}
-	p.ToThisDevice, p.AfterMerge, p.InFolder = info.sum, info.counts, info.inFold
+	p.ToThisDevice, p.AfterMerge, p.InFolder = info.Sum, info.Counts, info.InFold
 	for _, d := range devs {
 		if f, err := e.listDevice(ctx, d); d != e.st.Device() && err == nil && len(f.changes)+len(f.snaps) > 0 {
 			p.FolderHasData = true
-			p.Devices = append(p.Devices, orID(info.names[d], d))
+			p.Devices = append(p.Devices, orID(info.Names[d], d))
 		}
 	}
 	exported, _, err := e.st.SyncState(ctx, stateExported)
@@ -479,7 +357,7 @@ func (e *Engine) Sync(ctx context.Context) (Result, error) {
 	if err != nil {
 		return res, err
 	}
-	res.Pulled = pulled.sum
+	res.Pulled = pulled.Sum
 	if err := e.join(ctx); err != nil {
 		return res, err
 	}
@@ -513,7 +391,7 @@ func (e *Engine) Sync(ctx context.Context) (Result, error) {
 			return res, err
 		}
 	}
-	if purge || pulled.sum.Purged > 0 || e.ownFileCount(ctx) > e.CompactAfter {
+	if purge || pulled.Sum.Purged > 0 || e.ownFileCount(ctx) > e.CompactAfter {
 		if err := e.compact(ctx); err != nil {
 			return res, err
 		}
@@ -545,57 +423,43 @@ func (e *Engine) push(ctx context.Context) (changes, files int, purge bool, err 
 	if err != nil {
 		return 0, 0, false, err
 	}
-	exported, _, err := e.st.SyncState(ctx, stateExported)
-	if err != nil {
-		return 0, 0, false, err
-	}
 	top := own.maxSeq
 	if n := len(own.snaps); n > 0 {
 		top = max(top, own.snaps[n-1])
 	}
-	if cur, err := e.cursor(ctx, self); err != nil {
-		return 0, 0, false, err
-	} else if cur > top {
-		// The folder lost files this device had written (a restored folder): write them all again.
-		exported = ""
-		if err := e.st.SetSyncState(ctx, stateAppliedP+self, fmt.Sprint(top)); err != nil {
-			return 0, 0, false, err
-		}
-	}
-	name, _ := e.st.DeviceName(ctx, self)
-	schema, err := e.st.SchemaVersion()
-	if err != nil {
+	var exported string
+	if err := e.st.WriteCommand(ctx, "sync.push_start", map[string]any{"device": self, "top": top}, &exported); err != nil {
 		return 0, 0, false, err
 	}
 	for {
 		if err := ctx.Err(); err != nil {
 			return changes, files, purge, err
 		}
-		cs, err := e.st.LocalChanges(ctx, exported, e.ChunkSize)
-		if err != nil {
+		var next struct {
+			Count int             `json:"count"`
+			Last  string          `json:"last"`
+			Purge bool            `json:"purge"`
+			Body  json.RawMessage `json:"body"`
+		}
+		params := map[string]any{"device": self, "after": exported, "limit": e.ChunkSize, "seq": top + 1}
+		if err := e.st.ReadCommand(ctx, "sync.outgoing", params, &next); err != nil {
 			return changes, files, purge, err
 		}
-		if len(cs) == 0 {
+		if next.Count == 0 {
 			return changes, files, purge, nil
 		}
 		top++
-		body := fileBody{Format: formatVersion, Kind: "change", Device: self, DeviceName: name, Seq: top,
-			Schema: schema, Created: e.Now().UnixMilli(), Changes: cs}
-		if err := e.writeChange(ctx, body); err != nil {
+		if err := e.folder(ctx, taskSpec{Work: "folder.write", Device: self, Seq: top}, next.Body, nil); err != nil {
 			return changes, files, purge, err
 		}
-		exported = cs[len(cs)-1].HLC
-		if err := e.st.SetSyncState(ctx, stateExported, exported); err != nil {
+		exported = next.Last
+		sent := map[string]any{"device": self, "after": exported, "seq": top}
+		if err := e.st.WriteCommand(ctx, "sync.pushed", sent, nil); err != nil {
 			return changes, files, purge, err
 		}
-		if err := e.st.SetSyncState(ctx, stateAppliedP+self, fmt.Sprint(top)); err != nil {
-			return changes, files, purge, err
-		}
-		changes += len(cs)
+		changes += next.Count
 		files++
-		for _, c := range cs {
-			purge = purge || (c.Op == "delete" && c.Field == "purge")
-		}
+		purge = purge || next.Purge
 	}
 }
 
@@ -626,16 +490,11 @@ func (e *Engine) Join(ctx context.Context) error {
 func (e *Engine) join(ctx context.Context) error {
 	self := e.st.Device()
 	name, _ := e.st.DeviceName(ctx, self)
-	schema, err := e.st.SchemaVersion()
-	if err != nil {
+	var marker json.RawMessage
+	if err := e.st.ReadCommand(ctx, "sync.marker", map[string]any{"device": self}, &marker); err != nil {
 		return err
 	}
-	plain, err := json.Marshal(fileBody{Format: formatVersion, Kind: "join", Device: self, DeviceName: name, Schema: schema,
-		Created: e.Now().UnixMilli(), Changes: []store.Change{}})
-	if err != nil {
-		return err
-	}
-	return e.folder(ctx, taskSpec{Work: "folder.join", Device: self, Name: name}, plain, nil)
+	return e.folder(ctx, taskSpec{Work: "folder.join", Device: self, Name: name}, marker, nil)
 }
 
 // joinedAs reads the name a device gave when it joined; empty if it left no marker or it cannot be read.
@@ -669,25 +528,11 @@ func (e *Engine) compact(ctx context.Context) error {
 	if through == 0 {
 		return nil
 	}
-	cs, err := e.st.SnapshotChanges(ctx)
-	if err != nil {
+	var snapshot json.RawMessage
+	if err := e.st.ReadCommand(ctx, "sync.snapshot", map[string]any{"device": self, "seq": through}, &snapshot); err != nil {
 		return err
 	}
-	names, err := e.st.Devices(ctx)
-	if err != nil {
-		return err
-	}
-	schema, err := e.st.SchemaVersion()
-	if err != nil {
-		return err
-	}
-	body := fileBody{Format: formatVersion, Kind: "snapshot", Device: self, DeviceName: names[self], Seq: through,
-		Schema: schema, Created: e.Now().UnixMilli(), Devices: names, Changes: cs}
-	plain, err := json.Marshal(body)
-	if err != nil {
-		return err
-	}
-	return e.folder(ctx, taskSpec{Work: "folder.compact", Device: self, Seq: through}, plain, nil)
+	return e.folder(ctx, taskSpec{Work: "folder.compact", Device: self, Seq: through}, snapshot, nil)
 }
 
 // DeviceInfo describes a device that has written to the folder.
@@ -760,35 +605,4 @@ func orID(name, id string) string {
 		return id
 	}
 	return name
-}
-
-func maxStr(a, b string) string {
-	if b > a {
-		return b
-	}
-	return a
-}
-
-func indexNUL(s string) int {
-	for i := 0; i < len(s); i++ {
-		if s[i] == 0 {
-			return i
-		}
-	}
-	return len(s)
-}
-
-// hlcMillis reads the wall-clock part of a hybrid clock value (13 digits, a counter, the device).
-func hlcMillis(hlc string) (int64, bool) {
-	if len(hlc) < 20 || hlc[13] != '.' {
-		return 0, false
-	}
-	var ms int64
-	for _, c := range hlc[:13] {
-		if c < '0' || c > '9' {
-			return 0, false
-		}
-		ms = ms*10 + int64(c-'0')
-	}
-	return ms, true
 }

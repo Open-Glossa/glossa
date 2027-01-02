@@ -9,6 +9,7 @@ mod merge;
 pub(crate) mod sql;
 mod value;
 
+pub(crate) use merge::{Change, compact, insert, materialize};
 use rusqlite::ffi::sqlite3;
 use serde::Deserialize;
 use serde_json::{Map, Value as Json};
@@ -143,6 +144,15 @@ pub enum Error {
     /// No row has the key.
     NotFound,
     Other(String),
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Error::NotFound => f.write_str("not found"),
+            Error::Other(e) => f.write_str(e),
+        }
+    }
 }
 
 impl From<String> for Error {

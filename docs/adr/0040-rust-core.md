@@ -54,7 +54,8 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   in what order, opening and checking them, the joining marker, snapshots, forgetting a device and the space used.
   The synced copy may be a folder or a sync plugin, which Go still reaches, so the work is a task that stops at
   each file it needs and `internal/sync/task.go` fetches it. That works the same on the web. Applying the changes
-  to the library, and the sync commands, are still in Go.
+  to the library, and picking this device's changes to send, are in `core/src/commands/sync.rs`, in the transaction
+  Go opens. The sync commands and the bookkeeping for books and pictures are still in Go.
 - Downloads that the web version needs too are written as tasks (`core/src/task`): async Rust that says
   `host.fetch(url, headers).await`. On the web, which cannot make the core wait for a request, the task stops and
   Go's `internal/coretask` makes the request; elsewhere the core makes it itself (`core/src/net.rs`) and can be

@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-#[derive(Serialize, Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
 pub struct Change {
     pub id: String,
     pub device: String,
@@ -16,11 +17,11 @@ pub struct Change {
     pub object_type: String,
     pub object_id: String,
     pub op: String,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub field: String,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Json::is_null")]
     pub before: Json,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Json::is_null")]
     pub after: Json,
     pub created_at: i64,
 }
