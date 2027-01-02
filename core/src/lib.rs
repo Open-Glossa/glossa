@@ -30,6 +30,7 @@ mod meaning;
 #[cfg(not(target_os = "wasi"))]
 mod net;
 mod netrules;
+mod plugin_books;
 mod plugin_check;
 mod plugin_items;
 mod reader;

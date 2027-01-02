@@ -4,6 +4,7 @@
 //! The web version's plugin code cannot call Go and wait for it, so nothing here runs a command. Each call is asked
 //! for in turn: Go runs it and asks again with every result so far, and the work is done over up to where it was.
 
+use crate::plugin_books;
 use crate::verse::{self, Range};
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
@@ -37,17 +38,17 @@ pub enum Stop {
     Refused(String),
 }
 
-fn refused<T>(message: impl Into<String>) -> Result<T, Stop> {
+pub(crate) fn refused<T>(message: impl Into<String>) -> Result<T, Stop> {
     Err(Stop::Refused(message.into()))
 }
 
-struct Work<'a> {
+pub(crate) struct Work<'a> {
     ran: &'a [Ran],
     next: usize,
 }
 
 impl Work<'_> {
-    fn call(&mut self, command: &'static str, params: Json) -> Result<&Json, Stop> {
+    pub(crate) fn call(&mut self, command: &'static str, params: Json) -> Result<&Json, Stop> {
         let at = self.next;
         self.next += 1;
         match self.ran.get(at) {
@@ -58,7 +59,7 @@ impl Work<'_> {
     }
 }
 
-fn text(v: &Json) -> &str {
+pub(crate) fn text(v: &Json) -> &str {
     v.as_str().unwrap_or_default()
 }
 
@@ -587,6 +588,21 @@ pub fn run(name: &str, args: &[Json], ran: &[Ran]) -> Result<Json, Stop> {
             set_position(w, text(arg(0)), map(1), arg(2).as_i64().unwrap_or_default())
         }
         "reading.sessions" => sessions(w, arg(0)),
+        "books.new" => Ok(plugin_books::new_book(arg(0))),
+        "books.check" => plugin_books::check_book(
+            text(arg(0)),
+            text(arg(1)),
+            arg(2).as_i64().unwrap_or_default(),
+            arg(3).as_i64().unwrap_or_default(),
+        ),
+        "books.describe" => Ok(plugin_books::describe(text(arg(0)), arg(1))),
+        "text.passage" => plugin_books::passage(w, text(arg(0)), text(arg(1))),
+        "text.book" => {
+            let section = arg(1).as_i64().unwrap_or_default();
+            plugin_books::book(w, text(arg(0)), section, text(arg(2)))
+        }
+        "text.bookOptions" => plugin_books::book_options(arg(0)),
+        "ui.open" => plugin_books::open_request(arg(0)),
         _ => refused("that is not something a plugin may do"),
     }
 }
