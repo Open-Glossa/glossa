@@ -43,7 +43,7 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 
 - Citing is in Rust (`core/src/csl/cite`): the citation syntax in Markdown, SBL passages, the CSL-JSON of library books
   and typed entries, and the rendering of a document's citations. `internal/cite` still registers the commands.
-- Finding sources and the downloaded styles are in Rust (`core/src/commands/cite`): the search, what a key names, typed
+- Finding sources, reading and checking a plugin's answers, and the downloaded styles are in Rust (`core/src/commands/cite`): the search, what a key names, typed
   entries, the kept copies, the chosen style, and what is done with the styles repository's answers. Go still hands in
   the installed Bibles and what the plugins answer, until the Bible library and the plugin host move. Go also makes the
   style downloads' HTTP requests, because the web version's core has no network of its own.
