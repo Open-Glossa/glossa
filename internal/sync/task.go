@@ -1,7 +1,7 @@
 package sync
 
 // The work of moving blobs is in the Rust core (core/src/sync). A piece of it is a task that stops whenever it needs a file in
-// the synced copy; this drives it, doing what it asks through the transport.
+// the synced copy; here it gets them through the transport.
 
 import (
 	"context"
@@ -11,21 +11,8 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
-)
 
-const (
-	taskDone    = 0
-	taskList    = 1
-	taskRead    = 2
-	taskCreate  = 3
-	taskRemove  = 4
-	taskAdvance = 5
-	taskStopped = 255
-
-	replyOK       = 0
-	replyNotExist = 1
-	replyExists   = 2
-	replyFailed   = 3
+	"github.com/Perlsowisdom/glossa/internal/coretask"
 )
 
 type taskSpec struct {
@@ -40,38 +27,12 @@ type taskSpec struct {
 // run does one task to its end. data is an upload's bytes when it has no file; advance, which may be nil, is told how many
 // plain bytes were handled.
 func (e *Engine) run(ctx context.Context, spec taskSpec, data []byte, advance func(int64)) ([]byte, error) {
-	raw, err := json.Marshal(spec)
-	if err != nil {
-		return nil, err
-	}
-	task, ok := newCoreTask(raw, e.key, data)
-	if !ok {
-		return nil, fmt.Errorf("sync: could not start %s", spec.Work)
-	}
-	defer task.free()
-	var status byte
-	var body []byte
 	var failed error // the transport's own error, which the task only knows happened
-	for {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		out := task.step(status, body)
-		if len(out) < 5 {
-			return nil, errors.New("sync: the core gave no answer")
-		}
-		op, n := out[0], int(binary.LittleEndian.Uint32(out[1:5]))
-		name, rest := string(out[5:5+n]), out[5+n:]
-		status, body = replyOK, nil
+	out, err := coretask.Run(ctx, spec, e.key, data, func(op byte, name string, body []byte) (byte, []byte) {
+		var reply []byte
+		var err error
 		switch op {
-		case taskDone:
-			return rest, nil
-		case taskStopped:
-			if name == "host" && failed != nil {
-				return nil, failed
-			}
-			return nil, taskError(name, string(rest))
-		case taskList:
+		case coretask.OpList:
 			var es []Entry
 			es, err = e.t.List(ctx, name)
 			if err == nil {
@@ -81,32 +42,40 @@ func (e *Engine) run(ctx context.Context, spec taskSpec, data []byte, advance fu
 						files = append(files, [2]any{en.Name, en.Size})
 					}
 				}
-				body, err = json.Marshal(files)
+				reply, err = json.Marshal(files)
 			}
-		case taskRead:
-			body, err = e.t.Read(ctx, name)
-		case taskCreate:
-			err = e.t.Create(ctx, name, rest)
-		case taskRemove:
+		case coretask.OpRead:
+			reply, err = e.t.Read(ctx, name)
+		case coretask.OpCreate:
+			err = e.t.Create(ctx, name, body)
+		case coretask.OpRemove:
 			err = e.t.Remove(ctx, name)
-		case taskAdvance:
+		case coretask.OpAdvance:
 			if advance != nil {
-				advance(int64(binary.LittleEndian.Uint64(rest)))
+				advance(int64(binary.LittleEndian.Uint64(body)))
 			}
-			err = nil
 		default:
-			return nil, fmt.Errorf("sync: the core asked for something unknown (%d)", op)
+			err = fmt.Errorf("sync: the core asked for something unknown (%d)", op)
 		}
 		switch {
 		case err == nil:
+			return coretask.OK, reply
 		case errors.Is(err, ErrNotExist):
-			status, body = replyNotExist, nil
+			return coretask.NotExist, nil
 		case errors.Is(err, ErrExists):
-			status, body = replyExists, nil
-		default:
-			status, body, failed = replyFailed, nil, err
+			return coretask.Exists, nil
 		}
+		failed = err
+		return coretask.Failed, nil
+	})
+	var f *coretask.Fault
+	if errors.As(err, &f) {
+		if f.Code == "host" && failed != nil {
+			return nil, failed
+		}
+		return nil, taskError(f.Code, f.Detail)
 	}
+	return out, err
 }
 
 // taskError turns what a task stopped with into this package's errors, with the words they always had.

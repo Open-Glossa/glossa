@@ -18,9 +18,8 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
   (`core/src/bible`), then the conversion of verse and dictionary markup and of data tables (STEPBible,
   MACULA, BSB, cross-references), then opening, reading and searching installed Bible modules, grammar search, word study and dictionary lookup, and reading the Hebrew and STEPBible lexicons.
 - Bible and dictionary downloads: only turning a Free Use Bible API download into USFM has moved. Still in Go,
-  and still to move: reading the catalogues and fetching the files (`internal/bible/repos`). The Rust web
-  client (`core/src/net.rs`) does not run in the web version, which downloads Bibles too. One way, not yet
-  tried: the Rust core says what to fetch and the browser fetches it.
+  and still to move: reading the catalogues and fetching the files (`internal/bible/repos`). The web
+  version downloads Bibles too, so this is to be written as a task (`core/src/task`, below).
 - Then writing module files, SWORD settings files, the Church Fathers excerpt headings, and turning `.leaf`
   notes into modules (read by the format's own Rust reader, `interleaf-core`). Also who speaks where, and
   the Gospel parallels, with their data.
@@ -45,7 +44,11 @@ was smaller. Both gave the same results. Rewriting everything at once would stal
 - Sync's large files (books, modules, pictures) are in Rust (`core/src/sync`): cutting them into sealed pieces,
   putting them together again and checking them. The synced copy may be a folder or a sync plugin, which Go still
   reaches, so the work is a task that stops at each file it needs and `internal/sync/task.go` fetches it. That
-  works the same on the web. The change files, merging them and the sync commands are still in Go.
+  works the same on the web.
+- Downloads that the web version needs too are written as tasks (`core/src/task`): async Rust that says
+  `host.fetch(url, headers).await`. On the web, which cannot make the core wait for a request, the task stops and
+  Go's `internal/coretask` makes the request; elsewhere the core makes it itself (`core/src/net.rs`) and can be
+  cancelled. Downloads so far in Rust and left out of the web (book sources, connections) are unchanged. The change files, merging them and the sync commands are still in Go.
 
 ## Plugin engine (second stage)
 

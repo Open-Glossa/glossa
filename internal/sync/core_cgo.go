@@ -73,19 +73,3 @@ func coreDeriveKey(password, salt []byte, time, memoryKiB, threads uint32) ([]by
 		C.uint32_t(time), C.uint32_t(memoryKiB), C.uint32_t(threads), pointer(key))
 	return key, bool(ok)
 }
-
-type coreTask struct{ t *C.gc_task }
-
-func newCoreTask(spec, key, data []byte) (coreTask, bool) {
-	t := C.gc_task_new(pointer(spec), C.size_t(len(spec)), pointer(key), pointer(data), C.size_t(len(data)))
-	return coreTask{t}, t != nil
-}
-
-// step gives the task the answer to its last request and returns what it wants next.
-func (c coreTask) step(status byte, body []byte) []byte {
-	var n C.size_t
-	p := C.gc_task_step(c.t, C.uint8_t(status), pointer(body), C.size_t(len(body)), &n)
-	return take(p, n)
-}
-
-func (c coreTask) free() { C.gc_task_free(c.t) }

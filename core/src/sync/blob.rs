@@ -9,8 +9,8 @@
 //! a chunk that is missing, cut short, altered or swapped for another is refused, and the finished
 //! file is checked against the blob's name before it is put in place.
 
-use super::task::{Fault, Host, Res};
 use crate::sealed;
+use crate::task::{Fault, Host, Res};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;

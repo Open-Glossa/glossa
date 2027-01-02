@@ -38,6 +38,7 @@ mod signin;
 mod sources;
 mod store;
 mod sync;
+mod task;
 mod theme;
 mod unzip;
 mod verse;
